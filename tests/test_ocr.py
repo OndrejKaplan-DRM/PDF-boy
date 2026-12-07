@@ -33,6 +33,30 @@ def test_disagreements_ignore_punctuation_and_find_changes():
     assert bad == {1: "147", 3: ""}
 
 
+def test_cross_check_tolerates_different_word_splitting():
+    first = [("138/84", 10, 10, 70, 22), ("Sodík", 100, 10, 150, 22), ("141", 170, 10, 200, 22), ("sám", 10, 40, 40, 52)]
+    second = [("138", 10, 10, 34, 22), ("/", 38, 10, 44, 22), ("84", 48, 10, 70, 22), ("Sodik", 101, 11, 149, 21), ("141,", 170, 10, 204, 22)]
+    assert ocr.cross_check(first, second) == {1: "Sodik", 3: ""}
+
+
+@pytest.mark.skipif(os.name != "nt", reason="OCR z Windows")
+def test_windows_engine_reads_a_page():
+    """Druhý motor: čtení přes Windows.Media.Ocr (v CI je k dispozici jen angličtina)."""
+    from PIL import Image
+
+    from pdfboy.core import ocr_win
+    if not ocr_win.available("eng"):
+        pytest.skip("Windows nemá rozpoznávání pro angličtinu")
+    doc = pymupdf.open()
+    doc.new_page().insert_text((60, 100), "The quick brown fox jumps over 12,5 lazy dogs.", fontsize=14)
+    pix = doc[0].get_pixmap(dpi=200, alpha=False)
+    words = ocr_win.read(Image.frombytes("RGB", (pix.width, pix.height), pix.samples).convert("L"), "eng")
+    text = " ".join(w[0] for w in words)
+    assert "quick" in text and "brown" in text and all(w[3] > w[1] and w[4] > w[2] for w in words)
+    fox = next(w for w in words if w[0] == "fox")
+    assert abs((fox[2] + fox[4]) / 2 * 72 / 200 - 96) < 8           # poloha slova sedí (řádek textu je u y = 100 bodů)
+
+
 def test_to_page_inverts_rotation():
     for ang in (11.0, -7.0, 90.0, 180.0, 270.0):
         w1, h1 = 400.0, 300.0

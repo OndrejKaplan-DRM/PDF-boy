@@ -62,7 +62,8 @@ def summary(rows) -> str:
     out += ["", *by_grade(rows), "",
             f"Chybných slov celkem {fl['chyb']}, z toho označených {fl['oznaceno']} ({_f(fl['podil'])} %). "
             f"Chybných čísel {fl['chyb_cisel']}, z toho označených {fl['chyb_cisel'] - fl['tiche']} ({_f(fl['podil_cisel'])} %), tichých {fl['tiche']}. "
-            f"Slov přečteno {fl['slov']}, označeno ke kontrole {fl['nejistych']} ({_f(100 * fl['nejistych'] / max(1, fl['slov']))} %)."]
+            f"Slov přečteno {fl['slov']}, označeno ke kontrole {fl['nejistych']} ({_f(100 * fl['nejistych'] / max(1, fl['slov']))} %); "
+            f"z toho čísel {sum(r['nejistych_cisel'] for r in rows)} (čísel v dokumentech je {sum(r['cisel'] for r in rows)})."]
     return "\n".join(out)
 
 

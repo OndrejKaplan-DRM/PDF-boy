@@ -34,6 +34,9 @@ def _engine(lang: str):
     if first not in _cache:
         _cache[first] = None
         want = TAGS.get(first, first[:2])
+        forced = os.environ.get("PDFBOY_WIN_LANG")                 # jen pro zkoušky: vnutit jazyk rozpoznávání Windows
+        if forced:
+            want = forced.lower().split("-")[0]
         try:
             engine_cls, language_cls = _mods()[:2]
             for tag in languages():

@@ -231,6 +231,25 @@ def disagreements(first: list, second: list, k2: float = 1.0) -> dict[int, str]:
     return bad
 
 
+def cross_check(first: list, second: list) -> dict[int, str]:
+    """Porovnání se čtením jiného motoru. Motory dělí slova různě („138/84“ × „138 / 84“), proto se ke každému slovu
+    posbírají všechna slova druhého čtení, jejichž střed leží v jeho obdélníku, a porovnává se text bez mezer a okolní interpunkce."""
+    def key(t: str) -> str:
+        return "".join(t.split()).strip(PUNCT)
+
+    sec = sorted(second, key=lambda s: (s[2] + s[4]) / 2)
+    mids = [(s[2] + s[4]) / 2 for s in sec]
+    bad = {}
+    for i, w in enumerate(first):
+        pad = 0.25 * (w[4] - w[2])
+        lo, hi = bisect.bisect_left(mids, w[2] - pad), bisect.bisect_right(mids, w[4] + pad)
+        inside = sorted((s for s in sec[lo:hi] if w[1] - pad <= (s[1] + s[3]) / 2 <= w[3] + pad), key=lambda s: s[1])
+        got = "".join(s[0] for s in inside)
+        if key(got) != key(w[0]) and not (key(w[0]) and key(w[0]) in key(got) and len(inside) == 1):
+            bad[i] = " ".join(s[0] for s in inside)
+    return bad
+
+
 def _stamp_words(gray: Image.Image, mask: Image.Image, box, lang: str, eng: str, place) -> list:
     """Přečte jedno razítko: jen body s barevným inkoustem, vlastní sklon, drobné písmo zvětšit."""
     wide = mask.crop(box).filter(ImageFilter.MaxFilter(5))
@@ -284,8 +303,16 @@ def _one(rgb: Image.Image, gray: Image.Image, work_dpi: float, lang: str, carefu
     bad: dict[int, str] = {}
     flag = "nestabilní"
     if careful and raw:
-        if len(engs) > 1:
-            bad, flag = disagreements(raw, _clean(read(flat, lang, engs[1]), vert)), "neshoda"
+        other = None
+        if len(engs) > 1:                                          # druhý motor čte nezávisle; když selže, kontroluje se měřítkem
+            try:
+                other = _clean(read(flat, lang, engs[1]), vert)
+            except Exception as e:
+                notes.append(f"druhý motor ({engs[1]}) selhal: {str(e)[:80]}")
+            if not other:
+                other, engs = None, engs[:1]
+        if other is not None:
+            bad, flag = cross_check(raw, other), "neshoda"
         else:
             k2 = 0.8
             small = flat.resize((round(flat.width * k2), round(flat.height * k2)), Image.Resampling.LANCZOS)
