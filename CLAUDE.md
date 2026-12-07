@@ -44,7 +44,7 @@ Krátké schválně. Podrobnosti v `docs/`.
 Projekt je připojen ke [STANDARDS](https://github.com/OndrejKaplan-DRM/STANDARDS) (skill `sw-standardy`), etapa v `project.json`.
 `std.py session start` / `session end`; na konci každé sešny zkopíruj `.std/journal.jsonl` do
 `STANDARDS/denik/journal/pdf-boy.jsonl` (spojením, ne přepsáním), vygeneruj `denik/global.md`, commit a push.
-Katalog je psaný pro webové aplikace v JS; co na desktopovou aplikaci v Pythonu nesedí, je ve `.std/waivers.json` s důvodem.
+Katalog je psaný pro webové aplikace v JS: s typem `tool` se z 50 standardů počítá 24, zbytek nástroj hlásí jako „netýká se“ (výjimky ve `.std/waivers.json` nejsou žádné). Co nástroj neměří, a přesto platí: schéma nastavení, registr příkazů, úklid záložky. Podněty ke katalogu: `STANDARDS/denik/podnety/pdf-boy.md`.
 
 ## Na konci
 
