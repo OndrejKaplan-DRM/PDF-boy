@@ -5,7 +5,7 @@ Krátké schválně. Podrobnosti v `docs/`.
 ## Na začátku
 
 1. Přečti `docs/STAV.md` (kde jsme skončili), `TODO.md`, `.std/lessons.md` a Varování v `.std/digest.md`.
-2. `pip install --break-system-packages -r requirements.txt -r requirements-dev.txt` (PyMuPDF **1.28.2**, ne 2.x).
+2. `pip install --break-system-packages -r requirements.txt -r requirements-dev.txt` (PyMuPDF **1.28.2**, ne 2.x). Pak `python packaging/get_tessdata.py` (bez dat se testy OCR přeskočí).
 3. `python3 <STANDARDS>/scripts/std.py session start "co dnes" --repo .`
 
 ## Kde co je
@@ -18,6 +18,7 @@ Krátké schválně. Podrobnosti v `docs/`.
 | Proč je to takhle | `docs/DECISIONS.md`, `.std/journal.jsonl` |
 | Kde je který modul | `docs/MAP.md` (generuje `std.py map`) |
 | Příkazy, zkratky, nabídky | `src/pdfboy/ui/menus.py` (jediné místo) |
+| OCR: jak funguje, meze, jak číst semafor | `docs/OCR.md`; měření na 100 případech `docs/OCR_MERENI.md` (generuje `tests/ocr_bench.py`) |
 | Nastavení a jeho meze | `src/pdfboy/config.py` → `SCHEMA` (jediné místo) |
 
 ## Stavba
@@ -34,6 +35,9 @@ Krátké schválně. Podrobnosti v `docs/`.
 - Nový příkaz = jeden řádek v `menus.register` (+ případně v `MENUS`); nová nastavitelná hodnota = řádek v `SCHEMA`.
 - Repo je veřejné: žádná skutečná PDF, jména ani cesty z Ondřejova počítače. Zkušební PDF vyrábí `tests/gen_pdfs.py`.
 - Aplikace nesmí použít síť.
+- OCR (`core/ocr*.py`) a Pillow se do okna nenačítají: okno pouští `PDFboy-cli ocr --json` jako proces (`ui/ocr_ui.py`). Hlídá to test
+  `test_window_start_does_not_load_ocr`. Jazyková data stahuje `python packaging/get_tessdata.py` (při sestavení a před testy), do gitu nepatří.
+- Změna v rozpoznávání → znovu `python tests/ocr_bench.py --out docs/OCR_MERENI.md` (7 minut) a porovnat souhrn; meze semaforu jsou v `core/ocr_out.py`.
 - Test okna nesmí otevřít skutečný modální dialog (visel by): hooky zruš až po zavření okna.
 - Před commitem: `python -m pytest tests -q` a `std.py check . --ratchet`.
 - Sestavení pro Windows a zkoušku tam dělá CI po pushi do `main`; výsledek čti z větve `ci-results`

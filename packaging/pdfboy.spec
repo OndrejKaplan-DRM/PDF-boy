@@ -4,15 +4,23 @@ import os
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 ICON = os.path.join(ROOT, "packaging", "pdfboy.ico")
-EXCLUDES = ["tkinter", "numpy", "PIL", "pandas", "scipy", "matplotlib", "lxml", "fontTools", "IPython", "pytest",
+EXCLUDES = ["tkinter", "numpy", "pandas", "scipy", "matplotlib", "lxml", "fontTools", "IPython", "pytest",
             "setuptools", "pkg_resources", "psutil", "ssl", "_ssl", "pyhanko", "requests", "urllib3", "yaml", "networkx", "onnxruntime", "pymupdf4llm", "unittest", "pydoc", "doctest", "lib2to3", "test", "sqlite3",
             "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtQuickWidgets", "PySide6.QtSql", "PySide6.QtTest",
             "PySide6.QtOpenGL", "PySide6.QtOpenGLWidgets", "PySide6.QtDBus", "PySide6.QtDesigner", "PySide6.QtHelp",
             "PySide6.QtUiTools", "PySide6.QtXml", "PySide6.QtConcurrent"]
 
+# OCR z Windows (volitelný druhý motor): balíčky winrt se přibalí, jen když jsou nainstalované.
+try:
+    import winrt.windows.media.ocr  # noqa: F401
+    WINRT = ["winrt.windows.media.ocr", "winrt.windows.globalization", "winrt.windows.graphics.imaging",
+             "winrt.windows.storage.streams", "winrt.windows.foundation", "winrt.windows.foundation.collections"]
+except Exception:
+    WINRT = []
+
 a = Analysis([os.path.join(ROOT, "spustit.py")], pathex=[os.path.join(ROOT, "src")], binaries=[],
              datas=[(os.path.join(ROOT, "LICENSE"), "."), (os.path.join(ROOT, "packaging", "CTI-ME.txt"), ".")],
-             hiddenimports=["pdfboy.cli", "pdfboy.selftest"], excludes=EXCLUDES, noarchive=False)
+             hiddenimports=["pdfboy.cli", "pdfboy.selftest", "pdfboy.core.ocr", "pdfboy.core.ocr_out", "pdfboy.core.ocr_win"] + WINRT, excludes=EXCLUDES, noarchive=False)
 # Co aplikace nepotřebuje: softwarové OpenGL, překladač shaderů a hlavně TLS (aplikace nesmí na síť).
 DROP = ("opengl32sw.dll", "d3dcompiler_47.dll", "libcrypto-3-x64.dll", "libssl-3-x64.dll", "qopensslbackend",
         "qschannelbackend", "qcertonlybackend", "Qt6Pdf", "Qt6Quick", "Qt6Qml", "Qt6VirtualKeyboard")

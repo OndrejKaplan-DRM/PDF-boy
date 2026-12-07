@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 
 from ..core.search import snippet
+from . import ocr_ui
 
 
 class FindMixin:
@@ -35,6 +36,7 @@ class FindMixin:
         if not needle.strip():
             self.findbar.info.setText("")
             return
+        ocr_ui.hint(self, "find")                                  # sken bez textu: hledání nic nenajde → nabídnout OCR
         n = tab.vdoc.page_count
         start = tab.view.current
         self._find_job = {"tab": tab, "order": [(start + k) % n for k in range(n)], "pos": 0, "total": 0, "first": True}

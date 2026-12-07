@@ -25,6 +25,45 @@ def _make_pdf(path: str, pages: int = 8):
     doc.close()
 
 
+def _make_scan(path: str):
+    """Napodobený sken: stránka je jen obrázek textu (150 DPI), bez textové vrstvy."""
+    src = pymupdf.open()
+    page = src.new_page()
+    html = ("<h2>Zkouška čtení</h2><p>" + "Příliš žluťoučký kůň úpěl ďábelské ódy. " * 6 +
+            "</p><p>Hodnota 12,5 mmol/l, číslo jednací 2026/004718.</p>")
+    page.insert_htmlbox(pymupdf.Rect(60, 60, 535, 400), html, css="body{font-size:12pt;font-family:serif}")
+    pix = page.get_pixmap(dpi=150, alpha=False)
+    doc = pymupdf.open()
+    doc.new_page().insert_image(pymupdf.Rect(0, 0, 595, 842), pixmap=pix)
+    doc.save(path)
+
+
+def _ocr_step(app, win, out: str, step, shot):
+    """OCR tak, jak ho spouští okno: oddělený proces PDFboy-cli, výsledek v nemodálním okně."""
+    from .ui import ocr_ui
+    if not ocr_ui.data_dir():
+        step("OCR", False, "chybí ocr/tessdata")
+        return
+    scan = os.path.join(out, "sken.pdf")
+    _make_scan(scan)
+    tab = win.open_path(scan)
+    t0 = time.perf_counter()
+    ocr_ui.start(win, {"scope": "all", "pdf": True, "txt": True, "csv": False, "careful": True})
+    while getattr(win, "ocr_job", None) is not None and time.perf_counter() - t0 < 150:
+        app.processEvents()
+        time.sleep(0.02)
+    rep = getattr(win, "ocr_last", None) or {}
+    made = rep.get("vystupy", {}).get("pdf", "")
+    text = pymupdf.open(made)[0].get_text() if made and os.path.isfile(made) else ""
+    step("OCR na pozadí (sken → prohledávatelná kopie)", "2026/004718" in text and "žluťoučký" in text,
+         f"{round(time.perf_counter() - t0, 1)} s; motory {rep.get('motory')}; semafor {[p['semafor'] for p in rep.get('strany', [])]}; {text[:60]!r}")
+    app.processEvents()
+    if getattr(win, "ocr_result", None):
+        win.ocr_result.grab().save(os.path.join(out, "05_ocr_vysledek.png"))
+        win.ocr_result.close()
+    win.close_tab(win.tabs.indexOf(tab), force=True)
+
+
 def run(app, win, out: str) -> int:
     from .ui import dialogs, ops, printing, tools_ui
     os.makedirs(out, exist_ok=True)
@@ -103,6 +142,7 @@ def run(app, win, out: str) -> int:
         tab.view.set_zoom(2.0)
         settle()
         shot("04_zoom200.png")
+        _ocr_step(app, win, out, step, shot)
         win.save_session()
         step("nastavení ve vlastní složce", os.path.isfile(os.path.join(win.cfg.folder, "stav.json")), win.cfg.folder)
         res["ok"] = not res["errors"]

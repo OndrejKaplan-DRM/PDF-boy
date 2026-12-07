@@ -47,6 +47,23 @@ def pdf_date(s: str | None) -> str:
     return out
 
 
+def page_kind(page: pymupdf.Page) -> str:
+    """Co je na stránce k rozpoznání (OCR): „text“ (má textovou vrstvu), „sken“ (obrázek bez textu),
+    „smíšená“ (text i obrázek, ve kterém může být další text), „prázdná“."""
+    chars = len(page.get_text("text").strip())
+    area = abs(page.rect) or 1.0
+    cover = 0.0
+    for img in page.get_images(full=True):
+        try:
+            for r in page.get_image_rects(img[0]):
+                cover = max(cover, abs(r & page.rect) / area)
+        except Exception:
+            pass
+    if chars < 20:
+        return "sken" if cover > 0.3 else "prázdná"
+    return "smíšená" if cover > 0.04 else "text"
+
+
 def text_layer(doc: pymupdf.Document, sample: int = 12) -> str:
     """Odhad z prvních stran: „text“, „sken bez textu“, „sken s textovou vrstvou“, „smíšené“."""
     n = min(doc.page_count, sample)

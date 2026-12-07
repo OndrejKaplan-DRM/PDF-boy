@@ -1,0 +1,434 @@
+"""OCR: rozpoznání textu ve skenech. Hlavní motor je Tesseract vestavěný v MuPDF – k běhu stačí jazyková
+data (složka ocr/tessdata vedle aplikace), žádný další program. Druhý, volitelný motor je OCR z Windows
+(core/ocr_win.py); když jsou k dispozici oba, čtou stránku nezávisle a slova, na kterých se neshodnou,
+se označí. Originál se nemění: výsledkem je seznam slov s polohou a příznaky nejistoty; textovou vrstvu,
+text a tabulky z něj dělá core/ocr_out.py. Modul (a Pillow) se při startu aplikace nenačítá."""
+from __future__ import annotations
+
+import bisect
+import math
+import os
+import re
+import unicodedata
+from dataclasses import dataclass, field
+
+import pymupdf
+from PIL import Image, ImageChops, ImageFilter, ImageOps
+
+from .. import paths
+from . import ocr_img as im
+from .docinfo import page_kind  # noqa: F401  (stránka: text | sken | smíšená | prázdná)
+
+DPI = 300                        # rozlišení, ve kterém se rozpoznává
+NUM = re.compile(r"\d+(?:[.,/:\-]\d+)*")
+ODD = re.compile(r"[|©®~^`_{}<>\\§¢£¥«»]")
+LINEONLY = re.compile(r"^[\-—–_|=.·:;,'\"]+$")
+MIXED_OK = re.compile(r"^\d+(?:[.,]\d+)?[-/]?[A-Za-zÀ-žµ°%]{1,6}(?:/[A-Za-zµ]{1,4})?$")
+WORDLIKE = re.compile(r"^[A-Za-zÀ-ž]{2,}$")
+VOWEL = re.compile(r"[aeiouyáéěíóúůýAEIOUYÁÉĚÍÓÚŮÝ]")
+POWER = re.compile(r"10[°^*%\"'47]?(3|6|9|12)/[l1I|!\]]?")
+KEEP = {"%", "+", "/", "=", "&", "§", "°", "€", "±", "×", "<", ">"}       # samostatné znaky, které nejsou smetí
+PUNCT = ".,;:()[]|\"'„“"
+UNSURE = {"nestabilní", "neshoda", "podezřelé", "opraveno"}
+
+
+def tessdata_dir() -> str | None:
+    """Složka s jazykovými daty: PDFBOY_TESSDATA → <aplikace>/ocr/tessdata → TESSDATA_PREFIX."""
+    for cand in (os.environ.get("PDFBOY_TESSDATA"), os.path.join(paths.app_dir(), "ocr", "tessdata"),
+                 os.environ.get("TESSDATA_PREFIX")):
+        if cand and os.path.isdir(cand) and any(f.endswith(".traineddata") for f in os.listdir(cand)):
+            return cand
+    return None
+
+
+def languages() -> list[str]:
+    td = tessdata_dir()
+    return sorted(f[:-12] for f in os.listdir(td) if f.endswith(".traineddata") and f != "osd.traineddata") if td else []
+
+
+def default_lang() -> str:
+    have = languages()
+    return "+".join(x for x in ("ces", "eng") if x in have) or (have[0] if have else "")
+
+
+def engines() -> list[str]:
+    """Motory, které jdou použít na tomto počítači: „tess“ (vestavěný), „win“ (OCR z Windows)."""
+    out = ["tess"] if languages() else []
+    if os.name == "nt":
+        from . import ocr_win
+        if ocr_win.available():
+            out.append("win")
+    return out
+
+
+@dataclass
+class Word:
+    text: str
+    x0: float                    # poloha v bodech (1/72") v narovnaném rámci stránky
+    y0: float
+    x1: float
+    y1: float
+    kind: str = "text"           # text | razítko
+    flags: set = field(default_factory=set)   # nestabilní | neshoda | podezřelé | opraveno | číslo | tabulka
+    alt: str = ""                # jak slovo přečetlo druhé čtení (když se liší), nebo původní tvar před opravou
+
+    @property
+    def uncertain(self) -> bool:
+        return bool(self.flags & UNSURE) or self.kind == "razítko"
+
+
+@dataclass
+class PageResult:
+    words: list
+    size: tuple                  # rozměr narovnaného rámce v bodech
+    turns: list = field(default_factory=list)   # provedená otočení [(úhel, w1, h1, w2, h2)] v bodech obrazu
+    scale: float = 1.0           # bod obrazu → bod stránky
+    tables: list = field(default_factory=list)  # [{"ys": [...], "xs": [...]}] mřížky linkovaných tabulek (body)
+    stamps: int = 0
+    notes: list = field(default_factory=list)
+    engines: tuple = ("tess",)
+    unread: float = 0.0          # podíl plochy, která vypadá jako text, ale nic se v ní nepřečetlo
+
+    @property
+    def angle(self) -> float:
+        return sum(t[0] for t in self.turns)
+
+    def to_page(self, x: float, y: float) -> tuple[float, float]:
+        """Bod narovnaného rámce (body) → bod stránky tak, jak je zobrazena."""
+        x, y = x / self.scale, y / self.scale
+        for a, w1, h1, w2, h2 in reversed(self.turns):
+            r = math.radians(a)
+            dx, dy = x - w2 / 2, y - h2 / 2
+            x, y = dx * math.cos(r) - dy * math.sin(r) + w1 / 2, dx * math.sin(r) + dy * math.cos(r) + h1 / 2
+        return x * self.scale, y * self.scale
+
+
+# ---------- čtení ----------
+def _tess(gray: Image.Image, lang: str) -> list[tuple]:
+    """Obrázek → [(text, x0, y0, x1, y1)] v bodech obrazu. Vestavěný Tesseract z MuPDF."""
+    w, h = gray.size
+    if w < 40 or h < 40:
+        return []
+    pix = pymupdf.Pixmap(pymupdf.csRGB, w, h, gray.convert("RGB").tobytes(), False)   # šedý Pixmap MuPDF nepřečte (vrátí prázdno)
+    pix.set_dpi(DPI, DPI)
+    data = pix.pdfocr_tobytes(compress=False, language=lang, tessdata=tessdata_dir())
+    doc = pymupdf.open("pdf", data)
+    k = w / doc[0].rect.width
+    out = [(wd[4], wd[0] * k, wd[1] * k, wd[2] * k, wd[3] * k) for wd in doc[0].get_text("words") if wd[4].strip()]
+    doc.close()
+    return out
+
+
+def read(gray: Image.Image, lang: str, engine: str = "tess") -> list[tuple]:
+    if engine == "win":
+        from . import ocr_win
+        raw = ocr_win.read(gray, lang)
+    else:
+        raw = _tess(gray, lang)
+    raw = [w for w in raw if not LINEONLY.match(w[0]) and (any(c.isalnum() for c in w[0]) or w[0] in KEEP)]
+    if len(raw) >= 5:                                              # obří „písmena“ jsou zbytky okrajů a čar, ne text
+        tall = 3.5 * sorted(w[4] - w[2] for w in raw)[len(raw) // 2]
+        raw = [w for w in raw if w[4] - w[2] <= tall or len(w[0]) > 3]
+    return raw
+
+
+def _clean(raw: list[tuple], vert: list[tuple], k: float = 1.0) -> list[tuple]:
+    """Odklidí zbytky svislých čar: osamělý znak ležící na čáře zahodí, u slova hned za čárou uřízne
+    úvodní uvozovku nebo závorku."""
+    if not vert:
+        return raw
+    out = []
+    for t, x0, y0, x1, y1 in raw:
+        ux0, ux1, mid = x0 / k, x1 / k, (y0 + y1) / 2 / k
+        near = [v[0] for v in vert if v[1] <= mid <= v[2] and ux0 - 14 <= v[0] <= ux1 + 6]
+        if near and len(t.strip(PUNCT)) <= 1 and any(ux0 - 3 <= x <= ux1 + 3 for x in near):
+            continue                                               # znak leží přímo na čáře
+        if near and any(x <= ux0 + 10 for x in near):
+            t = t.lstrip("“‘'\"([|!¦") or t
+        out.append((t, x0, y0, x1, y1))
+    return out
+
+
+def fix_units(tok: str) -> tuple[str, bool]:
+    """Opraví typické chyby čtení jednotek: mmol/1 → mmol/l, umol → µmol, 1079/1 → 10^9/l.
+    Vrací (text, je oprava nejistá?). První dvě jsou jednoznačné, třetí se označí ke kontrole."""
+    core = tok.rstrip(".,;:)")
+    tail = tok[len(core):]
+    m = POWER.fullmatch(core)
+    if m:
+        return f"10^{m.group(1)}/l" + tail, True
+    new = re.sub(r"^((?:[A-Za-zµ]+)(?:/[A-Za-z]+)*)/[1|!\]I]$", r"\1/l", core)   # „l“ na konci jednotky čtené jako 1 | ! ] I
+    new = re.sub(r"^u(mol|kat)(?=/|$)", r"µ\1", new)
+    new = re.sub(r"^u([gl])/", r"µ\1/", new)
+    new = re.sub(r"^m[l1|]U(?=/|$)", "mIU", new)
+    if re.fullmatch(r"[mµnp]?(?:mol|kat|g|IU)/", new):             # utržené „l“: jednotka končí lomítkem
+        return new + "l" + tail, True
+    if re.fullmatch(r"[mµnp]?(?:mol|kat)!", new):                  # „/l“ slité do vykřičníku
+        return new[:-1] + "/l" + tail, True
+    return new + tail, False
+
+
+def suspicious(tok: str) -> bool:
+    """Tvar slova, který v běžném textu bývá chybou čtení (g/1 místo g/l, 1079/1., znaky z čar tabulky)."""
+    t = tok.strip(PUNCT)
+    if not t or re.fullmatch(r"10\^\d+/l", t):
+        return False
+    if ODD.search(t) or re.search(r"/1$", t) or re.search(r"[A-Za-zÀ-ž][0-9][A-Za-zÀ-ž]", t):
+        return True
+    has_d, has_a = any(c.isdigit() for c in t), any(c.isalpha() for c in t)
+    return has_d and has_a and not MIXED_OK.match(t)
+
+
+def plausibility(texts: list[str]) -> int:
+    """Počet slov, která vypadají jako slova (písmena se samohláskou) – pro volbu otočení a pro semafor."""
+    return sum(1 for t in texts if WORDLIKE.match(t.strip(PUNCT)) and VOWEL.search(t))
+
+
+def quality(texts: list[str]) -> int:
+    """Kolik „skutečného čtení“ je v textu: délky slov od čtyř písmen a dobře utvořená čísla. Nesmysl ze špatně
+    otočené stránky dává hlavně jedno- a dvoupísmenné útržky, takže skóre má nízké."""
+    score = 0
+    for t in texts:
+        t = t.strip(PUNCT)
+        if len(t) >= 4 and WORDLIKE.match(t) and VOWEL.search(t):
+            score += len(t)
+        elif re.fullmatch(r"\d+[.,]\d+(?:-\d+[.,]\d+)?|\d{2,}(?:-\d{2,})?", t):
+            score += 3
+    return score
+
+
+def _plain(s: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
+
+
+def _iou(a, b) -> float:
+    x0, y0, x1, y1 = max(a[1], b[1]), max(a[2], b[2]), min(a[3], b[3]), min(a[4], b[4])
+    if x1 <= x0 or y1 <= y0:
+        return 0.0
+    inter = (x1 - x0) * (y1 - y0)
+    return inter / ((a[3] - a[1]) * (a[4] - a[2]) + (b[3] - b[1]) * (b[4] - b[2]) - inter)
+
+
+def disagreements(first: list, second: list, k2: float = 1.0) -> dict[int, str]:
+    """Slova prvního čtení, která druhé čtení (jiné měřítko nebo jiný motor) přečetlo jinak nebo vůbec:
+    {index: jak je přečetlo druhé čtení}. Rozdíl jen v okolní interpunkci se nepočítá."""
+    sec = sorted(((t, x0 / k2, y0 / k2, x1 / k2, y1 / k2) for t, x0, y0, x1, y1 in second), key=lambda s: s[2])
+    ys = [s[2] for s in sec]
+    bad = {}
+    for i, w in enumerate(first):
+        hgt = w[4] - w[2]
+        best, best_iou = None, 0.0
+        for s in sec[bisect.bisect_left(ys, w[2] - 2 * hgt - 5):]:
+            if s[2] > w[4] + hgt:
+                break
+            v = _iou(w, s)
+            if v > best_iou:
+                best, best_iou = s, v
+        if best is None or best_iou < 0.35:
+            bad[i] = ""
+        elif best[0].strip(PUNCT) != w[0].strip(PUNCT):
+            bad[i] = best[0]
+    return bad
+
+
+def _stamp_words(gray: Image.Image, mask: Image.Image, box, lang: str, eng: str, place) -> list:
+    """Přečte jedno razítko: jen body s barevným inkoustem, vlastní sklon, drobné písmo zvětšit."""
+    wide = mask.crop(box).filter(ImageFilter.MaxFilter(5))
+    crop = ImageOps.autocontrast(Image.composite(gray.crop(box), Image.new("L", wide.size, 255), wide), cutoff=(1, 0))
+    a = im.skew_angle(ImageOps.invert(mask.crop(box)), limit=30.0)[0]
+    if a:
+        crop = crop.rotate(a, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=255)
+    zoom = 2 if crop.height < 240 else 1
+    if zoom > 1:
+        crop = crop.resize((crop.width * zoom, crop.height * zoom), Image.Resampling.BICUBIC)
+    cx, cy = place((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
+    ox, oy = cx - crop.width / zoom / 2, cy - crop.height / zoom / 2
+    out = []
+    for t, x0, y0, x1, y1 in read(crop, lang, eng):
+        if len(t) > 1:
+            fl = {"číslo"} if NUM.search(t) else set()
+            out.append(Word(t, ox + x0 / zoom, oy + y0 / zoom, ox + x1 / zoom, oy + y1 / zoom, "razítko", fl))
+    return out
+
+
+def _one(rgb: Image.Image, gray: Image.Image, work_dpi: float, lang: str, careful: bool, engs: tuple,
+         quarter: int, angle: float) -> PageResult:
+    """Jedno přečtení vyrovnané stránky v daném otočení (čtvrtotáčky + sklon)."""
+    turns, notes = [], []
+    if quarter:
+        w1, h1 = gray.size
+        rgb, gray = im.quarter(rgb, quarter), im.quarter(gray, quarter)
+        turns.append((float(quarter), w1, h1, *gray.size))
+        notes.append(f"stránka byla otočená o {quarter}°")
+    mask = im.color_mask(rgb)
+    stamp_boxes = []
+    frac = sum(mask.resize((64, 64), im.BOX).tobytes()) / (64 * 64 * 255)
+    flat = gray
+    if 0.0005 < frac < 0.12:
+        stamp_boxes = [b for b in im.blobs(mask) if (b[2] - b[0]) * (b[3] - b[1]) < 0.25 * gray.width * gray.height]
+        if stamp_boxes:
+            flat = gray.copy()                                     # barevný inkoust z hlavního čtení vymazat
+            for b in stamp_boxes:
+                part = mask.crop(b).filter(ImageFilter.MaxFilter(3))
+                flat.paste(ImageChops.lighter(gray.crop(b), part), b[:2])
+    w1, h1 = flat.size
+    if angle:
+        flat = flat.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=255)
+        turns.append((angle, w1, h1, *flat.size))
+        notes.append(f"sken byl nakloněný o {abs(angle):.1f}°".replace(".", ","))
+    elif flat is gray:
+        flat = gray.copy()
+    grids = im.table_grids(flat)
+    vert = im.erase_rules(flat)
+    raw = _clean(read(flat, lang, engs[0]), vert)
+    bad: dict[int, str] = {}
+    flag = "nestabilní"
+    if careful and raw:
+        if len(engs) > 1:
+            bad, flag = disagreements(raw, _clean(read(flat, lang, engs[1]), vert)), "neshoda"
+        else:
+            k2 = 0.8
+            small = flat.resize((round(flat.width * k2), round(flat.height * k2)), Image.Resampling.LANCZOS)
+            bad = disagreements(raw, _clean(read(small, lang, engs[0]), vert, k2), k2)
+    pt = 72.0 / work_dpi
+    words = []
+    for i, (t, x0, y0, x1, y1) in enumerate(raw):
+        fl, alt = set(), bad.get(i, "")
+        if i in bad:
+            fl.add(flag)
+            if alt and _plain(alt) == _plain(t) and len(alt) == len(t) and sum(a != b for a, b in zip(alt, _plain(alt))) > sum(a != b for a, b in zip(t, _plain(t))):
+                t, alt = alt, t                                    # liší se jen háčky a čárkami: Tesseract je spíš ztrácí, než přidává
+        fixed, unsure = fix_units(t)
+        if alt and fix_units(alt)[0].strip(PUNCT) == fixed.strip(PUNCT):
+            fl.discard(flag)                                       # po opravě jednotek se obě čtení shodují
+            alt = ""
+        if fixed != t:
+            alt, t = alt or t, fixed
+            if unsure:
+                fl.add("opraveno")
+        if suspicious(t):
+            fl.add("podezřelé")
+        if NUM.search(t):
+            fl.add("číslo")
+        words.append(Word(t, x0 * pt, y0 * pt, x1 * pt, y1 * pt, "text", fl, alt))
+    res = PageResult(words, (flat.width * pt, flat.height * pt), turns, pt, [], 0, notes, engs if careful else engs[:1])
+    res.tables = [{"ys": [y * pt for y in ys], "xs": [x * pt for x in xs]} for ys, xs in grids]
+
+    def place(x, y):                                              # bod před narovnáním → bod narovnaného rámce
+        if not angle:
+            return x, y
+        r = math.radians(angle)
+        dx, dy = x - w1 / 2, y - h1 / 2
+        return dx * math.cos(r) + dy * math.sin(r) + flat.width / 2, -dx * math.sin(r) + dy * math.cos(r) + flat.height / 2
+
+    seen = [w[1:] for w in raw]
+    for box in stamp_boxes:
+        cx, cy = place((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
+        hw, hh = (box[2] - box[0]) / 2, (box[3] - box[1]) / 2
+        seen.append((cx - hw, cy - hh, cx + hw, cy + hh))
+    res.unread = im.unread_share(flat, seen)
+    if res.unread > 0.015:
+        notes.append(f"část stránky ({res.unread:.0%}) vypadá jako text, ale nepřečetla se")
+    for box in stamp_boxes:
+        res.stamps += 1
+        for w in _stamp_words(gray, mask, box, lang, engs[0], place):
+            w.x0, w.y0, w.x1, w.y1 = w.x0 * pt, w.y0 * pt, w.x1 * pt, w.y1 * pt
+            words.append(w)
+    if res.stamps:
+        notes.append(f"barevná razítka nebo podpisy: {res.stamps} (čteno zvlášť, vždy ke kontrole)")
+    return res
+
+
+def looks_bad(res: PageResult) -> bool:
+    """Vypadá čtení jako nesmysl (špatně otočená stránka)?"""
+    words = [w for w in res.words if w.kind == "text"]
+    alpha = [w.text.strip(PUNCT) for w in words if not any(c.isdigit() for c in w.text)]
+    alpha = [t for t in alpha if t]
+    if len(words) < 8 or len(alpha) < 4:
+        return True
+    if sum(len(t) for t in alpha) < 3.2 * len(alpha) or plausibility(alpha) < 0.5 * len(alpha):
+        return True
+    if sum(1 for t in alpha if any(x.islower() and y.isupper() for x, y in zip(t, t[1:]))) > 0.12 * len(alpha):   # „UOJeTo“
+        return True
+    return sum(w.uncertain for w in words) > 0.3 * len(words)
+
+
+def _pick(rgb: Image.Image, gray: Image.Image, work_dpi: float, cands: list[tuple[int, float]], lang: str, eng: str) -> int:
+    """Které otočení dává nejvíc skutečného čtení? Zkouší se na výřezu ze středu potištěné plochy (čtvrtina plochy)."""
+    x0, y0, x1, y1 = im.ink_box(gray)
+    if x1 - x0 > 1200 and y1 - y0 > 1200:
+        dx, dy = (x1 - x0) // 4, (y1 - y0) // 4
+        box = (x0 + dx, y0 + dy, x1 - dx, y1 - dy)
+        rgb, gray = rgb.crop(box), gray.crop(box)
+    best, best_score = cands[0][0], -1
+    for q, a in cands:
+        res = _one(rgb, gray, work_dpi, lang, False, (eng,), q, a)
+        score = quality([w.text for w in res.words if w.kind == "text"])
+        if score > best_score:
+            best, best_score = q, score
+    return best
+
+
+def recognize_image(rgb: Image.Image, src_dpi: float, *, lang: str | None = None, careful: bool = True,
+                    engs: tuple | None = None, fixed: bool = False) -> PageResult:
+    """Rozpozná jednu stránku danou jako obrázek. careful=True čte dvakrát (jiným měřítkem, nebo druhým motorem,
+    je-li k dispozici) a označí slova, na kterých se čtení neshodnou. fixed=True nehledá sklon ani otočení."""
+    engs = tuple(engs or engines())
+    if not engs:
+        raise RuntimeError("Chybí jazyková data pro OCR (složka ocr/tessdata).")
+    lang = lang or default_lang()
+    rgb = rgb.convert("RGB")
+    if im.bilevel(rgb.convert("L")):
+        rgb = rgb.filter(ImageFilter.MedianFilter(3))             # černobílá kopie: odstranit zrnění
+    k = DPI / max(src_dpi, 1.0) if src_dpi < 250 else 1.0
+    if k > 1.0:
+        rgb = rgb.resize((round(rgb.width * k), round(rgb.height * k)), Image.Resampling.BICUBIC)
+    work_dpi = src_dpi * k
+    rgb, gray = im.normalize(rgb)
+    if fixed:
+        return _one(rgb, gray, work_dpi, lang, careful, engs, 0, 0.0)
+    (a0, s0), (a90, s90) = im.skew_angle(gray), im.skew_angle(im.quarter(gray, 90))
+    if s90 <= 1.3 * s0:                                            # řádky nejspíš běží vodorovně
+        res = _one(rgb, gray, work_dpi, lang, careful, engs, 0, a0)
+        if not looks_bad(res):
+            return res
+        q = _pick(rgb, gray, work_dpi, [(0, a0), (180, a0), (90, a90), (270, a90)], lang, engs[0])
+        return res if q == 0 else _one(rgb, gray, work_dpi, lang, careful, engs, q, a0 if q == 180 else a90)
+    q = _pick(rgb, gray, work_dpi, [(90, a90), (270, a90), (0, a0), (180, a0)], lang, engs[0])   # stránka nejspíš leží na boku
+    return _one(rgb, gray, work_dpi, lang, careful, engs, q, a0 if q in (0, 180) else a90)
+
+
+def recognize_page(page: pymupdf.Page, *, lang: str | None = None, careful: bool = True, engs: tuple | None = None) -> PageResult:
+    """Vykreslí stránku ve 300 DPI (velké formáty méně) a rozpozná ji. Na stránce, která už text má,
+    čte jen to, co je navíc v obrázcích (slova překrývající existující text zahodí)."""
+    w_in, h_in = page.rect.width / 72, page.rect.height / 72
+    dpi = DPI if w_in * h_in * DPI * DPI <= 40e6 else int((40e6 / (w_in * h_in)) ** 0.5)
+    src = _scan_dpi(page) or dpi
+    pix = page.get_pixmap(dpi=round(min(dpi, src)) if src < 250 else dpi, alpha=False)
+    img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    have = [pymupdf.Rect(w[:4]) for w in page.get_text("words")]
+    res = recognize_image(img, pix.width / w_in, lang=lang, careful=careful, engs=engs, fixed=len(have) >= 5)
+    if len(have) >= 5:
+        keep = []
+        for w in res.words:
+            c = pymupdf.Point((w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2)
+            if not any(r.contains(c) for r in have):
+                keep.append(w)
+        res.words = keep
+        res.notes.append("stránka už text má; přečteno jen to, co je navíc v obrázcích")
+    return res
+
+
+def _scan_dpi(page: pymupdf.Page) -> float | None:
+    """Rozlišení skenu, když stránku tvoří jeden obrázek přes celou plochu (jinak None).
+    Takový sken se čte ve vlastním rozlišení a zvětšuje se až po vyčištění – dvojí převzorkování by ho rozmazalo."""
+    imgs = page.get_images(full=True)
+    if len(imgs) != 1:
+        return None
+    try:
+        rects = page.get_image_rects(imgs[0][0])
+    except Exception:
+        return None
+    if len(rects) != 1 or abs(rects[0] & page.rect) < 0.9 * abs(page.rect):
+        return None
+    return 72 * math.sqrt(imgs[0][2] * imgs[0][3] / abs(rects[0])) if abs(rects[0]) > 0 else None

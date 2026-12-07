@@ -3,3 +3,12 @@ PySide6-Essentials==6.12.1
 pymupdf==1.28.2
 asn1crypto==1.5.1
 cryptography>=44
+# OCR: předúprava obrazu (Pillow) a volitelný druhý motor z Windows (jen na Windows; bez nich OCR běží jedním motorem).
+pillow>=11
+winrt-runtime>=4.2; sys_platform == "win32"
+winrt-Windows.Media.Ocr; sys_platform == "win32"
+winrt-Windows.Globalization; sys_platform == "win32"
+winrt-Windows.Graphics.Imaging; sys_platform == "win32"
+winrt-Windows.Storage.Streams; sys_platform == "win32"
+winrt-Windows.Foundation; sys_platform == "win32"
+winrt-Windows.Foundation.Collections; sys_platform == "win32"

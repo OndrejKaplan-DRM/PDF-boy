@@ -1,0 +1,351 @@
+"""OCR v okně: kdy funkci nabídnout, spuštění v odděleném procesu a výsledek se semaforem a místy ke kontrole.
+Samotné rozpoznávání (a Pillow) se do okna nenačítá – běží jako „PDFboy-cli ocr … --json“ na pozadí,
+takže okno zůstává živé a start aplikace se nezpomaluje."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+
+import pymupdf
+from PySide6.QtCore import QProcess, QProcessEnvironment, Qt
+from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
+                               QTreeWidget, QTreeWidgetItem, QVBoxLayout)
+
+from .. import paths
+from ..core import docinfo, safeio
+from . import dialogs
+
+COLORS = {"zelená": "#2e7d32", "žlutá": "#b58900", "červená": "#c62828"}
+MEANING = {"zelená": "spolehlivé ke čtení a hledání; čísla ověřte namátkou",
+           "žlutá": "zkontrolujte označená místa, hlavně čísla",
+           "červená": "na rozpoznaný text nespoléhejte; důležité údaje opište z obrazu"}
+MAX_ROWS = 400
+
+
+def scan_pages(tab) -> list[int]:
+    """Strany, na kterých je co rozpoznávat (sken bez textu, nebo text s vloženým obrázkem). Počítá se jednou na verzi dokumentu."""
+    key = (tab.vdoc.rev, tab.vdoc.page_count)
+    if getattr(tab, "_ocr_scan", (None,))[0] != key:
+        kinds = [docinfo.page_kind(tab.vdoc.load(i)) for i in range(tab.vdoc.page_count)]
+        tab._ocr_scan = (key, [i for i, k in enumerate(kinds) if k == "sken"], [i for i, k in enumerate(kinds) if k == "smíšená"])
+    return tab._ocr_scan[1]
+
+
+def data_dir() -> str | None:
+    for cand in (os.environ.get("PDFBOY_TESSDATA"), os.path.join(paths.app_dir(), "ocr", "tessdata")):
+        if cand and os.path.isdir(cand) and any(f.endswith(".traineddata") for f in os.listdir(cand)):
+            return cand
+    return None
+
+
+def worker_command(args: list[str]) -> tuple[str, list[str]]:
+    if getattr(sys, "frozen", False):
+        return os.path.join(paths.app_dir(), "PDFboy-cli.exe" if os.name == "nt" else "PDFboy-cli"), args
+    return sys.executable, [os.path.join(paths.app_dir(), "spustit.py"), "--cli", *args]
+
+
+class HintBar(QFrame):
+    """Nemodální pruh nad lištou hledání: nabídka OCR a průběh rozpoznávání. Nikdy nevyskakuje sám od sebe –
+    ukáže se, až když uživatel udělá něco, co na skenu nemůže fungovat (hledání, výběr textu, export textu)."""
+
+    def __init__(self, win):
+        super().__init__()
+        self.win = win
+        self.setObjectName("ocrbar")
+        self.setStyleSheet("#ocrbar { background: #fff8c4; border-top: 1px solid #b9a94a; } #ocrbar QLabel { color: #222; }")
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(8, 3, 6, 3)
+        self.label = QLabel()
+        self.action = QPushButton("Rozpoznat text (OCR)…")
+        self.action.clicked.connect(self._act)
+        self.close_btn = QPushButton("×")
+        self.close_btn.setFixedWidth(24)
+        self.close_btn.setToolTip("Zavřít (u tohoto dokumentu už nenabízet)")
+        self.close_btn.clicked.connect(self._dismiss)
+        lay.addWidget(self.label, 1)
+        lay.addWidget(self.action)
+        lay.addWidget(self.close_btn)
+        self.mode = "hint"
+        self.hide()
+
+    def offer(self, text: str):
+        self.mode = "hint"
+        self.label.setText(text)
+        self.action.setText("Rozpoznat text (OCR)…")
+        self.show()
+
+    def progress(self, text: str):
+        self.mode = "job"
+        self.label.setText(text)
+        self.action.setText("Zrušit")
+        self.show()
+
+    def _act(self):
+        if self.mode == "job":
+            cancel(self.win)
+        else:
+            self.hide()
+            start(self.win)
+
+    def _dismiss(self):
+        tab = self.win.tab()
+        if self.mode == "hint" and tab:
+            tab._ocr_dismissed = True
+        self.hide()
+
+
+def hint(win, why: str) -> bool:
+    """Nabídne OCR, pokud má dokument strany bez textu. why: find | text | select. Vrací, zda se nabídka ukázala."""
+    tab = win.tab()
+    if not tab or getattr(win, "ocr_job", None) or getattr(tab, "_ocr_dismissed", False) or not data_dir():
+        return False
+    n = len(scan_pages(tab))
+    if not n:
+        return False
+    total = tab.vdoc.page_count
+    whole = n == total
+    what = "Celý dokument je sken bez textu" if whole else f"{n} z {total} stran je sken bez textu"
+    tail = {"find": "hledání v něm nic nenajde" if whole else "hledání na nich nic nenajde",
+            "text": "text z něj nejde vytáhnout" if whole else "text z nich nejde vytáhnout",
+            "select": "text v něm nejde označit ani kopírovat" if whole else "text na nich nejde označit ani kopírovat"}[why]
+    win.ocr_bar.offer(f"{what} – {tail}.")
+    return True
+
+
+def tab_changed(win):
+    if not getattr(win, "ocr_job", None):
+        win.ocr_bar.hide()
+
+
+def start(win, options: dict | None = None):
+    tab = win.tab()
+    if not tab:
+        return
+    if getattr(win, "ocr_job", None):
+        dialogs.info(win, "OCR", "Rozpoznávání už běží. Počkejte, až skončí, nebo ho zrušte v pruhu dole.")
+        return
+    if not data_dir():
+        dialogs.error(win, "OCR", "Chybí jazyková data pro rozpoznávání (složka ocr\\tessdata vedle PDFboy.exe).")
+        return
+    scans = scan_pages(tab)
+    mixed = tab._ocr_scan[2]
+    if not scans and not mixed:
+        dialogs.info(win, "OCR", "Dokument už text má a nejsou v něm obrázky – není co rozpoznávat.\n\n"
+                                  "Jak dobře by OCR četlo právě tento typ dokumentu, zjistíte příkazem „Vyzkoušet OCR na tomto dokumentu“.")
+        return
+    cur = tab.view.current
+    scope = [("all", f"všechny strany bez textu ({len(scans)})" + (f" a obrázky na {len(mixed)} stranách s textem" if mixed else ""))]
+    if cur in scans or cur in mixed:
+        scope.append(("page", f"jen aktuální strana ({cur + 1})"))
+    ans = options or dialogs.ask(win, "Rozpoznat text ve skenu (OCR)", [
+        {"key": "scope", "label": "Rozsah", "kind": "choice", "default": "all", "choices": scope},
+        {"key": "pdf", "label": "Výstupy", "kind": "bool", "default": True, "text": "prohledávatelná kopie PDF (obraz stránek se nemění)"},
+        {"key": "txt", "label": "", "kind": "bool", "default": False, "text": "text do souboru .txt"},
+        {"key": "csv", "label": "", "kind": "bool", "default": False, "text": "tabulky do souborů .csv (pro Excel)"},
+        {"key": "careful", "label": "Způsob", "kind": "bool", "default": True,
+         "text": "kontrolní čtení – trvá asi dvakrát déle, ale označí místa, kde si program není jistý"}],
+        "Originál zůstane beze změny; výstupy se uloží vedle něj. Rozpoznávání běží na pozadí a jde zrušit.\n"
+        "Čísla, data a jména po OCR vždy zkontrolujte podle obrazu – program ukáže, kde hlavně.", ok_text="Rozpoznat")
+    if ans is None:
+        return
+    vdoc = tab.vdoc
+    tmp = None
+    if tab.path and vdoc.is_identity() and not vdoc.dirty:
+        src = tab.path
+    else:                                                          # rozdělaný dokument: rozpoznat aktuální stav
+        tmp = tempfile.mkdtemp(prefix="pdfboy-ocr-")
+        src = os.path.join(tmp, "dokument.pdf")
+        vdoc.build().save(src)
+    folder = os.path.dirname(tab.path) if tab.path else win.cfg.state.get("last_dir", os.path.expanduser("~"))
+    base = os.path.join(folder, os.path.splitext(os.path.basename(tab.path))[0] if tab.path else "sloučeno")
+    args = ["ocr", src, "--json"]
+    args += ["--pdf", safeio.copy_name(base + ".pdf", "ocr")] if ans.get("pdf", True) else ["--bez-pdf"]
+    if ans.get("txt"):
+        args += ["--text", base + " (ocr).txt"]
+    if ans.get("csv"):
+        args += ["--tabulky", base + " (ocr) tabulky"]
+    if not ans.get("careful", True):
+        args.append("--rychle")
+    if ans.get("scope") == "page":
+        args += ["--strany", str(cur + 1)]
+    proc = QProcess(win)
+    env = QProcessEnvironment.systemEnvironment()
+    if vdoc.main and vdoc.main.password and tmp is None:
+        env.insert("PDFBOY_HESLO", vdoc.main.password)
+    proc.setProcessEnvironment(env)
+    win.ocr_job = {"proc": proc, "tab": tab, "tmp": tmp, "buf": b"", "report": None, "err": b""}
+    proc.readyReadStandardOutput.connect(lambda: _read(win))
+    proc.readyReadStandardError.connect(lambda: win.ocr_job and win.ocr_job.__setitem__("err", win.ocr_job["err"] + bytes(proc.readAllStandardError())))
+    proc.finished.connect(lambda code, _status: _done(win, code))
+    proc.errorOccurred.connect(lambda _e: proc.state() == QProcess.ProcessState.NotRunning and _done(win, -1))
+    win.ocr_bar.progress("OCR: připravuji…")
+    program, full = worker_command(args)
+    proc.start(program, full)
+
+
+def _read(win):
+    job = getattr(win, "ocr_job", None)
+    if not job:
+        return
+    job["buf"] += bytes(job["proc"].readAllStandardOutput())
+    *lines, job["buf"] = job["buf"].split(b"\n")
+    for raw in lines:
+        try:
+            msg = json.loads(raw.decode("utf-8"))
+        except ValueError:
+            continue
+        if msg.get("udalost") == "strana":
+            win.ocr_bar.progress(f"OCR: hotovo {msg['hotovo']} z {msg['z']} stran (strana {msg['strana']}: {msg['semafor']})…")
+        elif msg.get("udalost") == "konec":
+            job["report"] = msg["zprava"]
+
+
+def cancel(win):
+    job = getattr(win, "ocr_job", None)
+    if job:
+        job["cancelled"] = True
+        job["proc"].kill()
+
+
+def _done(win, code: int):
+    job = getattr(win, "ocr_job", None)
+    if not job:
+        return
+    _read(win)
+    win.ocr_job = None
+    win.ocr_bar.hide()
+    if job["tmp"]:
+        shutil.rmtree(job["tmp"], ignore_errors=True)
+    if job.get("cancelled"):
+        win.statusBar().showMessage("OCR zrušeno. Nic se neuložilo.", 6000)
+        return
+    rep = job["report"]
+    if code != 0 or rep is None:
+        err = job["err"].decode("utf-8", "replace").strip().splitlines()
+        dialogs.error(win, "OCR", "Rozpoznávání se nepovedlo.\n\n" + "\n".join(err[-6:]))
+        return
+    win.ocr_last = rep
+    if not rep["strany"]:
+        dialogs.info(win, "OCR", "Na vybraných stranách nebylo co rozpoznat.")
+        return
+    win.ocr_result = ResultDialog(win, job["tab"], rep)
+    win.ocr_result.show()
+
+
+class ResultDialog(QDialog):
+    """Výsledek: semafor po stranách a místa ke kontrole s výřezem obrazu. Dvojklik skočí na místo v dokumentu."""
+
+    def __init__(self, win, tab, rep: dict):
+        super().__init__(win)
+        self.win, self.tab, self.rep = win, tab, rep
+        self.setWindowTitle("Výsledek OCR")
+        self.setModal(False)
+        self.resize(760, 560)
+        lay = QVBoxLayout(self)
+        pages = rep["strany"]
+        cnt = {g: sum(1 for p in pages if p["semafor"] == g) for g in COLORS}
+        head = QLabel(f"Rozpoznáno stran: <b>{len(pages)}</b> – " + ", ".join(
+            f"<span style='color:{COLORS[g]}'><b>{g} {cnt[g]}</b></span>" for g in COLORS if cnt[g]) +
+            "<br>" + "<br>".join(f"<span style='color:{COLORS[g]}'>●</span> {g}: {MEANING[g]}" for g in COLORS if cnt[g]))
+        head.setWordWrap(True)
+        lay.addWidget(head)
+        self.tree = QTreeWidget()
+        self.tree.setHeaderLabels(["Strana / přečteno", "Obraz", "Jiné čtení", "Proč"])
+        self.tree.setRootIsDecorated(True)
+        self.tree.setIconSize(QPixmap(220, 30).size())
+        self.tree.itemActivated.connect(self._jump)
+        self.tree.itemClicked.connect(self._jump)
+        rows = 0
+        for p in pages:
+            top = QTreeWidgetItem([f"Strana {p['strana']} – {p['semafor']}", "", "", "; ".join([p["proc"], *p["poznamky"]])])
+            top.setForeground(0, QColor(COLORS[p["semafor"]]))
+            top.setData(0, Qt.ItemDataRole.UserRole, (p["strana"] - 1, None))
+            self.tree.addTopLevelItem(top)
+            for c in sorted(p["kontrola"], key=lambda c: not c["cislo"]):       # čísla nahoře
+                if rows >= MAX_ROWS:
+                    break
+                it = QTreeWidgetItem([c["text"], "", c["jinak"], ", ".join(c["proc"]) + (" (číslo)" if c["cislo"] else "")])
+                it.setData(0, Qt.ItemDataRole.UserRole, (p["strana"] - 1, c["rect"]))
+                it.setIcon(1, QIcon(self._crop(p["strana"] - 1, c["rect"])))
+                top.addChild(it)
+                rows += 1
+            top.setExpanded(p["semafor"] != "zelená")
+        for col, width in enumerate((230, 230, 110)):
+            self.tree.setColumnWidth(col, width)
+        lay.addWidget(self.tree, 1)
+        foot = QLabel("Dvojklik na řádek ukáže místo v dokumentu. Nahoře jsou čísla – ta kontrolujte nejdřív. "
+                      "Co program neoznačil, může být i tak špatně; u důležitých údajů se dívejte do obrazu.")
+        foot.setWordWrap(True)
+        lay.addWidget(foot)
+        box = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        out = rep.get("vystupy", {})
+        if out.get("pdf"):
+            box.addButton("Otevřít kopii s textem", QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(lambda: win.open_path(out["pdf"]))
+        if out.get("txt") or out.get("csv"):
+            target = out.get("txt") or os.path.dirname(out["csv"][0])
+            box.addButton("Ukázat soubory ve složce", QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(lambda: _reveal(target))
+        box.button(QDialogButtonBox.StandardButton.Close).setText("Zavřít")
+        box.rejected.connect(self.close)
+        lay.addWidget(box)
+
+    def _crop(self, page: int, rect) -> QPixmap:
+        try:
+            r = pymupdf.Rect(rect) + (-14, -4, 14, 4)
+            pix = self.tab.vdoc.load(page).get_pixmap(clip=r, dpi=110, alpha=False)
+            img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888).copy()
+            return QPixmap.fromImage(img).scaled(220, 30, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        except Exception:
+            return QPixmap()
+
+    def _jump(self, item, _col=0):
+        page, rect = item.data(0, Qt.ItemDataRole.UserRole)
+        idx = self.win.tabs.indexOf(self.tab)
+        if idx < 0:
+            return
+        self.win.tabs.setCurrentIndex(idx)
+        if rect:
+            self.tab.view.show_rect(page, pymupdf.Rect(rect))
+        else:
+            self.tab.view.goto(page)
+
+
+def _reveal(path: str):
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
+    QDesktopServices.openUrl(QUrl.fromLocalFile(path if os.path.isdir(path) else os.path.dirname(path)))
+
+
+def trial(win):
+    """Vyzkouší OCR na dokumentu, který text má: stránky vykreslí jako sken, přečte a porovná s pravým textem."""
+    tab = win.tab()
+    if not tab or not tab.path:
+        return
+    if not data_dir():
+        dialogs.error(win, "OCR", "Chybí jazyková data pro rozpoznávání (složka ocr\\tessdata vedle PDFboy.exe).")
+        return
+    dlg = QDialog(win)
+    dlg.setWindowTitle("Zkouška OCR na tomto dokumentu")
+    dlg.resize(680, 300)
+    lay = QVBoxLayout(dlg)
+    lay.addWidget(QLabel("Strany, které text mají, se vykreslí jako sken ve 200 DPI, přečtou a porovnají s pravým textem. "
+                         "Dokument se nikam neposílá."))
+    out = QPlainTextEdit()
+    out.setReadOnly(True)
+    out.setPlainText("Počítám…")
+    lay.addWidget(out, 1)
+    proc = QProcess(dlg)
+    env = QProcessEnvironment.systemEnvironment()
+    if tab.vdoc.main and tab.vdoc.main.password:
+        env.insert("PDFBOY_HESLO", tab.vdoc.main.password)
+    proc.setProcessEnvironment(env)
+    proc.finished.connect(lambda *_a: out.setPlainText(bytes(proc.readAllStandardOutput()).decode("utf-8", "replace").strip() or
+                                                       bytes(proc.readAllStandardError()).decode("utf-8", "replace").strip()))
+    dlg.finished.connect(lambda _r: proc.kill())
+    program, full = worker_command(["ocr-zkouska", tab.path])
+    proc.start(program, full)
+    win.ocr_trial = dlg
+    dlg.show()

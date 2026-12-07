@@ -14,7 +14,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,6 +27,14 @@ jobs:
           mkdir -p out
           python -m pip install -r requirements.txt -r requirements-dev.txt 2>&1 | tail -3
           python -m pip list > out/pip-list.txt
+      - name: jazyková data pro OCR a zkouška OCR z Windows
+        shell: pwsh
+        run: |
+          python packaging/get_tessdata.py
+          try { Add-WindowsCapability -Online -Name 'Language.OCR~~~cs-CZ~0.0.1.0' -ErrorAction Stop | Out-String | Set-Content out\ocr_win_instalace.txt -Encoding UTF8 }
+          catch { "instalace českého OCR do Windows se nepovedla: $($_.Exception.Message)" | Set-Content out\ocr_win_instalace.txt -Encoding UTF8 }
+          python -X utf8 spustit.py --cli ocr-stav | Tee-Object -FilePath out\ocr_stav.txt
+          exit 0
       - name: testy jádra a okna na Windows
         shell: bash
         run: python -m pytest tests -q 2>&1 | tee out/pytest.txt
@@ -65,6 +73,16 @@ jobs:
         run: |
           ./dist/PDFboy/PDFboy-cli.exe info out/selftest/kopie.pdf | head -12 | tee out/cli.txt
           ./dist/PDFboy/PDFboy-cli.exe sloucit out/slouceno.pdf out/selftest/kopie.pdf out/selftest/tisk.pdf | tee -a out/cli.txt
+      - name: OCR v sestavené aplikaci a měření na 100 případech
+        shell: bash
+        run: |
+          ./dist/PDFboy/PDFboy-cli.exe ocr-stav | tee out/ocr_cli.txt
+          ./dist/PDFboy/PDFboy-cli.exe ocr out/selftest/sken.pdf --text out/ocr_sken.txt 2>/dev/null | tee -a out/ocr_cli.txt
+          python -X utf8 tests/ocr_bench.py --engines tess --out out/OCR_MERENI_tess.md --json out/ocr_tess.json 2>/dev/null || true
+          if grep -q '"win"' out/ocr_stav.txt; then
+            python -X utf8 tests/ocr_bench.py --engines tess,win --out out/OCR_MERENI_tess_win.md --json out/ocr_tess_win.json 2>/dev/null || true
+            python -X utf8 tests/ocr_bench.py --engines win --out out/OCR_MERENI_win.md --json out/ocr_win.json 2>/dev/null || true
+          fi
       - name: zip
         shell: pwsh
         run: |
@@ -90,7 +108,7 @@ jobs:
         shell: bash
         run: |
           echo "sha $GITHUB_SHA, běh $GITHUB_RUN_ID, stav ${{ job.status }}, $(date -u +%FT%TZ)" > out/stav.txt
-          rm -f out/selftest/*.pdf out/slouceno.pdf
+          rm -f out/selftest/*.pdf out/slouceno.pdf out/selftest/*.txt
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
           git checkout --orphan ci-results
           git rm -rf --cached . > /dev/null

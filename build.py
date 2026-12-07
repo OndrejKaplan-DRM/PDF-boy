@@ -3,6 +3,7 @@
 Sestavuje se pro systém, na kterém příkaz běží; verzi pro Windows vyrábí CI (.github/workflows/build.yml)."""
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 
@@ -19,6 +20,8 @@ def main() -> int:
     subprocess.check_call([sys.executable, "-m", "PyInstaller", os.path.join(ROOT, "packaging", "pdfboy.spec"), "--noconfirm",
                            "--distpath", os.path.join(ROOT, "dist"), "--workpath", os.path.join(ROOT, "dist", "_work")])
     out = os.path.join(ROOT, "dist", "PDFboy")
+    subprocess.check_call([sys.executable, os.path.join(ROOT, "packaging", "get_tessdata.py")])
+    shutil.copytree(os.path.join(ROOT, "ocr"), os.path.join(out, "ocr"), dirs_exist_ok=True)   # jazyková data pro OCR
     lines = []
     for folder, _dirs, files in os.walk(out):
         for name in sorted(files):

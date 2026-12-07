@@ -65,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("bez-metadat", help="kopie bez metadat")
     p.add_argument("pdf")
     p.add_argument("vystup")
+    from . import ocr_cli
+    ocr_cli.add_parsers(sub)
     for stream in (sys.stdout, sys.stderr):          # přesměrovaný výstup na Windows jinak neumí háčky a čárky
         try:
             stream.reconfigure(encoding="utf-8", errors="replace")
@@ -121,6 +123,8 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "text":
             v = VDoc.open(a.pdf)
             print(f"{tools.export_text(v, range(v.page_count), a.vystup)} znaků → {a.vystup}")
+        elif a.cmd.startswith("ocr"):
+            return ocr_cli.run(a)
         elif a.cmd == "bez-metadat":
             v = VDoc.open(a.pdf)
             tools.clean_meta(v)

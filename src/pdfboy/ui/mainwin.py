@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QComboBox, QDockWidget, QFileDialog, QHBoxLayout,
 from .. import APP_NAME, __version__
 from ..core import docinfo, safeio
 from ..core.vdoc import NeedsPassword, VDoc, WrongPassword
-from . import annot_ui, dialogs, menus, ops
+from . import annot_ui, dialogs, menus, ocr_ui, ops
 from .commands import Commands, Palette
 from .doctab import SIDE_THUMB, DocTab
 from .find import FindMixin
@@ -83,6 +83,8 @@ class MainWindow(FindMixin, QMainWindow):
         self.findbar.changed.connect(self.find_start)
         self.findbar.next.connect(self.find_next)
         self.findbar.closed.connect(self._find_closed)
+        self.ocr_bar = ocr_ui.HintBar(self)                         # nabídka a průběh OCR (nemodální pruh)
+        lay.addWidget(self.ocr_bar)
         lay.addWidget(self.findbar)
         self.setCentralWidget(central)
 
@@ -290,6 +292,7 @@ class MainWindow(FindMixin, QMainWindow):
     def _tab_changed(self, _index: int):
         tab = self.tab()
         self._find_stop()
+        ocr_ui.tab_changed(self)
         self.side_grid.setModel(tab.side_model if tab else None)
         self.outline.fill(tab.vdoc if tab else None)
         if tab:

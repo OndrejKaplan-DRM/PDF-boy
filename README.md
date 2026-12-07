@@ -19,6 +19,7 @@ a nepoužívá síť. Vzhled ve stylu Total Commanderu / Windows XP. Jen pro vla
 | Soubory | sloučení, rozdělení (po N, rozsahy, záložky), vytažení stran, zmenšení s náhledem kvality a cílovou velikostí, strany jako obrázky, text do souboru |
 | Bezpečí dat | uložení jako kopie, přepis jen po potvrzení se zálohou `.bak`, zápis přes dočasný soubor, varování u podepsaných PDF, kontrola uloženého souboru |
 | Info | technický rentgen: rozměry, písma, obrázky a DPI, šifrování a oprávnění, podpisy, JavaScript, přílohy, co zabírá místo |
+| OCR skenů | rozpoznání textu česky a anglicky bez internetu: prohledávatelná kopie (obraz se nemění), text, tabulky do CSV; narovná sklon i otočení, razítka čte zvlášť; semafor spolehlivosti a seznam míst ke kontrole s výřezy obrazu; běží na pozadí – popis a meze v `docs/OCR.md` |
 | Ostatní | metadata (úprava, vymazání včetně XMP), heslo AES-256 a oprávnění, odstranění hesla, porovnání dvou verzí, tisk a náhled tisku, paleta příkazů (F10), přemapování zkratek, příkazová řádka `PDFboy-cli.exe` |
 
 Přehled kláves: `F1` v aplikaci nebo `packaging/CTI-ME.txt`. Úplný seznam funkcí a stav: `docs/FUNKCE.md`, `docs/STAV.md`.
@@ -27,6 +28,7 @@ Přehled kláves: `F1` v aplikaci nebo `packaging/CTI-ME.txt`. Úplný seznam fu
 
 ```text
 pip install -r requirements.txt -r requirements-dev.txt
+python packaging/get_tessdata.py         # jazyková data pro OCR (8 MB, do složky ocr/tessdata)
 python spustit.py soubor.pdf            # spuštění ze zdrojů
 python -m pytest tests -q                # testy jádra i okna (bez obrazovky)
 python build.py                          # sestavení: přenosná složka dist/PDFboy + otisky SHA256SUMS

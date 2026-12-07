@@ -381,6 +381,8 @@ def export_text(win):
     if path:
         n = tools.export_text(tab.vdoc, range(tab.vdoc.page_count), path)
         _msg(win, f"Uloženo {n} znaků textu → {path}" if n > 50 else "Dokument nemá textovou vrstvu (sken) – soubor je skoro prázdný.", 8000)
+        from . import ocr_ui
+        ocr_ui.hint(win, "text")
 
 
 # ---------- schránka, info, drobnosti ----------
@@ -392,6 +394,9 @@ def copy(win):
     if text:
         QGuiApplication.clipboard().setText(text)
         _msg(win, f"Zkopírováno {len(text)} znaků.", 2500)
+    else:
+        from . import ocr_ui
+        ocr_ui.hint(win, "select")                                 # na skenu není co kopírovat → nabídnout OCR
 
 
 def select_all(win):

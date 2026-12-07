@@ -1,18 +1,92 @@
 {
-  "about": "Manifest převzatých děl (standard I1). Aplikace neobsahuje žádné cizí obrázky, zvuky ani písma; ikonu kreslí kód (src/pdfboy/ui/icon.py). Níže jsou knihovny, které se přibalují do sestavené složky.",
-  "items": [
-    {"path": "pip:pymupdf", "what": "PyMuPDF – vazby Pythonu na MuPDF (vykreslení, text, úpravy PDF)", "author": "Artifex Software, Inc.",
-     "license": "AGPL-3.0-or-later", "source": "https://github.com/pymupdf/PyMuPDF", "modified": "ne; připnuto na 1.28.2"},
-    {"path": "pip:pymupdf (MuPDF)", "what": "MuPDF – jádro pro PDF", "author": "Artifex Software, Inc.",
-     "license": "AGPL-3.0-or-later", "source": "https://mupdf.com/", "modified": "ne"},
-    {"path": "pip:PySide6-Essentials", "what": "Qt for Python – okno, tisk, tažení myší", "author": "The Qt Company",
-     "license": "LGPL-3.0-only", "source": "https://www.qt.io/qt-for-python", "modified": "ne; dynamicky linkováno, knihovny Qt lze ve složce _internal vyměnit"},
-    {"path": "pip:asn1crypto", "what": "čtení struktur podpisu (CMS, X.509)", "author": "Will Bond", "license": "MIT",
-     "source": "https://github.com/wbond/asn1crypto", "modified": "ne"},
-    {"path": "pip:cryptography", "what": "ověření podpisu veřejným klíčem certifikátu", "author": "Python Cryptographic Authority",
-     "license": "Apache-2.0 OR BSD-3-Clause", "source": "https://github.com/pyca/cryptography", "modified": "ne"},
-    {"path": "build:pyinstaller", "what": "zavaděč sestavené aplikace", "author": "PyInstaller Development Team",
-     "license": "GPL-2.0-or-later WITH Bootloader-exception", "source": "https://pyinstaller.org/", "modified": "ne; výjimka dovoluje šířit sestavenou aplikaci pod její vlastní licencí"},
-    {"path": "LICENSE", "what": "text licence AGPL-3.0", "author": "Free Software Foundation", "license": "verbatim", "source": "https://www.gnu.org/licenses/agpl-3.0.txt"}
-  ]
+ "about": "Manifest převzatých děl (standard I1). Aplikace neobsahuje žádné cizí obrázky, zvuky ani písma; ikonu kreslí kód (src/pdfboy/ui/icon.py). Níže jsou knihovny, které se přibalují do sestavené složky.",
+ "items": [
+  {
+   "path": "pip:pymupdf",
+   "what": "PyMuPDF – vazby Pythonu na MuPDF (vykreslení, text, úpravy PDF)",
+   "author": "Artifex Software, Inc.",
+   "license": "AGPL-3.0-or-later",
+   "source": "https://github.com/pymupdf/PyMuPDF",
+   "modified": "ne; připnuto na 1.28.2"
+  },
+  {
+   "path": "pip:pymupdf (MuPDF)",
+   "what": "MuPDF – jádro pro PDF",
+   "author": "Artifex Software, Inc.",
+   "license": "AGPL-3.0-or-later",
+   "source": "https://mupdf.com/",
+   "modified": "ne"
+  },
+  {
+   "path": "pip:PySide6-Essentials",
+   "what": "Qt for Python – okno, tisk, tažení myší",
+   "author": "The Qt Company",
+   "license": "LGPL-3.0-only",
+   "source": "https://www.qt.io/qt-for-python",
+   "modified": "ne; dynamicky linkováno, knihovny Qt lze ve složce _internal vyměnit"
+  },
+  {
+   "path": "pip:asn1crypto",
+   "what": "čtení struktur podpisu (CMS, X.509)",
+   "author": "Will Bond",
+   "license": "MIT",
+   "source": "https://github.com/wbond/asn1crypto",
+   "modified": "ne"
+  },
+  {
+   "path": "pip:cryptography",
+   "what": "ověření podpisu veřejným klíčem certifikátu",
+   "author": "Python Cryptographic Authority",
+   "license": "Apache-2.0 OR BSD-3-Clause",
+   "source": "https://github.com/pyca/cryptography",
+   "modified": "ne"
+  },
+  {
+   "path": "build:pyinstaller",
+   "what": "zavaděč sestavené aplikace",
+   "author": "PyInstaller Development Team",
+   "license": "GPL-2.0-or-later WITH Bootloader-exception",
+   "source": "https://pyinstaller.org/",
+   "modified": "ne; výjimka dovoluje šířit sestavenou aplikaci pod její vlastní licencí"
+  },
+  {
+   "path": "pip:pillow",
+   "what": "Pillow – předúprava obrazu pro OCR (vyrovnání světla, narovnání, čáry tabulek)",
+   "author": "Jeffrey A. Clark a přispěvatelé",
+   "license": "MIT-CMU (HPND)",
+   "source": "https://python-pillow.github.io/",
+   "modified": "ne"
+  },
+  {
+   "path": "ocr/tessdata/ces.traineddata, eng.traineddata",
+   "what": "jazyková data pro OCR (čeština, angličtina), sada tessdata_fast 4.1.0",
+   "author": "projekt Tesseract (Google a přispěvatelé)",
+   "license": "Apache-2.0",
+   "source": "https://github.com/tesseract-ocr/tessdata_fast",
+   "modified": "ne; stahuje packaging/get_tessdata.py s ověřením otisku SHA-256"
+  },
+  {
+   "path": "pip:pymupdf (Tesseract, Leptonica)",
+   "what": "motor OCR vestavěný v MuPDF",
+   "author": "Google a přispěvatelé; Dan Bloomberg",
+   "license": "Apache-2.0; BSD-2-Clause",
+   "source": "https://github.com/tesseract-ocr/tesseract",
+   "modified": "ne; součást balíčku PyMuPDF"
+  },
+  {
+   "path": "pip:winrt-* (jen Windows)",
+   "what": "PyWinRT – volání OCR vestavěného ve Windows (volitelný druhý motor)",
+   "author": "přispěvatelé PyWinRT",
+   "license": "MIT",
+   "source": "https://github.com/pywinrt/pywinrt",
+   "modified": "ne"
+  },
+  {
+   "path": "LICENSE",
+   "what": "text licence AGPL-3.0",
+   "author": "Free Software Foundation",
+   "license": "verbatim",
+   "source": "https://www.gnu.org/licenses/agpl-3.0.txt"
+  }
+ ]
 }

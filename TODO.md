@@ -12,7 +12,10 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 
 ## Další funkce
 
-- [ ] OCR (use case 9): přibalit Tesseract s češtinou a angličtinou (≈ +60 MB) nebo ho hledat v počítači; příkaz „Rozpoznat text“.
+- [x] OCR (use case 9) – hotovo ve verzi 0.2.0, viz `docs/OCR.md`.
+- [ ] OCR, co zbývá: ověřit na Ondřejových skutečných skenech (příkaz „Vyzkoušet OCR“ a ruční kontrola několika zpráv); šikmá razítka na šedých
+      a černobílých skenech; pořadí textu u fotek dvousloupcových stránek; ruční písmo se nečte vůbec (jen se nahlásí jako nepřečtená plocha);
+      nabídka OCR při hledání ve složce, které přeskočilo skeny; oprava rozpoznaného slova přímo v okně výsledku.
 - [ ] Word/Excel → PDF: příkaz v okně (jádro `tools.office_to_pdf` existuje, hledá LibreOffice).
 - [ ] Kopírování stran mezi záložkami (Ctrl+C / Ctrl+V v organizéru).
 - [ ] Vodoznak, číslování stran, záhlaví a zápatí, ořez stran.

@@ -13,3 +13,4 @@ tests/_data/
 dist/
 config/
 *.bak
+ocr/
