@@ -1,0 +1,16 @@
+# std
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+__pycache__/
+
+# PDF-boy
+tests/_data/
+.pytest_cache/
+dist/
+build/_work/
+config/
+*.bak

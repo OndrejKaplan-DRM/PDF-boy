@@ -1,0 +1,112 @@
+"""Nastavení se schématem (jediný zdroj výchozích hodnot a mezí) a stav okna/relace."""
+from __future__ import annotations
+
+import json
+import os
+
+from . import paths
+from .core import safeio
+
+# klíč: (výchozí, popis, volby | (min, max) | None)
+SCHEMA: dict[str, tuple] = {
+    "view.fit": ("width", "Výchozí přizpůsobení", ["width", "page", "none"]),
+    "view.mode": ("single", "Rozložení stran", ["single", "facing"]),
+    "view.colors": ("normal", "Barvy čtení", ["normal", "sepia", "dark"]),
+    "view.cache_mb": (192, "Mezipaměť vykreslených stran (MB)", (32, 2048)),
+    "ui.style": ("classic", "Vzhled", ["classic", "system", "fusion"]),
+    "ui.font_pt": (0, "Velikost písma (0 = systémová)", (0, 24)),
+    "ui.toolbar": (True, "Zobrazit panel nástrojů", None),
+    "ui.fkeys": (True, "Zobrazit lištu funkčních kláves", None),
+    "ui.sidebar": (True, "Zobrazit boční panel", None),
+    "ui.single_instance": (True, "Jedna instance (další soubor = nová záložka)", None),
+    "ui.restore_session": (True, "Po spuštění obnovit otevřené dokumenty", None),
+    "ui.thumb_size": (150, "Velikost miniatur v organizéru", (110, 220)),
+    "files.mem_limit_mb": (256, "Soubory do této velikosti číst do paměti (nezamykat)", (0, 4096)),
+    "files.autoreload": (True, "Znovu načíst soubor změněný na disku", None),
+    "files.backup": (True, "Při přepisu originálu udělat zálohu .bak", None),
+    "files.recent_max": (30, "Počet pamatovaných souborů", (0, 200)),
+    "links.confirm": (True, "Před otevřením webového odkazu se zeptat", None),
+    "print.dpi": (300, "Rozlišení tisku (DPI)", (72, 1200)),
+    "save.suffix": ("upraveno", "Přípona jména kopie", None),
+}
+
+
+class Config:
+    def __init__(self, folder: str | None = None):
+        self.folder = folder or paths.config_dir()
+        self.values = {k: v[0] for k, v in SCHEMA.items()}
+        self.state: dict = {"recent": [], "favorites": [], "files": {}, "session": [], "keys": {}}
+        self.load()
+
+    def _path(self, name: str) -> str:
+        return os.path.join(self.folder, name)
+
+    @staticmethod
+    def _read(path: str) -> dict:
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def load(self):
+        for k, v in self._read(self._path("nastaveni.json")).items():
+            if k in SCHEMA:
+                self.set(k, v, save=False)
+        st = self._read(self._path("stav.json"))
+        for k, v in st.items():
+            self.state[k] = v
+
+    def get(self, key: str):
+        return self.values[key]
+
+    def set(self, key: str, value, save: bool = True):
+        """Hodnotu ověří proti schématu; neplatná se zahodí (zůstane předchozí)."""
+        default, _label, rule = SCHEMA[key]
+        try:
+            if isinstance(default, bool):
+                value = bool(value)
+            elif isinstance(default, int):
+                value = int(value)
+                if isinstance(rule, tuple):
+                    value = max(rule[0], min(rule[1], value))
+            else:
+                value = str(value)
+                if isinstance(rule, list) and value not in rule:
+                    return
+        except (TypeError, ValueError):
+            return
+        self.values[key] = value
+        if save:
+            self.save()
+
+    def save(self):
+        try:
+            safeio.atomic_write_bytes(self._path("nastaveni.json"),
+                                      json.dumps(self.values, ensure_ascii=False, indent=1).encode("utf-8"))
+        except OSError:
+            pass
+
+    def save_state(self):
+        try:
+            safeio.atomic_write_bytes(self._path("stav.json"),
+                                      json.dumps(self.state, ensure_ascii=False, indent=1).encode("utf-8"))
+        except OSError:
+            pass
+
+    # ---------- pomocníci stavu ----------
+    def add_recent(self, path: str):
+        rec = [p for p in self.state.get("recent", []) if p != path]
+        rec.insert(0, path)
+        self.state["recent"] = rec[: self.get("files.recent_max")]
+
+    def file_state(self, path: str) -> dict:
+        return self.state.setdefault("files", {}).get(path, {})
+
+    def set_file_state(self, path: str, data: dict):
+        files = self.state.setdefault("files", {})
+        files.pop(path, None)
+        files[path] = data
+        while len(files) > 500:
+            files.pop(next(iter(files)))

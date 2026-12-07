@@ -1,0 +1,24 @@
+{
+  "name": "pdf-boy",
+  "id": "pdf-boy",
+  "stage": "S1",
+  "author": "Kristína (Claude)",
+  "repo": "https://github.com/OndrejKaplan-DRM/pdf-boy",
+  "distribution": "private",
+  "ai": {
+    "tools": [
+      "Claude"
+    ],
+    "models": [],
+    "tokens": "neznámé"
+  },
+  "env": {},
+  "profiles": {},
+  "budgets": {},
+  "std": {
+    "stage": "S1",
+    "type": "tool",
+    "std_version": "1.3.0"
+  },
+  "version": "0.1.0"
+}

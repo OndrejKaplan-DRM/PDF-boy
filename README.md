@@ -1,0 +1,41 @@
+# PDF-boy
+
+Přenosná čtečka a sada nástrojů pro PDF pro Windows. Čte rychle, strany skládá tažením, originál nikdy nepřepíše bez dotazu
+a nepoužívá síť. Vzhled ve stylu Total Commanderu / Windows XP. Jen pro vlastní použití (Ondřej Kaplan), ne pro komerci.
+
+## Stažení a spuštění
+
+1. Stáhni **[PDFboy-win64.zip](https://github.com/OndrejKaplan-DRM/PDF-boy/releases/latest/download/PDFboy-win64.zip)**.
+2. Rozbal kamkoli (třeba `C:\Nastroje\PDFboy`) a spusť `PDFboy.exe`. Nic se neinstaluje.
+3. Nastavení se ukládá do podsložky `config` vedle programu.
+
+## Co umí
+
+| Oblast | Funkce |
+|---|---|
+| Čtení | souvislé rolování, zoom v místě kurzoru, dvě strany vedle sebe, záložky dokumentů, osnova, historie skoků, sépiový a tmavý režim, pamatuje si stranu a zoom každého souboru, soubor nezamyká a po změně na disku ho načte znovu |
+| Hledání | v dokumentu při psaní (velikost písmen, celá slova, bez diakritiky), ve všech PDF ve složce |
+| Organizér (F4) | přesun stran tažením, mazání, otáčení, zdvojení, vložení PDF a obrázků (i přetažením z Průzkumníka), výměna strany za sken, krok zpět |
+| Soubory | sloučení, rozdělení (po N, rozsahy, záložky), vytažení stran, zmenšení s náhledem kvality a cílovou velikostí, strany jako obrázky, text do souboru |
+| Bezpečí dat | uložení jako kopie, přepis jen po potvrzení se zálohou `.bak`, zápis přes dočasný soubor, varování u podepsaných PDF, kontrola uloženého souboru |
+| Info | technický rentgen: rozměry, písma, obrázky a DPI, šifrování a oprávnění, podpisy, JavaScript, přílohy, co zabírá místo |
+| Ostatní | metadata (úprava, vymazání včetně XMP), heslo AES-256 a oprávnění, odstranění hesla, porovnání dvou verzí, tisk a náhled tisku, paleta příkazů (F10), přemapování zkratek, příkazová řádka `PDFboy-cli.exe` |
+
+Přehled kláves: `F1` v aplikaci nebo `build/CTI-ME.txt`. Úplný seznam funkcí a stav: `docs/FUNKCE.md`, `docs/STAV.md`.
+
+## Vývoj
+
+```text
+pip install -r requirements.txt -r requirements-dev.txt
+python spustit.py soubor.pdf            # spuštění ze zdrojů
+python -m pytest tests -q                # testy jádra i okna (bez obrazovky)
+python -m PyInstaller build/pdfboy.spec  # přenosná složka dist/PDFboy
+```
+
+Sestavení a zkoušky na Windows běží v GitHub Actions (`.github/workflows/build.yml`); protokoly a snímky okna z Windows
+jsou ve větvi `ci-results`. Pravidla pro vývojové sešny: `CLAUDE.md`.
+
+## Licence
+
+AGPL-3.0 (soubor `LICENSE`), protože aplikace stojí na PyMuPDF/MuPDF (AGPL-3.0, Artifex). Qt for Python je pod LGPL-3.0.
+Podrobnosti v `credits.json`. Vyvíjeno s Claude (Anthropic) podle zadání v `docs/ZADANI.md`.

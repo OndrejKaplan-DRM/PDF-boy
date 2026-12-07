@@ -1,0 +1,227 @@
+"""Obecná dialogová okna: formulář ze seznamu polí, info okno, průběh."""
+from __future__ import annotations
+
+import os
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
+                               QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QProgressDialog,
+                               QPushButton, QSpinBox, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+
+
+class Form(QDialog):
+    """fields: [{"key", "label", "kind", "default", "choices", "min", "max", "suffix", "filter", "tip"}]
+    kind: str | password | int | bool | choice | text | open | save | folder | note"""
+
+    def __init__(self, parent, title: str, fields: list[dict], intro: str = "", ok_text: str = "OK"):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.fields = fields
+        self.widgets: dict[str, QWidget] = {}
+        lay = QVBoxLayout(self)
+        if intro:
+            lab = QLabel(intro)
+            lab.setWordWrap(True)
+            lay.addWidget(lab)
+        form = QFormLayout()
+        lay.addLayout(form)
+        for f in fields:
+            kind = f.get("kind", "str")
+            w: QWidget
+            if kind == "note":
+                lab = QLabel(f.get("label", ""))
+                lab.setWordWrap(True)
+                form.addRow(lab)
+                continue
+            if kind in ("str", "password"):
+                w = QLineEdit(str(f.get("default", "")))
+                if kind == "password":
+                    w.setEchoMode(QLineEdit.EchoMode.Password)
+            elif kind == "int":
+                w = QSpinBox()
+                w.setRange(f.get("min", 0), f.get("max", 99999))
+                w.setValue(int(f.get("default", 0)))
+                if f.get("suffix"):
+                    w.setSuffix(" " + f["suffix"])
+            elif kind == "bool":
+                w = QCheckBox(f.get("text", ""))
+                w.setChecked(bool(f.get("default", False)))
+            elif kind == "choice":
+                w = QComboBox()
+                for value, label in f["choices"]:
+                    w.addItem(label, value)
+                idx = w.findData(f.get("default"))
+                w.setCurrentIndex(max(0, idx))
+            elif kind == "text":
+                w = QPlainTextEdit(str(f.get("default", "")))
+                w.setMinimumHeight(70)
+            elif kind in ("open", "save", "folder"):
+                w = QWidget()
+                h = QHBoxLayout(w)
+                h.setContentsMargins(0, 0, 0, 0)
+                edit = QLineEdit(str(f.get("default", "")))
+                edit.setMinimumWidth(340)
+                btn = QPushButton("…")
+                btn.setFixedWidth(28)
+                btn.clicked.connect(lambda _c=False, e=edit, k=kind, ff=f: self._browse(e, k, ff))
+                h.addWidget(edit)
+                h.addWidget(btn)
+                w.edit = edit                     # type: ignore[attr-defined]
+            else:
+                raise ValueError(kind)
+            if f.get("tip"):
+                w.setToolTip(f["tip"])
+            self.widgets[f["key"]] = w
+            form.addRow(f.get("label", ""), w)
+        box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        box.button(QDialogButtonBox.StandardButton.Ok).setText(ok_text)
+        box.button(QDialogButtonBox.StandardButton.Cancel).setText("Storno")
+        box.accepted.connect(self.accept)
+        box.rejected.connect(self.reject)
+        lay.addWidget(box)
+
+    def _browse(self, edit: QLineEdit, kind: str, f: dict):
+        start = edit.text() or f.get("start", "")
+        if kind == "open":
+            path, _ = QFileDialog.getOpenFileName(self, f.get("label", ""), start, f.get("filter", "PDF (*.pdf);;Vše (*)"))
+        elif kind == "save":
+            path, _ = QFileDialog.getSaveFileName(self, f.get("label", ""), start, f.get("filter", "PDF (*.pdf)"))
+        else:
+            path = QFileDialog.getExistingDirectory(self, f.get("label", ""), start)
+        if path:
+            edit.setText(os.path.normpath(path))
+
+    def values(self) -> dict:
+        out = {}
+        for f in self.fields:
+            w = self.widgets.get(f.get("key"))
+            if w is None:
+                continue
+            kind = f.get("kind", "str")
+            if kind in ("str", "password"):
+                out[f["key"]] = w.text()
+            elif kind == "int":
+                out[f["key"]] = w.value()
+            elif kind == "bool":
+                out[f["key"]] = w.isChecked()
+            elif kind == "choice":
+                out[f["key"]] = w.currentData()
+            elif kind == "text":
+                out[f["key"]] = w.toPlainText()
+            else:
+                out[f["key"]] = w.edit.text().strip()
+        return out
+
+
+def ask(parent, title: str, fields: list[dict], intro: str = "", ok_text: str = "OK") -> dict | None:
+    """Zobrazí formulář; vrátí hodnoty, nebo None při stornu. V testech lze nahradit (ask_hook)."""
+    if ask_hook is not None:
+        return ask_hook(title, fields)
+    dlg = Form(parent, title, fields, intro, ok_text)
+    return dlg.values() if dlg.exec() == QDialog.DialogCode.Accepted else None
+
+
+ask_hook = None          # testy: funkce (title, fields) → dict | None
+confirm_hook = None      # testy: funkce (title, text) → bool
+
+
+def confirm(parent, title: str, text: str, yes: str = "Ano", no: str = "Ne", danger: bool = False) -> bool:
+    if confirm_hook is not None:
+        return bool(confirm_hook(title, text))
+    box = QMessageBox(QMessageBox.Icon.Warning if danger else QMessageBox.Icon.Question, title, text, parent=parent)
+    b_yes = box.addButton(yes, QMessageBox.ButtonRole.AcceptRole)
+    b_no = box.addButton(no, QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(b_no if danger else b_yes)
+    box.exec()
+    return box.clickedButton() is b_yes
+
+
+def info(parent, title: str, text: str):
+    if confirm_hook is not None:
+        return
+    QMessageBox.information(parent, title, text)
+
+
+def error(parent, title: str, text: str):
+    if confirm_hook is not None:
+        raise RuntimeError(f"{title}: {text}")
+    QMessageBox.critical(parent, title, text)
+
+
+class Progress:
+    """Průběh dlouhé operace se stornem: for …: if not prog.step(k, n): break"""
+
+    def __init__(self, parent, title: str, total: int = 0):
+        self.dlg = None
+        if confirm_hook is None:
+            self.dlg = QProgressDialog(title, "Storno", 0, max(total, 0), parent)
+            self.dlg.setWindowTitle("PDF-boy")
+            self.dlg.setWindowModality(Qt.WindowModality.WindowModal)
+            self.dlg.setMinimumDuration(400)
+
+    def step(self, k: int, n: int | None = None, text: str | None = None) -> bool:
+        if self.dlg is None:
+            return True
+        if n is not None and self.dlg.maximum() != n:
+            self.dlg.setMaximum(n)
+        if text:
+            self.dlg.setLabelText(text)
+        self.dlg.setValue(k)
+        QGuiApplication.processEvents()
+        return not self.dlg.wasCanceled()
+
+    def close(self):
+        if self.dlg is not None:
+            self.dlg.close()
+
+
+class InfoDialog(QDialog):
+    """Technický rentgen dokumentu."""
+
+    def __init__(self, parent, title: str, sections, deep_fn=None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.resize(720, 620)
+        self.sections = sections
+        self.tree = QTreeWidget()
+        self.tree.setHeaderLabels(["Vlastnost", "Hodnota"])
+        self.tree.setAlternatingRowColors(True)
+        self.tree.setRootIsDecorated(True)
+        lay = QVBoxLayout(self)
+        lay.addWidget(self.tree)
+        row = QHBoxLayout()
+        b_copy = QPushButton("Kopírovat vše")
+        b_copy.clicked.connect(self.copy_all)
+        row.addWidget(b_copy)
+        if deep_fn is not None:
+            b_deep = QPushButton("Spočítat, co zabírá místo")
+            b_deep.clicked.connect(lambda: (self.fill(deep_fn()), b_deep.setEnabled(False)))
+            row.addWidget(b_deep)
+        row.addStretch(1)
+        b_close = QPushButton("Zavřít")
+        b_close.clicked.connect(self.accept)
+        b_close.setDefault(True)
+        row.addWidget(b_close)
+        lay.addLayout(row)
+        self.fill(sections)
+
+    def fill(self, sections):
+        self.sections = sections
+        self.tree.clear()
+        for title, rows in sections:
+            top = QTreeWidgetItem([title, ""])
+            f = top.font(0)
+            f.setBold(True)
+            top.setFont(0, f)
+            self.tree.addTopLevelItem(top)
+            for k, v in rows:
+                it = QTreeWidgetItem([k, v])
+                it.setToolTip(1, v)
+                top.addChild(it)
+            top.setExpanded(not title.startswith("Písma") or len(rows) <= 12)
+        self.tree.resizeColumnToContents(0)
+
+    def copy_all(self):
+        from ..core.docinfo import as_text
+        QGuiApplication.clipboard().setText(as_text(self.sections))

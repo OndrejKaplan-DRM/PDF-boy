@@ -1,0 +1,114 @@
+"""Start aplikace: argumenty, jedna instance, okno, zkouška sama sebe."""
+from __future__ import annotations
+
+import argparse
+import getpass
+import hashlib
+import json
+import os
+import sys
+import time
+
+T0 = time.perf_counter()
+
+
+def _server_name() -> str:
+    return "pdfboy-" + hashlib.sha1(getpass.getuser().encode("utf-8", "ignore")).hexdigest()[:12]
+
+
+def _send_to_running(paths: list[str]) -> bool:
+    from PySide6.QtNetwork import QLocalSocket
+    sock = QLocalSocket()
+    sock.connectToServer(_server_name())
+    if not sock.waitForConnected(250):
+        return False
+    sock.write(json.dumps(paths).encode("utf-8"))
+    sock.flush()
+    sock.waitForBytesWritten(1000)
+    sock.disconnectFromServer()
+    return True
+
+
+def _listen(win):
+    from PySide6.QtNetwork import QLocalServer
+    QLocalServer.removeServer(_server_name())
+    server = QLocalServer(win)
+
+    def incoming():
+        conn = server.nextPendingConnection()
+        if conn is None:
+            return
+        conn.waitForReadyRead(500)
+        try:
+            paths = json.loads(bytes(conn.readAll()).decode("utf-8") or "[]")
+        except ValueError:
+            paths = []
+        conn.close()
+        win.handle_message([p for p in paths if isinstance(p, str)])
+
+    server.newConnection.connect(incoming)
+    server.listen(_server_name())
+    win._server = server
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "--cli":
+        from . import cli
+        return cli.main(argv[1:])
+    ap = argparse.ArgumentParser(prog="PDFboy", description="PDF-boy – přenosná čtečka a nástroje pro PDF")
+    ap.add_argument("files", nargs="*", help="soubory k otevření")
+    ap.add_argument("--page", type=int, default=None, help="otevřít na straně N")
+    ap.add_argument("--new", action="store_true", help="nové okno, i když už aplikace běží")
+    ap.add_argument("--selftest", metavar="SLOŽKA", help="zkouška sama sebe: výsledek a snímky do složky")
+    ap.add_argument("--startup-probe", metavar="PDF", help="otevřít soubor, vykreslit první stranu a skončit (měření startu)")
+    args = ap.parse_args(argv)
+
+    from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
+    from PySide6.QtWidgets import QApplication
+    from . import APP_NAME
+    from .config import Config
+
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName(APP_NAME)
+    if args.selftest:
+        os.environ["PDFBOY_CONFIG"] = os.path.join(os.path.abspath(args.selftest), "config")
+    cfg = Config()
+    files = [os.path.abspath(f) for f in args.files]
+    single = cfg.get("ui.single_instance") and not args.new and not args.selftest and not args.startup_probe
+    if single and _send_to_running(files):
+        return 0
+
+    tr = QTranslator(app)
+    if tr.load(QLocale("cs_CZ"), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+        app.installTranslator(tr)
+    from .ui import style
+    from .ui.mainwin import MainWindow
+    from .ui.icon import app_icon
+    style.apply(app, cfg)
+    app.setWindowIcon(app_icon())
+    win = MainWindow(cfg)
+    win.t_boot = T0
+    win.show()
+    if single:
+        _listen(win)
+    if args.selftest:
+        from . import selftest
+        return selftest.run(app, win, os.path.abspath(args.selftest))
+    if args.startup_probe:
+        win.open_path(os.path.abspath(args.startup_probe))
+        t = time.perf_counter()
+        while time.perf_counter() - t < 20 and (win.renderer.busy() or win.renderer.rendered == 0):
+            app.processEvents()
+        print(f"start: {(time.perf_counter() - T0) * 1000:.0f} ms od importu po první stranu")
+        return 0
+    if files:
+        for k, f in enumerate(files):
+            win.open_path(f, (args.page - 1) if args.page and k == 0 else None)
+    elif cfg.get("ui.restore_session"):
+        win.restore_session()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

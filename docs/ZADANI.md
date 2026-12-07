@@ -1,0 +1,79 @@
+# Zadání (doslova, 2026-12-07)
+
+Zadání napsal Ondřej; níže je beze změny. Pod ním jeho odpovědi na čtyři upřesňující otázky.
+
+```text
+Ahoj Kristíno, štve mě, že nemám pořádný software na čtení a práci s PDF. Chci vlastní přenosnou appku pro Windows – takového „malého PDF ninju“: čte rychle jako SumatraPDF a z velkých programů (Acrobat, PDF-XChange, Foxit, PDFsam, PDF24, LibreOffice Draw) umí to, co se v praxi opravdu používá. Je to sourozenec PicsVieweru (https://github.com/OndrejKaplan-DRM/PicsViewer, staví ho souběžná sešna) – nakoukni do jeho repa a převezmi, co se osvědčilo (technika, sestavení pro Windows, vzhled, zkratky, formát nastavení). Neblokuj se na něm, appky musí běžet nezávisle.
+
+REPO (plná kontrola a moc): https://github.com/OndrejKaplan-DRM/PDF-boy
+Repo je veřejné → žádná skutečná PDF, jména ani cesty z mého počítače. Zkušební PDF si vygeneruj.
+
+K ČEMU TO BUDE (use casy, od nejčastějších)
+1. Rychle otevřít a číst PDF, víc dokumentů v záložkách, proklikat celou složku PDF (další/předchozí soubor, náhled 1. strany + info).
+2. Sestavit balík dokumentace: sloučit, rozdělit, přeskládat, otočit, smazat a vytáhnout stránky; vyměnit stránku za sken podepsané strany; vložit obrázek jako stránku.
+3. Zmenšit PDF pod limit velikosti (portály, e-mail) – volba cílové velikosti v MB, náhled kvality předem.
+4. Zkontrolovat a vyčistit metadata před odesláním (autor, název, program, data).
+5. Najít text v dokumentu i ve všech PDF ve složce.
+6. Porovnat dvě verze dokumentu (rozdíl textu + vizuální překryv).
+7. Dopsat text do formuláře, který není formulář („psací stroj“), vyplnit skutečný formulář, vložit obrázek podpisu nebo razítka, zvýraznit, okomentovat.
+8. Ověřit elektronický podpis: kdo, kdy, platnost, zda se dokument po podpisu změnil.
+9. Sken → prohledávatelné PDF (OCR česky + anglicky).
+10. Začernit osobní údaje tak, aby nešly obnovit.
+11. Převody: PDF ↔ obrázky, PDF → text; Word/Excel → PDF jen když je v počítači LibreOffice nebo MS Office (jinak funkci skryj).
+12. Tisk: rozsah, měřítko, oboustranně, víc stran na list.
+
+TVRDÉ ZÁSADY (bez výjimek)
+- Přenosnost: jedna složka + pár podsložek, žádná instalace, žádná admin práva, nastavení v souborech ve složce appky. Přiřazení k .pdf jen volitelně, jen pro uživatele a vratně.
+- Offline: žádná síť, telemetrie ani aktualizace. Dokumenty neopouštějí počítač.
+- Originál je svatý: výchozí je „uložit jako kopii“; přepis jen po potvrzení, se zálohou a atomickým zápisem. Krok zpět u všech stránkových operací.
+- Podepsané PDF: poznáš ho a před operací, která podpis zneplatní, varuješ. Poznámky ukládej přírůstkově, kde to jde.
+- Začernění obsah opravdu odstraní; po uložení sama ověř, že text nejde vytáhnout. Bílý obdélník přes text není začernění – ať to appka uživateli říká.
+- Rychlost je funkce, měř ji testem: start do 1 s (studený do 2 s), první stránka do 0,3 s, plynulé rolování 500 stran, 300MB sken appku neshodí. Vykreslování na pozadí, mezipaměť, líné načítání.
+- Cílový stroj: Lenovo T460, 8 GB RAM, integrovaná grafika, 1920×1080 při měřítku 125 % → ostré písmo i při škálování.
+- Odolnost: poškozené PDF, heslo, 5000 stran, formát A0, diakritika a dlouhé cesty, síťový disk, soubor otevřený jinde.
+
+OVLÁDÁNÍ A VZHLED
+- Konzervativní, hustý, technický vzhled ve stylu Total Commanderu / WinXP. Žádné pásy karet, žádné animace.
+- Vlevo panel: Stránky (miniatury) / Záložky / Poznámky / Hledání / Složka. Dole stavový řádek: strana X/Y, zoom, rozměr strany v mm, velikost souboru, verze PDF, příznaky (podepsáno, zamčeno, sken).
+- Organizér stránek: mřížka miniatur přes celé okno, výběr víc stran, přetažením přesun, Del smazat, R otočit; přetažení dalšího PDF = sloučit, obrázku = nová strana.
+- Klávesnice především: šipky, PgUp/PgDn, Home/End, mezerník = další obrazovka, Ctrl+G strana, Ctrl+F / F3 hledání, +/− zoom, Ctrl+0/1/2 celá strana / 100 % / šířka, Alt+←/→ zpět a vpřed v historii skoků, Ctrl+PgUp/PgDn předchozí/další PDF ve složce, Alt+Enter vlastnosti, F11 celá obrazovka. Zkratky přemapovatelné a kde to jde shodné s PicsViewerem.
+- Příkazová paleta (jedna zkratka, píšu název funkce) – tím zanoříš méně časté funkce, a přesto je najdu.
+- Rozmazluj mě: pamatuj si u každého souboru stranu a zoom, obnov poslední relaci, oblíbené složky a nedávné soubory, soubor nezamykej a po změně na disku ho sama načti znovu, výřez oblasti do schránky jako obrázek, kopírování cesty, otevření umístění, přetahování souborů do okna, tmavý/sépiový režim čtení.
+- Total Commander: appka bere cestu jako argument, startuje okamžitě a běží v jedné instanci (další soubor = nová záložka), aby šla nastavit jako prohlížeč na F3. K tomu příkazová řádka pro dávky (sloučit, rozdělit, zmenšit, OCR nad složkou).
+- Konfigurace oken, panelů a zobrazení se ukládá; víc pojmenovaných rozložení zanoř.
+
+INFO OKNO (technický rentgen dokumentu)
+Cesta, velikost, atributy, verze PDF, počet a rozměry stran (i smíšené), tvůrce a program, data, zabezpečení a oprávnění, podpisy, fonty (vložené / nevložené), obrázky (počet, DPI, komprese), textová vrstva vs. sken, příznak PDF/A, přílohy, formulářová pole, JavaScript uvnitř a rozpad „co v souboru zabírá místo“.
+
+PRIORITY
+- P1 – musí být dokonalé: čtení a navigace, hledání, info okno, organizér stránek a stránkové operace, tisk, PDF ↔ obrázky, zmenšení, metadata, hesla (odemknout se znalostí hesla, zamknout).
+- P2: poznámky a zvýraznění, psací stroj, formuláře, obrázek podpisu a razítka, úprava záložek, hledání ve složce, porovnání verzí, ověření podpisů.
+- P3 – zanořené: OCR, začernění, vodoznak, číslování stran, záhlaví a zápatí, ořez stran, brožura, kontrola PDF/A, dávky.
+- Mimo rozsah (neslibuj, nedělej napůl): plná úprava textu s přetékáním odstavců, PDF → Word se zachováním vzhledu, návrhář formulářů, podepisování certifikátem. Místo úpravy textu nabídni „malou opravu“: překrýt a přepsat, s jasným upozorněním, co to dělá.
+Raději méně funkcí, které hrají perfektně, než všechno napůl.
+
+TECHNIKA A TESTOVÁNÍ
+- Techniku vyber sama podle měření (start, rychlost vykreslení, velikost složky) a zdůvodni. Výchozí kandidát: stejný základ jako PicsViewer + jádro MuPDF nebo PDFium. Pohlídej licence knihoven (MuPDF/PyMuPDF je AGPL) a zapiš je do repa.
+- Ty běžíš na Linuxu, já na Windows: odděl jádro (operace nad PDF) od okna a jádro pokryj automatickými testy na vygenerovaných PDF (text, sken, formulář, podepsané, zaheslované, poškozené, 1000+ stran, A0, diakritika, přílohy). Přenosnou složku sestavuj a kouřově testuj na Windows přes GitHub Actions; výsledek chci jako zip, který jen rozbalím. Dej přednost rozbalené složce před jedním samorozbalovacím exe (pomalý start, dráždí antiviry).
+- Každou operaci ověř: počet stran, zachovaný text, velikost, metadata, začernění nevytáhnutelné, varování u podpisu.
+- Při předání napiš poctivě, co bylo ověřeno na Windows, co jen na Linuxu a co vůbec.
+
+POSTUP
+- Buď samostatná, rozhoduj a rozhodnutí zapisuj; ptej se jen na věci, které nejdou vrátit. Chci to sfouknout rychle.
+- Nejdřív si udělej List funkcí, List operací a List use casů a podívej se, co uživatelé u PDF programů chválí a na co nadávají; co se dá převzít, převezmi a odzkoušej, že to dobře hraje.
+- Etapy, každá končí sestavením, které si můžu pustit: E0 kostra + sestavení pro Windows, E1 čtečka, E2 organizér a operace P1, E3 P2, E4 P3.
+- Paměť sešny do repa: toto zadání doslova, funkce, operace, use casy, rozhodnutí, stav a předávka, deník pokusů – ať se v tom vyznáme i za pět sešen.
+
+Appka je jen pro mě, ne pro komerci. Moje preference znáš. Přemýšlej dopředu i za mě.
+
+Aplikuj:
+/sw-standardy
+(standardy vznikly pro webové appky a hry – použij, co dává smysl pro desktopový nástroj, zbytek zapiš jako výjimku)
+```
+
+## Upřesnění od Ondřeje (2026-12-07)
+
+1. Use casy 1–12: **OK**.
+2. Cílový stroj: **Lenovo T460, Windows, s administrátorskými právy** (aplikace je přesto přenosná a admin práva nepotřebuje).
+3. Podepisování certifikátem: **(a) stačí ověřování**, podepisovat se nebude.
+4. Repo `PDF-boy` **zůstává veřejné**; aplikace je pro nepracovní věci. Do repa nepatří žádná skutečná PDF.

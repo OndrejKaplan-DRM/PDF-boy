@@ -1,0 +1,98 @@
+name: build
+# Sestavení přenosné složky pro Windows + zkoušky na Windows. Výsledek: Releases → PDFboy-win64.zip.
+# Protokoly a snímky okna z Windows se ukládají do větve ci-results (čte je vývojová sešna).
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'tests/**', 'build/**', 'requirements*.txt', 'spustit.py', '.github/workflows/build.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: závislosti
+        shell: bash
+        run: |
+          mkdir -p out
+          python -m pip install -r requirements.txt -r requirements-dev.txt 2>&1 | tail -3
+          python -m pip list > out/pip-list.txt
+      - name: testy jádra a okna na Windows
+        shell: bash
+        run: python -m pytest tests -q 2>&1 | tee out/pytest.txt
+      - name: sestavení
+        shell: bash
+        run: |
+          python build/make_icon.py
+          python -m PyInstaller build/pdfboy.spec --noconfirm --distpath dist --workpath build/_work 2>&1 | tail -5
+          du -sh dist/PDFboy > out/velikost.txt
+          (cd dist/PDFboy && find . -type f -size +1000k -printf '%s %p\n' | sort -rn | head -40) >> out/velikost.txt
+      - name: zkouška sestavené aplikace (skutečné okno)
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD 'out\selftest'
+          $p = Start-Process -FilePath 'dist\PDFboy\PDFboy.exe' -ArgumentList '--selftest', "`"$out`"" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Error 'selftest: časový limit'; exit 1 }
+          if (Test-Path "$out\selftest.json") { Get-Content "$out\selftest.json" -Encoding UTF8 }
+          if ($p.ExitCode -ne 0) { Write-Error "selftest skončil kódem $($p.ExitCode)"; exit 1 }
+      - name: měření studeného a teplého startu
+        shell: pwsh
+        run: |
+          $lines = @()
+          foreach ($i in 1..4) {
+            $t = Measure-Command {
+              $p = Start-Process -FilePath 'dist\PDFboy\PDFboy.exe' -ArgumentList '--startup-probe', "`"$PWD\out\selftest\kopie.pdf`"" -PassThru
+              $null = $p.Handle
+              $p.WaitForExit(60000) | Out-Null
+            }
+            $lines += "start $i (proces → první strana → konec): $([int]$t.TotalMilliseconds) ms"
+          }
+          $lines | Set-Content out\start.txt -Encoding UTF8
+          $lines
+      - name: příkazová řádka
+        shell: bash
+        run: |
+          ./dist/PDFboy/PDFboy-cli.exe info out/selftest/kopie.pdf | head -12 | tee out/cli.txt
+          ./dist/PDFboy/PDFboy-cli.exe sloucit out/slouceno.pdf out/selftest/kopie.pdf out/selftest/tisk.pdf | tee -a out/cli.txt
+      - name: zip
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force dist\PDFboy\config -ErrorAction SilentlyContinue
+          Compress-Archive -Path dist\PDFboy -DestinationPath PDFboy-win64.zip
+          "zip: $([int]((Get-Item PDFboy-win64.zip).Length / 1MB)) MB" | Add-Content out\velikost.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PDFboy-win64
+          path: PDFboy-win64.zip
+      - name: vydání (Releases → nejnovější)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ver=$(python -c "import sys; sys.path.insert(0,'src'); import pdfboy; print(pdfboy.__version__)")
+          gh release delete prubezne --yes --cleanup-tag 2>/dev/null || true
+          gh release create prubezne PDFboy-win64.zip --target "$GITHUB_SHA" --title "PDF-boy $ver (průběžné sestavení)" \
+            --notes "Rozbal zip kamkoli a spusť PDFboy.exe. Nic se neinstaluje. Sestaveno z $GITHUB_SHA." 2>&1 | tee out/release.txt
+      - name: výsledky do větve ci-results
+        if: always()
+        shell: bash
+        run: |
+          echo "sha $GITHUB_SHA, běh $GITHUB_RUN_ID, stav ${{ job.status }}, $(date -u +%FT%TZ)" > out/stav.txt
+          rm -f out/selftest/*.pdf out/slouceno.pdf
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan ci-results
+          git rm -rf --cached . > /dev/null
+          git add -f out
+          git commit -q -m "ci ${GITHUB_RUN_ID}"
+          git push -f origin ci-results

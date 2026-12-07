@@ -1,0 +1,163 @@
+"""Seznam příkazů, nabídky a lišta funkčních kláves. Jediné místo, kde se příkazy zapisují."""
+from __future__ import annotations
+
+import os
+
+from PySide6.QtWidgets import QMenu
+
+from . import ops, printing, tools_ui
+
+FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hledat další"),
+         ("F4", "view.organizer", "Organizér"), ("F5", "page.insert", "Vložit soubor"),
+         ("F6", "page.split", "Rozdělit"), ("F7", "page.extract", "Vytáhnout"),
+         ("F8", "page.delete", "Smazat strany"), ("F9", "view.sidebar", "Panel"), ("F10", "tool.palette", "Příkazy")]
+
+MENUS = [
+    ("&Soubor", ["file.open", "@recent", "file.merge", None, "file.save_copy", "file.save_over", None,
+                 ("Exportovat", ["file.export_images", "file.export_text"]), "file.print", "file.print_preview", None,
+                 "file.info", "file.reveal", "file.copy_path", None, "file.close", "file.quit"]),
+    ("Ú&pravy", ["edit.undo", "edit.redo", None, "edit.copy", "edit.select_all", "edit.copy_page_image", None,
+                 "edit.find", "edit.find_next", "edit.find_prev", "edit.find_folder", None,
+                 "edit.settings", "edit.keys"]),
+    ("&Zobrazení", ["view.zoom_in", "view.zoom_out", "view.actual", "view.fit_page", "view.fit_width", None,
+                    "view.facing", ("Barvy čtení", ["view.colors_normal", "view.colors_sepia", "view.colors_dark"]), None,
+                    "view.organizer", "view.sidebar", "view.toolbar", "view.fkeys", "view.fullscreen"]),
+    ("Pře&jít", ["go.first", "go.prev", "go.next", "go.last", "go.page", None, "go.back", "go.fwd", None,
+                 "go.prev_file", "go.next_file", None, "go.next_tab", "go.prev_tab"]),
+    ("S&tránky", ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract", "page.duplicate",
+                  "page.reverse", None, "page.insert", "page.replace", None, "page.split"]),
+    ("&Nástroje", ["tool.shrink", None, "tool.meta", "tool.meta_clean", None, "tool.password", "tool.unlock", None,
+                   "tool.compare", "@tools_more", None, "tool.palette"]),
+    ("Nápo&věda", ["help.keys", "help.about"]),
+]
+
+
+def register(win):
+    c = win.cmd.add
+    def tabdo(fn):
+        return lambda: win.tab() and fn(win.tab())
+
+    c("file.open", "&Otevřít…", win.open_dialog, "Ctrl+O", doc=False, group="Soubor").setIconText("Otevřít")
+    c("file.merge", "Sloučit soubory do nového dokumentu…", lambda: ops.merge_new(win), doc=False, group="Soubor")
+    c("file.save_copy", "&Uložit kopii…", lambda: ops.save_copy(win), ["Ctrl+S", "F2"], group="Soubor").setIconText("Uložit kopii")
+    c("file.save_over", "Uložit – přepsat originál…", lambda: ops.save_over(win), "Ctrl+Shift+S", group="Soubor")
+    c("file.export_images", "Strany jako obrázky…", lambda: ops.export_images(win), group="Export")
+    c("file.export_text", "Text do souboru…", lambda: ops.export_text(win), group="Export")
+    c("file.print", "&Tisk…", lambda: printing.print_dialog(win), "Ctrl+P", group="Soubor")
+    c("file.print_preview", "Náhled tisku…", lambda: printing.preview(win), group="Soubor")
+    c("file.info", "&Vlastnosti a technické info", lambda: ops.show_info(win), ["Alt+Return", "Ctrl+D"], group="Soubor")
+    c("file.reveal", "Otevřít umístění souboru", lambda: ops.reveal(win), group="Soubor")
+    c("file.copy_path", "Kopírovat cestu k souboru", lambda: ops.copy_path(win), group="Soubor")
+    c("file.close", "&Zavřít záložku", lambda: win.close_tab(), ["Ctrl+W", "Ctrl+F4"], group="Soubor")
+    c("file.quit", "&Konec", win.close, "Ctrl+Q", doc=False, group="Soubor")
+
+    c("edit.undo", "Zpět", lambda: ops.undo(win, 1), "Ctrl+Z", group="Úpravy")
+    c("edit.redo", "Znovu", lambda: ops.undo(win, -1), ["Ctrl+Y", "Ctrl+Shift+Z"], group="Úpravy")
+    c("edit.copy", "&Kopírovat", lambda: ops.copy(win), "Ctrl+C", group="Úpravy")
+    c("edit.select_all", "Vybrat vše", lambda: ops.select_all(win), "Ctrl+A", group="Úpravy")
+    c("edit.copy_page_image", "Kopírovat stranu jako obrázek", lambda: ops.copy_page_image(win), group="Úpravy")
+    c("edit.find", "&Hledat…", win.find_open, "Ctrl+F", group="Hledání").setIconText("Hledat")
+    c("edit.find_next", "Hledat další", lambda: win.find_next(1), "F3", group="Hledání")
+    c("edit.find_prev", "Hledat předchozí", lambda: win.find_next(-1), "Shift+F3", group="Hledání")
+    c("edit.find_folder", "Hledat ve všech PDF ve složce…", lambda: ops.find_in_folder(win), "Ctrl+Shift+F", doc=False, group="Hledání")
+    c("edit.settings", "Nastavení…", lambda: ops.settings(win), doc=False, group="Nastavení")
+    c("edit.keys", "Klávesové zkratky…", lambda: ops.edit_keys(win), doc=False, group="Nastavení")
+
+    c("view.zoom_in", "Zvětšit", tabdo(lambda t: t.view.zoom_step(1)), ["Ctrl++", "Ctrl+=", "+"], group="Zobrazení").setIconText("+")
+    c("view.zoom_out", "Zmenšit", tabdo(lambda t: t.view.zoom_step(-1)), ["Ctrl+-", "-"], group="Zobrazení").setIconText("−")
+    c("view.actual", "Skutečná velikost (100 %)", tabdo(lambda t: t.view.set_zoom(1.0)), "Ctrl+1", group="Zobrazení")
+    c("view.fit_page", "Celá strana", tabdo(lambda t: t.view.set_fit("page")), "Ctrl+0", group="Zobrazení").setIconText("Strana")
+    c("view.fit_width", "Na šířku okna", tabdo(lambda t: t.view.set_fit("width")), "Ctrl+2", group="Zobrazení").setIconText("Šířka")
+    c("view.facing", "Dvě strany vedle sebe", lambda on: ops.set_facing(win, on), "Ctrl+3", checkable=True, group="Zobrazení")
+    for mode, label in (("normal", "Běžné"), ("sepia", "Sépie (šetří oči)"), ("dark", "Tmavé (obrácené)")):
+        c(f"view.colors_{mode}", label, lambda m=mode: ops.set_colors(win, m), doc=False, group="Barvy čtení")
+    c("view.organizer", "Organizér stránek", lambda on: ops.set_organizer(win, on), "F4", checkable=True, group="Zobrazení").setIconText("Organizér")
+    c("view.sidebar", "Boční panel", lambda: win.dock.setVisible(not win.dock.isVisible()), "F9", doc=False, group="Zobrazení")
+    c("view.toolbar", "Panel nástrojů", lambda: ops.toggle_bar(win, "ui.toolbar", win.toolbar), doc=False, group="Zobrazení")
+    c("view.fkeys", "Lišta funkčních kláves", lambda: ops.toggle_bar(win, "ui.fkeys", win.fkeys), doc=False, group="Zobrazení")
+    c("view.fullscreen", "Celá obrazovka", lambda: win.showNormal() if win.isFullScreen() else win.showFullScreen(), "F11", doc=False, group="Zobrazení")
+
+    c("go.first", "První strana", tabdo(lambda t: t.view.goto(0)), "Ctrl+Home", group="Přejít")
+    c("go.last", "Poslední strana", tabdo(lambda t: t.view.goto(t.vdoc.page_count - 1)), "Ctrl+End", group="Přejít")
+    c("go.next", "Další strana", tabdo(lambda t: t.view.goto(t.view.current + 1, record=False)), "Ctrl+Down", group="Přejít").setIconText("►")
+    c("go.prev", "Předchozí strana", tabdo(lambda t: t.view.goto(t.view.current - 1, record=False)), "Ctrl+Up", group="Přejít").setIconText("◄")
+    c("go.page", "Na stranu…", lambda: ops.goto_page(win), "Ctrl+G", group="Přejít")
+    c("go.back", "Zpět v historii skoků", tabdo(lambda t: t.view.back()), "Alt+Left", group="Přejít")
+    c("go.fwd", "Vpřed v historii skoků", tabdo(lambda t: t.view.forward()), "Alt+Right", group="Přejít")
+    c("go.next_file", "Další PDF ve složce", lambda: win.open_neighbour(1), "Ctrl+PgDown", group="Přejít")
+    c("go.prev_file", "Předchozí PDF ve složce", lambda: win.open_neighbour(-1), "Ctrl+PgUp", group="Přejít")
+    c("go.next_tab", "Další záložka", lambda: win.tabs.setCurrentIndex((win.tabs.currentIndex() + 1) % max(1, win.tabs.count())), "Ctrl+Tab", group="Přejít")
+    c("go.prev_tab", "Předchozí záložka", lambda: win.tabs.setCurrentIndex((win.tabs.currentIndex() - 1) % max(1, win.tabs.count())), "Ctrl+Shift+Tab", group="Přejít")
+
+    c("page.rot_r", "Otočit doprava", lambda: ops.rotate(win, 90), "R", group="Stránky").setIconText("Otočit")
+    c("page.rot_l", "Otočit doleva", lambda: ops.rotate(win, 270), "Shift+R", group="Stránky")
+    c("page.rot_180", "Otočit o 180°", lambda: ops.rotate(win, 180), group="Stránky")
+    c("page.delete", "Smazat strany", lambda: ops.delete_pages(win), "F8", group="Stránky").setIconText("Smazat")
+    c("page.extract", "Vytáhnout strany do nového souboru…", lambda: ops.extract(win), "F7", group="Stránky").setIconText("Vytáhnout")
+    c("page.duplicate", "Zdvojit strany", lambda: ops.duplicate(win), group="Stránky")
+    c("page.reverse", "Obrátit pořadí stran", lambda: ops.reverse(win), group="Stránky")
+    c("page.insert", "Vložit soubor (PDF, obrázky)…", lambda: ops.insert_files(win), ["F5", "Ins"], group="Stránky").setIconText("Vložit")
+    c("page.replace", "Vyměnit stranu za stranu z jiného souboru…", lambda: ops.replace_page(win), group="Stránky")
+    c("page.split", "Rozdělit dokument…", lambda: ops.split(win), "F6", group="Stránky")
+
+    c("tool.shrink", "Zmenšit velikost souboru…", lambda: tools_ui.shrink(win), group="Nástroje")
+    c("tool.meta", "Metadata…", lambda: tools_ui.edit_meta(win), group="Nástroje")
+    c("tool.meta_clean", "Vymazat všechna metadata", lambda: tools_ui.clean_meta(win), group="Nástroje")
+    c("tool.password", "Heslo a oprávnění…", lambda: tools_ui.set_password(win), group="Nástroje")
+    c("tool.unlock", "Odstranit heslo a omezení", lambda: tools_ui.remove_password(win), group="Nástroje")
+    c("tool.compare", "Porovnat s jiným PDF…", lambda: tools_ui.compare(win), group="Nástroje")
+    c("tool.palette", "Paleta příkazů…", win.show_palette, ["F10", "Ctrl+Shift+P"], doc=False, group="Nástroje").setIconText("Příkazy")
+    c("help.keys", "Přehled klávesových zkratek", lambda: ops.show_keys(win), "F1", doc=False, group="Nápověda")
+    c("help.about", "O aplikaci", lambda: ops.about(win), doc=False, group="Nápověda")
+    tools_ui.register_extra(win)
+
+
+def _fill(win, menu: QMenu, items):
+    for it in items:
+        if it is None:
+            menu.addSeparator()
+        elif isinstance(it, tuple):
+            _fill(win, menu.addMenu(it[0]), it[1])
+        elif it == "@recent":
+            win.recent_menu = menu.addMenu("Otevřít znovu")
+            win.recent_menu.aboutToShow.connect(lambda: _fill_recent(win))
+        elif it == "@tools_more":
+            for cid in tools_ui.EXTRA_MENU:
+                menu.addSeparator() if cid is None else menu.addAction(win.cmd[cid])
+        else:
+            menu.addAction(win.cmd[it])
+
+
+def _fill_recent(win):
+    m = win.recent_menu
+    m.clear()
+    for p in win.cfg.state.get("recent", [])[:20]:
+        if os.path.isfile(p):
+            m.addAction(p, lambda _c=False, path=p: win.open_path(path))
+    if m.isEmpty():
+        m.addAction("(nic)").setEnabled(False)
+
+
+def build_menus(win):
+    bar = win.menuBar()
+    for title, items in MENUS:
+        _fill(win, bar.addMenu(title), items)
+
+
+def page_menu(win) -> QMenu:
+    m = QMenu(win)
+    _fill(win, m, ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract", "page.duplicate",
+                   None, "page.insert", "page.replace", None, "file.export_images", "edit.copy_page_image"])
+    return m
+
+
+def view_menu(win) -> QMenu:
+    m = QMenu(win)
+    _fill(win, m, ["edit.copy", "edit.select_all", "edit.copy_page_image", None, "edit.find", None,
+                   "view.fit_width", "view.fit_page", "view.actual", None, "page.rot_r", "page.rot_l", "page.delete",
+                   "page.extract", None, "file.info"])
+    if tools_ui.VIEW_MENU:
+        m.addSeparator()
+        for cid in tools_ui.VIEW_MENU:
+            m.addAction(win.cmd[cid])
+    return m

@@ -1,0 +1,29 @@
+PDF-boy – přenosná čtečka a nástroje pro PDF
+=============================================
+
+Spuštění:   PDFboy.exe   (nic se neinstaluje; složku můžeš dát kamkoli, třeba na flashku)
+Nastavení:  ukládá se do podsložky "config" vedle PDFboy.exe. Smazáním složky "config" vrátíš výchozí stav.
+Síť:        aplikace nepoužívá síť – nic neodesílá a nic nestahuje.
+
+Nejdůležitější klávesy
+  Ctrl+O otevřít        F2 uložit kopii       Ctrl+F hledat, F3 další
+  F4 organizér stránek  F5 vložit soubor      F6 rozdělit      F7 vytáhnout strany   F8 smazat strany
+  F9 boční panel        F10 paleta příkazů (napiš, co chceš udělat)                  F1 všechny zkratky
+  R otočit stranu       Ctrl+Z zpět           Alt+šipka vlevo/vpravo zpět a vpřed po skocích
+  Ctrl+PgUp / Ctrl+PgDn předchozí / další PDF ve složce
+  Ctrl+tažení myší      výřez oblasti do schránky jako obrázek
+
+Zásady
+  Originál se nikdy nepřepíše bez dotazu; výchozí je "Uložit kopii". Při přepisu vznikne záloha .bak.
+  Stránkové operace se na disk zapíšou až uložením – do té doby jde všechno vrátit (Ctrl+Z).
+
+Total Commander
+  Nastavení → Úpravy/Zobrazení → prohlížeč pro F3:  cesta\PDFboy.exe "%1"
+  Další soubor se otevře jako nová záložka v běžícím okně.
+
+Příkazová řádka (dávky):  PDFboy-cli.exe --help
+  PDFboy-cli.exe sloucit vystup.pdf a.pdf b.pdf obrazek.jpg
+  PDFboy-cli.exe zmensit slozka\ --zpusob email
+
+Licence: AGPL-3.0 (soubor LICENSE). Zdrojový kód: https://github.com/OndrejKaplan-DRM/PDF-boy
+Knihovny: PyMuPDF/MuPDF (AGPL-3.0, Artifex), Qt for Python (LGPL-3.0).

@@ -1,0 +1,12 @@
+{
+  "about": "Manifest assetů (standard I1). Každé použité dílo: cesta nebo vzor cesty, co to je, autor, licence jako SPDX, zdroj, úpravy. Licence ve složce balíku (LICENSE, credits.md) pokrývá celý balík.",
+  "items": [
+    {"path": "assets/models/barrel.glb", "what": "Sud", "author": "Quaternius", "license": "CC0-1.0",
+     "source": "https://quaternius.com/", "modified": "decimace na 1,2k trojúhelníků, nový materiál"},
+    {"path": "assets/textures/brick_*", "what": "Cihly", "author": "Poly Haven", "license": "CC0-1.0",
+     "source": "https://polyhaven.com/", "modified": "zmenšeno na 1k, WebP"},
+    {"path": "assets/sfx/door.ogg", "what": "Zvuk dveří", "author": "jméno z Freesound", "license": "CC-BY-4.0",
+     "source": "https://freesound.org/...", "modified": "zkráceno, Opus", "attribution": "uvést v O aplikaci"},
+    {"path": "node:three", "what": "Three.js", "author": "three.js authors", "license": "MIT", "source": "https://threejs.org/"}
+  ]
+}
