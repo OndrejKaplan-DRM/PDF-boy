@@ -31,8 +31,11 @@ jobs:
         shell: pwsh
         run: |
           python packaging/get_tessdata.py
-          try { Add-WindowsCapability -Online -Name 'Language.OCR~~~cs-CZ~0.0.1.0' -ErrorAction Stop | Out-String | Set-Content out\ocr_win_instalace.txt -Encoding UTF8 }
-          catch { "instalace českého OCR do Windows se nepovedla: $($_.Exception.Message)" | Set-Content out\ocr_win_instalace.txt -Encoding UTF8 }
+          # Čeština pro OCR z Windows se stahuje z Windows Update a na serveru může viset: nejvýš 4 minuty, pak se pokračuje bez ní.
+          $job = Start-Job { Add-WindowsCapability -Online -Name 'Language.OCR~~~cs-CZ~0.0.1.0' -ErrorAction Stop | Out-String }
+          if (Wait-Job $job -Timeout 240) { (Receive-Job $job -ErrorAction SilentlyContinue -ErrorVariable e | Out-String) + "$e" | Set-Content out\ocr_win_instalace.txt -Encoding UTF8 }
+          else { Stop-Job $job; "instalace českého OCR do Windows nedoběhla do 4 minut (Windows Update na serveru)" | Set-Content out\ocr_win_instalace.txt -Encoding UTF8 }
+          Get-Content out\ocr_win_instalace.txt
           python -X utf8 spustit.py --cli ocr-stav | Tee-Object -FilePath out\ocr_stav.txt
           exit 0
       - name: testy jádra a okna na Windows
