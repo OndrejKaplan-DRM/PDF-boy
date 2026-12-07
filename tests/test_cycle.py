@@ -2,7 +2,6 @@
 import gc
 import json
 import os
-import resource
 
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
@@ -42,7 +41,11 @@ def test_open_close_cycle(pdfs, tmp_path, monkeypatch):
 
     cycle(5)                                             # zahřátí (mezipaměti, líné importy)
     tabs0, models0, objs0 = _count()
-    rss0 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss if hasattr(resource, "getrusage") else 0
+    try:
+        import resource                                 # jen Unix; na Windows se paměť neměří
+        rss0 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    except ImportError:
+        rss0 = 0
     cycle(25)
     tabs1, models1, objs1 = _count()
     growth = (objs1 - objs0) * 100 / objs0
