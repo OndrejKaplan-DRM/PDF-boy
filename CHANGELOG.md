@@ -6,7 +6,7 @@ OCR: rozpoznání textu ve skenech (čeština + angličtina) vestavěným Tesser
 vyrovnání světla u fotek, razítka čtená zvlášť podle barvy inkoustu, tabulky s linkami i bez nich. Výstupy: prohledávatelná kopie
 (obraz se nemění), text, tabulky do CSV. Semafor spolehlivosti po stranách a seznam míst ke kontrole s výřezy obrazu. Běží na pozadí
 v odděleném procesu, start aplikace se nezměnil. Nabídka se objeví, jen když na skenu hledáš, kopíruješ nebo exportuješ text.
-Volitelný druhý motor: OCR z Windows. Měření na 100 případech v `docs/OCR_MERENI.md`. 72 testů.
+Volitelný druhý motor: OCR z Windows (česky neověřeno). Měření na 100 případech v `docs/OCR_MERENI.md`. 75 testů.
 
 ## 0.1.0 – 2026-12-07
 

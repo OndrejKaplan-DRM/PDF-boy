@@ -30,6 +30,7 @@ POWER = re.compile(r"10[°^*%\"'47]?(3|6|9|12)/[l1I|!\]]?")
 KEEP = {"%", "+", "/", "=", "&", "§", "°", "€", "±", "×", "<", ">"}       # samostatné znaky, které nejsou smetí
 PUNCT = ".,;:()[]|\"'„“"
 UNSURE = {"nestabilní", "neshoda", "podezřelé", "opraveno"}
+CROSS_LIMIT = float(os.environ.get("PDFBOY_CROSS_LIMIT", "0.30"))   # nad tento podíl neshod se druhému motoru nevěří
 
 
 def tessdata_dir() -> str | None:
@@ -313,7 +314,10 @@ def _one(rgb: Image.Image, gray: Image.Image, work_dpi: float, lang: str, carefu
                 other, engs = None, engs[:1]
         if other is not None:
             bad, flag = cross_check(raw, other), "neshoda"
-        else:
+            if len(bad) > CROSS_LIMIT * len(raw):                  # motory se rozcházejí plošně: to není chyba čtení, ale jiný jazyk nebo dělení slov
+                notes.append(f"druhý motor ({engs[1]}) se s prvním rozchází u {len(bad) / len(raw):.0%} slov – nepoužit")
+                other, engs, bad, flag = None, engs[:1], {}, "nestabilní"
+        if other is None:
             k2 = 0.8
             small = flat.resize((round(flat.width * k2), round(flat.height * k2)), Image.Resampling.LANCZOS)
             bad = disagreements(raw, _clean(read(small, lang, engs[0]), vert, k2), k2)

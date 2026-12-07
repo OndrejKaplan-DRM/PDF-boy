@@ -39,6 +39,30 @@ def test_cross_check_tolerates_different_word_splitting():
     assert ocr.cross_check(first, second) == {1: "Sodik", 3: ""}
 
 
+def test_second_engine_is_dropped_when_it_fails_or_disagrees_wholesale(monkeypatch):
+    from PIL import Image
+    words = [(f"slovo{i}", 20 + 60 * (i % 8), 20 + 30 * (i // 8), 70 + 60 * (i % 8), 40 + 30 * (i // 8)) for i in range(24)]
+    page = Image.new("RGB", (600, 400), "white")
+
+    def fake(mode):
+        def read(gray, lang, engine="tess"):
+            k = gray.width / 600
+            if engine == "tess":
+                return [(t, x0 * k, y0 * k, x1 * k, y1 * k) for t, x0, y0, x1, y1 in words]
+            if mode == "crash":
+                raise OSError("motor není")
+            if mode == "garbage":
+                return [("xx", x0, y0, x1, y1) for _t, x0, y0, x1, y1 in words]
+            return [(("jinak" if i == 3 else t), x0, y0, x1, y1) for i, (t, x0, y0, x1, y1) in enumerate(words)]
+        return read
+
+    for mode, engines, flagged in (("crash", ("tess",), 0), ("garbage", ("tess",), 0), ("one", ("tess", "win"), 1)):
+        monkeypatch.setattr(ocr, "read", fake(mode))
+        res = ocr.recognize_image(page, 300, lang="ces", engs=("tess", "win"), fixed=True)
+        assert res.engines == engines and sum("neshoda" in w.flags for w in res.words) == flagged
+        assert len(res.words) == 24 and (mode == "one" or any("druhý motor" in n for n in res.notes))
+
+
 @pytest.mark.skipif(os.name != "nt", reason="OCR z Windows")
 def test_windows_engine_reads_a_page():
     """Druhý motor: čtení přes Windows.Media.Ocr (v CI je k dispozici jen angličtina)."""

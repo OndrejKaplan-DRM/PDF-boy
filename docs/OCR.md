@@ -62,7 +62,7 @@ Doba: 3,4 s na stranu s kontrolním čtením (medián, sandbox se 2 jádry), asi
 | Motor | Stav | Poznámka |
 |---|---|---|
 | Tesseract vestavěný v MuPDF (`tess`) | hlavní, vždy | potřebuje jen `ocr/tessdata/*.traineddata` (čeština a angličtina, 8 MB, sada „fast“). Jiný jazyk nebo přesnější sadu „best“ stačí do složky přikopírovat. |
-| OCR z Windows (`win`) | volitelný druhý | použije se, jen když má Windows nainstalované rozpoznávání pro češtinu (Nastavení → Čas a jazyk → Jazyk a oblast → čeština → Možnosti → Optické rozpoznávání znaků). Pak čte stranu nezávisle a neshody se označí jako „neshoda“. Co je k dispozici, vypíše `PDFboy-cli ocr-stav`. Výsledek zkoušky na Windows v CI: viz `docs/STAV.md`. |
+| OCR z Windows (`win`) | volitelný druhý | použije se, jen když má Windows nainstalované rozpoznávání pro češtinu (Nastavení → Čas a jazyk → Jazyk a oblast → čeština → Možnosti → Optické rozpoznávání znaků). Pak čte stranu nezávisle a neshody se označí jako „neshoda“. Co je k dispozici, vypíše `PDFboy-cli ocr-stav`. **Stav ověření:** volání z aplikace funguje (test na Windows v CI, anglicky). Česky ověřeno není – do serveru v CI se čeština doinstalovat nepodařila. Pokus, kdy Windows četl česká slova anglickým rozpoznáváním, označil 41 % slov a u čísel odhalil 32 chyb ze 42 (samotný Tesseract s kontrolním čtením 31), tedy bez užitku. Proto pojistka: rozchází-li se motory u více než 30 % slov, druhý se pro tu stranu zahodí a napíše se to do poznámky. Jestli český motor Windows pomáhá, ukáže `PDFboy-cli ocr-zkouska` (zkusí každý motor zvlášť i oba spolu na tvém dokumentu). |
 
 ## Příkazová řádka
 
@@ -70,7 +70,7 @@ Doba: 3,4 s na stranu s kontrolním čtením (medián, sandbox se 2 jádry), asi
 PDFboy-cli ocr sken.pdf                       # kopie „sken (ocr).pdf“ vedle originálu
 PDFboy-cli ocr sken.pdf --text t.txt --tabulky slozka --bez-pdf
 PDFboy-cli ocr sken.pdf --strany "1-3" --rychle
-PDFboy-cli ocr-zkouska dokument-s-textem.pdf  # kolik by OCR přečetlo správně na tomto typu dokumentu
+PDFboy-cli ocr-zkouska dokument-s-textem.pdf  # kolik by OCR přečetlo správně; s OCR z Windows porovná oba motory
 PDFboy-cli ocr-stav                           # jazyky a motory
 ```
 
@@ -85,4 +85,4 @@ PDFboy-cli ocr-stav                           # jazyky a motory
 | `core/ocr_win.py` | OCR z Windows |
 | `ocr_cli.py`, `ui/ocr_ui.py` | příkazy a okno; okno pouští `PDFboy-cli ocr --json` jako proces |
 | `tests/ocr_cases.py`, `tests/ocr_bench.py`, `tests/ocr_report.py` | 100 případů, měření, zpráva |
-| `tests/test_ocr.py` | 28 testů (geometrie textové vrstvy, rozvržení, semafor, čtení, okno) |
+| `tests/test_ocr.py` | 31 testů (geometrie textové vrstvy, rozvržení, semafor, čtení, druhý motor, okno) |

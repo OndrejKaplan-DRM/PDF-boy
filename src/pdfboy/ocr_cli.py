@@ -101,7 +101,8 @@ def _tok(s: str) -> list[str]:
 
 
 def trial(a) -> int:
-    """Stránky, které text mají, vykreslí jako sken, přečte je a porovná s pravým textem. Dokument nikam neposílá."""
+    """Stránky, které text mají, vykreslí jako sken, přečte je a porovná s pravým textem. Dokument nikam neposílá.
+    Je-li k dispozici i OCR z Windows, zkusí každý motor zvlášť i oba dohromady – tím se dají porovnat na vlastních dokumentech."""
     from PIL import Image
 
     from .core import ocr, ocr_layout, ocr_out
@@ -109,37 +110,43 @@ def trial(a) -> int:
     if doc.is_encrypted and not doc.authenticate(a.heslo or ""):
         print("Soubor je chráněný heslem (--heslo).", file=sys.stderr)
         return 2
-    rows = []
+    pages = []
     for i in range(doc.page_count):
         truth = _tok(doc[i].get_text())
-        if len(truth) < 30:
-            continue
-        pix = doc[i].get_pixmap(dpi=a.dpi, alpha=False)
-        res = ocr.recognize_image(Image.frombytes("RGB", (pix.width, pix.height), pix.samples), a.dpi)
-        got = _tok(ocr_layout.page_text(res))
-        tc, gc = Counter(truth), Counter(got)
-        words = 100 * sum((tc & gc).values()) / len(truth)
-        order = 100 * sum(b.size for b in SequenceMatcher(None, truth, got, autojunk=False).get_matching_blocks()) / len(truth)
-        tn = Counter(t for t in truth if re.search(r"\d", t))
-        nums = 100 * sum((tn & gc).values()) / max(1, sum(tn.values()))
-        pool, silent = Counter(truth), 0
-        for w in res.words:
-            t = (_tok(w.text) or [""])[0]
-            if pool[t] > 0:
-                pool[t] -= 1
-            elif re.search(r"\d", t) and not w.uncertain:
-                silent += 1
-        g = ocr_out.grade(res)[0]
-        rows.append((i + 1, words, order, nums, sum(tn.values()), silent, g))
-        print(f"strana {i + 1}: slova {words:.1f} %, ve správném pořadí {order:.1f} %, čísla {nums:.1f} % z {sum(tn.values())}, "
-              f"neoznačené chyby čísel {silent}, semafor {g}", flush=True)
-        if len(rows) >= a.stran:
+        if len(truth) >= 30:
+            pix = doc[i].get_pixmap(dpi=a.dpi, alpha=False)
+            pages.append((i + 1, truth, Image.frombytes("RGB", (pix.width, pix.height), pix.samples)))
+        if len(pages) >= a.stran:
             break
-    if not rows:
+    if not pages:
         print("Dokument nemá stránky s textem, na kterých by šlo OCR vyzkoušet.")
         return 0
-    n = len(rows)
-    print(f"Průměr z {n} stran při {a.dpi} DPI: slova {sum(r[1] for r in rows) / n:.1f} %, čísla {sum(r[3] for r in rows) / n:.1f} %, "
-          f"neoznačené chyby čísel celkem {sum(r[5] for r in rows)}.")
+    have = tuple(ocr.engines())
+    configs = [("tess",), ("win",), ("tess", "win")] if "win" in have else [have]
+    for engs in configs:
+        rows = []
+        for no, truth, img in pages:
+            res = ocr.recognize_image(img, a.dpi, engs=engs)
+            got = _tok(ocr_layout.page_text(res))
+            tc, gc = Counter(truth), Counter(got)
+            words = 100 * sum((tc & gc).values()) / len(truth)
+            order = 100 * sum(b.size for b in SequenceMatcher(None, truth, got, autojunk=False).get_matching_blocks()) / len(truth)
+            tn = Counter(t for t in truth if re.search(r"\d", t))
+            nums = 100 * sum((tn & gc).values()) / max(1, sum(tn.values()))
+            pool, silent = Counter(truth), 0
+            for w in res.words:
+                t = (_tok(w.text) or [""])[0]
+                if pool[t] > 0:
+                    pool[t] -= 1
+                elif re.search(r"\d", t) and not w.uncertain:
+                    silent += 1
+            marked = 100 * sum(w.uncertain for w in res.words) / max(1, len(res.words))
+            g = ocr_out.grade(res)[0]
+            rows.append((words, nums, silent, marked))
+            print(f"[{'+'.join(res.engines)}] strana {no}: slova {words:.1f} %, ve správném pořadí {order:.1f} %, čísla {nums:.1f} % z {sum(tn.values())}, "
+                  f"neoznačené chyby čísel {silent}, ke kontrole označeno {marked:.1f} % slov, semafor {g}", flush=True)
+        n = len(rows)
+        print(f"[{'+'.join(engs)}] průměr z {n} stran při {a.dpi} DPI: slova {sum(r[0] for r in rows) / n:.1f} %, čísla {sum(r[1] for r in rows) / n:.1f} %, "
+              f"neoznačené chyby čísel celkem {sum(r[2] for r in rows)}, ke kontrole označeno {sum(r[3] for r in rows) / n:.1f} % slov.", flush=True)
     print("Pozn.: stránka vykreslená z PDF je čistší než skutečný sken; ber to jako horní odhad.")
     return 0

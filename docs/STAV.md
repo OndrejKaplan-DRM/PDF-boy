@@ -1,22 +1,27 @@
 # Stav a předávka
 
-Poslední sešna: **2026-12-07** (první). Verze **0.1.0**. Další sešna začíná tady, pak `TODO.md`.
+Poslední sešna: **2026-12-07** (druhá: OCR). Verze **0.2.0**. Další sešna začíná tady, pak `TODO.md`.
 
 ## Co je hotové
 
 Etapy E0–E3 ze zadání a z E4 začernění a příkazová řádka. Úplná tabulka funkcí se stavem: `docs/FUNKCE.md`.
-Nehotové z use casů: **OCR (9)**, příkaz v okně pro Word/Excel → PDF (11), vlastní brožura a víc stran na list (12).
+Ve verzi 0.2.0 přibylo **OCR** (use case 9): popis, meze a jak číst semafor v `docs/OCR.md`, měření na 100 případech v `docs/OCR_MERENI.md`.
+Nehotové z use casů: příkaz v okně pro Word/Excel → PDF (11), vlastní brožura a víc stran na list (12).
 
 ## Jak to získat
 
 `https://github.com/OndrejKaplan-DRM/PDF-boy/releases/latest/download/PDFboy-win64.zip` → rozbalit → `PDFboy.exe`.
-Zip má 55 MB, složka 122 MB, 125 souborů (otisky: `out/SHA256SUMS` ve větvi `ci-results`). Sestavuje ho CI po každém pushi do `main` (vydání „prubezne“ se přepisuje).
+Zip má 68 MB, složka 146 MB (OCR přidalo 24 MB: Pillow, jazyková data, vazby na OCR z Windows) (otisky: `out/SHA256SUMS` ve větvi `ci-results`). Sestavuje ho CI po každém pushi do `main` (vydání „prubezne“ se přepisuje).
 
 ## Co bylo ověřeno a kde
 
 | Co | Linux (sandbox) | Windows (GitHub Actions, Server 2025) | Ondřejův T460 |
 |---|---|---|---|
-| 44 automatických testů (jádro, okno bez obrazovky, skutečné události myši, tažení, CLI, cyklus) | ✔ | ✔ | — |
+| 75 automatických testů (jádro, okno bez obrazovky, skutečné události myši, tažení, CLI, cyklus, OCR) | ✔ (1 přeskočen: jen Windows) | ✔ | — |
+| OCR: čtení, prohledávatelná kopie, text, CSV, semafor; v sestavené aplikaci spuštěné z okna jako proces na pozadí | ✔ | ✔ ve skutečném okně (`--selftest`, snímek `05_ocr_vysledek.png`) | **neověřeno** |
+| OCR: měření na 100 vymyšlených případech | ✔ znaky 98,1 %, čísla 98,8 % | ✔ stejná čísla (`out/OCR_MERENI_tess.md`) | — |
+| OCR na skutečných skenech (lékařské zprávy) | — (do veřejného repa nepatří) | — | **neověřeno – může jen Ondřej** |
+| Druhý motor (OCR z Windows): volání z nebalené aplikace | — | ✔ čte (test `test_windows_engine_reads_a_page`, anglicky – češtinu se do serveru nepodařilo doinstalovat). Pokus se dvěma motory, kde Windows četl česká slova anglickým rozpoznáváním: označil 41 % slov a z chyb čísel odhalil 32 ze 42 (jeden motor 31), takže v té podobě nepomáhá; proto pojistka, která druhý motor zahodí, když se rozchází u více než 30 % slov | **neověřeno** (česky jen s nainstalovaným českým OCR ve Windows) |
 | Sestavená aplikace: start, otevření, hledání, organizér, uložení kopie, zmenšení, tisk do PDF, info, nastavení ve vlastní složce | ✔ | ✔ ve skutečném okně (`--selftest`), snímky ve větvi `ci-results` | **neověřeno** |
 | Vzhled (klasický styl, Tahoma 8) | podle snímků | ✔ podle snímků z Windows | **neověřeno** |
 | Ostrost při měřítku 125 % | ✔ napodobeno (`QT_SCALE_FACTOR=1.25`) | běželo při 100 % | **neověřeno** |
@@ -27,7 +32,10 @@ Zip má 55 MB, složka 122 MB, 125 souborů (otisky: `out/SHA256SUMS` ve větvi 
 
 | Měření | Hodnota | Kde |
 |---|---|---|
-| Start: proces → první strana → konec | 0,59 s teplý; 1,2 s druhé spuštění; 3,4 s úplně první po sestavení | Windows CI (rychlejší než T460) |
+| Start: proces → první strana → konec | 0,50 s teplý a 1,0 s první po sestavení v jednom běhu CI, 0,80 s a 1,6 s v dalším (jiný stroj; mezi běhy se měnil jen kód OCR, který se při startu nenačítá). Verze 0.1.0: 0,59 s / 1,2 s. | Windows CI – rozptyl mezi stroji je větší než případný vliv OCR; na T460 musí změřit Ondřej |
+| OCR jedné strany s kontrolním čtením | 3,4 s medián (sandbox, 2 jádra), 3,8 s (Windows CI); špatně otočená strana 8–12 s | `docs/OCR_MERENI.md` |
+| OCR: zelená strana (36 ze 100 případů) | všech 913 čísel správně, znaky 99,7 % | tamtéž |
+| OCR: z chybně přečtených čísel program sám označil | 31 ze 42 (74 %) | tamtéž |
 | První strana po otevření souboru | 93 ms | Windows CI |
 | 5000 stran: otevření + první strana | 0,16 s | sandbox |
 | 5000 stran: přesun 1000 stran | 0,2 s | sandbox |
@@ -48,9 +56,13 @@ Cíle ze zadání (start do 1 s / 2 s, první strana do 0,3 s) jsou v CI splněn
 - Ověření podpisu neposuzuje důvěryhodnost vydavatele certifikátu (bez sítě to nejde).
 - Tisk kreslí strany jako obrázek v rozlišení z nastavení (výchozí 300 DPI) – spolehlivé, ale velké tiskové úlohy.
 - Nepodepsaný `PDFboy.exe`: Windows SmartScreen může při prvním spuštění varovat.
+- OCR: nečte ruční písmo; šikmé razítko na šedém nebo černobílém skenu; drobné písmo pod 100 DPI; u fotek mobilem může pomíchat pořadí sloupců;
+  háčky a čárky se občas ztratí bez označení. Měřeno jen na vymyšlených dokumentech. Úplný seznam: `docs/OCR.md` → Meze.
+- OCR z okna u rozdělaného (neuloženého) dokumentu čte dočasnou kopii; u zaheslovaného rozdělaného dokumentu vznikne kopie bez hesla.
 
 ## Kde začít příště
 
-1. Zeptat se Ondřeje na výsledek z T460 (viz TODO, první oddíl) a opravit, co najde.
-2. OCR – jediný neodevzdaný use case.
+1. Zeptat se Ondřeje na výsledek z T460 (viz TODO, první oddíl) a na OCR na jeho skutečných skenech: co vyšlo zeleně/žlutě/červeně, jestli seznam
+   „ke kontrole“ sedí s tím, co sám najde, a co vypsal `PDFboy-cli ocr-stav` (je tam motor `win`?).
+2. Podle toho doladit OCR (TODO → „OCR, co zbývá“). Každá změna rozpoznávání = znovu `tests/ocr_bench.py` a porovnat souhrn.
 3. Zbytek TODO podle jeho priorit.

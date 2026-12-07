@@ -84,10 +84,6 @@ jobs:
           python -X utf8 tests/ocr_bench.py --engines tess --out out/OCR_MERENI_tess.md --json out/ocr_tess.json 2>/dev/null || true
           if grep -q '"win"' out/ocr_stav.txt; then
             python -X utf8 tests/ocr_bench.py --engines tess,win --out out/OCR_MERENI_tess_win.md --json out/ocr_tess_win.json 2>/dev/null || true
-          else
-            # Čeština pro OCR z Windows v CI není: aspoň zkouška dvou motorů s anglickým rozpoznáváním Windows
-            # (česká slova se neshodnou, ale čísla jsou na jazyku nezávislá – ukáže, kolik chyb čísel druhý motor odhalí).
-            PDFBOY_WIN_LANG=en-US python -X utf8 tests/ocr_bench.py --engines tess,win --out out/OCR_MERENI_tess_win_en.md --json out/ocr_tess_win_en.json 2>/dev/null || true
           fi
       - name: zip
         shell: pwsh
