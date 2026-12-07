@@ -25,7 +25,7 @@ class FindMixin:
 
     def find_start(self):
         tab = self.tab()
-        if not tab:
+        if not tab or not self.findbar.isVisible():
             return
         needle = self.findbar.edit.text()
         tab.search.set(needle, **self.findbar.opts())

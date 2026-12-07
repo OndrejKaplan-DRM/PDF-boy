@@ -10,13 +10,13 @@ Nehotové z use casů: **OCR (9)**, příkaz v okně pro Word/Excel → PDF (11)
 ## Jak to získat
 
 `https://github.com/OndrejKaplan-DRM/PDF-boy/releases/latest/download/PDFboy-win64.zip` → rozbalit → `PDFboy.exe`.
-Zip má 55 MB, složka 122 MB. Sestavuje ho CI po každém pushi do `main` (vydání „prubezne“ se přepisuje).
+Zip má 55 MB, složka 122 MB, 125 souborů (otisky: `out/SHA256SUMS` ve větvi `ci-results`). Sestavuje ho CI po každém pushi do `main` (vydání „prubezne“ se přepisuje).
 
 ## Co bylo ověřeno a kde
 
 | Co | Linux (sandbox) | Windows (GitHub Actions, Server 2025) | Ondřejův T460 |
 |---|---|---|---|
-| 43 automatických testů (jádro, okno bez obrazovky, skutečné události myši, tažení, CLI, cyklus) | ✔ | ✔ (bez testu cyklu a CLI z poslední várky – doběhnou v dalším běhu) | — |
+| 44 automatických testů (jádro, okno bez obrazovky, skutečné události myši, tažení, CLI, cyklus) | ✔ | ✔ | — |
 | Sestavená aplikace: start, otevření, hledání, organizér, uložení kopie, zmenšení, tisk do PDF, info, nastavení ve vlastní složce | ✔ | ✔ ve skutečném okně (`--selftest`), snímky ve větvi `ci-results` | **neověřeno** |
 | Vzhled (klasický styl, Tahoma 8) | podle snímků | ✔ podle snímků z Windows | **neověřeno** |
 | Ostrost při měřítku 125 % | ✔ napodobeno (`QT_SCALE_FACTOR=1.25`) | běželo při 100 % | **neověřeno** |

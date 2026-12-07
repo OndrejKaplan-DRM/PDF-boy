@@ -173,6 +173,7 @@ class FindBar(QWidget):
         self.edit.selectAll()
 
     def close_bar(self):
+        self._timer.stop()                 # odložené hledání po posledním úhozu už nesmí proběhnout
         self.hide()
         self.closed.emit()
 

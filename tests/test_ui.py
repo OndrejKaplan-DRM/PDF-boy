@@ -465,3 +465,15 @@ def test_drag_and_drop_in_organizer(win, app, pdfs, tmp_path):
     assert tab.vdoc.page_count == 17 and tab.vdoc.pages[0].src == 1 and tab.vdoc.pages[5].src == 0
     last = grid.visualRect(model.index(16))
     assert grid._insert_row(last.bottomRight() + QPoint(40, 60)) == 17
+
+
+def test_closed_findbar_does_not_search_again(win, app, pdfs, tmp_path):
+    """Po zavření lišty hledání nesmí odložený časovač po posledním úhozu hledání znovu zapnout."""
+    tab = win.open_path(copy_of(pdfs, "text", tmp_path))
+    win.find_open()
+    win.findbar.edit.setText("UNIKAT0003")            # spustí odložené hledání (180 ms)
+    win.findbar.close_bar()
+    t = time.perf_counter()
+    while time.perf_counter() - t < 0.4:
+        app.processEvents()
+    assert tab.search.needle == "" and tab.search.current is None and not win._find_timer.isActive()
