@@ -10,6 +10,11 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):          # výstup do roury na Windows jinak neumí háčky (cp1252)
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     subprocess.check_call([sys.executable, os.path.join(ROOT, "packaging", "make_icon.py")])
     subprocess.check_call([sys.executable, "-m", "PyInstaller", os.path.join(ROOT, "packaging", "pdfboy.spec"), "--noconfirm",
                            "--distpath", os.path.join(ROOT, "dist"), "--workpath", os.path.join(ROOT, "dist", "_work")])
