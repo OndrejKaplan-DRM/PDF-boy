@@ -334,7 +334,7 @@ def test_annotation_tools(win, app, pdfs, tmp_path):
     tab.view.toolEvent.emit("rect", 1, pymupdf.Rect(100, 100, 300, 200))
     assert tab.view.tool is None                            # po vložení obrázku se nástroj sám vypne
     kinds = sorted(a["type"] for a in annots.list_annots(tab.vdoc))
-    assert kinds == ["FreeText", "Highlight", "Stamp"] and tab.vdoc.dirty
+    assert kinds == ["FreeText", "Ink", "Stamp"] and tab.vdoc.dirty
     annot_ui.show_panel(win)
     assert win.annot_panel.list.count() == 3
     win.cmd.run("edit.undo")
@@ -343,7 +343,7 @@ def test_annotation_tools(win, app, pdfs, tmp_path):
     out = str(tmp_path / "pozn.pdf")
     assert ops.save_copy(win, out)
     d = pymupdf.open(out)
-    assert sorted(a.type[1] for a in d[0].annots()) == ["FreeText", "Highlight"]
+    assert sorted(a.type[1] for a in d[0].annots()) == ["FreeText", "Ink"]
     annot_ui.text_hook = None
 
 
@@ -477,3 +477,47 @@ def test_closed_findbar_does_not_search_again(win, app, pdfs, tmp_path):
     while time.perf_counter() - t < 0.4:
         app.processEvents()
     assert tab.search.needle == "" and tab.search.current is None and not win._find_timer.isActive()
+
+
+def test_feedback_round_recent_list_tabs_context_menu_undo_buttons(win, app, pdfs, tmp_path):
+    """Podněty po první zkoušce: mazání z historie, výrazná záložka, pravé tlačítko, kroky zpět na liště, fixa."""
+    from pdfboy.core import annots
+    from pdfboy.ui import annot_ui, history_ui, menus
+    tab = win.open_path(pdfs["text"])
+    win.open_path(pdfs["druhy"])
+    settle(win, app)
+    assert win.tabs.tabBar().objectName() == "docs" and "QTabBar#docs::tab:selected" in app.styleSheet()
+    # historie naposledy otevřených: jeden soubor i celý seznam
+    assert pdfs["text"] in win.cfg.state["recent"]
+    menus.clear_recent(win, pdfs["text"])
+    assert pdfs["text"] not in win.cfg.state["recent"] and pdfs["druhy"] in win.cfg.state["recent"] and os.path.isfile(pdfs["text"])
+    menus.clear_recent(win)
+    assert win.cfg.state["recent"] == []
+    # pravé tlačítko: bez výběru komentář a psací stroj, s výběrem kopírovat, zvýraznit, komentář k textu
+    win.tabs.setCurrentIndex(0)
+    titles = [a.text().replace('&', '') for a in menus.view_menu(win).actions() if a.text()]
+    assert any("Komentář" in t for t in titles) and not any("Zvýraznit vybraný" in t for t in titles)
+    words = tab.view.words(0)
+    tab.view.sel = ((0, 2), (0, 9))
+    titles = [a.text().replace('&', '') for a in menus.view_menu(win).actions() if a.text()]
+    assert titles[0].startswith("Kopírovat") and any("Zvýraznit vybraný" in t for t in titles) and any("Komentář k označenému" in t for t in titles)
+    # zvýraznění fixou s komentářem; krok zpět a znovu z tlačítek na liště
+    annot_ui.text_hook = lambda title: "důležité"
+    assert annot_ui.comment_selection(win) == 1
+    annot_ui.text_hook = None
+    notes = annots.list_annots(tab.vdoc)
+    assert len(notes) == 1 and notes[0]["type"] == "Ink" and notes[0]["text"] == "důležité"
+    win.cmd.run("page.rot_r")
+    win.update_ui()
+    assert win.undo_btn.isEnabled() and not win.redo_btn.isEnabled()
+    history_ui._fill(win, win.undo_btn.menu(), True)
+    assert [a.text() for a in win.undo_btn.menu().actions()][0].startswith("1.")
+    history_ui._jump(win, tab, -2)
+    assert annots.list_annots(tab.vdoc) == [] and win.redo_btn.isEnabled() and not win.undo_btn.isEnabled()
+    win.cmd.run("page.rot_l")                                       # nová úprava po kroku zpět: nic se neztratí
+    win.update_ui()
+    assert len(tab.vdoc.branch()) == 2 and win.redo_btn.isEnabled()
+    history_ui._switch(win, tab)
+    history_ui._jump(win, tab, 2)
+    assert len(annots.list_annots(tab.vdoc)) == 1
+    tab.vdoc.undo(); tab.vdoc.undo()

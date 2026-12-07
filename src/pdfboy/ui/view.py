@@ -12,6 +12,7 @@ from PySide6.QtCore import QPoint, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QAbstractScrollArea
 
+from ..core import textfix
 from .render import PAPER, TILE, page_matrix
 from .view_input import InputMixin
 
@@ -369,7 +370,7 @@ class PageView(InputMixin, QAbstractScrollArea):
         w = self._words.get(key)
         if w is None:
             try:
-                w = self.vdoc.load(i).get_text("words", sort=False)
+                w = textfix.words(self.vdoc.load(i), sort=False)   # i u PDF se špatnou mapou znaků vyjde čeština
             except Exception:
                 w = []
             self._words[key] = w

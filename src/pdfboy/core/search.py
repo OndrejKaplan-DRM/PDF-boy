@@ -6,6 +6,8 @@ import unicodedata
 
 import pymupdf
 
+from . import textfix
+
 
 def fold(s: str, accents: bool = True, case: bool = False) -> str:
     """Normalizace pro porovnání: bez diakritiky (accents=True) a bez rozdílu velikosti."""
@@ -21,13 +23,13 @@ def find_on_page(page: pymupdf.Page, needle: str, *, case: bool = False, whole: 
     needle = needle.strip()
     if not needle:
         return []
-    if not (case or whole or accents):
+    if not (case or whole or accents) and not textfix.broken(page.parent):   # špatná mapa znaků: hledat v opraveném textu
         quads = page.search_for(needle, quads=True)
         hits: list[list[pymupdf.Rect]] = []
         for q in quads:                     # sousední kousky na navazujících řádcích patří k jednomu nálezu
             hits.append([q.rect])
         return hits
-    words = page.get_text("words")          # x0,y0,x1,y1,slovo,blok,řádek,pořadí
+    words = textfix.words(page)             # x0,y0,x1,y1,slovo,blok,řádek,pořadí
     target = [fold(t, accents, case) for t in needle.split()]
     if not target:
         return []
@@ -93,7 +95,7 @@ def search_file(path: str, needle: str, *, accents: bool = True, max_hits: int =
         key = fold(needle, accents)
         hits = []
         for i in range(doc.page_count):
-            text = doc[i].get_text("text")
+            text = textfix.text(doc[i])
             if key in fold(" ".join(text.split()), accents):
                 hits.append((i, snippet(text, needle, accents=accents)))
                 if len(hits) >= max_hits:

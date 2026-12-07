@@ -423,3 +423,61 @@ def test_signatures(pdfs, tmp_path):
     assert not res4 or res4[0]["verdict"] != "ok"
     assert "PLATNÝ" in sigs.report(res)[0][0] and sigs.report([])[0][1][0][1].startswith("Dokument neobsahuje")
     v.close()
+
+
+def _mojibake_pdf(path, text="Myčka nádobí: bezpečnostní upozornění. Příliš žluťoučký kůň úpěl ďábelské ódy."):
+    """PDF, jaké dělal PageMaker + Distiller: bajty Windows-1250, ale písmo tvrdí MacRoman → kopírováním vyjde „MyËka“."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+    font = doc.get_new_xref()
+    doc.update_object(font, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/MacRomanEncoding>>")
+    cont = doc.get_new_xref()
+    doc.update_object(cont, "<<>>")
+    lines = [text[i:i + 40] for i in range(0, len(text), 40)]
+    body = b"BT /F1 12 Tf 72 760 Td 14 TL " + b" ".join(b"<" + ln.encode("cp1250").hex().encode() + b"> Tj T*" for ln in lines) + b" ET"
+    doc.update_stream(cont, body)
+    doc.xref_set_key(page.xref, "Resources", f"<</Font<</F1 {font} 0 R>>>>")
+    doc.xref_set_key(page.xref, "Contents", f"{cont} 0 R")
+    doc.save(path)
+
+
+def test_text_with_wrong_character_map_is_repaired(tmp_path, pdfs):
+    from pdfboy.core import search, textfix
+    path = str(tmp_path / "mojibake.pdf")
+    _mojibake_pdf(path)
+    doc = pymupdf.open(path)
+    assert "MyËka" in doc[0].get_text()                            # tak to vidí MuPDF, Acrobat i prohlížeč
+    assert "Myčka nádobí: bezpečnostní upozornění." in " ".join(textfix.text(doc[0]).split())
+    assert [w[4] for w in textfix.words(doc[0])][:2] == ["Myčka", "nádobí:"]
+    assert len(search.find_on_page(doc[0], "myčka")) == 1 and len(search.find_on_page(doc[0], "kun", accents=True)) == 1
+    out = str(tmp_path / "t.txt")
+    tools.export_text(VDoc.open(path), [0], out)
+    assert "žluťoučký kůň" in " ".join(open(out, encoding="utf-8").read().split())
+    good = pymupdf.open(pdfs["text"])                              # správně kódovaný dokument se nemění
+    assert not textfix.broken(good) and textfix.text(good[0]) == good[0].get_text("text")
+    for sample in ("Die Mädchen hören schöne Lieder über Größe in Köln. " * 3, "Le café était très cher, où ça? À l'hôtel, garçon! " * 3,
+                   "Příliš žluťoučký kůň úpěl ďábelské ódy. " * 3):
+        assert textfix.detect(sample) is None
+
+
+def test_undo_branch_is_parked_not_lost(pdfs):
+    v = VDoc.open(pdfs["text"])
+    n = v.page_count
+    v.rotate([0], 90)
+    v.delete([1])
+    v.reverse()
+    v.duplicate([0])
+    assert v.history() == (["Otočení stran", "Smazání stran", "Obrácení pořadí", "Zdvojení stran"], []) or len(v.history()[0]) == 4
+    for _ in range(3):
+        v.undo()
+    made, ahead = v.history()
+    assert len(made) == 1 and len(ahead) == 3 and v.page_count == n
+    v.rotate([2], 180)                                             # nová úprava uprostřed historie
+    assert v.history()[1] == [] and len(v.branch()) == 3          # „znovu“ není zahozeno, je odloženo
+    state_new = list(v.pages)
+    assert v.switch_branch() == 3 and len(v.history()[0]) == 1 and len(v.history()[1]) == 3
+    for _ in range(3):
+        v.redo()
+    assert v.page_count == n and len(v.history()[0]) == 4         # jsem zpět ve stavu původní větve (smazáno 1, zdvojeno 1)
+    assert len(v.branch()) == 1                                    # a novější větev je odložená místo ní
+    assert v.switch_branch() == 1 and v.redo() and list(v.pages) == state_new

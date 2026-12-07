@@ -137,6 +137,20 @@ def _fill_recent(win):
             m.addAction(p, lambda _c=False, path=p: win.open_path(path))
     if m.isEmpty():
         m.addAction("(nic)").setEnabled(False)
+    else:
+        m.addSeparator()
+        m.addAction("Vymazat seznam…", lambda: clear_recent(win))
+
+
+def clear_recent(win, path: str | None = None):
+    """Odebere jeden soubor ze seznamu naposledy otevřených, nebo po potvrzení celý seznam. Soubory na disku zůstávají."""
+    from . import dialogs
+    if path is None and not dialogs.confirm(win, "Naposledy otevřené", "Vymazat celý seznam naposledy otevřených souborů?\n"
+                                            "Soubory na disku zůstanou; zapomene se jen seznam a zapamatované strany a zvětšení."):
+        return
+    win.cfg.remove_recent(path)
+    win.cfg.save_state()
+    win._fill_welcome()
 
 
 def build_menus(win):
@@ -153,12 +167,34 @@ def page_menu(win) -> QMenu:
 
 
 def view_menu(win) -> QMenu:
+    """Místní nabídka stránky. S označeným textem je nahoře to, co se s textem dělá nejčastěji (jako v Acrobatu):
+    kopírovat, zvýraznit, komentář; bez označení komentář a psaní na stránku. Zbytek je pod tím a v podnabídkách."""
     m = QMenu(win)
-    _fill(win, m, ["edit.copy", "edit.select_all", "edit.copy_page_image", None, "edit.find", None,
-                   "view.fit_width", "view.fit_page", "view.actual", None, "page.rot_r", "page.rot_l", "page.delete",
-                   "page.extract", None, "file.info"])
-    if tools_ui.VIEW_MENU:
-        m.addSeparator()
-        for cid in tools_ui.VIEW_MENU:
-            m.addAction(win.cmd[cid])
+    tab = win.tab()
+    if tab and not tab.organizer() and tab.view.sel_range():
+        _fill(win, m, ["edit.copy", None, "annot.highlight",
+                       ("Zvýraznit jinou barvou", ["annot.highlight_zelená", "annot.highlight_růžová", "annot.highlight_modrá"]),
+                       "annot.comment_sel", "annot.underline", "annot.strike", None, "edit.find"])
+    else:
+        _fill(win, m, ["annot.note", "annot.typewriter", "annot.image", "annot.delete", None, "edit.select_all", "edit.find"])
+    _fill(win, m, [None, ("Zobrazení", ["view.fit_width", "view.fit_page", "view.actual", "view.facing"]),
+                   ("Strana", ["page.rot_r", "page.rot_l", "page.delete", "page.extract", "edit.copy_page_image"]),
+                   None, "edit.undo", "edit.redo", None, "file.info"])
     return m
+
+
+def welcome_remove(win, item):
+    path = item.data(0x0100) if item else None                     # Qt.UserRole
+    if path:
+        clear_recent(win, path)
+
+
+def welcome_menu(win, item, pos):
+    m = QMenu(win)
+    path = item.data(0x0100) if item else None
+    if path:
+        m.addAction("Otevřít", lambda: win.open_path(path))
+        m.addAction("Odebrat ze seznamu\tDel", lambda: clear_recent(win, path))
+        m.addSeparator()
+    m.addAction("Vymazat celý seznam…", lambda: clear_recent(win))
+    m.exec(pos)

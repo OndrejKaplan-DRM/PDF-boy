@@ -49,7 +49,7 @@ Stav k 2026-12-07 (verze 0.1.0). ✔ hotovo a pokryto testem · ◐ hotovo, test
 | Vytáhnout strany (F7), i v přeházeném pořadí „3, 1“ | ✔ |
 | Rozdělit (F6): po N, podle rozsahů, podle záložek | ✔ |
 | Sloučit soubory do nového dokumentu; osnova se zachová a doplní jmény souborů | ✔ |
-| Krok zpět a znovu pro všechny stránkové operace i poznámky (200 kroků) | ✔ |
+| Krok zpět a znovu pro všechny stránkové operace i poznámky (200 kroků); tlačítka na liště se seznamem kroků a údajem „krok 5 z 12“; nová úprava po kroku zpět kroky „znovu“ nezahodí, odloží je jako větev | ✔ |
 | Kopírování stran mezi záložkami přes schránku | ✘ |
 
 ## Bezpečí dat
@@ -75,6 +75,11 @@ Stav k 2026-12-07 (verze 0.1.0). ✔ hotovo a pokryto testem · ◐ hotovo, test
 | Formulář: tabulka polí (text, zaškrtávátko, výběr) | ✔ (bez kroku zpět; přepínače ne) |
 | Tisk a náhled tisku; samočinné otočení na šířku; strop rozlišení pro obří formáty | ◐ – cesta testována tiskem do PDF, skutečná tiskárna ne |
 | Paleta příkazů (F10), přemapování zkratek, lišta funkčních kláves, klasický vzhled | ✔ |
+| Text z PDF se špatnou mapou znaků (kopírováním „MyËka“ místo „Myčka“) se opraví pro kopírování, hledání i export | ✔ (`core/textfix.py`; Acrobat ani prohlížeč to neumí) |
+| Pravé tlačítko podle situace: s označeným textem kopírovat, zvýraznit (4 barvy), komentář k textu, podtrhnout, přeškrtnout; jinak komentář, psaní na stránku, obrázek | ✔ |
+| Zvýraznění jako tah fixou (nepravidelné, proměnlivě syté); rovné zvýraznění volbou v nastavení | ✔ |
+| Mazání ze seznamu naposledy otevřených (jeden soubor i celý seznam) | ✔ |
+| Měření startu (stavový řádek, O aplikaci) | ✔ |
 | Jedna instance: další soubor = nová záložka (pro F3 v Total Commanderu) | ◐ – bez testu |
 | Příkazová řádka `PDFboy-cli.exe`: info, sloucit, rozdelit, vytahnout, otocit, zmensit, obrazky, text, bez-metadat | ✔ |
 | Přiřazení k příponě .pdf z aplikace | ✘ (ručně: Otevřít v programu → PDFboy.exe) |

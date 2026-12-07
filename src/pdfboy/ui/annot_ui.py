@@ -77,7 +77,17 @@ def on_tool(win, tab, kind: str, i: int, data):
     _after_edit(win, tab)
 
 
-def markup_selection(win, kind: str = "highlight", color: str = "žlutá"):
+def comment_selection(win):
+    """Zvýrazní označený text a připojí k němu komentář (jako „Přidat k textu poznámku“ v Acrobatu)."""
+    tab = win.tab()
+    if not tab or not tab.view.sel_range():
+        _msg(win, "Nejdřív označ text myší, pak k němu přidej komentář.")
+        return 0
+    text = _ask_text(win, "Komentář k označenému textu", "Komentář:")
+    return markup_selection(win, "highlight", "žlutá", text) if text else 0
+
+
+def markup_selection(win, kind: str = "highlight", color: str = "žlutá", content: str = ""):
     tab = win.tab()
     rng = tab.view.sel_range() if tab else None
     if not rng:
@@ -91,7 +101,7 @@ def markup_selection(win, kind: str = "highlight", color: str = "žlutá"):
         if kind == "redact":
             annots.redact_mark(tab.vdoc, i, rects)
         else:
-            annots.markup(tab.vdoc, i, rects, kind, annots.COLORS[color])
+            annots.markup(tab.vdoc, i, rects, kind, annots.COLORS[color], content if n == 0 else "", win.cfg.get("annot.highlight"))
         n += 1
     tab.view.clear_selection()
     _after_edit(win, tab)
@@ -268,6 +278,7 @@ def register(win):
     c("annot.highlight", "Zvýraznit vybraný text", lambda: markup_selection(win, "highlight"), "H", group=g)
     for name in ("zelená", "růžová", "modrá"):
         c(f"annot.highlight_{name}", f"Zvýraznit – {name}", lambda n=name: markup_selection(win, "highlight", n), group=g)
+    c("annot.comment_sel", "Komentář k označenému textu…", lambda: comment_selection(win), "Shift+N", group=g)
     c("annot.underline", "Podtrhnout vybraný text", lambda: markup_selection(win, "underline"), "U", group=g)
     c("annot.strike", "Přeškrtnout vybraný text", lambda: markup_selection(win, "strikeout"), group=g)
     c("annot.typewriter", "Psací stroj (text na stránku)", lambda: set_tool(win, "typewriter"), "T", group=g)

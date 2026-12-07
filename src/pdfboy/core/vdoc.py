@@ -134,6 +134,7 @@ class VDoc:
         self.redact_pending = 0                   # počet oblastí označených k začernění (odstraní se při uložení)
         self._undo: list[tuple] = []              # (popis, seznam stran | None, úprava poznámek | None)
         self._redo: list[tuple] = []
+        self._branch: tuple | None = None         # (hloubka rozvětvení, odložené kroky „znovu“)
         self._sizes: dict[tuple[int, int], tuple[float, float]] = {}
 
     # ---------- otevření ----------
@@ -230,16 +231,48 @@ class VDoc:
         return -1
 
     # ---------- krok zpět ----------
+    def _fork(self):
+        """Nová úprava po kroku zpět: kroky „znovu“ se nezahodí, odloží se jako větev, ke které se jde vrátit."""
+        if self._redo:
+            self._branch = (len(self._undo), list(self._redo))
+            self._redo.clear()
+        if len(self._undo) >= 200:                                 # historie má strop; s nejstarším krokem se posune i větev
+            del self._undo[0]
+            if self._branch:
+                self._branch = (self._branch[0] - 1, self._branch[1]) if self._branch[0] > 0 else None
+
     def _push(self, label: str):
+        self._fork()
         self._undo.append((label, list(self.pages), None))
-        del self._undo[:-200]
-        self._redo.clear()
 
     def push_edit(self, edit):
         """Zapíše provedenou úpravu poznámek (objekt s apply/revert) do historie kroků zpět."""
+        self._fork()
         self._undo.append((edit.label, None, edit))
-        del self._undo[:-200]
-        self._redo.clear()
+
+    def history(self) -> tuple[list[str], list[str]]:
+        """(provedené kroky od nejstaršího, kroky „znovu“ v pořadí, jak přijdou na řadu)."""
+        return [u[0] for u in self._undo], [r[0] for r in reversed(self._redo)]
+
+    def branch(self) -> list[str]:
+        """Odložená větev: kroky, které by jinak zahodila nová úprava po kroku zpět."""
+        return [r[0] for r in reversed(self._branch[1])] if self._branch else []
+
+    def switch_branch(self) -> int:
+        """Vrátí dokument do místa rozvětvení a k „znovu“ nabídne odloženou větev; současná větev se odloží místo ní.
+        Vrací počet kroků, které jsou teď k dispozici pro „znovu“."""
+        if not self._branch:
+            return 0
+        depth, lost = self._branch
+        while len(self._undo) > depth and self.undo():
+            pass
+        while len(self._undo) < depth and self.redo():
+            pass
+        if len(self._undo) != depth:
+            return 0
+        self._branch = (depth, list(self._redo)) if self._redo else None
+        self._redo = list(lost)
+        return len(lost)
 
     def _changed(self):
         self.rev += 1

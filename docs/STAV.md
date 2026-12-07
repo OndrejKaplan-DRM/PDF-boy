@@ -1,6 +1,6 @@
 # Stav a předávka
 
-Poslední sešna: **2026-12-07** (druhá: OCR). Verze **0.2.0**. Další sešna začíná tady, pak `TODO.md`.
+Poslední sešna: **2026-12-07/08** (druhá: OCR a podněty po první zkoušce). Verze **0.2.1**. Další sešna začíná tady, pak `TODO.md`.
 
 ## Co je hotové
 
@@ -17,7 +17,7 @@ Zip má 68 MB, složka 146 MB (OCR přidalo 24 MB: Pillow, jazyková data, vazby
 
 | Co | Linux (sandbox) | Windows (GitHub Actions, Server 2025) | Ondřejův T460 |
 |---|---|---|---|
-| 75 automatických testů (jádro, okno bez obrazovky, skutečné události myši, tažení, CLI, cyklus, OCR) | ✔ (1 přeskočen: jen Windows) | ✔ | — |
+| 78 automatických testů (jádro, okno bez obrazovky, skutečné události myši, tažení, CLI, cyklus, OCR) | ✔ (1 přeskočen: jen Windows) | ✔ | — |
 | OCR: čtení, prohledávatelná kopie, text, CSV, semafor; v sestavené aplikaci spuštěné z okna jako proces na pozadí | ✔ | ✔ ve skutečném okně (`--selftest`, snímek `05_ocr_vysledek.png`) | **neověřeno** |
 | OCR: měření na 100 vymyšlených případech | ✔ znaky 98,1 %, čísla 98,8 % | ✔ stejná čísla (`out/OCR_MERENI_tess.md`) | — |
 | OCR na skutečných skenech (lékařské zprávy) | — (do veřejného repa nepatří) | — | **neověřeno – může jen Ondřej** |
@@ -27,6 +27,10 @@ Zip má 68 MB, složka 146 MB (OCR přidalo 24 MB: Pillow, jazyková data, vazby
 | Ostrost při měřítku 125 % | ✔ napodobeno (`QT_SCALE_FACTOR=1.25`) | běželo při 100 % | **neověřeno** |
 | Tisk na tiskárně, antivirus, F3 v Total Commanderu, jedna instance | — | — | **neověřeno** |
 | Provoz bez sítě | kód síť nepoužívá, TLS knihovny nejsou v sestavení | totéž | provoz neměřen |
+
+Ondřej verzi 0.1.0 spustil na svém počítači (Windows 10, 1920×1080; snímky v konverzaci 2026-12-07): otevírání, záložky, kopírování textu,
+místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drobnějších věcí je hotovo ve verzi 0.2.1, přestavba vzhledu je plán na 0.3.0.
+Čísla startu z jeho stroje zatím nejsou – od 0.2.1 je ukáže Nápověda → O aplikaci.
 
 ## Naměřeno
 
@@ -62,7 +66,8 @@ Cíle ze zadání (start do 1 s / 2 s, první strana do 0,3 s) jsou v CI splněn
 
 ## Kde začít příště
 
-1. Zeptat se Ondřeje na výsledek z T460 (viz TODO, první oddíl) a na OCR na jeho skutečných skenech: co vyšlo zeleně/žlutě/červeně, jestli seznam
+0. **Verze 0.3.0 – moderní vzhled**: nejdřív Ondřejova 4 rozhodnutí (viz TODO → Podněty → Další krok), pak přestavba okna.
+1. Zeptat se Ondřeje na výsledek z T460 (viz TODO, první oddíl; start teď ukazuje O aplikaci) a na OCR na jeho skutečných skenech: co vyšlo zeleně/žlutě/červeně, jestli seznam
    „ke kontrole“ sedí s tím, co sám najde, a co vypsal `PDFboy-cli ocr-stav` (je tam motor `win`?).
 2. Podle toho doladit OCR (TODO → „OCR, co zbývá“). Každá změna rozpoznávání = znovu `tests/ocr_bench.py` a porovnat souhrn.
 3. Zbytek TODO podle jeho priorit.

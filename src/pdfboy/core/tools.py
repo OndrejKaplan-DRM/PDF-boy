@@ -8,7 +8,7 @@ import subprocess
 
 import pymupdf
 
-from . import ranges, safeio
+from . import ranges, safeio, textfix
 from .vdoc import VDoc, is_encrypted
 
 # ---------- zmenšení ----------
@@ -139,7 +139,7 @@ def export_images(vdoc: VDoc, rows, folder: str, base: str, fmt: str = "png", dp
 def export_text(vdoc: VDoc, rows, path: str, page_marks: bool = True) -> int:
     parts = []
     for r in rows:
-        txt = vdoc.load(r).get_text("text")
+        txt = textfix.text(vdoc.load(r))
         parts.append((f"===== strana {r + 1} =====\n" if page_marks else "") + txt)
     data = "\n".join(parts)
     safeio.atomic_write_bytes(path, data.encode("utf-8"))

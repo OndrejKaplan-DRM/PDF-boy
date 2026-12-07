@@ -2,6 +2,30 @@
 
 Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 
+## Podněty od Ondřeje po první zkoušce (2026-12-07, snímky z jeho Windows)
+
+Hotovo ve verzi 0.2.1:
+- [x] Z historie naposledy otevřených jde mazat (Delete, pravé tlačítko, Soubor → Otevřít znovu → Vymazat seznam).
+- [x] „Kódování“: text z PDF se špatnou mapou znaků se opravuje (`core/textfix.py`). Ověřeno na jeho návodu k myčce: 6 493 slov, žádné zbylé.
+- [x] Zpět a Znovu na liště se seznamem kroků a údajem „jsi na kroku 5 z 12“; odložená větev místo zahození.
+- [x] Pravé tlačítko: komentář, zvýraznění (i barvy), podtržení, přeškrtnutí, komentář k označenému textu.
+- [x] Zvýraznění jako od fixy (nepravidelný tah, proměnlivá sytost); nastavení `annot.highlight`.
+- [x] Aktivní záložka dokumentu je výrazná (bílá, tučně, modrý pruh).
+- [x] Měření startu: stavový řádek po startu a Nápověda → O aplikaci (poslední, medián, nejdelší).
+
+Další krok – verze 0.3.0 „moderní vzhled“ (velká přestavba okna; návrh v odpovědi z 2026-12-08, čeká na 4 Ondřejova rozhodnutí):
+- [ ] Vzhled blíž Acrobat Readeru: světlé ploché okno, jednoduché čárové ikony kreslené kódem (žádné soubory, žádné zdržení při startu),
+      nahoře jedna lišta (soubor, zpět/znovu, strana, zvětšení, hledání), vlevo úzký pruh nástrojů (výběr, komentář, fixa, text, podpis/obrázek,
+      začernění), vpravo úzký pruh panelů (strany, osnova, komentáře, nálezy). Klasický vzhled ponechat jako volbu v nastavení.
+- [ ] Méně harampádí: v liště jen to nejčastější, zbytek v paletě příkazů (F10) a v nabídce „Všechny nástroje“ řazené podle toho, co chci udělat.
+- [ ] Chytré načítání: okno a první strana hned; nástroje (tisk, porovnání, poznámky, formuláře) načíst ve volné chvíli po startu; OCR až při použití
+      (to už platí). Nejdřív změřit na T460 (O aplikaci → Start), cíl do 2000 ms; pak teprve odkládat importy – v sandboxu dělají importy vlastního
+      kódu jen ~50 ms z 200, zbytek je Qt a MuPDF.
+- [ ] Další funkce podle Acrobatu, které dávají smysl: volné kreslení (tužka), tvary a šipky, razítka „Schváleno/Koncept“, vyplnit a podepsat
+      (křížek, fajfka, tečka, čára, uložený podpis), vodoznak, záhlaví a zápatí, číslování stran, odkazy, snímek výřezu do schránky.
+- [ ] Písmena prostrkaného nadpisu („M y č k a“) spojovat do slov při kopírování.
+- [ ] Oznámit ve stavovém řádku, že text dokumentu byl opraven (špatná mapa znaků), a nabídnout uložení kopie s opravenou mapou.
+
 ## Nejdřív ověřit na T460 (nejde z CI)
 
 - [ ] Ostrost textu při měřítku Windows 125 % (CI běží při 100 %).

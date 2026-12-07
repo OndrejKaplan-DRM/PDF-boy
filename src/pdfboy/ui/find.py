@@ -6,6 +6,7 @@ import time
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 
+from ..core import textfix
 from ..core.search import snippet
 from . import ocr_ui
 
@@ -57,7 +58,7 @@ class FindMixin:
             if hits:
                 job["total"] += len(hits)
                 try:
-                    text = tab.vdoc.load(i).get_text("text")
+                    text = textfix.text(tab.vdoc.load(i))
                 except Exception:
                     text = ""
                 self.results.add(f"str. {i + 1} ({len(hits)}×): {snippet(text, tab.search.needle, 40, tab.search.opts['accents'])}", (i, 0))

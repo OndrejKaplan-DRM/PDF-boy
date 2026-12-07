@@ -1,6 +1,6 @@
 {
  "std_version": "1.3.0",
- "date": "2026-12-07T23:34",
+ "date": "2026-12-08T00:06",
  "stage": "S2",
  "eslint": false,
  "results": {
@@ -29,10 +29,10 @@
    "values": {
     "depth_code": 3,
     "depth_data": 2,
-    "dir_width": 20,
+    "dir_width": 21,
     "asset_dir_width": 0,
     "root_entries": 15,
-    "files": 79,
+    "files": 81,
     "nonportable_names": 0
    }
   },
@@ -46,7 +46,7 @@
   "B1": {
    "f": 1.0,
    "values": {
-    "max_lines": 565,
+    "max_lines": 577,
     "files_over_soft": 0
    }
   },
@@ -308,13 +308,13 @@
   "J3": {
    "f": 1.0,
    "values": {
-    "decisions": 10
+    "decisions": 12
    }
   },
   "J4": {
    "f": 1.0,
    "values": {
-    "unsummarized": 13
+    "unsummarized": 5
    }
   },
   "J5": {

@@ -6,7 +6,7 @@ import os
 import time
 
 from PySide6.QtCore import QByteArray, QFileSystemWatcher, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QIntValidator
+from PySide6.QtGui import QDesktopServices, QIntValidator, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QComboBox, QDockWidget, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMainWindow, QPushButton, QSizePolicy, QStackedWidget,
                                QTabWidget, QToolBar, QVBoxLayout, QWidget)
@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QComboBox, QDockWidget, QFileDialog, QHBoxLayout,
 from .. import APP_NAME, __version__
 from ..core import docinfo, safeio
 from ..core.vdoc import NeedsPassword, VDoc, WrongPassword
-from . import annot_ui, dialogs, menus, ocr_ui, ops
+from . import annot_ui, dialogs, history_ui, menus, ocr_ui, ops
 from .commands import Commands, Palette
 from .doctab import SIDE_THUMB, DocTab
 from .find import FindMixin
@@ -69,12 +69,17 @@ class MainWindow(FindMixin, QMainWindow):
         self.welcome = QListWidget()
         self.welcome.itemActivated.connect(lambda it: self.open_path(it.data(Qt.ItemDataRole.UserRole)))
         self.welcome.itemClicked.connect(lambda it: it.data(Qt.ItemDataRole.UserRole) and self.open_path(it.data(Qt.ItemDataRole.UserRole)))
+        self.welcome.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.welcome.customContextMenuRequested.connect(lambda pos: menus.welcome_menu(self, self.welcome.itemAt(pos), self.welcome.mapToGlobal(pos)))
+        QShortcut(QKeySequence(Qt.Key.Key_Delete), self.welcome, context=Qt.ShortcutContext.WidgetShortcut,
+                  activated=lambda: menus.welcome_remove(self, self.welcome.currentItem()))
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
         self.tabs.setTabsClosable(True)
         self.tabs.setMovable(True)
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.tabs.currentChanged.connect(self._tab_changed)
+        self.tabs.tabBar().setObjectName("docs")                    # výrazná aktivní záložka (ui/style.py)
         self.pages.addWidget(self.welcome)
         self.pages.addWidget(self.tabs)
         lay.addWidget(self.pages, 1)
@@ -134,8 +139,13 @@ class MainWindow(FindMixin, QMainWindow):
         tb.setObjectName("nastroje")
         tb.setMovable(False)
         tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        for cid in ("file.open", "file.save_copy", None, "go.prev", "go.next"):
+        for cid in ("file.open", "file.save_copy", None):
             tb.addSeparator() if cid is None else tb.addAction(self.cmd[cid])
+        for b in history_ui.buttons(self):                         # kroky zpět a znovu hned na ráně, se seznamem kroků
+            tb.addWidget(b)
+        tb.addSeparator()
+        for cid in ("go.prev", "go.next"):
+            tb.addAction(self.cmd[cid])
         self.page_edit = QLineEdit()
         self.page_edit.setFixedWidth(52)
         self.page_edit.setAlignment(Qt.AlignmentFlag.AlignRight)
@@ -329,6 +339,7 @@ class MainWindow(FindMixin, QMainWindow):
             if self.tabs.tabText(i) != t.title():
                 self.tabs.setTabText(i, t.title())
         self.setWindowTitle(f"{tab.title()} – {APP_NAME}" if tab else APP_NAME)
+        history_ui.refresh(self, tab)
         if tab:
             u, r = tab.vdoc.can_undo(), tab.vdoc.can_redo()
             self.cmd["edit.undo"].setEnabled(bool(u))
@@ -414,6 +425,7 @@ class MainWindow(FindMixin, QMainWindow):
             self.welcome.addItem(sep)
         for p in rec[:25]:
             it = QListWidgetItem(f"   {os.path.basename(p)}     —  {os.path.dirname(p)}")
+            it.setToolTip("Enter nebo klik otevře; Delete nebo pravé tlačítko odebere ze seznamu (soubor zůstane).")
             it.setData(Qt.ItemDataRole.UserRole, p)
             self.welcome.addItem(it)
 

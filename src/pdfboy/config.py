@@ -29,6 +29,7 @@ SCHEMA: dict[str, tuple] = {
     "print.dpi": (300, "Rozlišení tisku (DPI)", (72, 1200)),
     "save.suffix": ("upraveno", "Přípona jména kopie", None),
     "annot.font_pt": (11, "Velikost písma psacího stroje (body)", (6, 48)),
+    "annot.highlight": ("fixa", "Vzhled zvýraznění (fixa = tah jako od zvýrazňovače)", ["fixa", "rovné"]),
 }
 
 
@@ -101,6 +102,14 @@ class Config:
         rec = [p for p in self.state.get("recent", []) if p != path]
         rec.insert(0, path)
         self.state["recent"] = rec[: self.get("files.recent_max")]
+
+    def remove_recent(self, path: str | None = None):
+        """Odebere soubor ze seznamu naposledy otevřených (None = vymaže celý seznam). Souboru se nedotkne."""
+        self.state["recent"] = [] if path is None else [p for p in self.state.get("recent", []) if p != path]
+        if path is None:
+            self.state["files"] = {}
+        else:
+            self.state.get("files", {}).pop(path, None)
 
     def file_state(self, path: str) -> dict:
         return self.state.setdefault("files", {}).get(path, {})

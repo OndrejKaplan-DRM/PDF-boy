@@ -5,6 +5,8 @@ dokumentu v paměti; na disk se dostane až uložením. Začernění se jen ozna
 odstraní při sestavení ukládané kopie (finalize_redactions)."""
 from __future__ import annotations
 
+import random
+
 import pymupdf
 
 COLORS = {"žlutá": (1, 0.92, 0.23), "zelená": (0.55, 0.93, 0.55), "růžová": (1, 0.6, 0.8), "modrá": (0.55, 0.8, 1)}
@@ -45,17 +47,45 @@ def _do(vdoc, edit: Edit) -> Edit:
     return edit
 
 
-def markup(vdoc, row: int, rects: list, kind: str = "highlight", color=COLORS["žlutá"]) -> Edit:
-    """Zvýraznění / podtržení / přeškrtnutí obdélníků textu (souřadnice stránky)."""
+def _marker(page, rects: list, color):
+    """Zvýraznění jako od skutečné fixy: tah po každém řádku se zaoblenými konci, lehce nakřivo, nestejně dlouhý
+    a pokaždé jinak sytý. Nepravidelnost se odvozuje z polohy, takže krok zpět a znovu dá stejný tah."""
+    rects = [pymupdf.Rect(r) for r in rects if pymupdf.Rect(r).width > 1]
+    rnd = random.Random(int(sum(r.x0 * 7 + r.y0 * 13 for r in rects)))
+    strokes = []
+    for r in rects:
+        h, y = r.height, (r.y0 + r.y1) / 2
+        n = max(2, int(r.width / 60))
+        tilt = rnd.uniform(-0.04, 0.04) * h
+        strokes.append([(r.x0 + 0.25 * h + (r.width - 0.5 * h) * k / n + (rnd.uniform(-1.5, 1.5) if 0 < k < n else rnd.uniform(-2.5, 2.5)),
+                         y + tilt * (2 * k / n - 1) + rnd.uniform(-0.05, 0.05) * h) for k in range(n + 1)])
+    a = page.add_ink_annot(strokes)
+    a.set_border(width=sum(r.height for r in rects) / len(rects) * rnd.uniform(0.80, 0.92))
+    a.set_colors(stroke=color)
+    a.set_opacity(rnd.uniform(0.42, 0.58))
+    a.set_blendmode(pymupdf.PDF_BM_Multiply)
+    a.set_info(subject="Zvýraznění")
+    return a
+
+
+def markup(vdoc, row: int, rects: list, kind: str = "highlight", color=COLORS["žlutá"], content: str = "",
+           style: str = "rovné") -> Edit:
+    """Zvýraznění / podtržení / přeškrtnutí obdélníků textu (souřadnice stránky), volitelně s komentářem.
+    style: „fixa“ (tah jako od zvýrazňovače) nebo „rovné“ (běžné zvýraznění PDF)."""
     ref = vdoc.pages[row]
     quads = [pymupdf.Rect(r).quad for r in rects]
 
     def make(page):
-        fn = {"highlight": page.add_highlight_annot, "underline": page.add_underline_annot,
-              "strikeout": page.add_strikeout_annot}[kind]
-        a = fn(quads)
-        if kind == "highlight":
-            a.set_colors(stroke=color)
+        if kind == "highlight" and style == "fixa" and rects:
+            a = _marker(page, rects, color)
+        else:
+            fn = {"highlight": page.add_highlight_annot, "underline": page.add_underline_annot,
+                  "strikeout": page.add_strikeout_annot}[kind]
+            a = fn(quads)
+            if kind == "highlight":
+                a.set_colors(stroke=color)
+        if content:
+            a.set_info(content=content)
         a.update()
         return a
     return _do(vdoc, Edit(KINDS[kind], ref.src, ref.index, make))

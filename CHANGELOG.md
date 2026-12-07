@@ -1,5 +1,14 @@
 # Změny
 
+## 0.2.1 – 2026-12-08
+
+Podněty po první zkoušce na Ondřejově počítači. Text z PDF se špatnou mapou znaků (staré české dokumenty z PageMakeru a Distilleru:
+kopírováním vycházelo „MyËka n·dobÌ“) se pozná a opraví – kopírování, hledání i export dávají češtinu, i když Acrobat a prohlížeč ne.
+Kroky zpět a znovu jsou na liště se seznamem kroků; nová úprava po kroku zpět už kroky „znovu“ nezahodí, odloží je jako větev.
+Pravé tlačítko: s označeným textem kopírovat, zvýraznit, komentář k textu; bez označení komentář a psaní na stránku.
+Zvýraznění vypadá jako tah fixou (jde přepnout na rovné). Aktivní záložka dokumentu je výrazná. Ze seznamu naposledy otevřených jde
+mazat (Delete, pravé tlačítko, „Vymazat seznam“). Aplikace si měří start a ukazuje ho v O aplikaci. 78 testů.
+
 ## 0.2.0 – 2026-12-07
 
 OCR: rozpoznání textu ve skenech (čeština + angličtina) vestavěným Tesseractem z MuPDF. Narovnání sklonu a otočení stránky,

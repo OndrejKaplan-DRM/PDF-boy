@@ -92,6 +92,13 @@ def main(argv: list[str] | None = None) -> int:
     win = MainWindow(cfg)
     win.t_boot = T0
     win.show()
+
+    def started():                                                 # změřit start a pamatovat si posledních 20 (Nápověda → O aplikaci)
+        ms = round((time.perf_counter() - T0) * 1000)
+        cfg.state["starts"] = (cfg.state.get("starts", []) + [ms])[-20:]
+        win.statusBar().showMessage(f"Připraveno za {ms / 1000:.2f} s".replace(".", ","), 5000)
+    from PySide6.QtCore import QTimer
+    QTimer.singleShot(0, started)
     if single:
         _listen(win)
     if args.selftest:

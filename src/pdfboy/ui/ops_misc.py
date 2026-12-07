@@ -114,11 +114,20 @@ def show_keys(win):
     dlg.exec()
 
 
+def _starts(win) -> str:
+    """Jak dlouho trvaly poslední starty (od spuštění programu po zobrazené okno)."""
+    s = sorted(win.cfg.state.get("starts", []))
+    if not s:
+        return ""
+    return (f"Start: naposledy {win.cfg.state['starts'][-1]} ms, medián z {len(s)} posledních {s[len(s) // 2]} ms, "
+            f"nejdelší {s[-1]} ms (cíl do 2000 ms).\n")
+
+
 def about(win):
     from PySide6 import __version__ as qt_ver
     dialogs.info(win, "O aplikaci",
                  f"{APP_NAME} {__version__}\nPřenosná čtečka a nástroje pro PDF. Jen pro vlastní použití.\n\n"
-                 f"Nastavení: {win.cfg.folder}\nSložka aplikace: {paths.app_dir()}\n\n"
+                 f"Nastavení: {win.cfg.folder}\nSložka aplikace: {paths.app_dir()}\n{_starts(win)}\n"
                  f"Knihovny: PyMuPDF {pymupdf.__version__} (MuPDF {pymupdf.mupdf_version}, licence AGPL-3.0), "
                  f"Qt for Python {qt_ver} (LGPL-3.0)\nZdrojový kód: github.com/OndrejKaplan-DRM/PDF-boy (AGPL-3.0)\n\n"
                  "Aplikace nepoužívá síť: nic neodesílá, nic nestahuje.")
