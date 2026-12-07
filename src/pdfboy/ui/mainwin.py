@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QComboBox, QDockWidget, QFileDialog, QHBoxLayout,
 from .. import APP_NAME, __version__
 from ..core import docinfo, safeio
 from ..core.vdoc import NeedsPassword, VDoc, WrongPassword
-from . import dialogs, menus, ops
+from . import annot_ui, dialogs, menus, ops
 from .commands import Commands, Palette
 from .doctab import SIDE_THUMB, DocTab
 from .pagegrid import PageGrid
@@ -95,10 +95,17 @@ class MainWindow(QMainWindow):
         self.outline = OutlinePanel()
         self.results = ResultsPanel()
         self.folder = FolderPanel(self.cfg)
-        self.side.addTab(self.side_grid, "Stránky")
-        self.side.addTab(self.outline, "Záložky")
-        self.side.addTab(self.results, "Hledání")
+        self.side.setUsesScrollButtons(False)
+        self.side.addTab(self.side_grid, "Strany")
+        self.side.addTab(self.outline, "Osnova")
+        self.side.addTab(self.results, "Nálezy")
         self.side.addTab(self.folder, "Složka")
+        self.annot_panel = annot_ui.AnnotPanel(self)
+        self.side.addTab(self.annot_panel, "Pozn.")
+        for i, tip in enumerate(("Miniatury stran (tažením přesouváš)", "Záložky (osnova) dokumentu", "Výsledky hledání",
+                                 "PDF ve složce a oblíbené složky", "Poznámky v dokumentu")):
+            self.side.setTabToolTip(i, tip)
+        self.side.currentChanged.connect(lambda _i: self.side.currentWidget() is self.annot_panel and self.annot_panel.refill(self.tab()))
         self.dock.setWidget(self.side)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dock)
         self.dock.setVisible(self.cfg.get("ui.sidebar"))
@@ -290,6 +297,8 @@ class MainWindow(QMainWindow):
                 self.folder.set_folder(os.path.dirname(tab.path), tab.path)
             if self.findbar.isVisible():
                 self.find_start()
+        if self.side.currentWidget() is self.annot_panel:
+            self.annot_panel.refill(tab)
         self.update_ui()
 
     def doc_changed(self, tab: DocTab):
@@ -360,7 +369,10 @@ class MainWindow(QMainWindow):
             flags.append("zamčeno na disku")
         if len({p.src for p in vd.pages}) > 1:
             flags.append("sloučeno")
+        if vd.redact_pending:
+            flags.append(f"k začernění: {vd.redact_pending}")
         self.lbl["flags"].setText(" · ".join(flags))
+        self.lbl["flags"].setVisible(bool(flags))
         if not self.page_edit.hasFocus():
             self.page_edit.setText(str(cur + 1))
         self.page_total.setText(f" / {n} ")

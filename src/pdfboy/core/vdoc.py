@@ -44,6 +44,7 @@ class Source:
         self.kind = kind            # "pdf" | "image" | jiný původní formát
         self.encrypted = is_encrypted(doc)
         self.modified = False       # změněn obsah zdroje (poznámky apod.), ne jen pořadí stránek
+        self.ver = 0                # roste s každou změnou obsahu (zneplatní vykreslené dlaždice)
         try:
             st = os.stat(path)
             self.size, self.mtime = st.st_size, st.st_mtime
@@ -130,8 +131,9 @@ class VDoc:
         self.strip_xmp = False
         self.encrypt: dict | None = None          # None = ponechat; {"mode": "none"} | {"mode": "aes", "user":…, "owner":…, "perm":…}
         self.rev = 0                              # roste s každou změnou seznamu stránek
-        self._undo: list[tuple[str, list[PageRef]]] = []
-        self._redo: list[tuple[str, list[PageRef]]] = []
+        self.redact_pending = 0                   # počet oblastí označených k začernění (odstraní se při uložení)
+        self._undo: list[tuple] = []              # (popis, seznam stran | None, úprava poznámek | None)
+        self._redo: list[tuple] = []
         self._sizes: dict[tuple[int, int], tuple[float, float]] = {}
 
     # ---------- otevření ----------
@@ -229,7 +231,13 @@ class VDoc:
 
     # ---------- krok zpět ----------
     def _push(self, label: str):
-        self._undo.append((label, list(self.pages)))
+        self._undo.append((label, list(self.pages), None))
+        del self._undo[:-200]
+        self._redo.clear()
+
+    def push_edit(self, edit):
+        """Zapíše provedenou úpravu poznámek (objekt s apply/revert) do historie kroků zpět."""
+        self._undo.append((edit.label, None, edit))
         del self._undo[:-200]
         self._redo.clear()
 
@@ -242,23 +250,24 @@ class VDoc:
     def can_redo(self) -> str | None:
         return self._redo[-1][0] if self._redo else None
 
-    def undo(self) -> str | None:
-        if not self._undo:
+    def _step(self, src: list, dst: list, forward: bool) -> str | None:
+        if not src:
             return None
-        label, pages = self._undo.pop()
-        self._redo.append((label, list(self.pages)))
-        self.pages = pages
-        self._changed()
+        label, pages, edit = src.pop()
+        if edit is not None:
+            edit.apply(self) if forward else edit.revert(self)
+            dst.append((label, None, edit))
+        else:
+            dst.append((label, list(self.pages), None))
+            self.pages = pages
+            self._changed()
         return label
 
+    def undo(self) -> str | None:
+        return self._step(self._undo, self._redo, False)
+
     def redo(self) -> str | None:
-        if not self._redo:
-            return None
-        label, pages = self._redo.pop()
-        self._undo.append((label, list(self.pages)))
-        self.pages = pages
-        self._changed()
-        return label
+        return self._step(self._redo, self._undo, True)
 
     # ---------- stránkové operace ----------
     def _rows(self, rows: Iterable[int]) -> list[int]:
@@ -381,6 +390,9 @@ class VDoc:
             out.set_metadata(self.meta_override)
         if self.strip_xmp:
             out.del_xml_metadata()
+        if self.redact_pending > 0:
+            from .annots import finalize_redactions
+            finalize_redactions(out)
         return out
 
     def _build_merged(self, refs: list[PageRef]) -> pymupdf.Document:
@@ -434,7 +446,15 @@ class VDoc:
         kw = dict(garbage=garbage, deflate=deflate, use_objstms=1)
         enc = self.encrypt
         if enc is None:
-            kw["encryption"] = pymupdf.PDF_ENCRYPT_KEEP if is_encrypted(out) else pymupdf.PDF_ENCRYPT_NONE
+            main = self.main
+            if is_encrypted(out):
+                kw["encryption"] = pymupdf.PDF_ENCRYPT_KEEP
+            elif main is not None and main.encrypted and main.password:
+                # kopie vznikla odemčená (úpravy poznámek nebo sloučení): zamkni ji stejným heslem
+                kw.update(encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw=main.password, owner_pw=main.password,
+                          permissions=int(main.doc.permissions))
+            else:
+                kw["encryption"] = pymupdf.PDF_ENCRYPT_NONE
         elif enc.get("mode") == "aes":
             kw.update(encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw=enc.get("user") or None,
                       owner_pw=enc.get("owner") or enc.get("user") or None,

@@ -311,3 +311,156 @@ def test_big_document_is_responsive(win, app, pdfs):
     tab.grid.select_rows([1199])
     win.cmd.run("page.delete")
     assert tab.vdoc.page_count == 1199
+
+
+def test_annotation_tools(win, app, pdfs, tmp_path):
+    from pdfboy.ui import annot_ui
+    from pdfboy.core import annots
+    tab = win.open_path(copy_of(pdfs, "text", tmp_path))
+    settle(win, app)
+    words = tab.view.words(0)
+    k = next(i for i, w in enumerate(words) if w[4].startswith("žluťoučký"))
+    tab.view.sel = ((0, k), (0, k + 4))
+    assert annot_ui.markup_selection(win, "highlight") == 1 and tab.view.sel is None
+    win.cmd.run("annot.typewriter")
+    assert tab.view.tool == "point" and tab.tool_name == "typewriter"
+    annot_ui.text_hook = lambda title: "Vyplněno strojem"
+    tab.view.toolEvent.emit("point", 0, pymupdf.Point(100, 600))
+    tab.view.toolEvent.emit("cancel", -1, None)
+    assert tab.view.tool is None
+    annot_ui.pick_image(win, pdfs["siroky"])
+    assert tab.view.tool == "rect"
+    tab.view.toolEvent.emit("rect", 1, pymupdf.Rect(100, 100, 300, 200))
+    assert tab.view.tool is None                            # po vložení obrázku se nástroj sám vypne
+    kinds = sorted(a["type"] for a in annots.list_annots(tab.vdoc))
+    assert kinds == ["FreeText", "Highlight", "Stamp"] and tab.vdoc.dirty
+    annot_ui.show_panel(win)
+    assert win.annot_panel.list.count() == 3
+    win.cmd.run("edit.undo")
+    assert len(annots.list_annots(tab.vdoc)) == 2
+    settle(win, app)
+    out = str(tmp_path / "pozn.pdf")
+    assert ops.save_copy(win, out)
+    d = pymupdf.open(out)
+    assert sorted(a.type[1] for a in d[0].annots()) == ["FreeText", "Highlight"]
+    annot_ui.text_hook = None
+
+
+def test_redaction_flow(win, app, pdfs, tmp_path):
+    from pdfboy.ui import annot_ui
+    tab = win.open_path(copy_of(pdfs, "text", tmp_path))
+    settle(win, app)
+    words = tab.view.words(0)
+    k = next(i for i, w in enumerate(words) if w[4] == "UNIKAT0001")
+    tab.view.sel = ((0, k), (0, k))
+    annot_ui.markup_selection(win, "redact")
+    assert tab.vdoc.redact_pending == 1 and "k začernění: 1" in win.lbl["flags"].text()
+    win.cmd.run("redact.area")
+    tab.view.toolEvent.emit("rect", 1, pymupdf.Rect(40, 40, 560, 105))
+    tab.view.toolEvent.emit("cancel", -1, None)
+    out = str(tmp_path / "cerne.pdf")
+    assert ops.save_copy(win, out)
+    d = pymupdf.open(out)
+    assert "UNIKAT0001" not in d[0].get_text() and "Strana 2" not in d[1].get_text() and "UNIKAT0002" in d[1].get_text()
+    assert b"UNIKAT0001" not in open(out, "rb").read()
+    assert win.tab().vdoc.redact_pending == 0 and not win.tab().vdoc.dirty
+
+
+def test_form_and_signatures(win, app, pdfs, tmp_path):
+    from pdfboy.core import annots
+    from pdfboy.ui import annot_ui
+    tab = win.open_path(copy_of(pdfs, "formular", tmp_path))
+    f = {x["name"]: x for x in annots.form_fields(tab.vdoc)}
+    assert annot_ui.fill_form(win, {(0, f["jmeno"]["xref"]): "Božena Němcová"}) == 1
+    out = str(tmp_path / "vyplneno.pdf")
+    assert ops.save_copy(win, out)
+    assert {w.field_name: w.field_value for w in pymupdf.open(out)[0].widgets()}["jmeno"] == "Božena Němcová"
+    if "podepsany" not in pdfs:
+        pytest.skip("chybí pyhanko")
+    tab = win.open_path(copy_of(pdfs, "podepsany", tmp_path))
+    assert "podepsáno" in win.lbl["flags"].text()
+    res = annot_ui.verify_signatures(win)
+    assert res and res[0]["verdict"] == "ok"
+    asked = []
+    dialogs.confirm_hook = lambda title, text: (asked.append(title), False)[1]      # uživatel řekne „storno“
+    win.cmd.run("page.rot_r")
+    assert not ops.save_copy(win, str(tmp_path / "x.pdf")) and "Podepsaný dokument" in asked
+    assert not os.path.exists(tmp_path / "x.pdf")
+    dialogs.confirm_hook = lambda title, text: True
+
+
+def test_mouse_select_pan_snapshot_link(win, app, pdfs, tmp_path):
+    from PySide6.QtTest import QTest
+    tab = win.open_path(copy_of(pdfs, "text", tmp_path))
+    settle(win, app)
+    view, vp = tab.view, tab.view.viewport()
+    d = view.devicePixelRatioF()
+    words = view.words(0)
+    k = next(i for i, w in enumerate(words) if w[4].startswith("žluťoučký"))
+
+    def at(word):
+        r = view.page_rect_on_screen(0, pymupdf.Rect(word[:4]))
+        return QPoint(round(r.center().x() / d), round(r.center().y() / d))
+    QTest.mousePress(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at(words[k]))
+    QTest.mouseMove(vp, at(words[k + 1]))
+    QTest.mouseMove(vp, at(words[k + 2]))
+    QTest.mouseRelease(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at(words[k + 2]))
+    assert view.selected_text() == "žluťoučký kůň úpěl"
+    y0 = view.verticalScrollBar().value()                         # tažení mimo text posouvá stránku
+    empty = QPoint(vp.width() // 2, vp.height() - 20)
+    assert view._word_at(view.page_at(empty), view.to_page(view.page_at(empty), empty)) < 0
+    QTest.mousePress(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, empty)
+    QTest.mouseMove(vp, empty - QPoint(0, 60))
+    QTest.mouseMove(vp, empty - QPoint(0, 120))
+    QTest.mouseRelease(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, empty - QPoint(0, 120))
+    assert view.verticalScrollBar().value() > y0 and view.sel is None
+    view.goto(0)
+    QApplication.clipboard().clear()
+    a, b = at(words[k]) - QPoint(30, 20), at(words[k]) + QPoint(120, 40)     # Ctrl+tažení = výřez do schránky
+    QTest.mousePress(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier, a)
+    QTest.mouseMove(vp, b)
+    QTest.mouseRelease(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier, b)
+    img = QApplication.clipboard().image()
+    assert not img.isNull() and img.width() > 150
+    link = view.page_rect_on_screen(0, pymupdf.Rect(50, 700, 250, 730))     # klik na odkaz skočí na stranu 3
+    view.verticalScrollBar().setValue(view.verticalScrollBar().value() + link.top() - 200 * int(d))
+    link = view.page_rect_on_screen(0, pymupdf.Rect(50, 700, 250, 730))
+    QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                     QPoint(round(link.center().x() / d), round(link.center().y() / d)))
+    assert view.current == 2
+    win.cmd.run("go.back")
+    assert view.current == 0
+    QTest.keyClick(view, Qt.Key.Key_End)
+    assert view.current == 11
+    QTest.keyClick(view, Qt.Key.Key_PageUp)
+    assert view.verticalScrollBar().value() < view.verticalScrollBar().maximum()
+
+
+def test_drag_and_drop_in_organizer(win, app, pdfs, tmp_path):
+    import json
+    from PySide6.QtCore import QMimeData, QPointF, QUrl
+    from PySide6.QtGui import QDropEvent
+    from pdfboy.ui.pagegrid import MIME
+    tab = win.open_path(copy_of(pdfs, "text", tmp_path))
+    win.cmd.run("view.organizer")
+    settle(win, app, 300)
+    grid, model = tab.grid, tab.grid_model
+
+    def drop(md, pos):
+        ev = QDropEvent(QPointF(pos), Qt.DropAction.MoveAction | Qt.DropAction.CopyAction, md,
+                        Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        grid.dropEvent(ev)
+    r5 = grid.visualRect(model.index(5))
+    assert grid._insert_row(r5.center() - QPoint(r5.width() // 3, 0)) == 5
+    assert grid._insert_row(r5.center() + QPoint(r5.width() // 3, 0)) == 6
+    md = QMimeData()
+    md.setData(MIME, json.dumps({"rows": [0, 1], "model": id(model)}).encode())
+    drop(md, r5.center() + QPoint(r5.width() // 3, 0))                # strany 1–2 za šestou
+    assert [p.index for p in tab.vdoc.pages[:6]] == [2, 3, 4, 5, 0, 1] and grid.selected_rows() == [4, 5]
+    files = QMimeData()
+    files.setUrls([QUrl.fromLocalFile(pdfs["druhy"])])
+    r0 = grid.visualRect(model.index(0))
+    drop(files, r0.center() - QPoint(r0.width() // 3, 0))             # soubor puštěný před první stranu
+    assert tab.vdoc.page_count == 17 and tab.vdoc.pages[0].src == 1 and tab.vdoc.pages[5].src == 0
+    last = grid.visualRect(model.index(16))
+    assert grid._insert_row(last.bottomRight() + QPoint(40, 60)) == 17

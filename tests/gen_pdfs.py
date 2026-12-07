@@ -28,6 +28,9 @@ def text_doc(path, pages=12, toc=True):
         if pages >= 9:
             t += [[1, "Kapitola třetí", 9]]
         doc.set_toc(t)
+    if pages >= 3:
+        doc[0].insert_link({"kind": pymupdf.LINK_GOTO, "from": pymupdf.Rect(50, 700, 250, 730), "page": 2, "to": pymupdf.Point(0, 0)})
+        doc[0].insert_link({"kind": pymupdf.LINK_URI, "from": pymupdf.Rect(300, 700, 500, 730), "uri": "https://example.com/"})
     doc.set_metadata({"title": "Zkušební dokument", "author": "Tester Testovič", "subject": "test",
                       "keywords": "pdf, test", "creator": "gen_pdfs.py", "producer": "PyMuPDF"})
     doc.save(path, garbage=3, deflate=True)
@@ -139,6 +142,36 @@ def images(folder):
     src.close()
 
 
+def signed_doc(path, source, folder):
+    """Podepsané PDF (certifikát podepsaný sám sebou, vyrobený jen pro test). Potřebuje pyhanko a cryptography."""
+    import datetime
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+    from pyhanko.pdf_utils.incremental_writer import IncrementalPdfFileWriter
+    from pyhanko.sign import signers
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Tester Testovič"),
+                      x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Zkušební s.r.o.")])
+    start = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
+    usage = x509.KeyUsage(digital_signature=True, content_commitment=True, key_encipherment=False, data_encipherment=False,
+                          key_agreement=False, key_cert_sign=False, crl_sign=False, encipher_only=False, decipher_only=False)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key()).serial_number(4242)
+            .not_valid_before(start).not_valid_after(start + datetime.timedelta(days=3650))
+            .add_extension(usage, critical=True).sign(key, hashes.SHA256()))
+    kp, cp = os.path.join(folder, "_k.pem"), os.path.join(folder, "_c.pem")
+    open(kp, "wb").write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    open(cp, "wb").write(cert.public_bytes(serialization.Encoding.PEM))
+    signer = signers.SimpleSigner.load(kp, cp)
+    with open(source, "rb") as f:
+        out = signers.sign_pdf(IncrementalPdfFileWriter(f), signers.PdfSignatureMetadata(field_name="Podpis1", reason="zkouška"), signer=signer)
+    open(path, "wb").write(out.getvalue())
+    os.remove(kp)
+    os.remove(cp)
+
+
 def make_all(folder: str) -> dict:
     os.makedirs(folder, exist_ok=True)
     f = lambda name: os.path.join(folder, name)
@@ -146,8 +179,12 @@ def make_all(folder: str) -> dict:
              "sken": f("sken.pdf"), "heslo": f("heslo.pdf"), "formular": f("formular.pdf"),
              "priloha": f("priloha.pdf"), "vadny": f("vadny.pdf"), "png": f("obrazek.png"),
              "jpg": f("fotka.jpg"), "siroky": f("siroky.png")}
-    stamp = f(".hotovo-3")
-    if os.path.exists(stamp) and all(os.path.exists(p) for p in files.values()):
+    stamp = f(".hotovo-5")
+    if os.path.exists(f("podepsany.pdf")) or os.path.exists(stamp):
+        files["podepsany"] = f("podepsany.pdf")
+    if os.path.exists(stamp) and all(os.path.exists(p) for k, p in files.items() if k != "podepsany"):
+        if not os.path.exists(f("podepsany.pdf")):
+            files.pop("podepsany", None)
         return files
     text_doc(files["text"], 12)
     text_doc(files["druhy"], 5, toc=False)
@@ -159,7 +196,15 @@ def make_all(folder: str) -> dict:
     attach_doc(files["priloha"])
     corrupt_doc(files["vadny"], files["text"])
     images(folder)
+    try:
+        signed_doc(f("podepsany.pdf"), files["druhy"], folder)
+    except ImportError:
+        pass                                   # bez pyhanko se test podpisů přeskočí
     open(stamp, "w").close()
+    if os.path.exists(f("podepsany.pdf")):
+        files["podepsany"] = f("podepsany.pdf")
+    else:
+        files.pop("podepsany", None)
     return files
 
 

@@ -1,3 +1,5 @@
 # Běh aplikace. PyMuPDF držíme na řadě 1.28: řada 2.x táhne onnxruntime, numpy a další stovky MB.
 PySide6-Essentials==6.12.1
 pymupdf==1.28.2
+asn1crypto==1.5.1
+cryptography>=44

@@ -122,8 +122,7 @@ def _fill(win, menu: QMenu, items):
             win.recent_menu = menu.addMenu("Otevřít znovu")
             win.recent_menu.aboutToShow.connect(lambda: _fill_recent(win))
         elif it == "@tools_more":
-            for cid in tools_ui.EXTRA_MENU:
-                menu.addSeparator() if cid is None else menu.addAction(win.cmd[cid])
+            _fill(win, menu, tools_ui.EXTRA_MENU)
         else:
             menu.addAction(win.cmd[it])
 

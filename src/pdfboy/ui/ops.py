@@ -44,8 +44,23 @@ def _sign_ok(win, tab) -> bool:
     return True
 
 
+def plural(n: int, one: str = "strana", few: str = "strany", many: str = "stran") -> str:
+    return f"{n} {one if n == 1 else few if 2 <= n <= 4 else many}"
+
+
+def _redact_ok(win, tab) -> bool:
+    n = tab.vdoc.redact_pending
+    if n <= 0:
+        return True
+    return dialogs.confirm(win, "Začernění",
+                           f"V ukládaném souboru bude nevratně začerněno oblastí: {n}.\nObsah pod nimi (text i obraz) se odstraní "
+                           "a po uložení ověřím, že tam žádný text nezbyl.\n\nPokračovat?", "Začernit a uložit", "Storno", danger=True)
+
+
 def _write(win, tab, path: str) -> bool:
     vdoc = tab.vdoc
+    if not _redact_ok(win, tab):
+        return False
     n = vdoc.page_count
     locked = any(os.path.abspath(s.path) == os.path.abspath(path) and s.data is None and s.kind == "pdf" for s in vdoc.sources)
     QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
@@ -181,7 +196,7 @@ def insert_files(win, files: list[str] | None = None, at: int | None = None, fit
         at += len(rows)
     if new:
         tab.refresh(new)
-        _msg(win, f"Vloženo {len(new)} stran (Ctrl+Z vrátí).")
+        _msg(win, f"Vloženo: {plural(len(new))} (Ctrl+Z vrátí).")
     return new
 
 
@@ -204,7 +219,7 @@ def delete_pages(win):
         _msg(win, str(e))
         return
     tab.refresh([min(rows[0], tab.vdoc.page_count - 1)])
-    _msg(win, f"Smazáno {n} stran (Ctrl+Z vrátí). Na disku se nic nezměnilo, dokud neuložíš.")
+    _msg(win, f"Smazáno: {plural(n)} (Ctrl+Z vrátí). Na disku se nic nezměnilo, dokud neuložíš.")
 
 
 def duplicate(win):
@@ -230,6 +245,7 @@ def undo(win, direction: int):
     label = tab.vdoc.undo() if direction > 0 else tab.vdoc.redo()
     if label:
         tab.refresh()
+        tab.view.viewport().update()
         _msg(win, ("Vráceno: " if direction > 0 else "Znovu: ") + label, 3000)
 
 

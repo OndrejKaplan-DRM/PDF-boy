@@ -28,6 +28,7 @@ SCHEMA: dict[str, tuple] = {
     "links.confirm": (True, "Před otevřením webového odkazu se zeptat", None),
     "print.dpi": (300, "Rozlišení tisku (DPI)", (72, 1200)),
     "save.suffix": ("upraveno", "Přípona jména kopie", None),
+    "annot.font_pt": (11, "Velikost písma psacího stroje (body)", (6, 48)),
 }
 
 

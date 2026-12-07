@@ -691,6 +691,7 @@ class PageView(QAbstractScrollArea):
         super().wheelEvent(e)
 
     def contextMenuEvent(self, e):
+        self.menu_pos = e.pos()                    # místo kliknutí (pro „smazat poznámku pod kurzorem“)
         self.menuRequested.emit(e.globalPos())
 
     # ---------- klávesy ----------
@@ -722,6 +723,8 @@ class PageView(QAbstractScrollArea):
             self.goto(len(self._rects) - 1)
         elif key == Qt.Key.Key_Escape:
             self.clear_selection()
+            if self.tool:
+                self.toolEvent.emit("cancel", -1, None)
             e.ignore()
         else:
             super().keyPressEvent(e)

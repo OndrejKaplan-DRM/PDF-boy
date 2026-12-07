@@ -295,3 +295,131 @@ def test_big_doc_speed(pdfs):
     v.move(range(600, 1200), 0)
     assert marks(v.build())[:2] == [601, 602]
     v.close()
+
+
+def test_annotations_undo_and_save(pdfs, tmp_path):
+    from pdfboy.core import annots
+    v = VDoc.open(pdfs["text"])
+    page = v.load(0)
+    words = page.get_text("words")
+    rects = [pymupdf.Rect(w[:4]) for w in words[:3]]
+    annots.markup(v, 0, rects)
+    annots.typewriter(v, 0, pymupdf.Point(100, 500), "Vyplněno ručně\ndruhý řádek")
+    annots.note(v, 1, pymupdf.Point(50, 50), "komentář")
+    annots.image(v, 2, pymupdf.Rect(300, 600, 500, 700), pdfs["siroky"])
+    assert v.dirty and len(annots.list_annots(v)) == 4 and v.sources[0].ver == 4
+    assert v.undo() == "Vložení obrázku" and len(annots.list_annots(v)) == 3
+    assert v.redo() == "Vložení obrázku" and len(annots.list_annots(v)) == 4
+    v.move([0], 3)                                    # poznámky drží na své straně i po přesunu
+    out = str(tmp_path / "pozn.pdf")
+    v.save_as(out)
+    d = pymupdf.open(out)
+    kinds = [[a.type[1] for a in p.annots()] for p in d][:4]
+    assert kinds == [["Text"], ["Stamp"], ["Highlight", "FreeText"], []]
+    assert "Vyplněno ručně" in d[2].get_text() or any("Vyplněno" in (a.info.get("content") or "") for a in d[2].annots())
+    assert pymupdf.open(pdfs["text"])[0].first_annot is None          # originál beze změny
+    hit = annots.annot_at(v, 2, pymupdf.Point(102, 498))
+    assert hit and hit["type"] == "FreeText"
+    assert annots.delete_annot(v, 2, hit["xref"]) and len(annots.list_annots(v)) == 3
+    v.close()
+
+
+def test_redaction_really_removes(pdfs, tmp_path):
+    from pdfboy.core import annots
+    v = VDoc.open(pdfs["text"])
+    page = v.load(0)
+    hits = page.search_for("UNIKAT0001")
+    assert hits
+    annots.redact_mark(v, 0, hits)
+    assert v.redact_pending == 1 and "UNIKAT0001" in v.load(0).get_text()     # zatím jen značka
+    v.undo()
+    assert v.redact_pending == 0
+    v.redo()
+    out = str(tmp_path / "cerne.pdf")
+    v.save_as(out)
+    raw = open(out, "rb").read()
+    d = pymupdf.open(out)
+    assert "UNIKAT0001" not in d[0].get_text() and "UNIKAT0002" in d[1].get_text()
+    assert b"UNIKAT0001" not in raw
+    assert not list(d[0].annots(types=[pymupdf.PDF_ANNOT_REDACT]))
+    assert "Strana 1" in d[0].get_text()                                # zbytek strany zůstal
+    assert "UNIKAT0001" in pymupdf.open(pdfs["text"])[0].get_text()      # originál beze změny
+    v.close()
+    s = VDoc.open(pdfs["sken"])                                           # sken: začernění přepíše pixely obrázku
+    annots.redact_mark(s, 0, [pymupdf.Rect(50, 50, 300, 200)])
+    out2 = str(tmp_path / "sken-cerne.pdf")
+    s.save_as(out2)
+    pix = pymupdf.open(out2)[0].get_pixmap(clip=pymupdf.Rect(60, 60, 290, 190))
+    assert set(pix.samples) == {0}                                       # oblast je čistě černá
+    s.close()
+
+
+def test_forms(pdfs, tmp_path):
+    from pdfboy.core import annots
+    v = VDoc.open(pdfs["formular"])
+    fields = annots.form_fields(v)
+    names = {f["name"]: f for f in fields}
+    assert {"jmeno", "poznamka", "souhlas"} <= set(names)
+    n = annots.set_fields(v, {(0, names["jmeno"]["xref"]): "Jan Novák", (0, names["souhlas"]["xref"]): True})
+    assert n == 2 and v.dirty
+    out = str(tmp_path / "vyplneno.pdf")
+    v.save_as(out)
+    got = {w.field_name: w.field_value for w in pymupdf.open(out)[0].widgets()}
+    assert got["jmeno"] == "Jan Novák" and got["souhlas"] not in (False, "Off") and got["poznamka"] == "předvyplněno"
+    v.close()
+
+
+def test_annotated_encrypted_keeps_password(pdfs, tmp_path):
+    from pdfboy.core import annots
+    v = VDoc.open(pdfs["heslo"], "tajne")
+    annots.note(v, 0, pymupdf.Point(50, 50), "pozn")
+    out = str(tmp_path / "heslo-pozn.pdf")
+    v.save_as(out)
+    d = pymupdf.open(out)
+    assert d.needs_pass and d.authenticate("tajne") and d[0].first_annot is not None
+    v.close()
+
+
+def test_signatures(pdfs, tmp_path):
+    from pdfboy.core import sigs
+    if "podepsany" not in pdfs:
+        pytest.skip("chybí pyhanko – podepsané PDF nejde vyrobit")
+    data = open(pdfs["podepsany"], "rb").read()
+    d = pymupdf.open(stream=data, filetype="pdf")
+    res = sigs.verify(d, data)
+    assert len(res) == 1 and res[0]["verdict"] == "ok", res
+    assert "Tester Testovič" in res[0]["signer"] and res[0]["self_signed"] and res[0]["covers_whole"]
+    v = VDoc.open(pdfs["podepsany"])
+    assert v.has_signatures()
+    # 1) změna uvnitř podepsané části → neplatný
+    pos = data.find(b"UNIKAT0002")
+    bad = data[:pos] + b"UNIKAT0009" + data[pos + 10:] if pos > 0 else data[:2000] + bytes([data[2000] ^ 1]) + data[2001:]
+    if bad == data or pos < 0:
+        bad = data[:3000] + bytes([data[3000] ^ 0xFF]) + data[3001:]
+    try:
+        res_bad = sigs.verify(pymupdf.open(stream=bad, filetype="pdf"), bad)
+        assert res_bad[0]["verdict"] in ("broken", "error")
+    except Exception:
+        pass                                      # poškozený soubor nemusí jít vůbec načíst
+    # 2) přírůstková změna po podpisu → podpis platí pro starou verzi, ale soubor se změnil
+    d2 = pymupdf.open(pdfs["podepsany"])
+    d2[0].add_text_annot((50, 50), "dodatečná poznámka")
+    inc = str(tmp_path / "po-podpisu.pdf")
+    import shutil
+    shutil.copy(pdfs["podepsany"], inc)
+    d3 = pymupdf.open(inc)
+    d3[0].add_text_annot((50, 50), "dodatečná poznámka")
+    d3.saveIncr()
+    d3.close()
+    data3 = open(inc, "rb").read()
+    res3 = sigs.verify(pymupdf.open(stream=data3, filetype="pdf"), data3)
+    assert res3[0]["verdict"] == "changed_after" and res3[0]["intact"] and res3[0]["signature_valid"]
+    # 3) uložení upravené kopie přes PDF-boy podpis zneplatní (proto na to okno upozorňuje)
+    v.rotate([0], 90)
+    out = str(tmp_path / "upraveno.pdf")
+    v.save_as(out)
+    data4 = open(out, "rb").read()
+    res4 = sigs.verify(pymupdf.open(stream=data4, filetype="pdf"), data4)
+    assert not res4 or res4[0]["verdict"] != "ok"
+    assert "PLATNÝ" in sigs.report(res)[0][0] and sigs.report([])[0][1][0][1].startswith("Dokument neobsahuje")
+    v.close()

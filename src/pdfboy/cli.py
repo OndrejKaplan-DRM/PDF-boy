@@ -65,6 +65,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("bez-metadat", help="kopie bez metadat")
     p.add_argument("pdf")
     p.add_argument("vystup")
+    for stream in (sys.stdout, sys.stderr):          # přesměrovaný výstup na Windows jinak neumí háčky a čárky
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     a = ap.parse_args(argv)
 
     try:

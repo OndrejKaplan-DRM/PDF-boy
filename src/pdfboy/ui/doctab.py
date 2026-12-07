@@ -18,6 +18,8 @@ class DocTab(QWidget):
         self.win = win
         self.vdoc = vdoc
         self.mtime = vdoc.main.mtime if vdoc.main else 0.0
+        self.tool_name: str | None = None        # zapnutý nástroj poznámek (psací stroj, začernění…)
+        self.image_path = ""
         self.view = PageView(win.renderer)
         self.grid = PageGrid(win.cfg.get("ui.thumb_size"), big=True)
         self.grid_model = PageModel(vdoc, win.renderer, win.cfg.get("ui.thumb_size"))

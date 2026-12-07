@@ -5,7 +5,7 @@ import os
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 ICON = os.path.join(ROOT, "build", "pdfboy.ico")
 EXCLUDES = ["tkinter", "numpy", "PIL", "pandas", "scipy", "matplotlib", "lxml", "fontTools", "IPython", "pytest",
-            "setuptools", "pkg_resources", "cryptography", "psutil", "yaml", "networkx", "onnxruntime", "pymupdf4llm", "unittest", "pydoc", "doctest", "lib2to3", "test", "sqlite3",
+            "setuptools", "pkg_resources", "psutil", "ssl", "_ssl", "pyhanko", "requests", "urllib3", "yaml", "networkx", "onnxruntime", "pymupdf4llm", "unittest", "pydoc", "doctest", "lib2to3", "test", "sqlite3",
             "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtQuickWidgets", "PySide6.QtSql", "PySide6.QtTest",
             "PySide6.QtOpenGL", "PySide6.QtOpenGLWidgets", "PySide6.QtDBus", "PySide6.QtDesigner", "PySide6.QtHelp",
             "PySide6.QtUiTools", "PySide6.QtXml", "PySide6.QtConcurrent"]
@@ -13,6 +13,12 @@ EXCLUDES = ["tkinter", "numpy", "PIL", "pandas", "scipy", "matplotlib", "lxml", 
 a = Analysis([os.path.join(ROOT, "spustit.py")], pathex=[os.path.join(ROOT, "src")], binaries=[],
              datas=[(os.path.join(ROOT, "LICENSE"), "."), (os.path.join(ROOT, "build", "CTI-ME.txt"), ".")],
              hiddenimports=["pdfboy.cli", "pdfboy.selftest"], excludes=EXCLUDES, noarchive=False)
+# Co aplikace nepotřebuje: softwarové OpenGL, překladač shaderů a hlavně TLS (aplikace nesmí na síť).
+DROP = ("opengl32sw.dll", "d3dcompiler_47.dll", "libcrypto-3-x64.dll", "libssl-3-x64.dll", "qopensslbackend",
+        "qschannelbackend", "qcertonlybackend", "Qt6Pdf", "Qt6Quick", "Qt6Qml", "Qt6VirtualKeyboard")
+a.binaries = [b for b in a.binaries if not any(d.lower() in os.path.basename(b[0]).lower() for d in DROP)]
+a.datas = [d for d in a.datas if "translations" not in d[0].replace("\\", "/") or
+           os.path.basename(d[0]).startswith(("qtbase_cs", "qtbase_en", "qt_cs", "qt_en"))]
 pyz = PYZ(a.pure)
 kw = dict(exclude_binaries=True, bootloader_ignore_signals=False, strip=False, upx=False,
           icon=ICON if os.path.isfile(ICON) else None)
