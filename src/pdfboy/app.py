@@ -74,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.selftest:
         os.environ["PDFBOY_CONFIG"] = os.path.join(os.path.abspath(args.selftest), "config")
     cfg = Config()
+    from .core import vdoc
+    vdoc.MEM_LIMIT = cfg.get("files.mem_limit_mb") * 1024 * 1024
     files = [os.path.abspath(f) for f in args.files]
     single = cfg.get("ui.single_instance") and not args.new and not args.selftest and not args.startup_probe
     if single and _send_to_running(files):

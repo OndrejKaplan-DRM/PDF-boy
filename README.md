@@ -21,7 +21,7 @@ a nepoužívá síť. Vzhled ve stylu Total Commanderu / Windows XP. Jen pro vla
 | Info | technický rentgen: rozměry, písma, obrázky a DPI, šifrování a oprávnění, podpisy, JavaScript, přílohy, co zabírá místo |
 | Ostatní | metadata (úprava, vymazání včetně XMP), heslo AES-256 a oprávnění, odstranění hesla, porovnání dvou verzí, tisk a náhled tisku, paleta příkazů (F10), přemapování zkratek, příkazová řádka `PDFboy-cli.exe` |
 
-Přehled kláves: `F1` v aplikaci nebo `build/CTI-ME.txt`. Úplný seznam funkcí a stav: `docs/FUNKCE.md`, `docs/STAV.md`.
+Přehled kláves: `F1` v aplikaci nebo `packaging/CTI-ME.txt`. Úplný seznam funkcí a stav: `docs/FUNKCE.md`, `docs/STAV.md`.
 
 ## Vývoj
 
@@ -29,7 +29,7 @@ Přehled kláves: `F1` v aplikaci nebo `build/CTI-ME.txt`. Úplný seznam funkc�
 pip install -r requirements.txt -r requirements-dev.txt
 python spustit.py soubor.pdf            # spuštění ze zdrojů
 python -m pytest tests -q                # testy jádra i okna (bez obrazovky)
-python -m PyInstaller build/pdfboy.spec  # přenosná složka dist/PDFboy
+python build.py                          # sestavení: přenosná složka dist/PDFboy + otisky SHA256SUMS
 ```
 
 Sestavení a zkoušky na Windows běží v GitHub Actions (`.github/workflows/build.yml`); protokoly a snímky okna z Windows

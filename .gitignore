@@ -11,6 +11,5 @@ __pycache__/
 tests/_data/
 .pytest_cache/
 dist/
-build/_work/
 config/
 *.bak

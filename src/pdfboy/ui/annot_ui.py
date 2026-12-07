@@ -1,8 +1,6 @@
 """Poznámky v okně: zvýraznění, psací stroj, komentář, obrázek/podpis, začernění, formulář, ověření podpisů."""
 from __future__ import annotations
 
-import os
-
 import pymupdf
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog,

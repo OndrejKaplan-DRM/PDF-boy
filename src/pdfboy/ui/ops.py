@@ -9,11 +9,8 @@ import pymupdf
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtCore import QUrl
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QInputDialog, QTableWidget, QTableWidgetItem,
-                               QVBoxLayout)
+from PySide6.QtWidgets import QFileDialog, QInputDialog
 
-from .. import APP_NAME, __version__, paths
-from ..config import SCHEMA
 from ..core import docinfo, ranges, safeio, search as csearch, tools
 from ..core.vdoc import IMAGE_EXT, NeedsPassword, VDoc, WrongPassword
 from . import dialogs
@@ -534,114 +531,3 @@ def find_in_folder(win, needle: str | None = None, folder: str | None = None, re
     win.results.head.setText(f"„{needle}“: {total} stran s nálezem v {found_files} souborech z {len(files)}"
                              + (f" ({skipped} přeskočeno – heslo nebo vada)" if skipped else ""))
     return total
-
-
-# ---------- nastavení a nápověda ----------
-def settings(win):
-    labels = {"width": "na šířku", "page": "celá strana", "none": "neměnit", "single": "jedna strana", "facing": "dvě vedle sebe",
-              "normal": "běžné", "sepia": "sépie", "dark": "tmavé", "classic": "klasický (XP)", "system": "systémový", "fusion": "Fusion"}
-    fields = []
-    for key, (default, label, rule) in SCHEMA.items():
-        cur = win.cfg.get(key)
-        if isinstance(default, bool):
-            fields.append({"key": key, "label": "", "kind": "bool", "text": label, "default": cur})
-        elif isinstance(default, int):
-            fields.append({"key": key, "label": label, "kind": "int", "default": cur, "min": rule[0], "max": rule[1]})
-        elif isinstance(rule, list):
-            fields.append({"key": key, "label": label, "kind": "choice", "default": cur, "choices": [(r, labels.get(r, r)) for r in rule]})
-        else:
-            fields.append({"key": key, "label": label, "kind": "str", "default": cur})
-    ans = dialogs.ask(win, "Nastavení", fields, f"Ukládá se do: {win.cfg.folder}\nVzhled a velikost písma se projeví po novém spuštění.")
-    if ans is None:
-        return
-    for k, v in ans.items():
-        win.cfg.set(k, v, save=False)
-    win.cfg.save()
-    win.renderer.cache_bytes = win.cfg.get("view.cache_mb") * 1024 * 1024
-    set_colors(win, win.cfg.get("view.colors"))
-    win.toolbar.setVisible(win.cfg.get("ui.toolbar"))
-    win.fkeys.setVisible(win.cfg.get("ui.fkeys"))
-    win.dock.setVisible(win.cfg.get("ui.sidebar"))
-
-
-def edit_keys(win):
-    dlg = QDialog(win)
-    dlg.setWindowTitle("Klávesové zkratky")
-    dlg.resize(620, 640)
-    table = QTableWidget(len(win.cmd.actions), 2)
-    table.setHorizontalHeaderLabels(["Příkaz", "Zkratky (víc odděl čárkou a mezerou)"])
-    ids = list(win.cmd.actions)
-    for r, cid in enumerate(ids):
-        name = QTableWidgetItem((win.cmd.groups.get(cid) or "") + ": " + win.cmd[cid].text().replace("&", ""))
-        name.setFlags(Qt.ItemFlag.ItemIsEnabled)
-        table.setItem(r, 0, name)
-        table.setItem(r, 1, QTableWidgetItem(", ".join(s.toString() for s in win.cmd[cid].shortcuts())))
-    table.resizeColumnToContents(0)
-    table.horizontalHeader().setStretchLastSection(True)
-    box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.RestoreDefaults)
-    box.accepted.connect(dlg.accept)
-    box.rejected.connect(dlg.reject)
-    box.button(QDialogButtonBox.StandardButton.RestoreDefaults).clicked.connect(
-        lambda: [table.item(r, 1).setText(", ".join(win.cmd.defaults[cid])) for r, cid in enumerate(ids)])
-    lay = QVBoxLayout(dlg)
-    lay.addWidget(table)
-    lay.addWidget(box)
-    if dlg.exec() != QDialog.DialogCode.Accepted:
-        return
-    over = {}
-    for r, cid in enumerate(ids):
-        ks = [k.strip() for k in table.item(r, 1).text().split(", ") if k.strip()]
-        if ks != win.cmd.defaults[cid]:
-            over[cid] = ks
-    win.cfg.state["keys"] = over
-    win.cfg.save_state()
-    win.cmd.apply_keys(over)
-
-
-def keys_text(win) -> str:
-    lines, last = [], None
-    for cid, act in win.cmd.actions.items():
-        keys = win.cmd.keys_of(cid)
-        if not keys:
-            continue
-        group = win.cmd.groups.get(cid, "")
-        if group != last:
-            lines.append(f"\n{group}")
-            last = group
-        lines.append(f"  {keys:<28} {act.text().replace('&', '')}")
-    lines.append("\nV dokumentu\n  šipky, PgUp/PgDn, mezerník    rolování; Home/End první/poslední strana\n"
-                 "  Ctrl+kolečko                  zoom v místě kurzoru\n  tažení po textu               výběr textu; tažení mimo text posouvá\n"
-                 "  Ctrl+tažení                   výřez oblasti do schránky jako obrázek\n  dvojklik                      výběr slova")
-    lines.append("\nV organizéru (F4)\n  tažení miniatur               přesun stran;  Del smaže;  R otočí\n"
-                 "  přetažení souboru z Průzkumníka   vloží PDF nebo obrázek na místo puštění")
-    return "\n".join(lines).strip()
-
-
-def show_keys(win):
-    dlg = dialogs.InfoDialog(win, "Klávesové zkratky", [("Zkratky", [])])
-    dlg.tree.setHeaderLabels(["Zkratka", "Příkaz"])
-    sections, cur = [], None
-    for cid, act in win.cmd.actions.items():
-        keys = win.cmd.keys_of(cid)
-        if keys:
-            group = win.cmd.groups.get(cid, "")
-            if cur is None or cur[0] != group:
-                cur = (group, [])
-                sections.append(cur)
-            cur[1].append((keys, act.text().replace("&", "")))
-    sections.append(("Myš a ostatní", [("Ctrl+kolečko", "zoom v místě kurzoru"), ("tažení po textu", "výběr textu"),
-                                       ("tažení mimo text", "posun stránky"), ("Ctrl+tažení", "výřez oblasti do schránky jako obrázek"),
-                                       ("dvojklik", "výběr slova"), ("tažení miniatur", "přesun stran v organizéru"),
-                                       ("Del v organizéru", "smazat vybrané strany")]))
-    dlg.fill(sections)
-    dlg.exec()
-
-
-def about(win):
-    from PySide6 import __version__ as qt_ver
-    dialogs.info(win, "O aplikaci",
-                 f"{APP_NAME} {__version__}\nPřenosná čtečka a nástroje pro PDF. Jen pro vlastní použití.\n\n"
-                 f"Nastavení: {win.cfg.folder}\nSložka aplikace: {paths.app_dir()}\n\n"
-                 f"Knihovny: PyMuPDF {pymupdf.__version__} (MuPDF {pymupdf.mupdf_version}, licence AGPL-3.0), "
-                 f"Qt for Python {qt_ver} (LGPL-3.0)\nZdrojový kód: github.com/OndrejKaplan-DRM/PDF-boy (AGPL-3.0)\n\n"
-                 "Aplikace nepoužívá síť: nic neodesílá, nic nestahuje.")

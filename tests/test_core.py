@@ -5,7 +5,7 @@ import pymupdf
 import pytest
 
 from pdfboy.core import compare, docinfo, ranges, safeio, search, tools
-from pdfboy.core.vdoc import NeedsPassword, PageRef, VDoc, WrongPassword
+from pdfboy.core.vdoc import NeedsPassword, VDoc, WrongPassword
 
 
 def marks(path_or_doc, password=None):

@@ -1,9 +1,9 @@
-# Sestavení přenosné složky: pyinstaller build/pdfboy.spec --noconfirm
+# Sestavení přenosné složky: python build.py   (volá PyInstaller s tímto souborem)
 # Výsledek: dist/PDFboy/PDFboy.exe (okno) + PDFboy-cli.exe (příkazová řádka), nic se neinstaluje.
 import os
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
-ICON = os.path.join(ROOT, "build", "pdfboy.ico")
+ICON = os.path.join(ROOT, "packaging", "pdfboy.ico")
 EXCLUDES = ["tkinter", "numpy", "PIL", "pandas", "scipy", "matplotlib", "lxml", "fontTools", "IPython", "pytest",
             "setuptools", "pkg_resources", "psutil", "ssl", "_ssl", "pyhanko", "requests", "urllib3", "yaml", "networkx", "onnxruntime", "pymupdf4llm", "unittest", "pydoc", "doctest", "lib2to3", "test", "sqlite3",
             "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtQuickWidgets", "PySide6.QtSql", "PySide6.QtTest",
@@ -11,7 +11,7 @@ EXCLUDES = ["tkinter", "numpy", "PIL", "pandas", "scipy", "matplotlib", "lxml", 
             "PySide6.QtUiTools", "PySide6.QtXml", "PySide6.QtConcurrent"]
 
 a = Analysis([os.path.join(ROOT, "spustit.py")], pathex=[os.path.join(ROOT, "src")], binaries=[],
-             datas=[(os.path.join(ROOT, "LICENSE"), "."), (os.path.join(ROOT, "build", "CTI-ME.txt"), ".")],
+             datas=[(os.path.join(ROOT, "LICENSE"), "."), (os.path.join(ROOT, "packaging", "CTI-ME.txt"), ".")],
              hiddenimports=["pdfboy.cli", "pdfboy.selftest"], excludes=EXCLUDES, noarchive=False)
 # Co aplikace nepotřebuje: softwarové OpenGL, překladač shaderů a hlavně TLS (aplikace nesmí na síť).
 DROP = ("opengl32sw.dll", "d3dcompiler_47.dll", "libcrypto-3-x64.dll", "libssl-3-x64.dll", "qopensslbackend",

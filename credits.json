@@ -1,12 +1,18 @@
 {
-  "about": "Manifest assetů (standard I1). Každé použité dílo: cesta nebo vzor cesty, co to je, autor, licence jako SPDX, zdroj, úpravy. Licence ve složce balíku (LICENSE, credits.md) pokrývá celý balík.",
+  "about": "Manifest převzatých děl (standard I1). Aplikace neobsahuje žádné cizí obrázky, zvuky ani písma; ikonu kreslí kód (src/pdfboy/ui/icon.py). Níže jsou knihovny, které se přibalují do sestavené složky.",
   "items": [
-    {"path": "assets/models/barrel.glb", "what": "Sud", "author": "Quaternius", "license": "CC0-1.0",
-     "source": "https://quaternius.com/", "modified": "decimace na 1,2k trojúhelníků, nový materiál"},
-    {"path": "assets/textures/brick_*", "what": "Cihly", "author": "Poly Haven", "license": "CC0-1.0",
-     "source": "https://polyhaven.com/", "modified": "zmenšeno na 1k, WebP"},
-    {"path": "assets/sfx/door.ogg", "what": "Zvuk dveří", "author": "jméno z Freesound", "license": "CC-BY-4.0",
-     "source": "https://freesound.org/...", "modified": "zkráceno, Opus", "attribution": "uvést v O aplikaci"},
-    {"path": "node:three", "what": "Three.js", "author": "three.js authors", "license": "MIT", "source": "https://threejs.org/"}
+    {"path": "pip:pymupdf", "what": "PyMuPDF – vazby Pythonu na MuPDF (vykreslení, text, úpravy PDF)", "author": "Artifex Software, Inc.",
+     "license": "AGPL-3.0-or-later", "source": "https://github.com/pymupdf/PyMuPDF", "modified": "ne; připnuto na 1.28.2"},
+    {"path": "pip:pymupdf (MuPDF)", "what": "MuPDF – jádro pro PDF", "author": "Artifex Software, Inc.",
+     "license": "AGPL-3.0-or-later", "source": "https://mupdf.com/", "modified": "ne"},
+    {"path": "pip:PySide6-Essentials", "what": "Qt for Python – okno, tisk, tažení myší", "author": "The Qt Company",
+     "license": "LGPL-3.0-only", "source": "https://www.qt.io/qt-for-python", "modified": "ne; dynamicky linkováno, knihovny Qt lze ve složce _internal vyměnit"},
+    {"path": "pip:asn1crypto", "what": "čtení struktur podpisu (CMS, X.509)", "author": "Will Bond", "license": "MIT",
+     "source": "https://github.com/wbond/asn1crypto", "modified": "ne"},
+    {"path": "pip:cryptography", "what": "ověření podpisu veřejným klíčem certifikátu", "author": "Python Cryptographic Authority",
+     "license": "Apache-2.0 OR BSD-3-Clause", "source": "https://github.com/pyca/cryptography", "modified": "ne"},
+    {"path": "build:pyinstaller", "what": "zavaděč sestavené aplikace", "author": "PyInstaller Development Team",
+     "license": "GPL-2.0-or-later WITH Bootloader-exception", "source": "https://pyinstaller.org/", "modified": "ne; výjimka dovoluje šířit sestavenou aplikaci pod její vlastní licencí"},
+    {"path": "LICENSE", "what": "text licence AGPL-3.0", "author": "Free Software Foundation", "license": "verbatim", "source": "https://www.gnu.org/licenses/agpl-3.0.txt"}
   ]
 }

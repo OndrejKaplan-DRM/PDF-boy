@@ -9,10 +9,11 @@ from collections import Counter, OrderedDict
 
 import pymupdf
 from PySide6.QtCore import QPoint, QRect, Qt, Signal
-from PySide6.QtGui import QColor, QCursor, QGuiApplication, QImage, QPainter, QPen
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QAbstractScrollArea
 
 from .render import PAPER, TILE, page_matrix
+from .view_input import InputMixin
 
 GAP = 8
 BASE = 96 / 72                   # zoom 100 % = 96 DPI
@@ -20,7 +21,7 @@ ZOOM_MIN, ZOOM_MAX = 0.05, 64.0
 ZOOM_STEPS = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 32.0, 64.0]
 
 
-class PageView(QAbstractScrollArea):
+class PageView(InputMixin, QAbstractScrollArea):
     pageChanged = Signal(int)
     zoomChanged = Signal()
     selectionChanged = Signal()
@@ -559,196 +560,3 @@ class PageView(QAbstractScrollArea):
             for r in rects:
                 q = r * m
                 p.fillRect(QRect(round(dx + q.x0), round(dy + q.y0), max(1, round(q.width)), max(1, round(q.height))), col)
-
-    # ---------- myš ----------
-    def mousePressEvent(self, e):
-        if e.button() != Qt.MouseButton.LeftButton or self.vdoc is None:
-            return super().mousePressEvent(e)
-        pos = e.position().toPoint()
-        i = self.page_at(pos)
-        if self.tool in ("rect", "point") and i >= 0:
-            self._drag = ("tool", i, pos)
-            self._band = QRect(pos, pos) if self.tool == "rect" else None
-            return
-        if e.modifiers() & Qt.KeyboardModifier.ControlModifier and i >= 0:
-            self._drag = ("snap", i, pos)
-            self._band = QRect(pos, pos)
-            return
-        if i >= 0:
-            pt = self.to_page(i, pos)
-            link = self._link_at(i, pt) if self.tool is None else None
-            if link:
-                self._drag = ("link", i, pos, link)
-                return
-            k = self._word_at(i, pt)
-            if k >= 0:
-                if e.modifiers() & Qt.KeyboardModifier.ShiftModifier and self.sel:
-                    self.sel = (self.sel[0], (i, k))
-                else:
-                    self.sel = ((i, k), (i, k))
-                self._drag = ("select", i, pos)
-                self.viewport().update()
-                return
-        self.clear_selection()
-        self._drag = ("pan", pos, self.horizontalScrollBar().value(), self.verticalScrollBar().value())
-        self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
-
-    def mouseMoveEvent(self, e):
-        pos = e.position().toPoint()
-        if self._drag is None:
-            self._hover(pos)
-            return
-        kind = self._drag[0]
-        if kind == "pan":
-            _k, start, hx, vy = self._drag
-            d = self._d()
-            self.horizontalScrollBar().setValue(hx - round((pos.x() - start.x()) * d))
-            self.verticalScrollBar().setValue(vy - round((pos.y() - start.y()) * d))
-        elif kind == "select":
-            i = self.page_at(pos, clamp=True)
-            if i >= 0:
-                k = self._word_at(i, self.to_page(i, pos), nearest=True)
-                if k >= 0:
-                    self.sel = (self.sel[0], (i, k))
-                    self.viewport().update()
-            self._autoscroll(pos)
-        elif kind in ("snap", "tool") and self._band is not None:
-            self._band = QRect(self._drag[2], pos)
-            self.viewport().update()
-
-    def mouseReleaseEvent(self, e):
-        if e.button() != Qt.MouseButton.LeftButton or self._drag is None:
-            return super().mouseReleaseEvent(e)
-        pos = e.position().toPoint()
-        drag, self._drag = self._drag, None
-        kind = drag[0]
-        band, self._band = self._band, None
-        if kind == "pan":
-            self._hover(pos)
-        elif kind == "select":
-            self.selectionChanged.emit()
-            if self.tool == "text" and self.sel:
-                self.toolEvent.emit("text", self.sel_range()[0][0], None)
-        elif kind == "link":
-            if (pos - drag[2]).manhattanLength() < 6:
-                self.linkActivated.emit(drag[1], drag[3])
-        elif kind == "snap" and band is not None:
-            self._snapshot(drag[1], band.normalized())
-        elif kind == "tool":
-            i = drag[1]
-            if self.tool == "point" or band is None or band.normalized().width() < 4:
-                self.toolEvent.emit("point", i, self.to_page(i, pos))
-            else:
-                b = band.normalized()
-                a, c = self.to_page(i, b.topLeft()), self.to_page(i, b.bottomRight())
-                r = pymupdf.Rect(a, c)
-                r.normalize()
-                self.toolEvent.emit("rect", i, r)
-        self.viewport().update()
-
-    def mouseDoubleClickEvent(self, e):
-        pos = e.position().toPoint()
-        i = self.page_at(pos)
-        if i >= 0:
-            k = self._word_at(i, self.to_page(i, pos))
-            if k >= 0:
-                self.sel = ((i, k), (i, k))
-                self.selectionChanged.emit()
-                self.viewport().update()
-
-    def _autoscroll(self, pos: QPoint):
-        h = self.viewport().height()
-        vb = self.verticalScrollBar()
-        if pos.y() < 12:
-            vb.setValue(vb.value() - vb.singleStep())
-        elif pos.y() > h - 12:
-            vb.setValue(vb.value() + vb.singleStep())
-
-    def _hover(self, pos: QPoint):
-        i = self.page_at(pos)
-        cur = Qt.CursorShape.ArrowCursor
-        tip = ""
-        if self.tool in ("rect", "point"):
-            cur = Qt.CursorShape.CrossCursor
-        elif i >= 0:
-            pt = self.to_page(i, pos)
-            link = self._link_at(i, pt) if self.tool is None else None
-            if link:
-                cur = Qt.CursorShape.PointingHandCursor
-                tip = link.get("uri") or (f"Přejít na stranu {link.get('page', 0) + 1}" if "page" in link else "")
-            elif self._word_at(i, pt) >= 0:
-                cur = Qt.CursorShape.IBeamCursor
-        self.viewport().setCursor(QCursor(cur))
-        self.statusText.emit(tip)
-
-    def wheelEvent(self, e):
-        if e.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            dy = e.angleDelta().y()
-            if dy:
-                self.zoom_step(1 if dy > 0 else -1, e.position().toPoint())
-            e.accept()
-            return
-        super().wheelEvent(e)
-
-    def contextMenuEvent(self, e):
-        self.menu_pos = e.pos()                    # místo kliknutí (pro „smazat poznámku pod kurzorem“)
-        self.menuRequested.emit(e.globalPos())
-
-    # ---------- klávesy ----------
-    def keyPressEvent(self, e):
-        key, mod = e.key(), e.modifiers()
-        vb, hb = self.verticalScrollBar(), self.horizontalScrollBar()
-        plain = not (mod & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier))
-        if key == Qt.Key.Key_Down and plain:
-            vb.setValue(vb.value() + vb.singleStep())
-        elif key == Qt.Key.Key_Up and plain:
-            vb.setValue(vb.value() - vb.singleStep())
-        elif key == Qt.Key.Key_Right and plain:
-            if hb.maximum() > 0:
-                hb.setValue(hb.value() + hb.singleStep())
-            else:
-                self.goto(self.current + 1, record=False)
-        elif key == Qt.Key.Key_Left and plain:
-            if hb.maximum() > 0:
-                hb.setValue(hb.value() - hb.singleStep())
-            else:
-                self.goto(self.current - 1, record=False)
-        elif key in (Qt.Key.Key_PageDown, Qt.Key.Key_Space) and plain:
-            self.scroll_screens(-1 if mod & Qt.KeyboardModifier.ShiftModifier else 1)
-        elif key in (Qt.Key.Key_PageUp, Qt.Key.Key_Backspace) and plain:
-            self.scroll_screens(-1)
-        elif key == Qt.Key.Key_Home:
-            self.goto(0)
-        elif key == Qt.Key.Key_End:
-            self.goto(len(self._rects) - 1)
-        elif key == Qt.Key.Key_Escape:
-            self.clear_selection()
-            if self.tool:
-                self.toolEvent.emit("cancel", -1, None)
-            e.ignore()
-        else:
-            super().keyPressEvent(e)
-
-    # ---------- výřez do schránky ----------
-    def _snapshot(self, i: int, band: QRect):
-        if band.width() < 4 or band.height() < 4:
-            return
-        a, c = self.to_page(i, band.topLeft()), self.to_page(i, band.bottomRight())
-        clip = pymupdf.Rect(a, c)
-        clip.normalize()
-        img = self.render_clip(i, clip)
-        if img is not None:
-            QGuiApplication.clipboard().setImage(img)
-            self.statusText.emit(f"Výřez zkopírován do schránky ({img.width()} × {img.height()} px)")
-
-    def render_clip(self, i: int, clip: pymupdf.Rect | None = None, dpi: int | None = None) -> QImage | None:
-        """Stránka (nebo její část) jako obrázek; bez dpi se použije dvojnásobek zobrazení (nejvýš 300 DPI)."""
-        ref = self.vdoc.pages[i]
-        page = self.vdoc.load(i)
-        scale = (dpi / 72) if dpi else min(max(self.scale() * 2, 150 / 72), 300 / 72)
-        m = pymupdf.Matrix(scale, scale).prerotate(ref.rot)
-        try:
-            pix = page.get_pixmap(matrix=m, clip=clip, alpha=False)
-        except Exception:
-            return None
-        return QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888).copy()

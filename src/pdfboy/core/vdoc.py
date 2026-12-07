@@ -94,14 +94,14 @@ def image_to_pdf(path: str, fit_a4: bool = False) -> pymupdf.Document:
 
 
 def open_source(path: str, password: str | None = None, *, fit_a4: bool = False,
-                mem_limit: int = MEM_LIMIT) -> Source:
+                mem_limit: int | None = None) -> Source:
     path = os.path.abspath(path)
     ext = _ext(path)
     if ext in IMAGE_EXT:
         return Source(path, image_to_pdf(path, fit_a4), kind="image")
     size = os.path.getsize(path)
     data = None
-    if size <= mem_limit:
+    if size <= (MEM_LIMIT if mem_limit is None else mem_limit):
         with open(path, "rb") as f:
             data = f.read()
         doc = pymupdf.open(stream=data, filetype=ext or "pdf")

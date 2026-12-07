@@ -1,0 +1,27 @@
+{
+  "name": "PDF-boy",
+  "version": "0.1.0",
+  "build_date": "2026-12-07T01:51",
+  "commit": "be24939",
+  "commits": null,
+  "first_commit": null,
+  "last_commit": "2026-12-07T01:45:09+01:00",
+  "history_complete": false,
+  "sessions": 1,
+  "journal_entries": 11,
+  "minutes_logged": 15,
+  "tests": 8,
+  "ai": {
+    "tools": [
+      "Claude (claude.ai, cloudová sešna)"
+    ],
+    "models": [
+      "claude-fable-5-2"
+    ],
+    "tokens": "neznámé"
+  },
+  "author": "Ondřej Kaplan (zadání a zkoušení), Kristína (Claude) – kód",
+  "repo": "https://github.com/OndrejKaplan-DRM/PDF-boy",
+  "license": "AGPL-3.0-or-later",
+  "note": "Údaje, které nejde zjistit (tokeny, přesný čas modelu), jsou \"neznámé\"; nic se neodhaduje."
+}

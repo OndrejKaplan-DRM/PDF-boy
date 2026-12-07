@@ -5,7 +5,7 @@ import os
 
 from PySide6.QtWidgets import QMenu
 
-from . import ops, printing, tools_ui
+from . import ops, ops_misc, printing, tools_ui
 
 FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hledat další"),
          ("F4", "view.organizer", "Organizér"), ("F5", "page.insert", "Vložit soubor"),
@@ -60,8 +60,8 @@ def register(win):
     c("edit.find_next", "Hledat další", lambda: win.find_next(1), "F3", group="Hledání")
     c("edit.find_prev", "Hledat předchozí", lambda: win.find_next(-1), "Shift+F3", group="Hledání")
     c("edit.find_folder", "Hledat ve všech PDF ve složce…", lambda: ops.find_in_folder(win), "Ctrl+Shift+F", doc=False, group="Hledání")
-    c("edit.settings", "Nastavení…", lambda: ops.settings(win), doc=False, group="Nastavení")
-    c("edit.keys", "Klávesové zkratky…", lambda: ops.edit_keys(win), doc=False, group="Nastavení")
+    c("edit.settings", "Nastavení…", lambda: ops_misc.settings(win), doc=False, group="Nastavení")
+    c("edit.keys", "Klávesové zkratky…", lambda: ops_misc.edit_keys(win), doc=False, group="Nastavení")
 
     c("view.zoom_in", "Zvětšit", tabdo(lambda t: t.view.zoom_step(1)), ["Ctrl++", "Ctrl+=", "+"], group="Zobrazení").setIconText("+")
     c("view.zoom_out", "Zmenšit", tabdo(lambda t: t.view.zoom_step(-1)), ["Ctrl+-", "-"], group="Zobrazení").setIconText("−")
@@ -107,8 +107,8 @@ def register(win):
     c("tool.unlock", "Odstranit heslo a omezení", lambda: tools_ui.remove_password(win), group="Nástroje")
     c("tool.compare", "Porovnat s jiným PDF…", lambda: tools_ui.compare(win), group="Nástroje")
     c("tool.palette", "Paleta příkazů…", win.show_palette, ["F10", "Ctrl+Shift+P"], doc=False, group="Nástroje").setIconText("Příkazy")
-    c("help.keys", "Přehled klávesových zkratek", lambda: ops.show_keys(win), "F1", doc=False, group="Nápověda")
-    c("help.about", "O aplikaci", lambda: ops.about(win), doc=False, group="Nápověda")
+    c("help.keys", "Přehled klávesových zkratek", lambda: ops_misc.show_keys(win), "F1", doc=False, group="Nápověda")
+    c("help.about", "O aplikaci", lambda: ops_misc.about(win), doc=False, group="Nápověda")
     tools_ui.register_extra(win)
 
 

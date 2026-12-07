@@ -1,4 +1,4 @@
-"""Vyrobí build/pdfboy.ico z kreslené ikony (spouští se při sestavení)."""
+"""Vyrobí packaging/pdfboy.ico z kreslené ikony (spouští se při sestavení)."""
 import os
 import struct
 import sys
@@ -20,7 +20,7 @@ for s in sizes:
     buf.open(QIODevice.OpenModeFlag.WriteOnly)
     pixmap(s).save(buf, "PNG")
     blobs.append(bytes(buf.data()))
-out = os.path.join(ROOT, "build", "pdfboy.ico")
+out = os.path.join(ROOT, "packaging", "pdfboy.ico")
 with open(out, "wb") as f:                         # ICO s vloženými PNG (Windows Vista a novější)
     f.write(struct.pack("<HHH", 0, 1, len(sizes)))
     offset = 6 + 16 * len(sizes)

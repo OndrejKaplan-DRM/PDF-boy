@@ -1,1 +1,9 @@
-{}
+{
+  "D2": {
+    "value": {
+      "cycle_growth_pct": 0.0
+    },
+    "date": "2026-12-07",
+    "note": "tests/test_cycle.py: 25× otevření + organizér + otočení + zavření; 0 přeživších DocTab/PageModel, mezipaměť vykreslení prázdná, přírůstek objektů pod 2 %; 2026-12-07"
+  }
+}

@@ -4,7 +4,7 @@ name: build
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'tests/**', 'build/**', 'requirements*.txt', 'spustit.py', '.github/workflows/build.yml']
+    paths: ['src/**', 'tests/**', 'packaging/**', 'build.py', 'requirements*.txt', 'spustit.py', '.github/workflows/build.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -33,8 +33,8 @@ jobs:
       - name: sestavení
         shell: bash
         run: |
-          python build/make_icon.py
-          python -m PyInstaller build/pdfboy.spec --noconfirm --distpath dist --workpath build/_work 2>&1 | tail -5
+          python build.py 2>&1 | tail -4
+          cp dist/SHA256SUMS out/SHA256SUMS
           du -sh dist/PDFboy > out/velikost.txt
           (cd dist/PDFboy && find . -type f -size +1000k -printf '%s %p\n' | sort -rn | head -40) >> out/velikost.txt
       - name: zkouška sestavené aplikace (skutečné okno)
@@ -71,6 +71,7 @@ jobs:
           Remove-Item -Recurse -Force dist\PDFboy\config -ErrorAction SilentlyContinue
           Compress-Archive -Path dist\PDFboy -DestinationPath PDFboy-win64.zip
           "zip: $([int]((Get-Item PDFboy-win64.zip).Length / 1MB)) MB" | Add-Content out\velikost.txt
+          "zip sha256: $((Get-FileHash PDFboy-win64.zip -Algorithm SHA256).Hash.ToLower())" | Add-Content out\velikost.txt
       - uses: actions/upload-artifact@v4
         with:
           name: PDFboy-win64
@@ -83,7 +84,7 @@ jobs:
           ver=$(python -c "import sys; sys.path.insert(0,'src'); import pdfboy; print(pdfboy.__version__)")
           gh release delete prubezne --yes --cleanup-tag 2>/dev/null || true
           gh release create prubezne PDFboy-win64.zip --target "$GITHUB_SHA" --title "PDF-boy $ver (průběžné sestavení)" \
-            --notes "Rozbal zip kamkoli a spusť PDFboy.exe. Nic se neinstaluje. Sestaveno z $GITHUB_SHA." 2>&1 | tee out/release.txt
+            --notes "Rozbal zip kamkoli a spusť PDFboy.exe. Nic se neinstaluje. Sestaveno z $GITHUB_SHA. $(grep 'zip sha256' out/velikost.txt)" 2>&1 | tee out/release.txt
       - name: výsledky do větve ci-results
         if: always()
         shell: bash

@@ -105,10 +105,10 @@ def main(argv: list[str] | None = None) -> int:
                 v = VDoc.open(path)
                 before = os.path.getsize(path)
                 if a.do_mb:
-                    data, step, fit = tools.shrink_to_target(v.build, int(a.do_mb * 1024 * 1024))
+                    data, _step, fit = tools.shrink_to_target(v.build, int(a.do_mb * 1024 * 1024))
                 else:
                     pr = tools.SHRINK_PRESETS[a.zpusob]
-                    data, step, fit = tools.shrink_bytes(v.build(), pr["dpi"], pr["quality"]), (pr["dpi"], pr["quality"]), True
+                    data, fit = tools.shrink_bytes(v.build(), pr["dpi"], pr["quality"]), True
                 out = safeio.copy_name(path, "zmenšeno")
                 safeio.atomic_write_bytes(out, data)
                 print(f"{os.path.basename(path)}: {safeio.human_size(before)} → {safeio.human_size(len(data))}"

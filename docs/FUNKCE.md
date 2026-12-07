@@ -1,0 +1,85 @@
+# Funkce, operace a use casy
+
+Stav k 2026-12-07 (verze 0.1.0). ✔ hotovo a pokryto testem · ◐ hotovo, test jen částečný · ✘ není.
+„Kde“ = příkaz v nabídce / zkratka. Všechny příkazy jsou i v paletě (F10).
+
+## Use casy ze zadání
+
+| # | Use case | Stav | Kde |
+|---|---|---|---|
+| 1 | Rychle číst, záložky dokumentů, proklikat složku | ✔ | Ctrl+O, Ctrl+Tab, Ctrl+PgUp/PgDn, panel Složka |
+| 2 | Sestavit balík: sloučit, rozdělit, přeskládat, otočit, smazat, vytáhnout, vyměnit stranu za sken, vložit obrázek | ✔ | F4 organizér, F5, F6, F7, F8, R, Stránky → Vyměnit stranu |
+| 3 | Zmenšit pod limit s cílovou velikostí a náhledem kvality | ✔ | Nástroje → Zmenšit velikost |
+| 4 | Zkontrolovat a vyčistit metadata | ✔ | Alt+Enter, Nástroje → Metadata / Vymazat všechna metadata |
+| 5 | Najít text v dokumentu i ve složce | ✔ | Ctrl+F, F3, Ctrl+Shift+F |
+| 6 | Porovnat dvě verze (text + vizuálně) | ◐ | Nástroje → Porovnat (jádro testováno, okno porovnání jen ručně) |
+| 7 | Psací stroj, formulář, obrázek podpisu, zvýraznění, komentář | ✔ | T, Nástroje → Vyplnit formulář, I, H, N |
+| 8 | Ověřit elektronický podpis | ✔ | Nástroje → Ověřit elektronické podpisy |
+| 9 | OCR skenu (česky + anglicky) | ✘ | viz TODO – potřebuje přibalit Tesseract |
+| 10 | Začernit tak, aby to nešlo obnovit | ✔ | Nástroje → Začernění (ověřuje se po uložení) |
+| 11 | PDF ↔ obrázky, PDF → text; Word/Excel → PDF přes LibreOffice | ◐ | Soubor → Exportovat; F5 vloží obrázky. Word/Excel: funkce v jádře je, příkaz v okně chybí |
+| 12 | Tisk: rozsah, měřítko, oboustranně, víc stran na list | ◐ | Ctrl+P (rozsah a přizpůsobení ano; oboustranně a víc stran na list nechává na ovladači tiskárny) |
+
+## Čtení
+
+| Funkce | Stav |
+|---|---|
+| Souvislé rolování, dvě strany vedle sebe (Ctrl+3) | ✔ |
+| Zoom: Ctrl+kolečko v místě kurzoru, +/−, 100 % (Ctrl+1), celá strana (Ctrl+0), šířka (Ctrl+2), 5–6400 % | ✔ |
+| Ostré vykreslení při měřítku Windows 125 % (kreslí se v pixelech obrazovky) | ◐ – ověřeno jen při 100 % v CI, 125 % ověří až T460 |
+| Výběr textu tažením, dvojklik = slovo, Ctrl+C, Ctrl+A | ✔ |
+| Tažení mimo text posouvá stránku | ✔ |
+| Ctrl+tažení = výřez oblasti do schránky jako obrázek | ✔ |
+| Odkazy v dokumentu (skok), webové odkazy až po potvrzení | ✔ |
+| Historie skoků Alt+← / Alt+→ | ✔ |
+| Osnova (záložky) dokumentu, i u sloučených | ✔ |
+| Pamatuje stranu, zoom a rozložení každého souboru; obnoví poslední relaci | ✔ |
+| Soubor do 256 MB se čte do paměti a na disku se nezamyká; po změně na disku se načte znovu | ✔ |
+| Barvy čtení: běžné, sépie, tmavé | ◐ – bez testu |
+| Otevře i XPS, EPUB, CBZ a obrázky (převede na PDF v paměti) | ◐ – obrázky testovány, ostatní ne |
+
+## Organizér a stránkové operace
+
+| Operace | Stav |
+|---|---|
+| Přesun tažením (i víc stran), značka místa vložení | ✔ |
+| Smazat (Del, F8), otočit (R, Shift+R, 180°), zdvojit, obrátit pořadí | ✔ |
+| Vložit PDF a obrázky (F5 nebo přetažením z Průzkumníka), obrázek i na A4 | ✔ |
+| Vyměnit stranu za stranu z jiného souboru | ✔ |
+| Vytáhnout strany (F7), i v přeházeném pořadí „3, 1“ | ✔ |
+| Rozdělit (F6): po N, podle rozsahů, podle záložek | ✔ |
+| Sloučit soubory do nového dokumentu; osnova se zachová a doplní jmény souborů | ✔ |
+| Krok zpět a znovu pro všechny stránkové operace i poznámky (200 kroků) | ✔ |
+| Kopírování stran mezi záložkami přes schránku | ✘ |
+
+## Bezpečí dat
+
+| Zásada | Jak je splněna | Stav |
+|---|---|---|
+| Originál se nepřepíše bez dotazu | výchozí „Uložit kopii“ (F2); přepis jen Ctrl+Shift+S s potvrzením | ✔ |
+| Záloha při přepisu | `soubor.pdf.bak` vedle originálu (lze vypnout) | ✔ |
+| Atomický zápis | dočasný soubor vedle cíle → přejmenování; nezdařený zápis originál nepoškodí | ✔ |
+| Kontrola po uložení | uložený soubor se otevře a spočítají se strany | ✔ |
+| Podepsané PDF | příznak „podepsáno“; před uložením úprav varování, že podpis přestane platit | ✔ |
+| Začernění | značka → při uložení se obsah odstraní a ověří se, že pod značkou nezbyl text | ✔ |
+| Zaheslované PDF | heslo se zachová i po úpravách; odstranit ho jde jen výslovně | ✔ |
+| Žádná síť | aplikace nemá síťový kód; ze sestavení jsou vyhozeny knihovny TLS | ✔ (kód), ◐ (měření provozu na Windows neproběhlo) |
+
+## Ostatní
+
+| Funkce | Stav |
+|---|---|
+| Info okno: soubor, dokument, metadata, zabezpečení, podpisy, písma, obrázky a DPI, JavaScript, přílohy, co zabírá místo | ✔ |
+| Heslo AES-256 a oprávnění; odstranění hesla a omezení | ✔ |
+| Poznámky: zvýraznění (4 barvy), podtržení, přeškrtnutí, psací stroj, komentář, obrázek; panel se seznamem a mazáním | ✔ |
+| Formulář: tabulka polí (text, zaškrtávátko, výběr) | ✔ (bez kroku zpět; přepínače ne) |
+| Tisk a náhled tisku; samočinné otočení na šířku; strop rozlišení pro obří formáty | ◐ – cesta testována tiskem do PDF, skutečná tiskárna ne |
+| Paleta příkazů (F10), přemapování zkratek, lišta funkčních kláves, klasický vzhled | ✔ |
+| Jedna instance: další soubor = nová záložka (pro F3 v Total Commanderu) | ◐ – bez testu |
+| Příkazová řádka `PDFboy-cli.exe`: info, sloucit, rozdelit, vytahnout, otocit, zmensit, obrazky, text, bez-metadat | ✔ |
+| Přiřazení k příponě .pdf z aplikace | ✘ (ručně: Otevřít v programu → PDFboy.exe) |
+| Vodoznak, číslování stran, záhlaví a zápatí, ořez stran, brožura, kontrola shody PDF/A | ✘ (PDF/A se jen čte z metadat) |
+
+## Mimo rozsah (schválně)
+
+Plná úprava textu s přetékáním odstavců, PDF → Word se zachováním vzhledu, návrhář formulářů, podepisování certifikátem.

@@ -218,7 +218,7 @@ def test_shrink_meta_password_tools(win, app, pdfs, tmp_path):
     out = str(tmp_path / "maly.pdf")
     res = tools_ui.shrink(win, "obrazovka", 0, out)
     assert res and res["after"] < res["before"] * 0.5 and res["same_text"]
-    tab = win.open_path(copy_of(pdfs, "text", tmp_path))
+    win.open_path(copy_of(pdfs, "text", tmp_path))
     tools_ui.clean_meta(win)
     dialogs.ask_hook = lambda title, fields: {"user": "abc", "user2": "abc", "owner": "", "print": True, "copy": False, "modify": False, "annot": False}
     tools_ui.set_password(win)
@@ -243,7 +243,8 @@ def test_print_to_pdf_and_info(win, app, pdfs, tmp_path):
     sec = docinfo.collect(tab.vdoc.main.doc, tab.path)
     dlg = dialogs.InfoDialog(win, "Info", sec)
     assert dlg.tree.topLevelItemCount() >= 5
-    assert "F4" in ops.keys_text(win) and "Organizér" in ops.keys_text(win)
+    from pdfboy.ui import ops_misc
+    assert "F4" in ops_misc.keys_text(win) and "Organizér" in ops_misc.keys_text(win)
 
 
 def test_session_state_and_palette(win, app, pdfs, tmp_path):
