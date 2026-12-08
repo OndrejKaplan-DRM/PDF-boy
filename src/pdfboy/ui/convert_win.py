@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 
 import pymupdf
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import (QAction, QBrush, QColor, QFont, QImage, QKeySequence, QPainter, QPalette, QPen, QPixmap,
                            QTextCharFormat, QTextCursor)
 from PySide6.QtWidgets import (QApplication, QComboBox, QFontComboBox, QHBoxLayout, QLabel, QMainWindow, QScrollArea,
@@ -84,13 +84,7 @@ class Original(QWidget):
                 p.setBrush(fill)
             else:
                 p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawRect(r)
-            if kind == "table":
-                p.setPen(QColor(theme.c["accent"]))
-                f = p.font()
-                f.setPointSizeF(7.5)
-                p.setFont(f)
-                p.drawText(QPointF(r.left() + 2, r.top() - 3), "tabulka")
+            p.drawRect(r)                                  # bez popisku: překrýval text nad tabulkou (snímek z Windows)
 
     def mousePressEvent(self, e):
         x, y = (e.position().x() - 12) / self.scale, (e.position().y() - 12) / self.scale
@@ -139,8 +133,9 @@ class ConvertWindow(QMainWindow):
             self.acts[key] = a
             return a
 
-        act("docx", "Uložit Word", self.save_docx, "Ctrl+S", "save", "Uložit do Wordu (.docx)")
-        act("xlsx", "Uložit Excel", self.save_xlsx, "Ctrl+E", "export", "Uložit tabulky do Excelu (.xlsx)")
+        for a in (act("docx", "Uložit Word", self.save_docx, "Ctrl+S", "save", "Uložit do Wordu (.docx)"),
+                  act("xlsx", "Uložit Excel", self.save_xlsx, "Ctrl+E", "export", "Uložit tabulky do Excelu (.xlsx)")):
+            bar.widgetForAction(a).setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)   # hlavní volby i s textem
         bar.addSeparator()
         act("undo", "Zpět", lambda: self.edit.undo(), "Ctrl+Z", "undo")
         act("redo", "Znovu", lambda: self.edit.redo(), "Ctrl+Y", "redo")
