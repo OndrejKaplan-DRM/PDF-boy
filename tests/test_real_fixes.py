@@ -48,8 +48,12 @@ def test_dash_fillers_are_found_and_erased_but_text_stays():
 
 def test_character_height_ignores_filler_dashes():
     img, _ = _page_with_fillers()
-    ch = ocr_clean.char_height(img)
-    assert ch is not None and 22 <= ch <= 45                       # písmo 40 px, čárky 6 px vysoké se nepočítají
+    plain = Image.new("L", img.size, 255)                          # tentýž text bez výplní (písmo podle systému: DejaVu, Arial)
+    d = ImageDraw.Draw(plain)
+    for k, text in enumerate(("Za druhé:", "Firma společnosti je: Morabeza s.r.o.", "Článek II: Předmět podnikání")):
+        d.text((60, 40 + k * 110), text, fill=0, font=_font(40))
+    ch, want = ocr_clean.char_height(img), ocr_clean.char_height(plain)
+    assert ch is not None and want and abs(ch - want) <= 0.1 * want and ch > 12     # čárky 6 px vysoké se nepočítají
 
 
 def test_dark_tinted_text_is_not_colored_ink_but_a_stamp_is():

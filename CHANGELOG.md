@@ -4,7 +4,7 @@
 
 OCR a převod podle Ondřejových skutečných skenů (D-042). Na sedmi jeho dokumentech (výplatní pásky naskenované mobilem
 i vyfocené na stole, notářský zápis) s ručně přepsanou pravdou: slova 83,5 → 93,0 %, dvojice popisek → hodnota ve Wordu
-70,7 → 76,4 %, v Excelu 29,8 → 69,0 %, převod 2× rychlejší. Notářský zápis 70,1 → 97,3 %: pomlčkové výplně („Za druhé: ------“)
+70,7 → 77,7 %, v Excelu 29,8 → 69,0 %, převod 2× rychlejší. Notářský zápis 70,1 → 97,3 %: pomlčkové výplně („Za druhé: ------“)
 se před čtením mažou a tmavý text s barevným nádechem ze skenovací aplikace se už nebere jako razítko. Výplatní páska
 a jiné formuláře bez linek jsou ve Wordu i Excelu tabulky (dřív se četly jako dva sloupce textu), oddíly formuláře jsou v Excelu
 pod sebou na jednom listu. Záhlaví a první řádky linkované tabulky, jejichž linky vybledly, patří k tabulce i tehdy,

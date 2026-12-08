@@ -401,9 +401,10 @@ def _one(rgb: Image.Image, gray: Image.Image, work_dpi: float, lang: str, carefu
 
 def _tighten(raw: list[tuple], gray: Image.Image) -> list[tuple]:
     """Slova s rámečkem přes dva řádky (Tesseract spojil řádky formuláře s velkými mezerami, MuPDF dává slovům výšku
-    celého spojeného řádku) posadí do řádku, kde mají inkoust: ze svislých pruhů inkoustu v rámečku vybere ten, který
-    pokrývá nejvíc šířky slova, a rámeček slova vystředí na něj (výška zůstane běžná). Na fotkách výplatních pásek
-    takových slov bylo 14–28 na stranu a řádky se míchaly („Tarif“ s „Příplatek“)."""
+    celého spojeného řádku) posadí do řádku, kde mají inkoust: ze svislých pruhů inkoustu v rámečku vybere ten, jehož
+    inkoust nepřetéká přes okraj rámečku (to je delší slovo souseda) a pokrývá nejvíc šířky slova, a rámeček slova vystředí
+    na něj (výška zůstane běžná). Na fotkách výplatních pásek takových slov bylo 14–28 na stranu a řádky se míchaly
+    („Tarif“ s „Příplatek“); samotné pokrytí na Windows (Arial) vybralo souseda, který šířku slova pokryl celou."""
     if len(raw) < 5:
         return raw
     hs = sorted(w[4] - w[2] for w in raw)
@@ -429,7 +430,16 @@ def _tighten(raw: list[tuple], gray: Image.Image) -> list[tuple]:
         if len(bands) < 2:
             out.append((t, x0, y0, x1, y1))
             continue
-        best = max(bands, key=lambda b: sum(1 for c in ink.crop((0, b[0], w, b[1])).resize((w, 1), im.BOX).tobytes() if c))
+        edge = max(2, int(0.15 * med))
+        left = gray.crop((max(0, int(x0) - edge - 2), box[1], max(0, int(x0) - 2), box[3])).point(lambda v: 255 if v < 128 else 0)
+        right = gray.crop((min(gray.width, box[2] + 2), box[1], min(gray.width, box[2] + edge + 2), box[3])).point(
+            lambda v: 255 if v < 128 else 0)
+
+        def spills(b):                                             # inkoust těsně za okrajem rámečku v řádcích pruhu
+            return any(side.width and side.crop((0, b[0], side.width, b[1])).getbbox() for side in (left, right))
+
+        best = max(bands, key=lambda b: (not spills(b),
+                                         sum(1 for c in ink.crop((0, b[0], w, b[1])).resize((w, 1), im.BOX).tobytes() if c)))
         mid = y0 + (best[0] + best[1]) / 2
         out.append((t, x0, mid - med / 2, x1, mid + med / 2))
     return out
