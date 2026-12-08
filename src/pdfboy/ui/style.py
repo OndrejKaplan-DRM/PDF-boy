@@ -60,7 +60,7 @@ QPushButton#prikazy:hover {{ border-color: {ink3}; color: {ink}; }}
 QPushButton#prikazy QLabel {{ color: {ink3}; }}
 QToolButton#zavrit_zalozku {{ padding: 2px; margin-left: 6px; border-radius: 4px; }}
 QWidget#panel_hlava {{ background: {chrome}; border-bottom: 1px solid {line}; }}
-QWidget#panel_hlava QLabel {{ font-weight: 600; color: {ink}; }}
+QWidget#panel_hlava QLabel {{ font-weight: bold; color: {ink}; }}
 
 QToolBar QLineEdit, QToolBar QComboBox, QWidget#hledani QLineEdit {{ background: {paper}; border: 1px solid {line}; border-radius: 6px;
     padding: 3px 6px; selection-background-color: {accent}; selection-color: #FFFFFF; }}
@@ -74,14 +74,14 @@ QTabBar#docs {{ background: {chrome}; }}
 QTabBar#docs::tab {{ background: transparent; color: {ink2}; padding: 7px 12px 6px 12px; margin: 4px 2px 0 0; border: 1px solid transparent;
     border-bottom: 0; border-top-left-radius: 7px; border-top-right-radius: 7px; min-width: 90px; }}
 QTabBar#docs::tab:hover:!selected {{ background: {hover}; color: {ink}; }}
-QTabBar#docs::tab:selected {{ background: {paper}; color: {ink}; font-weight: 600; border-color: {line}; border-top: 2px solid {accent}; }}
+QTabBar#docs::tab:selected {{ background: {paper}; color: {ink}; font-weight: bold; border-color: {line}; border-top: 2px solid {accent}; }}
 
 QStatusBar {{ background: {chrome}; border-top: 1px solid {line}; color: {ink2}; }}
 QStatusBar::item {{ border: 0; }}
 QStatusBar QLabel {{ padding: 1px 9px; color: {ink2}; }}
-QStatusBar QLabel#priznaky {{ color: #8A5A00; font-weight: 600; }}
+QStatusBar QLabel#priznaky {{ color: #8A5A00; font-weight: bold; }}
 
-QDockWidget {{ color: {ink}; font-weight: 600; }}
+QDockWidget {{ color: {ink}; font-weight: bold; }}
 QDockWidget::title {{ background: {chrome}; padding: 8px 10px; border-bottom: 1px solid {line}; text-align: left; }}
 QMainWindow::separator {{ background: {line}; width: 1px; height: 1px; }}
 QTabWidget#panel::pane {{ border: 0; }}
@@ -94,10 +94,10 @@ QListView#pages::item:selected {{ background: {accent}; color: #FFFFFF; }}
 QWidget#uvod {{ background: {desk}; }}
 QFrame#uvod_list {{ background: {paper}; border: 1px solid {page_edge}; border-bottom: 0; }}
 QFrame#uvod_list QLabel {{ color: {ink2}; }}
-QFrame#uvod_list QLabel#uvod_nadpis {{ font-size: 21pt; font-weight: 600; color: {ink}; }}
-QFrame#uvod_list QLabel#uvod_oddil {{ color: {ink}; font-weight: 600; padding-bottom: 5px; border-bottom: 1px solid {line}; }}
+QFrame#uvod_list QLabel#uvod_nadpis {{ font-size: 21pt; font-weight: bold; color: {ink}; }}
+QFrame#uvod_list QLabel#uvod_oddil {{ color: {ink}; font-weight: bold; padding-bottom: 5px; border-bottom: 1px solid {line}; }}
 QListWidget#uvod_seznam {{ background: {paper}; }}
-QPushButton#hlavni {{ background: {accent}; color: #FFFFFF; border: 0; border-radius: 6px; padding: 7px 16px; font-weight: 600; }}
+QPushButton#hlavni {{ background: {accent}; color: #FFFFFF; border: 0; border-radius: 6px; padding: 7px 16px; font-weight: bold; }}
 QPushButton#hlavni:hover {{ background: #1C4AA6; }}
 
 QScrollBar:vertical {{ background: transparent; width: 13px; margin: 0; }}

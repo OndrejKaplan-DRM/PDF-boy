@@ -1,6 +1,6 @@
 # Funkce, operace a use casy
 
-Stav k 2026-12-07 (verze 0.1.0). ✔ hotovo a pokryto testem · ◐ hotovo, test jen částečný · ✘ není.
+Stav k 2026-12-08 (verze 0.3.0 na větvi `vzhled-0.3`; tabulky níže vznikly pro 0.1.0 a doplňují se). ✔ hotovo a pokryto testem · ◐ hotovo, test jen částečný · ✘ není.
 „Kde“ = příkaz v nabídce / zkratka. Všechny příkazy jsou i v paletě (F10).
 
 ## Use casy ze zadání
@@ -75,6 +75,10 @@ Stav k 2026-12-07 (verze 0.1.0). ✔ hotovo a pokryto testem · ◐ hotovo, test
 | Formulář: tabulka polí (text, zaškrtávátko, výběr) | ✔ (bez kroku zpět; přepínače ne) |
 | Tisk a náhled tisku; samočinné otočení na šířku; strop rozlišení pro obří formáty | ◐ – cesta testována tiskem do PDF, skutečná tiskárna ne |
 | Paleta příkazů (F10), přemapování zkratek, lišta funkčních kláves, klasický vzhled | ✔ |
+| Moderní vzhled (výchozí od 0.3.0): horní lišta s ikonami kreslenými kódem, pole „Co chceš udělat?“, řádek nabídek pod ☰ | ✔ – na Windows ověřeno jen snímkem z CI |
+| Levý pruh nástrojů: výběr, komentář, fixa (tažením, klávesa H), text, obrázek nebo podpis, začernění; „Všechny nástroje“ podle úkolu | ✔ |
+| Pravý pruh panelů: strany, osnova, komentáře, nálezy, složka (klik otevře, druhý klik zavře; F9) | ✔ |
+| Úvodní list se seznamem naposledy otevřených; převod starého nastavení na nový vzhled (jednou) | ✔ |
 | Text z PDF se špatnou mapou znaků (kopírováním „MyËka“ místo „Myčka“) se opraví pro kopírování, hledání i export | ✔ (`core/textfix.py`; Acrobat ani prohlížeč to neumí) |
 | Pravé tlačítko podle situace: s označeným textem kopírovat, zvýraznit (4 barvy), komentář k textu, podtrhnout, přeškrtnout; jinak komentář, psaní na stránku, obrázek | ✔ |
 | Zvýraznění jako tah fixou (nepravidelné, proměnlivě syté); rovné zvýraznění volbou v nastavení | ✔ |

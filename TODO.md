@@ -16,10 +16,13 @@ Hotovo ve verzi 0.2.1:
 Další krok – verze 0.3.0 „moderní vzhled“ (velká přestavba okna). Rozhodnuto 2026-12-08 (D-023 až D-026): moderní vzhled výchozí a klasický
 volbou; lišta F2–F10 skrytá, zkratky fungují dál; levý pruh se šesti nástroji; pořadí vzhled → chytré načítání (až budou čísla startu
 z Ondřejova počítače) → další funkce. Nejdřív návrh okna k posouzení (snímek z testu), potom stavba:
-- [ ] Vzhled blíž Acrobat Readeru: světlé ploché okno, jednoduché čárové ikony kreslené kódem (žádné soubory, žádné zdržení při startu),
-      nahoře jedna lišta (soubor, zpět/znovu, strana, zvětšení, hledání), vlevo úzký pruh nástrojů (výběr, komentář, fixa, text, podpis/obrázek,
-      začernění), vpravo úzký pruh panelů (strany, osnova, komentáře, nálezy). Klasický vzhled ponechat jako volbu v nastavení.
-- [ ] Méně harampádí: v liště jen to nejčastější, zbytek v paletě příkazů (F10) a v nabídce „Všechny nástroje“ řazené podle toho, co chci udělat.
+- [~] Vzhled blíž Acrobat Readeru: **postaveno na větvi `vzhled-0.3` (2026-12-08), čeká na Ondřejovo posouzení snímků**; do `main` až po něm.
+      Světlé ploché okno, 28 čárových ikon kreslených kódem, jedna horní lišta, vlevo pruh šesti nástrojů, vpravo pruh pěti panelů,
+      úvodní list, klasický vzhled volbou v nastavení. Snímky: `python tests/shots.py SLOŽKA`; z Windows je dělá workflow `nahled.yml`
+      (větev `ci-nahled`). Po schválení: sloučit do `main`, přečíst `ci-results`, doplnit `docs/STAV.md`.
+- [~] Méně harampádí: v liště jen to nejčastější; zbytek v paletě (pole „Co chceš udělat?“, F10), pod ☰ a ve „Všech nástrojích“ řazených
+      podle úkolu (levý pruh dole). Čeká na posouzení spolu se vzhledem.
+- [ ] Po posouzení doladit: lišta hledání nahoře místo dole?; ikony v místních nabídkách; tmavý vzhled okna k tmavým barvám čtení.
 - [ ] Chytré načítání: okno a první strana hned; nástroje (tisk, porovnání, poznámky, formuláře) načíst ve volné chvíli po startu; OCR až při použití
       (to už platí). Nejdřív změřit na T460 (O aplikaci → Start), cíl do 2000 ms; pak teprve odkládat importy – v sandboxu dělají importy vlastního
       kódu jen ~50 ms z 200, zbytek je Qt a MuPDF.
