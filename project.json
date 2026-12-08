@@ -10,7 +10,8 @@
       "Claude (claude.ai, cloudová sešna)"
     ],
     "models": [
-      "claude-fable-5-2"
+      "claude-fable-5-2",
+      "claude-opus-5-5"
     ],
     "tokens": "neznámé"
   },
