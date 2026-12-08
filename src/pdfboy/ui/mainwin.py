@@ -1,4 +1,4 @@
-"""Hlavní okno: záložky dokumentů, boční panel, nabídky, stavový řádek, relace."""
+"""Hlavní okno: život dokumentů v záložkách, soubory, relace. Stavbu okna dělá ui/chrome.py."""
 from __future__ import annotations
 
 import base64
@@ -6,20 +6,15 @@ import os
 import time
 
 from PySide6.QtCore import QByteArray, QFileSystemWatcher, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QIntValidator, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QComboBox, QDockWidget, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
-                               QListWidget, QListWidgetItem, QMainWindow, QPushButton, QSizePolicy, QStackedWidget,
-                               QTabWidget, QToolBar, QVBoxLayout, QWidget)
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QMainWindow
 
-from .. import APP_NAME, __version__
-from ..core import docinfo, safeio
+from .. import APP_NAME
 from ..core.vdoc import NeedsPassword, VDoc, WrongPassword
-from . import annot_ui, dialogs, history_ui, menus, ocr_ui, ops
+from . import chrome, dialogs, history_ui, menus, ocr_ui, ops, welcome
 from .commands import Commands, Palette
-from .doctab import SIDE_THUMB, DocTab
+from .doctab import DocTab
 from .find import FindMixin
-from .pagegrid import PageGrid
-from .panels import FindBar, FolderPanel, OutlinePanel, ResultsPanel
 from .render import Renderer
 
 OPEN_FILTER = ("Dokumenty (*.pdf *.xps *.epub *.cbz *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp);;"
@@ -39,13 +34,13 @@ class MainWindow(FindMixin, QMainWindow):
         self.setWindowTitle(APP_NAME)
         self.setAcceptDrops(True)
         self.resize(1180, 820)
-        self._build_central()
-        self._build_side()
-        self._build_status()
+        chrome.build_central(self)
+        chrome.build_side(self)
+        chrome.build_status(self)
         menus.register(self)
         menus.build_menus(self)
-        self._build_toolbar()
-        self._build_fkeys()
+        chrome.build_toolbar(self)
+        chrome.build_fkeys(self)
         self.cmd.apply_keys(cfg.state.get("keys", {}))
         self.watcher = QFileSystemWatcher(self)
         self.watcher.fileChanged.connect(self._file_changed)
@@ -58,137 +53,6 @@ class MainWindow(FindMixin, QMainWindow):
         self._find_timer.timeout.connect(self._find_tick)
         self._restore_window()
         self.update_ui()
-
-    # ---------- stavba okna ----------
-    def _build_central(self):
-        central = QWidget()
-        lay = QVBoxLayout(central)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(0)
-        self.pages = QStackedWidget()
-        self.welcome = QListWidget()
-        self.welcome.itemActivated.connect(lambda it: self.open_path(it.data(Qt.ItemDataRole.UserRole)))
-        self.welcome.itemClicked.connect(lambda it: it.data(Qt.ItemDataRole.UserRole) and self.open_path(it.data(Qt.ItemDataRole.UserRole)))
-        self.welcome.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.welcome.customContextMenuRequested.connect(lambda pos: menus.welcome_menu(self, self.welcome.itemAt(pos), self.welcome.mapToGlobal(pos)))
-        QShortcut(QKeySequence(Qt.Key.Key_Delete), self.welcome, context=Qt.ShortcutContext.WidgetShortcut,
-                  activated=lambda: menus.welcome_remove(self, self.welcome.currentItem()))
-        self.tabs = QTabWidget()
-        self.tabs.setDocumentMode(True)
-        self.tabs.setTabsClosable(True)
-        self.tabs.setMovable(True)
-        self.tabs.tabCloseRequested.connect(self.close_tab)
-        self.tabs.currentChanged.connect(self._tab_changed)
-        self.tabs.tabBar().setObjectName("docs")                    # výrazná aktivní záložka (ui/style.py)
-        self.pages.addWidget(self.welcome)
-        self.pages.addWidget(self.tabs)
-        lay.addWidget(self.pages, 1)
-        self.findbar = FindBar()
-        self.findbar.hide()
-        self.findbar.changed.connect(self.find_start)
-        self.findbar.next.connect(self.find_next)
-        self.findbar.closed.connect(self._find_closed)
-        self.ocr_bar = ocr_ui.HintBar(self)                         # nabídka a průběh OCR (nemodální pruh)
-        lay.addWidget(self.ocr_bar)
-        lay.addWidget(self.findbar)
-        self.setCentralWidget(central)
-
-    def _build_side(self):
-        self.dock = QDockWidget("Panel", self)
-        self.dock.setObjectName("panel")
-        self.dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetMovable | QDockWidget.DockWidgetFeature.DockWidgetClosable)
-        self.side = QTabWidget()
-        self.side.setDocumentMode(True)
-        self.side_grid = PageGrid(SIDE_THUMB, big=False)
-        self.outline = OutlinePanel()
-        self.results = ResultsPanel()
-        self.folder = FolderPanel(self.cfg)
-        self.side.setUsesScrollButtons(False)
-        self.side.addTab(self.side_grid, "Strany")
-        self.side.addTab(self.outline, "Osnova")
-        self.side.addTab(self.results, "Nálezy")
-        self.side.addTab(self.folder, "Složka")
-        self.annot_panel = annot_ui.AnnotPanel(self)
-        self.side.addTab(self.annot_panel, "Pozn.")
-        for i, tip in enumerate(("Miniatury stran (tažením přesouváš)", "Záložky (osnova) dokumentu", "Výsledky hledání",
-                                 "PDF ve složce a oblíbené složky", "Poznámky v dokumentu")):
-            self.side.setTabToolTip(i, tip)
-        self.side.currentChanged.connect(lambda _i: self.side.currentWidget() is self.annot_panel and self.annot_panel.refill(self.tab()))
-        self.dock.setWidget(self.side)
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dock)
-        self.dock.setVisible(self.cfg.get("ui.sidebar"))
-        self.side_grid.currentRowChanged.connect(self._side_row)
-        self.side_grid.activatedRow.connect(self._side_row)
-        self.side_grid.rowsMoved.connect(lambda rows: self.tab() and self.tab().refresh(rows))
-        self.side_grid.filesDropped.connect(lambda paths, at: ops.insert_files(self, paths, at))
-        self.side_grid.deleteRequested.connect(lambda: ops.delete_pages(self))
-        self.side_grid.menuRequested.connect(lambda pos: menus.page_menu(self).exec(pos))
-        self.outline.jump.connect(lambda row: self.tab() and (self.tab().set_organizer(False), self.tab().view.goto(row)))
-        self.results.jump.connect(self._result_jump)
-        self.folder.openFile.connect(lambda p: self.open_path(p))
-        self.dock.visibilityChanged.connect(lambda v: None if self._closing else self.cfg.set("ui.sidebar", bool(v)))
-
-    def _build_status(self):
-        sb = self.statusBar()
-        self.lbl = {k: QLabel("") for k in ("page", "zoom", "size", "fsize", "ver", "flags")}
-        for k in ("flags", "ver", "fsize", "size", "zoom", "page"):
-            sb.addPermanentWidget(self.lbl[k])
-
-    def _build_toolbar(self):
-        tb = QToolBar("Nástroje", self)
-        tb.setObjectName("nastroje")
-        tb.setMovable(False)
-        tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        for cid in ("file.open", "file.save_copy", None):
-            tb.addSeparator() if cid is None else tb.addAction(self.cmd[cid])
-        for b in history_ui.buttons(self):                         # kroky zpět a znovu hned na ráně, se seznamem kroků
-            tb.addWidget(b)
-        tb.addSeparator()
-        for cid in ("go.prev", "go.next"):
-            tb.addAction(self.cmd[cid])
-        self.page_edit = QLineEdit()
-        self.page_edit.setFixedWidth(52)
-        self.page_edit.setAlignment(Qt.AlignmentFlag.AlignRight)
-        self.page_edit.setValidator(QIntValidator(1, 999999, self))
-        self.page_edit.returnPressed.connect(self._page_entered)
-        self.page_total = QLabel(" / 0 ")
-        tb.addWidget(self.page_edit)
-        tb.addWidget(self.page_total)
-        tb.addSeparator()
-        tb.addAction(self.cmd["view.zoom_out"])
-        self.zoom_box = QComboBox()
-        self.zoom_box.setEditable(True)
-        self.zoom_box.setFixedWidth(82)
-        for z in (25, 50, 75, 100, 125, 150, 200, 300, 400, 800):
-            self.zoom_box.addItem(f"{z} %", z)
-        self.zoom_box.lineEdit().returnPressed.connect(self._zoom_entered)
-        self.zoom_box.activated.connect(lambda _i: self._zoom_entered())
-        tb.addWidget(self.zoom_box)
-        for cid in ("view.zoom_in", "view.fit_width", "view.fit_page", None, "view.organizer", "edit.find",
-                    None, "page.rot_r", "page.delete", "page.insert", "page.extract", None, "tool.palette"):
-            tb.addSeparator() if cid is None else tb.addAction(self.cmd[cid])
-        self.addToolBar(tb)
-        self.toolbar = tb
-        tb.setVisible(self.cfg.get("ui.toolbar"))
-
-    def _build_fkeys(self):
-        self.fkeys = QToolBar("Funkční klávesy", self)
-        self.fkeys.setObjectName("fkeys")
-        self.fkeys.setMovable(False)
-        holder = QWidget()
-        lay = QHBoxLayout(holder)
-        lay.setContentsMargins(2, 1, 2, 1)
-        lay.setSpacing(2)
-        for key, cid, label in menus.FKEYS:
-            b = QPushButton(f"{key} {label}")
-            b.setObjectName("fkey")
-            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            b.clicked.connect(lambda _c=False, c=cid: self.cmd.run(c))
-            lay.addWidget(b, 1)
-        holder.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        self.fkeys.addWidget(holder)
-        self.addToolBar(Qt.ToolBarArea.BottomToolBarArea, self.fkeys)
-        self.fkeys.setVisible(self.cfg.get("ui.fkeys"))
 
     # ---------- záložky dokumentů ----------
     def tab(self) -> DocTab | None:
@@ -355,44 +219,7 @@ class MainWindow(FindMixin, QMainWindow):
         self.update_status()
 
     def update_status(self):
-        tab = self.tab()
-        if not tab:
-            for lab in self.lbl.values():
-                lab.setText("")
-            self.page_edit.setText("")
-            self.page_total.setText(" / 0 ")
-            return
-        v, vd = tab.view, tab.vdoc
-        n = vd.page_count
-        cur = v.current
-        self.lbl["page"].setText(f"Strana {cur + 1} / {n}")
-        self.lbl["zoom"].setText(f"{v.zoom * 100:.0f} %" + ({"width": " (šířka)", "page": " (strana)"}.get(v.fit or "", "")))
-        if n:
-            self.lbl["size"].setText(docinfo.format_name(*vd.page_size(cur)))
-        src = vd.main
-        self.lbl["fsize"].setText(safeio.human_size(src.size) if src and src.size else "")
-        fmt = (src.doc.metadata or {}).get("format", "") if src else ""
-        self.lbl["ver"].setText(fmt)
-        flags = []
-        if vd.dirty:
-            flags.append("ZMĚNĚNO")
-        if vd.has_signatures():
-            flags.append("podepsáno")
-        if src and src.encrypted:
-            flags.append("šifrováno")
-        if src and src.data is None and src.kind == "pdf":
-            flags.append("zamčeno na disku")
-        if len({p.src for p in vd.pages}) > 1:
-            flags.append("sloučeno")
-        if vd.redact_pending:
-            flags.append(f"k začernění: {vd.redact_pending}")
-        self.lbl["flags"].setText(" · ".join(flags))
-        self.lbl["flags"].setVisible(bool(flags))
-        if not self.page_edit.hasFocus():
-            self.page_edit.setText(str(cur + 1))
-        self.page_total.setText(f" / {n} ")
-        if not self.zoom_box.lineEdit().hasFocus():
-            self.zoom_box.setEditText(f"{v.zoom * 100:.0f} %")
+        chrome.update_status(self)
 
     def _page_entered(self):
         tab = self.tab()
@@ -412,22 +239,8 @@ class MainWindow(FindMixin, QMainWindow):
             tab.view.set_zoom(z)
             tab.view.setFocus()
 
-    # ---------- uvítací stránka ----------
     def _fill_welcome(self):
-        self.welcome.clear()
-        head = QListWidgetItem(f"{APP_NAME} {__version__} — přetáhni sem PDF, nebo stiskni Ctrl+O.  Příkazy: F10.")
-        head.setFlags(Qt.ItemFlag.NoItemFlags)
-        self.welcome.addItem(head)
-        rec = [p for p in self.cfg.state.get("recent", []) if os.path.isfile(p)]
-        if rec:
-            sep = QListWidgetItem("Naposledy otevřené:")
-            sep.setFlags(Qt.ItemFlag.NoItemFlags)
-            self.welcome.addItem(sep)
-        for p in rec[:25]:
-            it = QListWidgetItem(f"   {os.path.basename(p)}     —  {os.path.dirname(p)}")
-            it.setToolTip("Enter nebo klik otevře; Delete nebo pravé tlačítko odebere ze seznamu (soubor zůstane).")
-            it.setData(Qt.ItemDataRole.UserRole, p)
-            self.welcome.addItem(it)
+        welcome.fill(self)
 
     # ---------- soubory ----------
     def open_dialog(self):

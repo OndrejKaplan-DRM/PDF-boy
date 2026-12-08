@@ -1,0 +1,185 @@
+"""Stavba okna: střed se záložkami, boční panel, stavový řádek, lišta nástrojů a lišta funkčních kláves.
+
+Funkce berou hlavní okno a věší na něj své části (win.tabs, win.dock, win.toolbar…); stav dokumentů řeší mainwin."""
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QIntValidator
+from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
+                               QStackedWidget, QTabWidget, QToolBar, QVBoxLayout, QWidget)
+
+from ..core import docinfo, safeio
+from . import annot_ui, history_ui, menus, ocr_ui, ops, welcome
+from .doctab import SIDE_THUMB
+from .pagegrid import PageGrid
+from .panels import FindBar, FolderPanel, OutlinePanel, ResultsPanel
+
+
+def build_central(win):
+    central = QWidget()
+    lay = QVBoxLayout(central)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.setSpacing(0)
+    win.pages = QStackedWidget()
+    win.welcome = welcome.build(win)
+    win.tabs = QTabWidget()
+    win.tabs.setDocumentMode(True)
+    win.tabs.setTabsClosable(True)
+    win.tabs.setMovable(True)
+    win.tabs.tabCloseRequested.connect(win.close_tab)
+    win.tabs.currentChanged.connect(win._tab_changed)
+    win.tabs.tabBar().setObjectName("docs")                    # výrazná aktivní záložka (ui/style.py)
+    win.pages.addWidget(win.welcome)
+    win.pages.addWidget(win.tabs)
+    lay.addWidget(win.pages, 1)
+    win.findbar = FindBar()
+    win.findbar.hide()
+    win.findbar.changed.connect(win.find_start)
+    win.findbar.next.connect(win.find_next)
+    win.findbar.closed.connect(win._find_closed)
+    win.ocr_bar = ocr_ui.HintBar(win)                         # nabídka a průběh OCR (nemodální pruh)
+    lay.addWidget(win.ocr_bar)
+    lay.addWidget(win.findbar)
+    win.setCentralWidget(central)
+
+
+def build_side(win):
+    win.dock = QDockWidget("Panel", win)
+    win.dock.setObjectName("panel")
+    win.dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetMovable | QDockWidget.DockWidgetFeature.DockWidgetClosable)
+    win.side = QTabWidget()
+    win.side.setDocumentMode(True)
+    win.side_grid = PageGrid(SIDE_THUMB, big=False)
+    win.outline = OutlinePanel()
+    win.results = ResultsPanel()
+    win.folder = FolderPanel(win.cfg)
+    win.side.setUsesScrollButtons(False)
+    win.side.addTab(win.side_grid, "Strany")
+    win.side.addTab(win.outline, "Osnova")
+    win.side.addTab(win.results, "Nálezy")
+    win.side.addTab(win.folder, "Složka")
+    win.annot_panel = annot_ui.AnnotPanel(win)
+    win.side.addTab(win.annot_panel, "Pozn.")
+    for i, tip in enumerate(("Miniatury stran (tažením přesouváš)", "Záložky (osnova) dokumentu", "Výsledky hledání",
+                             "PDF ve složce a oblíbené složky", "Poznámky v dokumentu")):
+        win.side.setTabToolTip(i, tip)
+    win.side.currentChanged.connect(lambda _i: win.side.currentWidget() is win.annot_panel and win.annot_panel.refill(win.tab()))
+    win.dock.setWidget(win.side)
+    win.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, win.dock)
+    win.dock.setVisible(win.cfg.get("ui.sidebar"))
+    win.side_grid.currentRowChanged.connect(win._side_row)
+    win.side_grid.activatedRow.connect(win._side_row)
+    win.side_grid.rowsMoved.connect(lambda rows: win.tab() and win.tab().refresh(rows))
+    win.side_grid.filesDropped.connect(lambda paths, at: ops.insert_files(win, paths, at))
+    win.side_grid.deleteRequested.connect(lambda: ops.delete_pages(win))
+    win.side_grid.menuRequested.connect(lambda pos: menus.page_menu(win).exec(pos))
+    win.outline.jump.connect(lambda row: win.tab() and (win.tab().set_organizer(False), win.tab().view.goto(row)))
+    win.results.jump.connect(win._result_jump)
+    win.folder.openFile.connect(lambda p: win.open_path(p))
+    win.dock.visibilityChanged.connect(lambda v: None if win._closing else win.cfg.set("ui.sidebar", bool(v)))
+
+
+def build_status(win):
+    sb = win.statusBar()
+    win.lbl = {k: QLabel("") for k in ("page", "zoom", "size", "fsize", "ver", "flags")}
+    for k in ("flags", "ver", "fsize", "size", "zoom", "page"):
+        sb.addPermanentWidget(win.lbl[k])
+
+
+def build_toolbar(win):
+    tb = QToolBar("Nástroje", win)
+    tb.setObjectName("nastroje")
+    tb.setMovable(False)
+    tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+    for cid in ("file.open", "file.save_copy", None):
+        tb.addSeparator() if cid is None else tb.addAction(win.cmd[cid])
+    for b in history_ui.buttons(win):                         # kroky zpět a znovu hned na ráně, se seznamem kroků
+        tb.addWidget(b)
+    tb.addSeparator()
+    for cid in ("go.prev", "go.next"):
+        tb.addAction(win.cmd[cid])
+    win.page_edit = QLineEdit()
+    win.page_edit.setFixedWidth(52)
+    win.page_edit.setAlignment(Qt.AlignmentFlag.AlignRight)
+    win.page_edit.setValidator(QIntValidator(1, 999999, win))
+    win.page_edit.returnPressed.connect(win._page_entered)
+    win.page_total = QLabel(" / 0 ")
+    tb.addWidget(win.page_edit)
+    tb.addWidget(win.page_total)
+    tb.addSeparator()
+    tb.addAction(win.cmd["view.zoom_out"])
+    win.zoom_box = QComboBox()
+    win.zoom_box.setEditable(True)
+    win.zoom_box.setFixedWidth(82)
+    for z in (25, 50, 75, 100, 125, 150, 200, 300, 400, 800):
+        win.zoom_box.addItem(f"{z} %", z)
+    win.zoom_box.lineEdit().returnPressed.connect(win._zoom_entered)
+    win.zoom_box.activated.connect(lambda _i: win._zoom_entered())
+    tb.addWidget(win.zoom_box)
+    for cid in ("view.zoom_in", "view.fit_width", "view.fit_page", None, "view.organizer", "edit.find",
+                None, "page.rot_r", "page.delete", "page.insert", "page.extract", None, "tool.palette"):
+        tb.addSeparator() if cid is None else tb.addAction(win.cmd[cid])
+    win.addToolBar(tb)
+    win.toolbar = tb
+    tb.setVisible(win.cfg.get("ui.toolbar"))
+
+
+def build_fkeys(win):
+    win.fkeys = QToolBar("Funkční klávesy", win)
+    win.fkeys.setObjectName("fkeys")
+    win.fkeys.setMovable(False)
+    holder = QWidget()
+    lay = QHBoxLayout(holder)
+    lay.setContentsMargins(2, 1, 2, 1)
+    lay.setSpacing(2)
+    for key, cid, label in menus.FKEYS:
+        b = QPushButton(f"{key} {label}")
+        b.setObjectName("fkey")
+        b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        b.clicked.connect(lambda _c=False, c=cid: win.cmd.run(c))
+        lay.addWidget(b, 1)
+    holder.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+    win.fkeys.addWidget(holder)
+    win.addToolBar(Qt.ToolBarArea.BottomToolBarArea, win.fkeys)
+    win.fkeys.setVisible(win.cfg.get("ui.fkeys"))
+
+
+def update_status(win):
+    tab = win.tab()
+    if not tab:
+        for lab in win.lbl.values():
+            lab.setText("")
+        win.page_edit.setText("")
+        win.page_total.setText(" / 0 ")
+        return
+    v, vd = tab.view, tab.vdoc
+    n = vd.page_count
+    cur = v.current
+    win.lbl["page"].setText(f"Strana {cur + 1} / {n}")
+    win.lbl["zoom"].setText(f"{v.zoom * 100:.0f} %" + ({"width": " (šířka)", "page": " (strana)"}.get(v.fit or "", "")))
+    if n:
+        win.lbl["size"].setText(docinfo.format_name(*vd.page_size(cur)))
+    src = vd.main
+    win.lbl["fsize"].setText(safeio.human_size(src.size) if src and src.size else "")
+    fmt = (src.doc.metadata or {}).get("format", "") if src else ""
+    win.lbl["ver"].setText(fmt)
+    flags = []
+    if vd.dirty:
+        flags.append("ZMĚNĚNO")
+    if vd.has_signatures():
+        flags.append("podepsáno")
+    if src and src.encrypted:
+        flags.append("šifrováno")
+    if src and src.data is None and src.kind == "pdf":
+        flags.append("zamčeno na disku")
+    if len({p.src for p in vd.pages}) > 1:
+        flags.append("sloučeno")
+    if vd.redact_pending:
+        flags.append(f"k začernění: {vd.redact_pending}")
+    win.lbl["flags"].setText(" · ".join(flags))
+    win.lbl["flags"].setVisible(bool(flags))
+    if not win.page_edit.hasFocus():
+        win.page_edit.setText(str(cur + 1))
+    win.page_total.setText(f" / {n} ")
+    if not win.zoom_box.lineEdit().hasFocus():
+        win.zoom_box.setEditText(f"{v.zoom * 100:.0f} %")

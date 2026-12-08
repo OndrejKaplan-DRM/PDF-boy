@@ -1,0 +1,90 @@
+"""Kreslení zobrazení dokumentu: papír, dlaždice, nálezy hledání, výběr a tažený obdélník (přimíchává se do PageView)."""
+from __future__ import annotations
+
+from PySide6.QtCore import QRect, Qt
+from PySide6.QtGui import QColor, QPainter, QPen
+
+from .render import PAPER, TILE
+
+
+class PaintMixin:
+    """Používá stav PageView: vdoc, r (vykreslovač), _rects, _band, search a převody souřadnic."""
+
+    def paintEvent(self, _e):
+        p = QPainter(self.viewport())
+        p.fillRect(self.viewport().rect(), self.bg)
+        if self.vdoc is None or not self._rects:
+            p.end()
+            return
+        if self._rev != self.vdoc.rev:
+            p.end()
+            self.relayout()
+            return
+        d = self._d()
+        p.scale(1 / d, 1 / d)
+        ox, oy = self.horizontalScrollBar().value(), self.verticalScrollBar().value()
+        vw, vh = self._vsize()
+        s = self.scale()
+        paper = QColor(PAPER.get(self.r.mode, 0xFFFFFF))
+        want, later = [], []
+        vis = self.visible_pages()
+        for i in vis:
+            x, y, w, h = self._rects[i]
+            dx, dy = x - ox, y - oy
+            p.fillRect(dx, dy, w, h, paper)
+            ref = self.vdoc.pages[i]
+            src = self.vdoc.sources[ref.src]
+            tiles = []
+            missing = False
+            for ty in range(max(0, (oy - y) // TILE), min((h - 1) // TILE, (oy + vh - y) // TILE) + 1):
+                for tx in range(max(0, (ox - x) // TILE), min((w - 1) // TILE, (ox + vw - x) // TILE) + 1):
+                    t = self.r.tile(src, ref.index, ref.rot, s, tx, ty)
+                    if t is None:
+                        missing = True
+                        want.append((src, ref.index, ref.rot, s, tx, ty))
+                    else:
+                        tiles.append(t)
+            if missing:
+                rough = self.r.any_thumb(src, ref.index, ref.rot)
+                if rough is not None and not rough.isNull():
+                    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+                    p.drawPixmap(QRect(dx, dy, w, h), rough)
+                    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
+            for pm, tx0, ty0 in tiles:
+                if not pm.isNull():
+                    p.drawPixmap(dx + tx0, dy + ty0, pm)
+            p.setPen(QPen(QColor(0x40, 0x40, 0x40), 1))
+            p.drawRect(dx - 1, dy - 1, w + 1, h + 1)
+            self._paint_overlays(p, i, dx, dy)
+        if vis:                                            # přednačtení sousedních stran
+            for i in (vis[-1] + 1, vis[0] - 1):
+                if 0 <= i < len(self._rects):
+                    ref = self.vdoc.pages[i]
+                    later.append((self.vdoc.sources[ref.src], ref.index, ref.rot, s, 0, 0))
+        self.r.want_tiles(want + later)
+        if self._band is not None:
+            p.resetTransform()
+            p.setPen(QPen(QColor(0, 0, 0x80), 1, Qt.PenStyle.DashLine))
+            p.setBrush(QColor(0, 0x60, 0xFF, 40))
+            p.drawRect(self._band.normalized())
+        p.end()
+
+    def _paint_overlays(self, p: QPainter, i: int, dx: int, dy: int):
+        m = None
+        if self.search is not None:
+            hits = self.search.hits(i)
+            if hits:
+                m = self._matrix(i)
+                cur = self.search.current
+                for k, rects in enumerate(hits):
+                    col = QColor(0xFF, 0x8C, 0x00, 130) if cur == (i, k) else QColor(0xFF, 0xE6, 0x00, 90)
+                    for r in rects:
+                        q = r * m
+                        p.fillRect(QRect(round(dx + q.x0), round(dy + q.y0), max(1, round(q.width)), max(1, round(q.height))), col)
+        rects = self.sel_rects(i)
+        if rects:
+            m = m or self._matrix(i)
+            col = QColor(0x31, 0x6A, 0xC5, 90)
+            for r in rects:
+                q = r * m
+                p.fillRect(QRect(round(dx + q.x0), round(dy + q.y0), max(1, round(q.width)), max(1, round(q.height))), col)

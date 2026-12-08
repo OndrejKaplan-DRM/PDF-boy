@@ -53,7 +53,8 @@ z Ondřejova počítače) → další funkce. Nejdřív návrh okna k posouzení
 ## Dluhy
 
 - [ ] Testy pro: okno porovnání, režimy barev, jednu instanci, EPUB/XPS.
-- [ ] `ui/view.py` (563) a `ui/mainwin.py` (576) jsou těsně pod 600 řádky – před přestavbou okna pro 0.3.0 rozdělit.
+- [x] `ui/view.py` (563 → 364) a `ui/mainwin.py` (576 → 394) rozděleny 2026-12-08: stavba okna je v `ui/chrome.py`, úvodní seznam
+      v `ui/welcome.py`, text a výběr ve `ui/view_text.py`, kreslení ve `ui/view_paint.py`.
 - [ ] CI nehlídá rozpočet startu z `project.json` → `budgets`: ve verzi 0.2.1 (běh 47940952403) trval první start po sestavení 8710 ms
       (další tři 658, 648, 643 ms) a běh prošel. Doplnit varování do `out/stav.txt`; tvrdou bránu ne, první start na runneru kolísá.
 - [ ] Podnět pro STANDARDS: katalog nemá typ „desktopová aplikace v Pythonu“ (viz `denik/podnety/pdf-boy.md`).

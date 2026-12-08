@@ -1,20 +1,22 @@
-"""Zobrazení dokumentu: souvislé rolování stran, zoom, výběr textu, odkazy, zvýraznění nálezů.
+"""Zobrazení dokumentu: souvislé rolování stran, zoom, navigace a převody souřadnic.
+Vstup myši a kláves je ve view_input.py, text a výběr ve view_text.py, kreslení ve view_paint.py.
 
 Všechny souřadnice uvnitř jsou v pixelech obrazovky (ne v logických bodech Qt), takže text je
 ostrý i při měřítku Windows 125 %."""
 from __future__ import annotations
 
 from bisect import bisect_right
-from collections import Counter, OrderedDict
+from collections import Counter
 
 import pymupdf
 from PySide6.QtCore import QPoint, QRect, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QAbstractScrollArea
 
-from ..core import textfix
-from .render import PAPER, TILE, page_matrix
+from .render import page_matrix
 from .view_input import InputMixin
+from .view_paint import PaintMixin
+from .view_text import TextMixin
 
 GAP = 8
 BASE = 96 / 72                   # zoom 100 % = 96 DPI
@@ -22,7 +24,7 @@ ZOOM_MIN, ZOOM_MAX = 0.05, 64.0
 ZOOM_STEPS = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 32.0, 64.0]
 
 
-class PageView(InputMixin, QAbstractScrollArea):
+class PageView(InputMixin, TextMixin, PaintMixin, QAbstractScrollArea):
     pageChanged = Signal(int)
     zoomChanged = Signal()
     selectionChanged = Signal()
@@ -41,14 +43,12 @@ class PageView(InputMixin, QAbstractScrollArea):
         self.bg = QColor(0x80, 0x80, 0x80)
         self.tool: str | None = None           # None = čtení; jinak nástroj, který si bere myš
         self.search = None                     # objekt s hits(i) a current (stránka, pořadí)
-        self.sel = None                        # ((strana, slovo), (strana, slovo)) kotva a konec
+        self._init_text()
         self._rects: list[tuple[int, int, int, int]] = []
         self._row_y: list[int] = []
         self._row_first: list[int] = []
         self._content = (0, 0)
         self._cur = -1
-        self._words: OrderedDict = OrderedDict()
-        self._links: OrderedDict = OrderedDict()
         self._drag = None
         self._band: QRect | None = None
         self._rev = -1
@@ -362,202 +362,3 @@ class PageView(InputMixin, QAbstractScrollArea):
         r = rect * self._matrix(i)
         ox, oy = self.horizontalScrollBar().value(), self.verticalScrollBar().value()
         return QRect(round(x + r.x0 - ox), round(y + r.y0 - oy), max(1, round(r.width)), max(1, round(r.height)))
-
-    # ---------- text a odkazy ----------
-    def words(self, i: int) -> list:
-        ref = self.vdoc.pages[i]
-        key = (id(self.vdoc.sources[ref.src].doc), ref.index)
-        w = self._words.get(key)
-        if w is None:
-            try:
-                w = textfix.words(self.vdoc.load(i), sort=False)   # i u PDF se špatnou mapou znaků vyjde čeština
-            except Exception:
-                w = []
-            self._words[key] = w
-            while len(self._words) > 40:
-                self._words.popitem(last=False)
-        return w
-
-    def links(self, i: int) -> list:
-        ref = self.vdoc.pages[i]
-        key = (id(self.vdoc.sources[ref.src].doc), ref.index)
-        ln = self._links.get(key)
-        if ln is None:
-            try:
-                ln = self.vdoc.load(i).get_links()
-            except Exception:
-                ln = []
-            self._links[key] = ln
-            while len(self._links) > 40:
-                self._links.popitem(last=False)
-        return ln
-
-    def forget_text(self):
-        self._words.clear()
-        self._links.clear()
-
-    def _word_at(self, i: int, pt: pymupdf.Point, nearest: bool = False) -> int:
-        best, bestd = -1, 1e18
-        for k, w in enumerate(self.words(i)):
-            if w[0] <= pt.x <= w[2] and w[1] <= pt.y <= w[3]:
-                return k
-            if nearest:
-                dy = max(w[1] - pt.y, 0, pt.y - w[3])
-                dx = max(w[0] - pt.x, 0, pt.x - w[2])
-                dist = dy * 4 + dx
-                if dist < bestd:
-                    best, bestd = k, dist
-        return best if nearest else -1
-
-    def _link_at(self, i: int, pt: pymupdf.Point):
-        for ln in self.links(i):
-            if pt in ln["from"]:
-                return ln
-        return None
-
-    def sel_range(self):
-        if not self.sel:
-            return None
-        a, b = sorted(self.sel)
-        return a, b
-
-    def sel_rects(self, i: int) -> list[pymupdf.Rect]:
-        """Obdélníky výběru na stránce, slité po řádcích."""
-        rng = self.sel_range()
-        if not rng or not (rng[0][0] <= i <= rng[1][0]):
-            return []
-        words = self.words(i)
-        lo = rng[0][1] if i == rng[0][0] else 0
-        hi = rng[1][1] if i == rng[1][0] else len(words) - 1
-        out: list[pymupdf.Rect] = []
-        last = None
-        for w in words[lo:hi + 1]:
-            key = (w[5], w[6])
-            if key == last:
-                out[-1] |= pymupdf.Rect(w[:4])
-            else:
-                out.append(pymupdf.Rect(w[:4]))
-                last = key
-        return out
-
-    def selected_text(self) -> str:
-        rng = self.sel_range()
-        if not rng:
-            return ""
-        parts = []
-        for i in range(rng[0][0], rng[1][0] + 1):
-            words = self.words(i)
-            lo = rng[0][1] if i == rng[0][0] else 0
-            hi = rng[1][1] if i == rng[1][0] else len(words) - 1
-            last = None
-            line: list[str] = []
-            for w in words[lo:hi + 1]:
-                key = (w[5], w[6])
-                if last is not None and key != last:
-                    parts.append(" ".join(line) + ("\n\n" if key[0] != last[0] else "\n"))
-                    line = []
-                line.append(w[4])
-                last = key
-            if line:
-                parts.append(" ".join(line) + "\n")
-        return "".join(parts).strip()
-
-    def select_all(self):
-        if not self._rects:
-            return
-        last = len(self._rects) - 1
-        if len(self._rects) > 300:                       # u dlouhých dokumentů jen aktuální stránka
-            last = first = self.current
-        else:
-            first = 0
-        n = len(self.words(last))
-        if n or first != last:
-            self.sel = ((first, 0), (last, max(0, n - 1)))
-            self.selectionChanged.emit()
-            self.viewport().update()
-
-    def clear_selection(self):
-        if self.sel:
-            self.sel = None
-            self.selectionChanged.emit()
-            self.viewport().update()
-
-    # ---------- kreslení ----------
-    def paintEvent(self, _e):
-        p = QPainter(self.viewport())
-        p.fillRect(self.viewport().rect(), self.bg)
-        if self.vdoc is None or not self._rects:
-            p.end()
-            return
-        if self._rev != self.vdoc.rev:
-            p.end()
-            self.relayout()
-            return
-        d = self._d()
-        p.scale(1 / d, 1 / d)
-        ox, oy = self.horizontalScrollBar().value(), self.verticalScrollBar().value()
-        vw, vh = self._vsize()
-        s = self.scale()
-        paper = QColor(PAPER.get(self.r.mode, 0xFFFFFF))
-        want, later = [], []
-        vis = self.visible_pages()
-        for i in vis:
-            x, y, w, h = self._rects[i]
-            dx, dy = x - ox, y - oy
-            p.fillRect(dx, dy, w, h, paper)
-            ref = self.vdoc.pages[i]
-            src = self.vdoc.sources[ref.src]
-            tiles = []
-            missing = False
-            for ty in range(max(0, (oy - y) // TILE), min((h - 1) // TILE, (oy + vh - y) // TILE) + 1):
-                for tx in range(max(0, (ox - x) // TILE), min((w - 1) // TILE, (ox + vw - x) // TILE) + 1):
-                    t = self.r.tile(src, ref.index, ref.rot, s, tx, ty)
-                    if t is None:
-                        missing = True
-                        want.append((src, ref.index, ref.rot, s, tx, ty))
-                    else:
-                        tiles.append(t)
-            if missing:
-                rough = self.r.any_thumb(src, ref.index, ref.rot)
-                if rough is not None and not rough.isNull():
-                    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-                    p.drawPixmap(QRect(dx, dy, w, h), rough)
-                    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
-            for pm, tx0, ty0 in tiles:
-                if not pm.isNull():
-                    p.drawPixmap(dx + tx0, dy + ty0, pm)
-            p.setPen(QPen(QColor(0x40, 0x40, 0x40), 1))
-            p.drawRect(dx - 1, dy - 1, w + 1, h + 1)
-            self._paint_overlays(p, i, dx, dy)
-        if vis:                                            # přednačtení sousedních stran
-            for i in (vis[-1] + 1, vis[0] - 1):
-                if 0 <= i < len(self._rects):
-                    ref = self.vdoc.pages[i]
-                    later.append((self.vdoc.sources[ref.src], ref.index, ref.rot, s, 0, 0))
-        self.r.want_tiles(want + later)
-        if self._band is not None:
-            p.resetTransform()
-            p.setPen(QPen(QColor(0, 0, 0x80), 1, Qt.PenStyle.DashLine))
-            p.setBrush(QColor(0, 0x60, 0xFF, 40))
-            p.drawRect(self._band.normalized())
-        p.end()
-
-    def _paint_overlays(self, p: QPainter, i: int, dx: int, dy: int):
-        m = None
-        if self.search is not None:
-            hits = self.search.hits(i)
-            if hits:
-                m = self._matrix(i)
-                cur = self.search.current
-                for k, rects in enumerate(hits):
-                    col = QColor(0xFF, 0x8C, 0x00, 130) if cur == (i, k) else QColor(0xFF, 0xE6, 0x00, 90)
-                    for r in rects:
-                        q = r * m
-                        p.fillRect(QRect(round(dx + q.x0), round(dy + q.y0), max(1, round(q.width)), max(1, round(q.height))), col)
-        rects = self.sel_rects(i)
-        if rects:
-            m = m or self._matrix(i)
-            col = QColor(0x31, 0x6A, 0xC5, 90)
-            for r in rects:
-                q = r * m
-                p.fillRect(QRect(round(dx + q.x0), round(dy + q.y0), max(1, round(q.width)), max(1, round(q.height))), col)
