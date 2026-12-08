@@ -3,8 +3,11 @@ PySide6-Essentials==6.12.1
 pymupdf==1.28.2
 asn1crypto==1.5.1
 cryptography>=44
-# OCR: předúprava obrazu (Pillow) a volitelný druhý motor z Windows (jen na Windows; bez nich OCR běží jedním motorem).
+# OCR: předúprava obrazu (Pillow, u fotek OpenCV) a volitelný druhý motor z Windows (jen na Windows; bez nich OCR běží jedním motorem).
 pillow>=11
+# OCR fotek (D-040): nalezení a narovnání listu na fotce. Jen v procesu OCR, okno je nenačítá.
+numpy>=2
+opencv-python-headless==5.0.0.93
 winrt-runtime>=4.2; sys_platform == "win32"
 winrt-Windows.Media.Ocr; sys_platform == "win32"
 winrt-Windows.Globalization; sys_platform == "win32"

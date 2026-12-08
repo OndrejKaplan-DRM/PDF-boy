@@ -89,6 +89,7 @@ class PageResult:
     notes: list = field(default_factory=list)
     engines: tuple = ("tess",)
     unread: float = 0.0          # podíl plochy, která vypadá jako text, ale nic se v ní nepřečetlo
+    unwarp: object = None        # fotka (D-040): bod narovnaného listu (body obrazu) → bod stránky; None = obyčejný sken
 
     @property
     def angle(self) -> float:
@@ -101,6 +102,8 @@ class PageResult:
             r = math.radians(a)
             dx, dy = x - w2 / 2, y - h2 / 2
             x, y = dx * math.cos(r) - dy * math.sin(r) + w1 / 2, dx * math.sin(r) + dy * math.cos(r) + h1 / 2
+        if self.unwarp is not None:
+            return self.unwarp(x * self.scale, y * self.scale)
         return x * self.scale, y * self.scale
 
 
@@ -434,10 +437,14 @@ def recognize_page(page: pymupdf.Page, *, lang: str | None = None, careful: bool
     čte jen to, co je navíc v obrázcích (slova překrývající existující text zahodí)."""
     w_in, h_in = page.rect.width / 72, page.rect.height / 72
     dpi = DPI if w_in * h_in * DPI * DPI <= 40e6 else int((40e6 / (w_in * h_in)) ** 0.5)
+    have = [pymupdf.Rect(w[:4]) for w in page.get_text("words")]
+    if len(have) < 5:
+        photo = _photo(page, lang=lang, careful=careful, engs=engs)
+        if photo is not None:
+            return photo
     src = _scan_dpi(page) or dpi
     pix = page.get_pixmap(dpi=round(min(dpi, src)) if src < 250 else dpi, alpha=False)
     img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
-    have = [pymupdf.Rect(w[:4]) for w in page.get_text("words")]
     res = recognize_image(img, pix.width / w_in, lang=lang, careful=careful, engs=engs, fixed=len(have) >= 5)
     if len(have) >= 5:
         keep = []
@@ -447,6 +454,43 @@ def recognize_page(page: pymupdf.Page, *, lang: str | None = None, careful: bool
                 keep.append(w)
         res.words = keep
         res.notes.append("stránka už text má; přečteno jen to, co je navíc v obrázcích")
+    return res
+
+
+def _photo(page: pymupdf.Page, *, lang, careful, engs) -> PageResult | None:
+    """Fotka dokumentu (D-040): obrázek i s otočením, jak je na stránce, narovnaný list. Obyčejný sken → None."""
+    from . import ocr_photo
+    canvas = ocr_photo.page_canvas(page)
+    if canvas is not None:
+        img, src_dpi, canvas_to_page = canvas
+    else:
+        src = _scan_dpi(page)
+        if not src:
+            return None
+        thumb = page.get_pixmap(dpi=24, alpha=False)                   # nejdřív levně: je to vůbec fotka?
+        if not ocr_photo.looks_like_photo(Image.frombytes("RGB", (thumb.width, thumb.height), thumb.samples)):
+            return None
+        pix = page.get_pixmap(dpi=round(min(src, 600)), alpha=False)
+        img, src_dpi = Image.frombytes("RGB", (pix.width, pix.height), pix.samples), pix.width / (page.rect.width / 72)
+        k0 = 72 / src_dpi
+
+        def canvas_to_page(x, y):
+            return page.rect.x0 + x * k0, page.rect.y0 + y * k0
+    sheet = ocr_photo.straighten(img)
+    if sheet is None:
+        if canvas is None:
+            return None
+        sheet_img, sheet_dpi, back = img, src_dpi, (lambda x, y: (x, y))   # pootočený sken: jen umístění
+    else:
+        sheet_img, sheet_dpi, back = sheet
+    res = recognize_image(sheet_img, sheet_dpi, lang=lang, careful=careful, engs=engs)
+    k = sheet_dpi / 72
+
+    def unwarp(x: float, y: float) -> tuple[float, float]:
+        return canvas_to_page(*back(x * k, y * k))
+    res.unwarp = unwarp
+    if sheet is not None:
+        res.notes.insert(0, "fotka: list nalezen a narovnán (perspektiva)")
     return res
 
 

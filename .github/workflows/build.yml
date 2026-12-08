@@ -80,11 +80,15 @@ jobs:
         run: |
           ./dist/PDFboy/PDFboy-cli.exe info out/selftest/kopie.pdf | head -12 | tee out/cli.txt
           ./dist/PDFboy/PDFboy-cli.exe sloucit out/slouceno.pdf out/selftest/kopie.pdf out/selftest/tisk.pdf | tee -a out/cli.txt
-      - name: OCR v sestavené aplikaci a měření na 100 případech
+      - name: OCR v sestavené aplikaci (i fotka) a měření na 120 případech
         shell: bash
         run: |
           ./dist/PDFboy/PDFboy-cli.exe ocr-stav | tee out/ocr_cli.txt
           ./dist/PDFboy/PDFboy-cli.exe ocr out/selftest/sken.pdf --text out/ocr_sken.txt 2>/dev/null | tee -a out/ocr_cli.txt
+          # fotka na stole (D-040): sestavená aplikace musí mít OpenCV a list narovnat
+          python -X utf8 -c "import sys; sys.path.insert(0, 'tests'); import ocr_cases; c = next(x for x in ocr_cases.cases() if 'na stole' in x[3]); c[5].save('out/foto_stul.pdf')"
+          ./dist/PDFboy/PDFboy-cli.exe ocr out/foto_stul.pdf --bez-pdf --text out/ocr_foto.txt --json 2>&1 | tail -1 > out/ocr_foto.json || true
+          if grep -q "narovnán" out/ocr_foto.json; then echo "foto: list narovnán v sestavené aplikaci" | tee -a out/ocr_cli.txt; else echo "POZOR: foto se v sestavené aplikaci nenarovnalo" | tee -a out/ocr_cli.txt; fi
           python -X utf8 tests/ocr_bench.py --engines tess --out out/OCR_MERENI_tess.md --json out/ocr_tess.json 2>/dev/null || true
           if grep -q '"win"' out/ocr_stav.txt; then
             python -X utf8 tests/ocr_bench.py --engines tess,win --out out/OCR_MERENI_tess_win.md --json out/ocr_tess_win.json 2>/dev/null || true

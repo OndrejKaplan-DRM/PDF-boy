@@ -22,7 +22,7 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 | Proč je to takhle | `docs/DECISIONS.md`, `.std/journal.jsonl` |
 | Kde je který modul | `docs/MAP.md` (generuje `std.py map`) |
 | Příkazy, zkratky, nabídky | `src/pdfboy/ui/menus.py` (jediné místo) |
-| OCR: jak funguje, meze, jak číst semafor | `docs/OCR.md`; měření na 100 případech `docs/OCR_MERENI.md` (generuje `tests/ocr_bench.py`) |
+| OCR: jak funguje, meze, jak číst semafor | `docs/OCR.md`; měření na 120 případech `docs/OCR_MERENI.md` (generuje `tests/ocr_bench.py`, `--poskozeni foto` jen fotky) |
 | Nastavení a jeho meze | `src/pdfboy/config.py` → `SCHEMA` (jediné místo) |
 | Vzhled: barvy, šablona stylů, ikony, rozložení moderního okna | `ui/theme.py`, `ui/style.py`, `ui/glyphs.py`, `ui/chrome_modern.py` (klasický: `ui/chrome.py`) |
 | Snímky okna k posouzení vzhledu | `python tests/shots.py SLOŽKA`; z Windows push větve `vzhled-…` → workflow `nahled.yml` → větev `ci-nahled` |
@@ -41,9 +41,9 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 - Nový příkaz = jeden řádek v `menus.register` (+ případně v `MENUS`); nová nastavitelná hodnota = řádek v `SCHEMA`.
 - Repo je veřejné: žádná skutečná PDF, jména ani cesty z Ondřejova počítače. Zkušební PDF vyrábí `tests/gen_pdfs.py`.
 - Aplikace nesmí použít síť.
-- OCR (`core/ocr*.py`) a Pillow se do okna nenačítají: okno pouští `PDFboy-cli ocr --json` jako proces (`ui/ocr_ui.py`). Hlídá to test
+- OCR (`core/ocr*.py`), Pillow, numpy a OpenCV (fotky, D-040) se do okna nenačítají: okno pouští `PDFboy-cli ocr --json` jako proces (`ui/ocr_ui.py`). Hlídá to test
   `test_window_start_does_not_load_ocr`. Jazyková data stahuje `python packaging/get_tessdata.py` (při sestavení a před testy), do gitu nepatří.
-- Změna v rozpoznávání → znovu `python tests/ocr_bench.py --out docs/OCR_MERENI.md` (7 minut) a porovnat souhrn; meze semaforu jsou v `core/ocr_out.py`.
+- Změna v rozpoznávání → znovu `python tests/ocr_bench.py --out docs/OCR_MERENI.md` (asi 10 minut) a porovnat souhrn; meze semaforu jsou v `core/ocr_out.py`.
 - Test okna nesmí otevřít skutečný modální dialog (visel by): hooky zruš až po zavření okna.
 - Změnu vzhledu dělej na větvi `vzhled-…` a nech ji Ondřeje posoudit na snímcích z Windows; do `main` (a tím do vydání) až po schválení.
   Oba vzhledy (moderní výchozí, klasický volbou) staví týž kód a musí projít testy; barvy jen z `ui/theme.py`, ikony jen z `ui/glyphs.py`.

@@ -146,9 +146,10 @@ def test_grade_follows_uncertainty():
 
 
 def test_window_start_does_not_load_ocr():
-    """Okno aplikace nesmí při startu načíst rozpoznávání ani Pillow (start by se zpomalil)."""
+    """Okno aplikace nesmí při startu načíst rozpoznávání, Pillow, numpy ani OpenCV (start by se zpomalil; D-015, D-040)."""
     code = ("import sys, os; os.environ['QT_QPA_PLATFORM']='offscreen'; import pdfboy.app, pdfboy.ui.mainwin; "
-            "bad=[m for m in sys.modules if m=='PIL' or m.startswith('pdfboy.core.ocr') or m.startswith('winrt')]; print(bad); sys.exit(1 if bad else 0)")
+            "bad=[m for m in sys.modules if m in ('PIL','numpy','cv2') or m.startswith('pdfboy.core.ocr') or m.startswith('winrt')]; "
+            "print(bad); sys.exit(1 if bad else 0)")
     env = dict(os.environ, PYTHONPATH=os.path.join(os.path.dirname(__file__), "..", "src"))
     assert subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True).returncode == 0
 

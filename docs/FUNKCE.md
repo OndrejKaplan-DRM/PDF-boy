@@ -15,7 +15,7 @@ Stav k 2026-12-08 (verze 0.3.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | 6 | Porovnat dvě verze (text + vizuálně) | ◐ | Nástroje → Porovnat (jádro testováno, okno porovnání jen ručně) |
 | 7 | Psací stroj, formulář, obrázek podpisu, zvýraznění, komentář | ✔ | T, Nástroje → Vyplnit formulář, I, H, N |
 | 8 | Ověřit elektronický podpis | ✔ | Nástroje → Ověřit elektronické podpisy |
-| 9 | OCR skenu (česky + anglicky): prohledávatelná kopie, text, tabulky do CSV, semafor spolehlivosti, místa ke kontrole | ✔ | `Nástroje → Rozpoznat text ve skenu (OCR)…` (Ctrl+Shift+R), `PDFboy-cli ocr`; sken s rozbitou textovou vrstvou od skeneru se pozná a nabídne „Rozpoznat znovu“ (kopie s novou vrstvou, D-039); popis a meze `docs/OCR.md`, měření `docs/OCR_MERENI.md` |
+| 9 | OCR skenu (česky + anglicky): prohledávatelná kopie, text, tabulky do CSV, semafor spolehlivosti, místa ke kontrole | ✔ | `Nástroje → Rozpoznat text ve skenu (OCR)…` (Ctrl+Shift+R), `PDFboy-cli ocr`; sken s rozbitou textovou vrstvou nebo s vrstvou z mobilní skenovací aplikace se pozná a nabídne „Rozpoznat znovu“ (kopie s novou vrstvou, D-039); fotka z mobilu se narovná (0.5.0, D-040); popis a meze `docs/OCR.md`, měření `docs/OCR_MERENI.md` |
 | 10 | Začernit tak, aby to nešlo obnovit | ✔ | Nástroje → Začernění (ověřuje se po uložení) |
 | 11 | PDF ↔ obrázky, PDF → text; Word/Excel → PDF přes LibreOffice | ◐ | Soubor → Exportovat; F5 vloží obrázky. Word/Excel: funkce v jádře je, příkaz v okně chybí |
 | 12 | Tisk: rozsah, měřítko, oboustranně, víc stran na list | ◐ | Ctrl+P (rozsah a přizpůsobení ano; oboustranně a víc stran na list nechává na ovladači tiskárny) |

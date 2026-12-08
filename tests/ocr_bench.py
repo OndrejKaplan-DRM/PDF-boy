@@ -1,6 +1,6 @@
-"""Měření OCR na 100 zkušebních případech se známým textem (tests/ocr_cases.py).
+"""Měření OCR na 120 zkušebních případech se známým textem (tests/ocr_cases.py).
 
-    python tests/ocr_bench.py [--out docs/OCR_MERENI.md] [--json soubor] [--engines tess,win] [--limit N] [--jobs N]
+    python tests/ocr_bench.py [--out docs/OCR_MERENI.md] [--json soubor] [--engines tess,win] [--limit N] [--jobs N] [--poskozeni foto]
 
 Pro každý případ: kolik znaků, slov a čísel je přečteno správně, kolik řádků tabulek přesně sedí, jestli se přečetlo
 razítko, kolik chyb program sám označil a kolik jich zůstalo „tichých“, a jaký semafor program ukázal."""
@@ -112,13 +112,13 @@ def measure(truth, res, layout, out_mod) -> dict:
 
 
 def run_group(args) -> list[dict]:
-    """Jeden druh dokumentu × jedno písmo (10 případů) v jednom procesu – dokument se staví jen jednou."""
-    first, count, engs, careful = args
+    """Jeden druh dokumentu × jedno písmo (všechna poškození) v jednom procesu – dokument se staví jen jednou."""
+    first, count, engs, careful, only = args
     import ocr_cases
     from pdfboy.core import ocr, ocr_layout, ocr_out
     out = []
     for i, (name, kind, font, damage, truth, doc) in enumerate(ocr_cases.cases()):
-        if not first <= i < first + count:
+        if not first <= i < first + count or (only and only not in damage):
             continue
         t = time.perf_counter()
         res = ocr.recognize_page(doc[0], careful=careful, engs=engs)
@@ -134,12 +134,16 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default="")
     ap.add_argument("--json", default="")
     ap.add_argument("--engines", default="tess")
-    ap.add_argument("--limit", type=int, default=100)
+    import ocr_cases
+    per = len(ocr_cases.DAMAGE)
+    total = per * len(ocr_cases.KINDS) * len(ocr_cases.FONTS)
+    ap.add_argument("--limit", type=int, default=total)
+    ap.add_argument("--poskozeni", default="", help="jen případy, jejichž poškození obsahuje tento text (např. „foto“)")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--fast", action="store_true", help="jedno čtení (bez kontrolního)")
     a = ap.parse_args(argv)
     engs = tuple(a.engines.split(","))
-    groups = [(i, min(10, a.limit - i), engs, not a.fast) for i in range(0, a.limit, 10)]
+    groups = [(i, min(per, a.limit - i), engs, not a.fast, a.poskozeni) for i in range(0, a.limit, per)]
     t = time.perf_counter()
     if a.jobs > 1 and len(groups) > 1:
         from multiprocessing import Pool

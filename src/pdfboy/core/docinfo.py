@@ -125,11 +125,41 @@ def layer_quality(page: pymupdf.Page) -> float | None:
     (obrázek přes většinu stránky a aspoň 5 řádků po třech slovech)."""
     if scan_cover(page) < 0.7:
         return None
+    words = page.get_text("words")
     lines: dict = {}
-    for w in page.get_text("words"):
+    for w in words:
         lines.setdefault((w[5], w[6]), []).append(w[4])
     marks = [m for m in (line_broken(ws) for ws in lines.values()) if m is not None]
+    if len(marks) < 5:                                  # formulář a tabulka: řádky MuPDF jsou kousky buněk → řádky podle polohy
+        marks = [m for m in (line_broken(ws) for ws in rows_by_position(words)) if m is not None]
     return sum(marks) / len(marks) if len(marks) >= 5 else None
+
+
+def rows_by_position(words) -> list[list[str]]:
+    """Slova seřazená do řádků podle svislé polohy (střed slova v pásu výšky řádku), zleva doprava."""
+    rows: list[list] = []
+    for w in sorted(words, key=lambda w: ((w[1] + w[3]) / 2, w[0])):
+        mid, hgt = (w[1] + w[3]) / 2, max(1.0, w[3] - w[1])
+        if rows and abs(mid - rows[-1][0]) <= 0.5 * hgt:
+            rows[-1][1].append(w)
+        else:
+            rows.append([mid, [w]])
+    return [[w[4] for w in sorted(r[1], key=lambda w: w[0])] for r in rows]
+
+
+SCANNER_APPS = re.compile(r"Adobe Scan|Paper Capture|CamScanner|Microsoft Lens|Office Lens|Genius Scan|vFlat|Scanbot|"
+                          r"TurboScan|SwiftScan|Tiny Scanner|Google Drive scan|Notes Scanner", re.I)
+
+
+def scanner_layer(page: pymupdf.Page) -> str | None:
+    """Jméno mobilní skenovací aplikace, která do skenu vložila vlastní textovou vrstvu; jinak None. Taková vrstva
+    vypadá jako text, ale bývá nespolehlivá hlavně v číslech (Adobe Scan na formuláři 2026-12-08: 37 % slov,
+    13 chybných čísel z 39) a odhad podle rozbitých slov ji nepozná. Proto se „Rozpoznat znovu“ nabízí vždy."""
+    if scan_cover(page) < 0.7 or len(page.get_text("words")) < 5:
+        return None
+    meta = page.parent.metadata or {}
+    m = SCANNER_APPS.search(f"{meta.get('producer') or ''} | {meta.get('creator') or ''}")
+    return m.group(0) if m else None
 
 
 def text_layer(doc: pymupdf.Document, sample: int = 12) -> str:

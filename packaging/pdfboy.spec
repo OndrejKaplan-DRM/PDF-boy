@@ -4,7 +4,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 ICON = os.path.join(ROOT, "packaging", "pdfboy.ico")
-EXCLUDES = ["tkinter", "numpy", "pandas", "scipy", "matplotlib", "lxml", "fontTools", "IPython", "pytest",
+EXCLUDES = ["tkinter", "pandas", "scipy", "matplotlib", "lxml", "fontTools", "IPython", "pytest",
             "setuptools", "pkg_resources", "psutil", "ssl", "_ssl", "pyhanko", "requests", "urllib3", "yaml", "networkx", "onnxruntime", "pymupdf4llm", "unittest", "pydoc", "doctest", "lib2to3", "test", "sqlite3",
             "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtQuickWidgets", "PySide6.QtSql", "PySide6.QtTest",
             "PySide6.QtOpenGL", "PySide6.QtOpenGLWidgets", "PySide6.QtDBus", "PySide6.QtDesigner", "PySide6.QtHelp",
@@ -20,10 +20,11 @@ except Exception:
 
 a = Analysis([os.path.join(ROOT, "spustit.py")], pathex=[os.path.join(ROOT, "src")], binaries=[],
              datas=[(os.path.join(ROOT, "LICENSE"), "."), (os.path.join(ROOT, "packaging", "CTI-ME.txt"), ".")],
-             hiddenimports=["pdfboy.cli", "pdfboy.selftest", "pdfboy.core.ocr", "pdfboy.core.ocr_out", "pdfboy.core.ocr_win"] + WINRT, excludes=EXCLUDES, noarchive=False)
+             hiddenimports=["pdfboy.cli", "pdfboy.selftest", "pdfboy.core.ocr", "pdfboy.core.ocr_out", "pdfboy.core.ocr_win", "pdfboy.core.ocr_photo", "cv2", "numpy"] + WINRT, excludes=EXCLUDES, noarchive=False)
 # Co aplikace nepotřebuje: softwarové OpenGL, překladač shaderů a hlavně TLS (aplikace nesmí na síť).
 DROP = ("opengl32sw.dll", "d3dcompiler_47.dll", "libcrypto-3-x64.dll", "libssl-3-x64.dll", "qopensslbackend",
-        "qschannelbackend", "qcertonlybackend", "Qt6Pdf", "Qt6Quick", "Qt6Qml", "Qt6VirtualKeyboard")
+        "qschannelbackend", "qcertonlybackend", "Qt6Pdf", "Qt6Quick", "Qt6Qml", "Qt6VirtualKeyboard",
+        "opencv_videoio_ffmpeg")                                   # OpenCV: video nepotřebujeme (−20 MB)
 a.binaries = [b for b in a.binaries if not any(d.lower() in os.path.basename(b[0]).lower() for d in DROP)]
 a.datas = [d for d in a.datas if "translations" not in d[0].replace("\\", "/") or
            os.path.basename(d[0]).startswith(("qtbase_cs", "qtbase_en", "qt_cs", "qt_en"))]

@@ -111,9 +111,12 @@ def bad_layer_pages(tab, limit: int = 40) -> list[int]:
     if getattr(tab, "_ocr_bad", (None,))[0] != key:
         bad = []
         for i in range(min(tab.vdoc.page_count, limit)):
-            q = docinfo.layer_quality(tab.vdoc.load(i))
-            if q is not None and q >= docinfo.BAD_LAYER:
+            page = tab.vdoc.load(i)
+            q = docinfo.layer_quality(page)
+            app = docinfo.scanner_layer(page)
+            if (q is not None and q >= docinfo.BAD_LAYER) or app:
                 bad.append(i)
+                tab._ocr_app = app or getattr(tab, "_ocr_app", None)
         tab._ocr_bad = (key, bad)
     return tab._ocr_bad[1]
 
@@ -131,8 +134,13 @@ def hint(win, why: str) -> bool:
             return False
         total = tab.vdoc.page_count
         where = "tohoto skenu" if len(bad) == total else f"{len(bad)} z {total} stran skenu"
-        win.ocr_bar.offer(f"Text {where} je rozbitý (sken byl nakřivo nebo zvlněný a program, který ho četl, se spletl) – "
-                          "kopírování a hledání dává nesmysly.", replace=True)
+        app = getattr(tab, "_ocr_app", None)
+        if app:
+            win.ocr_bar.offer(f"Text {where} rozpoznala aplikace {app} a bývá nespolehlivý, hlavně čísla – "
+                              "kopírování a hledání může dát jiné hodnoty, než jsou na obrázku.", replace=True)
+        else:
+            win.ocr_bar.offer(f"Text {where} je rozbitý (sken byl nakřivo nebo zvlněný a program, který ho četl, se spletl) – "
+                              "kopírování a hledání dává nesmysly.", replace=True)
         return True
     total = tab.vdoc.page_count
     whole = n == total

@@ -1,5 +1,16 @@
 # Změny
 
+## 0.5.0 – 2026-12-08
+
+OCR fotek z mobilu (D-040). Fotka dokumentu na stole se pozná podle okraje, který není papír; list se najde (i když přesahuje
+záběr – skrytý roh se dopočítá z hran), narovná se perspektiva a rozlišení se odhadne z výšky písma. Fotka vložená do PDF
+pootočená (Acrobat ji při převodu obrázku vkládá na šířku otočenou o 90°) se čte z obrázku i s otočením. Textová vrstva
+kopie sedí na slovech i po narovnání. Na umělých fotkách: list přes okraj záběru znaky 71,7 → 93,6 %, čísla 72,4 → 98,6 %,
+tiché chyby čísel 22 → 0; fotka vložená na šířku 77,8 → 93,9 %; dosavadní „foto mobilem“ 94,1 → 97,0 %. Skeny beze změny.
+Textová vrstva z mobilní skenovací aplikace (Adobe Scan, CamScanner, Microsoft Lens…) se nabídne k „Rozpoznat znovu“ vždy:
+na Ondřejově formuláři měla 37 % slov správně. Semafor u stránky, která už text má, nepíše „nepodařilo se přečíst skoro nic“.
+Měření má 120 případů (2 nové druhy fotek). Nové závislosti numpy a OpenCV jen v procesu OCR, okno je nenačítá.
+
 ## 0.4.0 – 2026-12-08
 
 Nic důležitého není schované (Ondřejova zkouška 0.3.0: „Vše jsi až moc schovala“). Řádek nabídek Soubor, Úpravy… je vidět;

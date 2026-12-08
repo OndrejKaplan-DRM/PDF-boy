@@ -1,4 +1,4 @@
-"""Zkušební „skeny“ pro měření OCR: 5 druhů dokumentů × 2 písma × 10 způsobů poškození = 100 případů.
+"""Zkušební „skeny“ pro měření OCR: 5 druhů dokumentů × 2 písma × 12 způsobů poškození = 120 případů.
 Všechno je vymyšlené a u všeho je znám přesný text (věty, buňky tabulek, razítko). Jen Pillow + numpy."""
 from __future__ import annotations
 
@@ -261,13 +261,56 @@ def d_faded(doc, rng):
     return _jpeg(img, 40), 200
 
 
+def _perspective(img: Image.Image, size, dst, fill):
+    """Obraz → čtyřúhelník dst (levý horní, pravý horní, pravý dolní, levý dolní) v plátně size."""
+    w, h = img.size
+    rows = []
+    for (x, y), (u, v) in zip(dst, [(0, 0), (w, 0), (w, h), (0, h)]):
+        rows += [[x, y, 1, 0, 0, 0, -u * x, -u * y], [0, 0, 0, x, y, 1, -v * x, -v * y]]
+    coef = np.linalg.solve(np.array(rows, float), np.array([c for p in [(0, 0), (w, 0), (w, h), (0, h)] for c in p], float))
+    return img.transform(size, Image.Transform.PERSPECTIVE, tuple(coef), Image.Resampling.BICUBIC, fillcolor=fill)
+
+
+def d_desk(doc, rng):
+    """Fotka mobilem na stole (podle skutečných fotek 2026-12-08): dřevěný stůl kolem, list přesahuje horní okraj
+    záběru, perspektiva a natočení o 2°, stín, nízké rozlišení (~120 DPI na list), JPEG."""
+    img = _render(doc, 125)
+    w, h = img.size
+    W, H = int(w * 1.4), int(h * 0.98)
+    yy, xx = np.mgrid[0:H, 0:W]
+    grain = 16 * np.sin(yy / 6.0 + 2.5 * np.sin(xx / 80.0)) + rng.normal(0, 7, (H, W))
+    wood = np.clip(np.array([172, 118, 70], np.float32) + grain[..., None] * np.array([1.0, 0.8, 0.6]), 0, 255).astype(np.uint8)
+    x0 = W * 0.18
+    dst = [(x0 + w * 0.03, -h * 0.05), (x0 + w * 1.0, h * 0.02), (x0 + w * 1.03, H * 0.985), (x0 - w * 0.01, H * 0.955)]
+    paper = _perspective(img, (W, H), dst, (0, 0, 0))
+    mask = _perspective(Image.new("L", img.size, 255), (W, H), dst, 0)
+    out = np.where(np.asarray(mask)[..., None] > 128, np.asarray(paper), wood).astype(np.float32)
+    out *= (0.72 + 0.28 * (xx / W))[..., None]
+    out = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))
+    return _jpeg(out, 70), 125
+
+
+def d_acrobat(doc, rng):
+    """Totéž foto vložené do PDF tak, jak to dělá Acrobat při převodu obrázku: stránka na šířku, obrázek uložený
+    na výšku a otočený maticí umístění o 90° (vykreslení stránky ho ukáže správně, pixely v PDF ale leží na boku)."""
+    img, dpi = d_desk(doc, rng)
+    raw = img.rotate(90, expand=True)
+    buf = io.BytesIO()
+    raw.save(buf, "JPEG", quality=85)
+    out = pymupdf.open()
+    page = out.new_page(width=img.width * 72 / dpi, height=img.height * 72 / dpi)
+    page.insert_image(page.rect, stream=buf.getvalue(), rotate=270)
+    return out
+
+
 def d_flip(doc, rng):
     return _rot(_rot(_render(doc, 200), -2), 180), 200
 
 
 DAMAGE = {"čistý sken 300 DPI": d_clean, "150 DPI, JPEG": d_150, "100 DPI šedě": d_100, "sklon 3° a šum": d_skew3,
           "sklon 11°": d_skew11, "na boku (90°)": d_side, "foto mobilem": d_photo, "kopie kopie (černobílá)": d_copy,
-          "vybledlé na zažloutlém papíře": d_faded, "vzhůru nohama": d_flip}
+          "vybledlé na zažloutlém papíře": d_faded, "vzhůru nohama": d_flip,
+          "foto na stole přes okraj": d_desk, "foto vložené na šířku (Acrobat)": d_acrobat}
 
 
 def cases():
@@ -277,8 +320,9 @@ def cases():
             sheet = make(family)
             for dname, fn in DAMAGE.items():
                 rng = np.random.default_rng(len(kind) * 1000 + len(dname) * 7 + len(fname))
-                img, dpi = fn(sheet.doc, rng)
-                yield f"{kind} / {fname} / {dname}", kind, fname, dname, sheet.truth, scan_pdf(img, dpi)
+                made = fn(sheet.doc, rng)
+                pdf = made if isinstance(made, pymupdf.Document) else scan_pdf(*made)
+                yield f"{kind} / {fname} / {dname}", kind, fname, dname, sheet.truth, pdf
 
 
 def scan_pdf(img: Image.Image, dpi: int) -> pymupdf.Document:

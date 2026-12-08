@@ -1,6 +1,6 @@
 # OCR: rozpoznání textu ve skenech
 
-Verze 0.2.0, 2026-12-07. Čísla v tomto souboru jsou z měření na 100 zkušebních případech (`docs/OCR_MERENI.md`);
+Verze 0.5.0, 2026-12-08 (fotky z mobilu, D-040). Čísla v tomto souboru jsou z měření na 120 zkušebních případech (`docs/OCR_MERENI.md`);
 zkušební případy jsou vymyšlené a vyrobené programem, **ne skutečné skeny** – viz Meze.
 
 ## Co to dělá
@@ -9,6 +9,7 @@ zkušební případy jsou vymyšlené a vyrobené programem, **ne skutečné ske
 |---|---|
 | Kdy se nabídne | Nikdy samo po otevření. Žlutý pruh nad lištou hledání se objeví, až když na skenu hledáš (Ctrl+F), kopíruješ (Ctrl+C bez výběru) nebo exportuješ text. Jinak `Nástroje → Rozpoznat text ve skenu (OCR)…`, Ctrl+Shift+R. |
 | Co se čte | Strany bez textu celé. Na stranách, které text mají, jen to, co je navíc v obrázcích (vložený sken, razítko). Strany jen s textem se přeskočí. |
+| Fotka dokumentu (0.5.0) | Pozná se podle okraje, který není papír (stůl, stín). List se najde jako uzavřený obrys, nebo – když přesahuje záběr – ze čtyř hran (skrytý roh se dopočítá), narovná se perspektiva a rozlišení se odhadne z výšky písma. Fotka vložená do PDF pootočená (Acrobat ji vkládá na šířku otočenou o 90°) se čte z obrázku i s otočením. Textová vrstva kopie sedí na slovech i po narovnání. Skeny touto cestou nejdou. |
 | Úprava obrazu | Vyrovnání světla a barvy papíru (foto mobilem, zažloutlý papír), sklon do ±20°, otočení o 90/180/270°, odstranění zrnění u černobílých kopií, vymazání linek tabulek (jinak se text v tabulce vynechává). |
 | Razítka | Barevný inkoust se oddělí, z hlavního čtení se vymaže a přečte se zvlášť ve vlastním sklonu. Razítko je vždy „ke kontrole“. |
 | Tabulky | S linkami podle mřížky, bez linek podle společných svislých mezer. Dva sloupce souvislého textu se čtou levý, pak pravý. |
@@ -39,7 +40,9 @@ hlídá ho jen údaj „nepřečtená část stránky“.
 | na boku / vzhůru nohama | 99,7 / 99,8 | 100,0 / 99,8 | 96,7 / 95,1 | 100 |
 | vybledlé na zažloutlém papíře | 97,1 | 99,4 | 90,4 | 89 |
 | kopie kopie (černobílá) | 97,2 | 96,7 | 79,4 | 0 |
-| foto mobilem | 94,1 | 97,2 | 82,4 | 100 |
+| foto mobilem | 97,0 (dřív 94,1) | 99,6 | 93,8 | 100 |
+| foto na stole, list přes okraj záběru (0.5.0) | 93,6 (bez narovnání 71,7) | 98,6 | 84,8 | — |
+| foto vložené do PDF na šířku, jako z Acrobatu (0.5.0) | 93,9 (bez 77,8) | 97,9 | 80,8 | — |
 | 100 DPI šedě | 94,7 | 96,9 | 96,0 | 0 |
 
 Doba: 3,4 s na stranu s kontrolním čtením (medián, sandbox se 2 jádry), asi polovina bez něj; špatně otočená strana 8–12 s. Na T460 počítej zhruba dvojnásobek.
@@ -52,7 +55,8 @@ Doba: 3,4 s na stranu s kontrolním čtením (medián, sandbox se 2 jádry), asi
 - **Ruční písmo se nečte.** Podpis nebo rukou psaná poznámka se buď nahlásí jako nepřečtená plocha, nebo dá nesmyslná slova (označená).
 - **Razítko na šedém nebo černobílém skenu** nejde oddělit podle barvy: je-li šikmo, přečte se špatně nebo vůbec (v měření 0 %).
 - **Drobné písmo pod 100 DPI** (8 bodů a méně) je za hranicí čitelnosti; strana vyjde žlutá nebo červená.
-- **Foto mobilem**: text ano, ale tabulky s linkami se čtou jen jako tabulky bez linek a pořadí dvou sloupců může být pomíchané.
+- **Foto mobilem**: list se narovná, ale **zvlněný nebo přeložený papír ne** (jen perspektiva); silně zvlněný řádek se může přečíst špatně. List musí mít aspoň dvě protější hrany v záběru.
+- **Textová vrstva z mobilní skenovací aplikace** (Adobe Scan, CamScanner, Microsoft Lens…) se nebere za pravdu: na skutečném formuláři měla 37 % slov správně a 13 chybných čísel z 39. Nabídne se „Rozpoznat znovu“.
 - **Háčky a čárky** se občas ztratí („snizeno“) a program to nepozná – český slovník přibalený není.
 - **Desetinná čárka jako tečka** u slitého tisku (kopie kopie) se neoznačí; strana ale bývá červená.
 - Prohledávatelná kopie má text přesně pod obrazem slov, ale s chybami čtení: hledání přesné hodnoty tak může minout. Proto značka „OCR (neověřeno)“.
@@ -79,10 +83,12 @@ PDFboy-cli ocr-stav                           # jazyky a motory
 | Soubor | Co |
 |---|---|
 | `core/ocr_img.py` | úprava obrazu: světlo, sklon, barevný inkoust, čáry, nepřečtená plocha (jen Pillow) |
+| `core/ocr_photo.py` | fotky (D-040): obrázek i s umístěním, poznání fotky, nalezení listu, narovnání perspektivy (numpy, OpenCV) |
 | `core/ocr.py` | čtení, otočení stránky, kontrolní čtení, příznaky slov, opravy jednotek |
 | `core/ocr_layout.py` | řádky, sloupce, tabulky, pořadí čtení |
 | `core/ocr_out.py` | semafor (meze nahoře v souboru), textová vrstva, text, CSV, `run()` |
 | `core/ocr_win.py` | OCR z Windows |
 | `ocr_cli.py`, `ui/ocr_ui.py` | příkazy a okno; okno pouští `PDFboy-cli ocr --json` jako proces |
-| `tests/ocr_cases.py`, `tests/ocr_bench.py`, `tests/ocr_report.py` | 100 případů, měření, zpráva |
+| `tests/ocr_cases.py`, `tests/ocr_bench.py`, `tests/ocr_report.py` | 120 případů, měření (`--poskozeni foto` jen fotky), zpráva |
+| `tests/test_ocr_photo.py`, `tests/test_ocr_layer.py` | fotky (narovnání, skrytý roh, vrstva na slovech); rozbitá vrstva a vrstva ze skenovací aplikace |
 | `tests/test_ocr.py` | 31 testů (geometrie textové vrstvy, rozvržení, semafor, čtení, druhý motor, okno) |

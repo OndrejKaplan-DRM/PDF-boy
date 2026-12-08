@@ -3,6 +3,8 @@ obrazem stránky), text, tabulky do CSV a seznam míst ke kontrole. Meze semafor
 na 100 zkušebních případech (docs/OCR_MERENI.md)."""
 from __future__ import annotations
 
+import copy
+
 import csv
 import io
 import os
@@ -33,6 +35,8 @@ def grade(res) -> tuple[str, str, dict]:
           "nejistych_cisel": sum(w.uncertain for w in nums), "razitek": res.stamps,
           "slovum_podobnych": round(ocr.plausibility(alpha) / len(alpha), 3) if alpha else 0.0}
     share = st["nejistych"] / n if n else 1.0
+    if n < 5 and any(nt.startswith("stránka už text má") for nt in res.notes):
+        return "žlutá", "stránka už má vlastní text (nečetl se znovu); v obrázcích navíc nic k přečtení", st
     if n < 5:
         return "červená", "na stránce se nepodařilo přečíst skoro nic", st
     st["neprecteno"] = round(res.unread, 3)
@@ -61,10 +65,28 @@ def _affine(res) -> tuple:
     return ((px[0] - o[0]) / 100, (px[1] - o[1]) / 100, (py[0] - o[0]) / 100, (py[1] - o[1]) / 100, o[0], o[1])
 
 
+def _local_affine(res, x: float, y: float) -> tuple:
+    """Lineární přiblížení zobrazení v okolí bodu (x, y) – u narovnané fotky (perspektiva) má každé slovo vlastní."""
+    o, px, py = res.to_page(x, y), res.to_page(x + 10, y), res.to_page(x, y + 10)
+    a, b, c, d = (px[0] - o[0]) / 10, (px[1] - o[1]) / 10, (py[0] - o[0]) / 10, (py[1] - o[1]) / 10
+    return a, b, c, d, o[0] - a * x - c * y, o[1] - b * x - d * y
+
+
 def add_layer(page: pymupdf.Page, res, font: pymupdf.Font | None = None) -> int:
     """Přidá na stránku neviditelný text přesně pod/nad obraz slov. Obraz stránky se nemění. Vrací počet slov."""
     font = font or pymupdf.Font("helv")
-    a, b, c, d, e, f = _affine(res)
+    if getattr(res, "unwarp", None) is not None:                  # fotka: zobrazení není afinní, každé slovo zvlášť
+        n = 0
+        for w in res.words:
+            one = copy.copy(res)
+            one.words = [w]
+            n += _write(page, one, font, _local_affine(res, (w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2))
+        return n
+    return _write(page, res, font, _affine(res))
+
+
+def _write(page: pymupdf.Page, res, font: pymupdf.Font, aff: tuple) -> int:
+    a, b, c, d, e, f = aff
     plain = abs(a - 1) < 1e-6 and abs(d - 1) < 1e-6 and abs(b) < 1e-6 and abs(c) < 1e-6
     tw = pymupdf.TextWriter(page.rect)
     n = 0
@@ -147,7 +169,7 @@ def run(pdf: str, *, pages: list[int] | None = None, out_pdf: str = "", out_txt:
     if replace:                                                     # rozbitou vrstvu skenu nahradit vlastním OCR (D-039)
         for i in scope:
             q = docinfo.layer_quality(doc[i])
-            if q is not None and q >= docinfo.REPLACE_FROM:
+            if (q is not None and q >= docinfo.REPLACE_FROM) or docinfo.scanner_layer(doc[i]):
                 strip_text(doc[i])
                 replaced.append(i)
     todo = [i for i in scope if ocr.page_kind(doc[i]) in ("sken", "smíšená")]
