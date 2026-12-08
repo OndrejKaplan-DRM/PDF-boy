@@ -61,6 +61,9 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
 - [ ] Rozmazaný sken z mobilu (páska d2: slova 76 %, čísla 30 ze 40); skill s best + psm 6 má 83 %.
 - [ ] Kontrolní čtení čísel jiným rozvržením (skill: psm 11 odhalil 26 z 27 chybných čísel) – MuPDF rozvržení nastavit nedovolí;
       zkusit čtení po řádcích (výřez řádku = psm 7).
+- [ ] Laboratorní list „foto vložené na šířku (Acrobat)“ (OCR bench případ 36): mřížka nalezena jen pro 3 z 5 sloupců, zbytek
+      jako text pod tabulkou → znaky 54,9 % v sandboxu (0.6.0 i 0.6.1 stejně), v uloženém měření z jiného stroje 97,7 %.
+      Ověřit na Windows (CI), pak hledání linek na fotce (`ocr_img` / `ocr_photo`) – čím se stroje liší (OpenCV, MuPDF?).
 - [ ] Pravdu pro skutečné dokumenty má Ondřej (`pravda_RoughScans.zip` z chatu 2026-12-08); v další sešně ji přiloží s PDF.
 - [ ] Podpis exe (SmartScreen): SignPath Foundation – připravit `CODE_SIGNING.md` a krok v `build.yml`, až Ondřej řekne a podá žádost.
 

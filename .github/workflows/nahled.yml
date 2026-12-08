@@ -50,10 +50,11 @@ jobs:
         shell: bash
         run: |
           set +e
-          python -X utf8 tests/shots.py nahled/moderni_125 --style modern --scale 1.25 2>&1 | tail -9
+          python packaging/get_tessdata.py 2>&1 | tail -1        # okno převodu potřebuje OCR (sken → model)
+          python -X utf8 tests/shots.py nahled/moderni_125 --style modern --scale 1.25 2>&1 | tee nahled/snimky.txt | tail -9
           python -X utf8 tests/shots.py nahled/moderni_100 --style modern --scale 1.0 --size 1900x980 2>&1 | tail -3
           python -X utf8 tests/shots.py nahled/klasicky_125 --style classic --scale 1.25 2>&1 | tail -3
-          rm -rf nahled/*/config nahled/*/*.pdf
+          rm -rf nahled/*/config nahled/*/*.pdf nahled/*/*.json
           ls -la nahled/*/ | head -40
       - name: start ze zdrojů (srovnání vzhledů, ne rozpočet sestavené aplikace)
         shell: bash

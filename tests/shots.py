@@ -173,13 +173,17 @@ def main(argv=None) -> int:
             settle(30)
             m.grab().save(os.path.join(out, f"{args.style}_{name}.png"))
             m.close()
-    shot_convert(app, win, out, args.style, w, h)
+    try:
+        shot_convert(app, win, out, args.style, w, h)
+    except Exception:                                          # snímky výše zůstanou; příčina do výpisu (nahled/snimky.txt)
+        import traceback
+        traceback.print_exc(file=sys.stdout)
     win.close()
     return 0
 
 
 def shot_convert(app, win, out: str, style: str, w: int, h: int):
-    """Okno „Převod – pracovní kopie“ (D-042) nad vymyšleným vyúčtováním (sken z tests/ocr_cases.py)."""
+    """Okno „Převod – pracovní kopie“ (D-043) nad vymyšleným vyúčtováním (sken z tests/ocr_cases.py)."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import ocr_cases
     from pdfboy.core import convert
