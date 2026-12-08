@@ -13,16 +13,14 @@ Hotovo ve verzi 0.2.1:
 - [x] Aktivní záložka dokumentu je výrazná (bílá, tučně, modrý pruh).
 - [x] Měření startu: stavový řádek po startu a Nápověda → O aplikaci (poslední, medián, nejdelší).
 
-Další krok – verze 0.3.0 „moderní vzhled“ (velká přestavba okna). Rozhodnuto 2026-12-08 (D-023 až D-026): moderní vzhled výchozí a klasický
-volbou; lišta F2–F10 skrytá, zkratky fungují dál; levý pruh se šesti nástroji; pořadí vzhled → chytré načítání (až budou čísla startu
-z Ondřejova počítače) → další funkce. Nejdřív návrh okna k posouzení (snímek z testu), potom stavba:
+Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podle D-024 platila jen do 0.4.0, teď je vidět – D-036):
 - [x] Vzhled blíž Acrobat Readeru (verze 0.3.0, Ondřej schválil 2026-12-08 na snímcích z Windows): světlé ploché okno, 28 čárových ikon
       kreslených kódem, jedna horní lišta, vlevo pruh šesti nástrojů, vpravo pruh pěti panelů, úvodní list, lišta hledání nahoře;
       klasický vzhled volbou v nastavení. Snímky: `python tests/shots.py SLOŽKA`; z Windows workflow `nahled.yml` (větev `ci-nahled`).
 - [x] Méně harampádí: v liště jen to nejčastější; zbytek v paletě (pole „Co chceš udělat?“, F10), pod ☰ a ve „Všech nástrojích“ řazených
       podle úkolu (levý pruh dole).
-- [ ] Vzhled, co zbývá: ikony v místních nabídkách stránky; tmavý vzhled okna k tmavým barvám čtení; tlačítka v dialozích a v nabídce OCR
-      jsou ještě ve výchozím stylu Fusion; Ondřejovo vyjádření k verzi 0.3.0 na jeho počítači (ostrost ikon při 125 %, pole „Co chceš udělat?“).
+- [ ] Vzhled, co zbývá: tmavý vzhled okna k tmavým barvám čtení; tlačítka v dialozích a v nabídce OCR jsou ještě ve výchozím stylu Fusion.
+      (Ikony v místní nabídce stránky jsou hotové v 0.4.0.)
 - [ ] Chytré načítání: okno a první strana hned; nástroje (tisk, porovnání, poznámky, formuláře) načíst ve volné chvíli po startu; OCR až při použití
       (to už platí). Nejdřív změřit na T460 (O aplikaci → Start), cíl do 2000 ms; pak teprve odkládat importy – v sandboxu dělají importy vlastního
       kódu jen ~50 ms z 200, zbytek je Qt a MuPDF.
@@ -31,19 +29,22 @@ z Ondřejova počítače) → další funkce. Nejdřív návrh okna k posouzení
 - [ ] Písmena prostrkaného nadpisu („M y č k a“) spojovat do slov při kopírování.
 - [ ] Oznámit ve stavovém řádku, že text dokumentu byl opraven (špatná mapa znaků), a nabídnout uložení kopie s opravenou mapou.
 
-## Po zkoušce 0.3.0 (2026-12-08 14:49) – hotovo v 0.4.0 na větvi, čeká na posouzení
+## Po zkoušce 0.3.0 (2026-12-08 14:49) – hotovo ve verzi 0.4.0 (Ondřej schválil 2026-12-08 18:23, vydáno)
 
 - [x] Lišta a nabídky vždy dostupné, Soubor/Úpravy vidět (D-035); [x] lišta s popisky, Export, Zpět/Znovu, Uložit (D-037);
   [x] pravé tlačítko s ikonami a víc voleb (D-038); [x] dotaz Uložit / Neukládat / Zrušit; [x] komentáře a časy ve stavovém řádku;
   [x] vzhled 30 % k PicsVieweru / Total Commanderu (D-036); [x] rozbitá vrstva skenu → Rozpoznat znovu (D-039).
 - [ ] Zvlněné a šikmé skeny: vlastní OCR sklon vyrovnává, zvlnění (zakřivené řádky) ne – změřit na umělých zvlněných skenech
   v `tests/ocr_bench.py`, teprve pak případně rovnat po řádcích.
-- [ ] Chytré načítání do 2 s: počkat na čísla ze stavového řádku z Ondřejova stroje (start, otevření).
+- [ ] Chytré načítání do 2 s: počkat na čísla ze stavového řádku z Ondřejova stroje (vpravo dole „start … s · otevření … s“).
+- [ ] Od Ondřeje po vydání 0.4.0: zda „Rozpoznat znovu“ dalo na jeho skenu čitelný text a co mu ještě chybí. Ptát se na to, co vidí,
+      ne na technické parametry.
 
 ## Nejdřív ověřit na T460 (nejde z CI)
 
-- [ ] Ostrost textu při měřítku Windows 125 % (CI běží při 100 %).
-- [ ] Start na T460: cíl do 1 s teplý, do 2 s studený (CI: 0,6 s / 1,2 s na rychlejším stroji).
+- [ ] Ostrost textu při měřítku Windows 125 % (snímky z CI při 125 % jsou ostré; na jeho stroji neověřeno – neptat se na „měřítko“, ale zda
+      je písmo a ikony ostré).
+- [ ] Start na T460: cíl do 1 s teplý, do 2 s studený (CI: 0,65 s / 1,05 s na rychlejším stroji). Číslo je od 0.4.0 trvale ve stavovém řádku.
 - [ ] Tisk na skutečné tiskárně (otestován jen tisk do PDF).
 - [ ] Reakce antiviru na nepodepsaný PDFboy.exe.
 - [ ] Nastavit jako prohlížeč F3 v Total Commanderu a vyzkoušet otevření druhého souboru do běžícího okna.
@@ -76,3 +77,4 @@ z Ondřejova počítače) → další funkce. Nejdřív návrh okna k posouzení
       (47935530419, 47940952403, 48029587473, 48038929199: pokaždé 4 min 10 s až 4 min 57 s do vypršení limitu), a podle předávky ani dřív:
       vyhodit, nebo nechat jen na ruční spuštění; druhý motor česky stejně ověří až Ondřej (`PDFboy-cli ocr-stav`).
 - [ ] Podnět pro STANDARDS: katalog nemá typ „desktopová aplikace v Pythonu“ (viz `denik/podnety/pdf-boy.md`).
+- [ ] Smazat sloučené větve `vzhled-0.3` a `vzhled-0.4` (v `main` od 0.3.0 a 0.4.0).

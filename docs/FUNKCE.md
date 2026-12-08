@@ -15,7 +15,7 @@ Stav k 2026-12-08 (verze 0.3.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | 6 | Porovnat dvě verze (text + vizuálně) | ◐ | Nástroje → Porovnat (jádro testováno, okno porovnání jen ručně) |
 | 7 | Psací stroj, formulář, obrázek podpisu, zvýraznění, komentář | ✔ | T, Nástroje → Vyplnit formulář, I, H, N |
 | 8 | Ověřit elektronický podpis | ✔ | Nástroje → Ověřit elektronické podpisy |
-| 9 | OCR skenu (česky + anglicky): prohledávatelná kopie, text, tabulky do CSV, semafor spolehlivosti, místa ke kontrole | ✔ | `Nástroje → Rozpoznat text ve skenu (OCR)…` (Ctrl+Shift+R), `PDFboy-cli ocr`; popis a meze `docs/OCR.md`, měření `docs/OCR_MERENI.md` |
+| 9 | OCR skenu (česky + anglicky): prohledávatelná kopie, text, tabulky do CSV, semafor spolehlivosti, místa ke kontrole | ✔ | `Nástroje → Rozpoznat text ve skenu (OCR)…` (Ctrl+Shift+R), `PDFboy-cli ocr`; sken s rozbitou textovou vrstvou od skeneru se pozná a nabídne „Rozpoznat znovu“ (kopie s novou vrstvou, D-039); popis a meze `docs/OCR.md`, měření `docs/OCR_MERENI.md` |
 | 10 | Začernit tak, aby to nešlo obnovit | ✔ | Nástroje → Začernění (ověřuje se po uložení) |
 | 11 | PDF ↔ obrázky, PDF → text; Word/Excel → PDF přes LibreOffice | ◐ | Soubor → Exportovat; F5 vloží obrázky. Word/Excel: funkce v jádře je, příkaz v okně chybí |
 | 12 | Tisk: rozsah, měřítko, oboustranně, víc stran na list | ◐ | Ctrl+P (rozsah a přizpůsobení ano; oboustranně a víc stran na list nechává na ovladači tiskárny) |
@@ -56,7 +56,8 @@ Stav k 2026-12-08 (verze 0.3.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 
 | Zásada | Jak je splněna | Stav |
 |---|---|---|
-| Originál se nepřepíše bez dotazu | výchozí „Uložit kopii“ (F2); přepis jen Ctrl+Shift+S s potvrzením | ✔ |
+| Originál se nepřepíše bez dotazu | Uložit (Ctrl+S) přepíše originál poprvé až po potvrzení a se zálohou, další uložení téhož souboru v relaci už bez ptaní; Uložit kopii Ctrl+Shift+S a F2 (od 0.4.0, D-037) | ✔ |
+| Zavření s neuloženými změnami | dotaz Uložit / Neukládat / Zrušit na všech cestách (✕ záložky, Ctrl+W, zavření okna, Ctrl+Q; vše přes `close_tab` a `closeEvent` → `dialogs.save_changes`) | ✔ (test zavření záložky v `tests/test_reach.py`) |
 | Záloha při přepisu | `soubor.pdf.bak` vedle originálu (lze vypnout) | ✔ |
 | Atomický zápis | dočasný soubor vedle cíle → přejmenování; nezdařený zápis originál nepoškodí | ✔ |
 | Kontrola po uložení | uložený soubor se otevře a spočítají se strany | ✔ |
@@ -75,16 +76,16 @@ Stav k 2026-12-08 (verze 0.3.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Formulář: tabulka polí (text, zaškrtávátko, výběr) | ✔ (bez kroku zpět; přepínače ne) |
 | Tisk a náhled tisku; samočinné otočení na šířku; strop rozlišení pro obří formáty | ◐ – cesta testována tiskem do PDF, skutečná tiskárna ne |
 | Paleta příkazů (F10), přemapování zkratek, lišta funkčních kláves, klasický vzhled | ✔ |
-| Moderní vzhled (výchozí od 0.3.0): horní lišta s ikonami kreslenými kódem, pole „Co chceš udělat?“, řádek nabídek pod ☰ | ✔ – na Windows ověřeno jen snímkem z CI |
+| Moderní vzhled (výchozí od 0.3.0, od 0.4.0 o 30 % k PicsVieweru a Total Commanderu): řádek nabídek Soubor, Úpravy… vždy dostupný (☰ jen když ho uživatel schová), horní lišta s popisky (Otevřít, Uložit, Tisk, Zpět, Znovu, Export ▾, Strany, OCR), lišta F2–F10 vidět, pole „Co chceš udělat?“ | ✔ – na Windows ověřeno snímky z CI, Ondřej schválil 2026-12-08 |
 | Levý pruh nástrojů: výběr, komentář, fixa (tažením, klávesa H), text, obrázek nebo podpis, začernění; „Všechny nástroje“ podle úkolu | ✔ |
 | Pravý pruh panelů: strany, osnova, komentáře, nálezy, složka (klik otevře, druhý klik zavře; F9) | ✔ |
 | Úvodní list se seznamem naposledy otevřených; převod starého nastavení na nový vzhled (jednou) | ✔ |
 | Lišta hledání a nabídka OCR nahoře pod horní lištou (moderní vzhled; klasický je má dole) | ✔ |
 | Text z PDF se špatnou mapou znaků (kopírováním „MyËka“ místo „Myčka“) se opraví pro kopírování, hledání i export | ✔ (`core/textfix.py`; Acrobat ani prohlížeč to neumí) |
-| Pravé tlačítko podle situace: s označeným textem kopírovat, zvýraznit (4 barvy), komentář k textu, podtrhnout, přeškrtnout; jinak komentář, psaní na stránku, obrázek | ✔ |
+| Pravé tlačítko podle situace, s ikonami (od 0.4.0, 17 voleb): s označeným textem kopírovat, zvýraznit (4 barvy), podtrhnout, přeškrtnout, komentář, začernit, hledat; jinak komentář, psaní na stránku, obrázek, strana, zobrazení, uložit, tisk | ✔ |
 | Zvýraznění jako tah fixou (nepravidelné, proměnlivě syté); rovné zvýraznění volbou v nastavení | ✔ |
 | Mazání ze seznamu naposledy otevřených (jeden soubor i celý seznam) | ✔ |
-| Měření startu (stavový řádek, O aplikaci) | ✔ |
+| Stavový řádek: „start X s · otevření Y s“ trvale vpravo dole, počet komentářů (klik otevře seznam); O aplikaci s mediánem a nejdelším startem | ✔ |
 | Jedna instance: další soubor = nová záložka (pro F3 v Total Commanderu) | ◐ – bez testu |
 | Příkazová řádka `PDFboy-cli.exe`: info, sloucit, rozdelit, vytahnout, otocit, zmensit, obrazky, text, bez-metadat | ✔ |
 | Přiřazení k příponě .pdf z aplikace | ✘ (ručně: Otevřít v programu → PDFboy.exe) |

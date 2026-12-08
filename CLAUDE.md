@@ -7,6 +7,10 @@ Krátké schválně. Podrobnosti v `docs/`.
 1. Přečti `docs/STAV.md` (kde jsme skončili), `TODO.md`, `.std/lessons.md` a Varování v `.std/digest.md`.
 2. `pip install --break-system-packages -r requirements.txt -r requirements-dev.txt` (PyMuPDF **1.28.2**, ne 2.x). Pak `python packaging/get_tessdata.py` (bez dat se testy OCR přeskočí).
 3. `python3 <STANDARDS>/scripts/std.py session start "co dnes" --repo .` – jako první příkaz sešny, ne zpětně (jinak je trvání sešny v deníku nesmysl).
+   Když STANDARDS nejde připojit, `std.py` je i v uloženém skillu `sw-standardy` (`scripts/std.py`).
+
+Paměť projektu je v repu, ne v předávkách na claude.ai: stav `docs/STAV.md` (oddíl „Kde začít příště“), rozhodnutí `docs/DECISIONS.md`,
+průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověřená pravidla `.std/lessons.md`. Dlouhé předávky číst netřeba.
 
 ## Kde co je
 
@@ -49,6 +53,26 @@ Krátké schválně. Podrobnosti v `docs/`.
 - Sestavení pro Windows a zkoušku tam dělá CI po pushi do `main`; výsledek čti z větve `ci-results`
   (`git fetch --depth=1 origin ci-results && git show FETCH_HEAD:out/stav.txt`).
 
+## Ondřej (zadavatel a jediný uživatel)
+
+- Česky, tyká; vývojářka je Kristína (ženský rod). Rozhodnutí nabízet jako rychlé volby („1a 2b“) s doporučením. Nepochlebovat.
+- Chce důležité „na ráně“, zbytek na 2–3 kliknutí, funkcí víc než míň, start do 2 s; vzhled mezi Acrobat Readerem, PicsViewerem (30 %)
+  a Total Commanderem. Nic, co potřebuje, nesmí být schované (0.3.0: „Vše jsi až moc schovala“).
+- Nedávat mu technické úkoly (měřítko 125 %, čísla z dialogů, barvy semaforu): údaj ať ukáže aplikace sama; ptát se na to, co vidí.
+- Jeho snímky a skeny obsahují osobní údaje třetích osob: nic z nich do repa, testů ani dokumentů (napodobeniny `tests/gen_pdfs.py`,
+  `tests/layer_sample.py`). PicsViewer (`OndrejKaplan-DRM/PicsViewer`) staví jiná sešna: jen číst.
+
+## Pasti (ověřené; důkazy v `.std/lessons.md` a deníku)
+
+- Převod nastavení (`config.RESETS`) musí vrátit všechny klíče viditelnosti; jediná cesta k funkci nesmí ležet v prvku, který jde
+  schovat (`chrome.ensure_reachable`, `tests/test_reach.py`). Snímky z CI startují s čistým nastavením – starý soubor nastavení neukážou.
+- Výchozí místní nabídka `QMainWindow` schová lišty natrvalo přes uložené rozložení → v moderním vzhledu je vypnutá.
+- Snímky z Windows jen ve skutečném okně (offscreen tam nemá písma); tučné písmo `bold`, ne 600; ikony kreslit `velikost × měřítko`.
+- `--selftest` běží v CI jen nad sestavenou aplikací: před sloučením do `main` ho pusť místně (`python spustit.py --selftest SLOŽKA`).
+- Stav běhů CI: `curl https://api.github.com/repos/OndrejKaplan-DRM/PDF-boy/actions/runs` (token `gh` v sandboxu neplatí). Push jen
+  dokumentů (`docs/`, `*.md`, `.std/`) sestavení nespustí (filtr `paths` v `build.yml`). Konflikt v `docs/MAP.md` → znovu `std.py map`.
+- Ikony Acrobatu nekopírovat (patří Adobe, repo je veřejné): vlastní tahy v `ui/glyphs.py` v podobném stylu.
+
 ## Standardy
 
 Projekt je připojen ke [STANDARDS](https://github.com/OndrejKaplan-DRM/STANDARDS) (skill `sw-standardy`), etapa v `project.json`.
@@ -58,4 +82,5 @@ Katalog je psaný pro webové aplikace v JS: s typem `tool` se z 50 standardů t
 
 ## Na konci
 
-Aktualizuj `docs/STAV.md` a `TODO.md`, `std.py session end "shrnutí"`, deník do STANDARDS, commit, push.
+Aktualizuj `docs/STAV.md` (hlavně „Kde začít příště“) a `TODO.md`, `std.py session end "shrnutí"`, deník do STANDARDS, commit, push.
+Předávka = tyto soubory v repu; do projektu na claude.ai stačí krátký startovní prompt, který na ně odkáže.
