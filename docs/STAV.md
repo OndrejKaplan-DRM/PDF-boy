@@ -1,15 +1,25 @@
 # Stav a předávka
 
-Poslední sešna: **2026-12-08 večer** – 0.4.0 schválena a vydána, pak **0.5.0 „OCR fotek z mobilu“** (Ondřejova volba 1b: numpy a OpenCV).
-Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba: pravda je v repu.
+Poslední sešna: **2026-12-08 večer** – 0.4.0 schválena a vydána, 0.5.0 „OCR fotek z mobilu“ (volba 1b), pak **0.6.0 „převod do Wordu
+a Excelu“** (volby 1a 2a 3a 4a 5a). Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
 
-- **Vydaná verze je 0.5.0** (`main` `376fdfc`, sestavení 48137009852, 2026-12-08 19:17 UTC): 109 testů na Windows (227 s), zkouška
-  sestavené aplikace v okně 10 kroků v pořádku (okno 859 ms, první strana 52 ms), start 0,77 s první a 0,51 s další (v rozpočtu),
-  sestavená aplikace fotku narovná („foto: list narovnán“ v `out/ocr_cli.txt`). Zip 115 134 216 bajtů (dřív 71 MB), složka 257 MB
-  (dřív 146 MB): OpenCV `cv2.pyd` 86 MB a OpenBLAS z numpy 21 MB. Start okna se nezměnil (okno je nenačítá).
-  sha256 `f10881a90cfad94f9debc45b3ddd0e0834d113c6a6985c836c16bb169eec9c08`.
-- OCR na 120 případech (Windows CI): znaky 97,6 %, čísla 98,9 %, řádky tabulek 91,4 %; nové fotky na stole 93,6 % (bez narovnání 71,7 %),
-  fotka vložená na šířku 93,8 % (77,8 %); skeny beze změny (fotka se pozná jen u fotek: 0 z 90 skenů, 30 z 30 fotek).
+- **Vydaná verze je 0.6.0** (`main` `ccd5d4c`, sestavení 48154058421, 2026-12-08 20:50 UTC): 129 testů na Windows (398 s), start 1,04 s
+  první a 0,68 s další (v rozpočtu), sestavená aplikace fotku narovná a převede sken (`out/ocr_cli.txt`: „převod: docx 106798 B,
+  xlsx 2714 B“; soubory `out/prevod.docx`, `out/prevod.xlsx` ve větvi `ci-results`). Zip 110 MB,
+  sha256 `7a980d056ea10677431fd37ede7ce65660968f1f3f6d31d7c66829ab9b8b839d`.
+  První běh 48151692632 spadl: testy převodu potřebují `python-docx` a `openpyxl` (jen k ověření souborů), v `requirements-dev.txt` chyběly.
+- OCR na 120 případech (Windows CI): znaky 97,6 %, čísla 98,9 %, řádky tabulek 91,4 %; fotky na stole 93,6 % (bez narovnání 71,7 %).
+
+## Verze 0.6.0 – převod do Wordu a Excelu (D-041)
+
+Nástroje → „Převést do Wordu a Excelu…“ (Ctrl+Shift+W, i v Export ▾) z PDF nebo obrázku (.jpg, .png…) vyrobí vedle originálu
+„název (převod).docx“ a „název (převod).xlsx“. Převádí strukturu, ne polohu: řádky spojí do odstavců (konec řádku nerozdělí větu,
+rozdělená slova spojí), nadpisy, odrážky, sloupce v pořadí čtení, tabulky s mřížkou i bez ní, vybledlou část tabulky přilepí k celé.
+Neplatné znaky čistí, nejistá slova jsou žlutá, u tabulek kontroluje součty a násobky (a × b = c, řádek „Celkem“) a do Excelu dá čísla,
+data a měny jako hodnoty (rodná čísla a kódy zůstanou textem). Razítka a podpisy jako obrázky. Okno převodu (původní vlevo,
+upravitelný výsledek vpravo) ještě není – jde na větev `vzhled-0.7`. Zápis vlastní (zip + XML), knihovny `python-docx` a `openpyxl`
+jen v testech. Měření na 60 případech (`docs/PREVOD_MERENI.md`): tabulky se správným tvarem 97,9 %, buňky 93,5 %, čísla v Excelu 98,6 %,
+odstavce 91,7 %, všechny soubory otevře LibreOffice; nejslabší je vybledlý papír (buňky 77 %). Jak to funguje a meze: `docs/PREVOD.md`.
 
 ## Verze 0.5.0 – OCR fotek z mobilu (D-040)
 
@@ -54,7 +64,7 @@ Nehotové z use casů: příkaz v okně pro Word/Excel → PDF (11), vlastní br
 ## Jak to získat
 
 `https://github.com/OndrejKaplan-DRM/PDF-boy/releases/latest/download/PDFboy-win64.zip` → rozbalit → `PDFboy.exe`.
-Zip má 68 MB, složka 146 MB (OCR přidalo 24 MB: Pillow, jazyková data, vazby na OCR z Windows) (otisky: `out/SHA256SUMS` ve větvi `ci-results`). Sestavuje ho CI po každém pushi do `main` (vydání „prubezne“ se přepisuje).
+Zip má 110 MB, složka asi 257 MB (OCR 24 MB: Pillow, jazyková data; fotky 111 MB: OpenCV a numpy) (otisky: `out/SHA256SUMS` ve větvi `ci-results`). Sestavuje ho CI po každém pushi do `main` (vydání „prubezne“ se přepisuje).
 
 ## Co bylo ověřeno a kde
 
@@ -111,16 +121,16 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 
 ## Kde začít příště
 
-0. **Ondřejovy volby k převodu do Wordu/Excelu a k Průzkumníku** (návrh v konverzaci 2026-12-08 20:0x, zadání doslova v `docs/ZADANI.md`,
-   úkoly v `TODO.md` → Nové velké funkce). Pak podle volby 1: jádro převodu s měřením, nebo Průzkumník.
-1. **0.5.0 je vydaná.** Od Ondřeje čekat (neúkolovat ho technicky, ptát se na to, co vidí): co ukazuje stavový řádek vpravo dole
-   („start … s · otevření … s“), zda našel všechno, co potřebuje, zda „Rozpoznat znovu“ dalo na jeho skenu čitelný text, co mu chybí.
-2. **OCR, co zbývá** (zvlněný list, kontrolní čtení jiným rozvržením, tessdata_best): Ondřej 2026-12-08 dodal skutečné fotky a skeny k testu
-   (do repa nepatří – osobní údaje; po sešně smazány). PDF-boy 0.4 na nich: slova 71 %, čísla 74 %, 83 falešných čísel; postup
-   ze skillu `ocr-skeny` 92 % / 91 % / 27 (26 z nich označí). Narovnání fotek je v 0.5.0; zbytek v `TODO.md`.
-3. Chytré načítání do 2 s podle čísla z jeho stroje (`TODO.md`).
-4. Další funkce podle Acrobatu (`TODO.md` → Další funkce); změny vzhledu na větvi `vzhled-…` se snímky z Windows (D-033).
-5. Dluhy: velikost sestavení s OpenCV (257 MB složka – zvážit menší náhradu); krok instalace českého OCR do Windows v `build.yml` (4 min, nikdy nedoběhne); smazat sloučené větve `vzhled-0.3`, `vzhled-0.4`.
+1. **Okno „Převod – pracovní kopie“** (Ondřejova volba 4a, `TODO.md` → Nové velké funkce): na větvi `vzhled-0.7`, snímky z Windows
+   (`nahled.yml`) a čekat na schválení (D-033). Vlevo originál s barevnými rámečky odstavců a tabulek, vpravo upravitelný výsledek
+   (`QTextDocument` z `conv_model.Doc`), šedé pozadí a pruh „pracovní kopie“; písma, zarovnání, úpravy tabulek, uložit .docx/.xlsx,
+   kopírovat tabulku. Převod v okně dál jako proces (`prevod --json`, přidat výstup modelu jako JSON), aby okno nenačítalo OCR.
+2. Od Ondřeje čekat (neúkolovat ho technicky, ptát se na to, co vidí): jak dopadl převod jeho dokumentu, co ukazuje stavový řádek
+   vpravo dole, zda „Rozpoznat znovu“ dalo na jeho skenu čitelný text.
+3. **Průzkumník** (strom složek + náhledy PDF) – `TODO.md`.
+4. OCR, co zbývá (zvlněný list, kontrolní čtení jiným rozvržením, tessdata_best) a převod vybledlého papíru (buňky 77 %).
+5. Dluhy: velikost sestavení s OpenCV (složka 257 MB – zvážit menší náhradu); krok instalace českého OCR do Windows v `build.yml`;
+   smazat sloučené větve `vzhled-0.3`, `vzhled-0.4` (sandbox to nesmí); deník převést do STANDARDS (push tam sandbox v téhle sešně nesměl).
 
 Startovní prompt další sešny: „Navazujeme na PDF-boy (repo OndrejKaplan-DRM/PDF-boy). Přečti CLAUDE.md a pokračuj podle docs/STAV.md
 → Kde začít příště. /sw-standardy“ + co Ondřej viděl na svém stroji.
