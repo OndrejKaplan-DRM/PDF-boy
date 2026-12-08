@@ -37,6 +37,18 @@ python build.py                          # sestavení: přenosná složka dist/P
 Sestavení a zkoušky na Windows běží v GitHub Actions (`.github/workflows/build.yml`); protokoly a snímky okna z Windows
 jsou ve větvi `ci-results`. Pravidla pro vývojové sešny: `CLAUDE.md`.
 
+## Paměť projektu (pro další vývojové sešny)
+
+| Co | Soubor |
+|---|---|
+| Pravidla pro každou sešnu, jak pracovat s Ondřejem, pasti | [`CLAUDE.md`](CLAUDE.md) |
+| Kde jsme skončili a čím začít příště | [`docs/STAV.md`](docs/STAV.md) |
+| Co zbývá udělat | [`TODO.md`](TODO.md) |
+| Zadání doslova a Ondřejova upřesnění (i přání k dalšímu vzhledu) | [`docs/ZADANI.md`](docs/ZADANI.md) |
+| Rozhodnutí a proč | [`docs/DECISIONS.md`](docs/DECISIONS.md) |
+| Co se změnilo ve verzích | [`CHANGELOG.md`](CHANGELOG.md) |
+| Deník pokusů a ověřené lekce | [`.std/journal.jsonl`](.std/journal.jsonl), výtah [`.std/digest.md`](.std/digest.md), [`.std/lessons.md`](.std/lessons.md) |
+
 ## Licence
 
 AGPL-3.0 (soubor `LICENSE`), protože aplikace stojí na PyMuPDF/MuPDF (AGPL-3.0, Artifex). Qt for Python je pod LGPL-3.0.
