@@ -40,6 +40,14 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
 - [ ] Od Ondřeje po vydání 0.4.0: zda „Rozpoznat znovu“ dalo na jeho skenu čitelný text a co mu ještě chybí. Ptát se na to, co vidí,
       ne na technické parametry.
 
+## Další verze vzhledu (Ondřej 2026-12-08 večer, `docs/ZADANI.md` → poslední upřesnění)
+
+- [ ] Úvodní stránka: poslední soubory s náhledy (mřížka / seznam), mazání jednoho i všech, bez reklam a doporučení.
+- [ ] Hustota: položky nabídek, seznamů a panelů o polovinu hustší než v Acrobatu (dnes `QMenu::item` 5 px nahoře i dole,
+      lišta 2 px); ověřit snímkem 1920 × 1080 při 125 %.
+- [ ] Nic se nepodbízí: přehled nástrojů jen v panelu „Všechny nástroje“; na očích jen urgentní (lišta, F2–F10, stavový řádek) a OCR.
+- [ ] Vyplnit a podepsat (bez certifikátu), razítka, vodoznak / záhlaví / číslování, Vytvořit PDF v okně – výběr v `docs/ZADANI.md`.
+
 ## Nejdřív ověřit na T460 (nejde z CI)
 
 - [ ] Ostrost textu při měřítku Windows 125 % (snímky z CI při 125 % jsou ostré; na jeho stroji neověřeno – neptat se na „měřítko“, ale zda

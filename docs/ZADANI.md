@@ -77,3 +77,30 @@ Aplikuj:
 2. Cílový stroj: **Lenovo T460, Windows, s administrátorskými právy** (aplikace je přesto přenosná a admin práva nepotřebuje).
 3. Podepisování certifikátem: **(a) stačí ověřování**, podepisovat se nebude.
 4. Repo `PDF-boy` **zůstává veřejné**; aplikace je pro nepracovní věci. Do repa nepatří žádná skutečná PDF.
+
+## Upřesnění od Ondřeje (2026-12-08 večer, snímky Acrobat Readeru „Všechny nástroje“, „Nabídka“, úvodní stránka)
+
+Doslova (výběr): „Co u mě rezonuje je nabídka a náhledy posledních souborů a možnost je vymazat. Co u mě nerezonuje jsou reklamy,
+příliš odsazené řádky textu, které působí na displeji Lenovo T460 bizarně – Chci o 50% vyšší kompaktnost textu… Dál u mě nerezonuje,
+jak Adobe pořád nástroje podbízí. Mám rád pár panelů ikon, ale nemám rád vlezlou nabídku takovýchto widgetů, pokud se sám nepídím.
+… takové widgety dej buď do nějaké záložky či panelu – panely si mile rád proklikám. Na očích chci mít jen to „urgentní“ a OCR…“
+
+Z toho pravidla pro další vývoj vzhledu:
+1. **Hustota:** řádky nabídek, seznamů a panelů o polovinu hustší než v Acrobatu (výška položky ≈ 2/3 Acrobatu); měřit na snímku
+   1920 × 1080 při 125 % (T460), ne odhadem.
+2. **Nic se nepodbízí:** žádné „doporučené nástroje“, dlaždice ani výzvy na úvodní stránce či v okně. Přehled nástrojů jen v záložce
+   nebo panelu, který si otevře sám („Všechny nástroje“ v levém pruhu).
+3. **Na očích jen urgentní a OCR:** horní lišta (Otevřít, Uložit, Tisk, Zpět/Znovu, Export, OCR), lišta F2–F10, stavový řádek.
+4. **Úvodní stránka:** poslední soubory s náhledy (mřížka i seznam), mazání jednoho i všech; bez reklam a nabídek.
+
+Výběr z nástrojů Acrobatu (rozhodla Kristína za Ondřeje, 2026-12-08) – podle use casů 1–12, bez práce s certifikáty a bez tiskové produkce:
+
+| Nástroj Acrobatu | PDF-boy | Rozhodnutí |
+|---|---|---|
+| Přidávat poznámky, Uspořádat stránky, Sloučit, Redigovat (začernit), Ochrana (heslo), Komprimovat, Skenování a OCR, Porovnání souborů, Exportovat (text, obrázky) | má | nechat, jen sjednotit vzhled |
+| Vyplnit a podepsat (text, křížek, fajfka, tečka, uložený podpis jako obrázek – bez certifikátu) | částečně | **ano**, další verze |
+| Přidat razítko (Schváleno, Koncept, datum, vlastní obrázek) | ne | **ano** |
+| Upravit PDF – jen přidat text, obrázek, odkaz, vodoznak, záhlaví/zápatí, číslování stran | částečně | **ano** (bez přetékání odstavců) |
+| Vytvořit PDF (z obrázků, Word/Excel přes LibreOffice, pokud je nainstalovaný) | jádro má | **ano**, příkaz v okně |
+| Úvodní stránka s náhledy posledních souborů | seznam bez náhledů | **ano**, priorita |
+| Použít certifikát, Připravit formulář, Měření objektů, Tisková produkce, Standardy PDF/A, Akce s průvodcem, Usnadnění přístupu, Přidat média, Index vyhledávání, JavaScript, Vlastní nástroj | — | **ne** (mimo jeho use casy; PDF/A jen čtení v Info) |

@@ -58,6 +58,8 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 - Česky, tyká; vývojářka je Kristína (ženský rod). Rozhodnutí nabízet jako rychlé volby („1a 2b“) s doporučením. Nepochlebovat.
 - Chce důležité „na ráně“, zbytek na 2–3 kliknutí, funkcí víc než míň, start do 2 s; vzhled mezi Acrobat Readerem, PicsViewerem (30 %)
   a Total Commanderem. Nic, co potřebuje, nesmí být schované (0.3.0: „Vše jsi až moc schovala“).
+- Nesnáší podbízení (doporučené nástroje, dlaždice, výzvy, reklamy): přehledy nástrojů jen do záložky nebo panelu, na očích jen urgentní
+  a OCR. Chce hustší text než Acrobat (o 50 %, displej T460). Výběr nástrojů Acrobatu: `docs/ZADANI.md` → poslední upřesnění.
 - Nedávat mu technické úkoly (měřítko 125 %, čísla z dialogů, barvy semaforu): údaj ať ukáže aplikace sama; ptát se na to, co vidí.
 - Jeho snímky a skeny obsahují osobní údaje třetích osob: nic z nich do repa, testů ani dokumentů (napodobeniny `tests/gen_pdfs.py`,
   `tests/layer_sample.py`). PicsViewer (`OndrejKaplan-DRM/PicsViewer`) staví jiná sešna: jen číst.
