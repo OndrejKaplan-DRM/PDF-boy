@@ -27,7 +27,8 @@ Fotka listu na stole se pozná podle okraje, list se najde jako uzavřený obrys
 když přesahuje záběr (skrytý roh se dopočítá), narovná se perspektiva, rozlišení se odhadne z výšky písma (`core/ocr_photo.py`). Fotka
 vložená do PDF pootočená se čte z obrázku i s maticí umístění. Textová vrstva kopie sedí na slovech i po narovnání (afinní přiblížení
 pro každé slovo). Vrstva z mobilní skenovací aplikace (Adobe Scan…) se nabídne k „Rozpoznat znovu“ vždy; formuláře se posuzují
-po řádcích podle polohy. Měřeno na 6 skutečných dokumentech od Ondřeje (smazány) a na 30 umělých fotkách v `tests/ocr_cases.py`.
+po řádcích podle polohy. Potřebu ukázalo měření 0.4.0 a skillu `ocr-skeny` na 6 skutečných dokumentech od Ondřeje (deník 19:08;
+smazány před stavbou 0.5.0); samotná 0.5.0 je měřená jen na 30 umělých fotkách v `tests/ocr_cases.py` – na skutečných fotkách neověřena.
 
 ## Verze 0.4.0 – nic důležitého není schované (schváleno a vydáno 2026-12-08)
 

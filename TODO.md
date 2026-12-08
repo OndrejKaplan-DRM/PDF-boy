@@ -105,4 +105,5 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
       vyhodit, nebo nechat jen na ruční spuštění; druhý motor česky stejně ověří až Ondřej (`PDFboy-cli ocr-stav`).
 - [ ] Deník sešny 2026-12-08 večer je jen v `.std/journal.jsonl`: připojení STANDARDS (push) automatické schvalování odmítlo; příští sešna ho spojí do `STANDARDS/denik/journal/pdf-boy.jsonl`.
 - [ ] Podnět pro STANDARDS: katalog nemá typ „desktopová aplikace v Pythonu“ (viz `denik/podnety/pdf-boy.md`).
+- [ ] Přenést `.std/podnety.md` (4 podněty z 2026-12-08: I5 falešně, testovací závislosti, rozpočet velikosti sestavení, náhradní postup deníku) do `STANDARDS/denik/podnety/pdf-boy.md` a soubor smazat.
 - [ ] Smazat sloučené větve `vzhled-0.3` a `vzhled-0.4` (v `main` od 0.3.0 a 0.4.0); sešna 2026-12-08 večer to nesměla (automatické schvalování mazání na GitHubu odmítlo) – Ondřej v Branches, nebo sešna s povolením.
