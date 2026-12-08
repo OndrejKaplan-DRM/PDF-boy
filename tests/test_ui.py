@@ -250,8 +250,8 @@ def test_print_to_pdf_and_info(win, app, pdfs, tmp_path):
 def test_session_state_and_palette(win, app, pdfs, tmp_path):
     p = copy_of(pdfs, "text", tmp_path)
     tab = win.open_path(p)
-    tab.view.goto(7)
-    tab.view.set_zoom(1.5)
+    tab.view.set_zoom(1.5)                       # nejdřív zvětšení: přiblížení drží střed výřezu a strana nahoře
+    tab.view.goto(7)                             # by pak závisela na výšce okna (0.4 má navíc řádek nabídek a F2–F10)
     win.save_session()
     cfg2 = Config()
     assert cfg2.state["session"] == [p] and cfg2.file_state(p)["page"] == 7
