@@ -62,7 +62,7 @@ Stav k 2026-12-08 (verze 0.3.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Kontroly: nesmyslná tabulka → text, víc než 8 tabulek na stránce → upozornění, vybledlá část tabulky se připojí | ✔ |
 | Formulář bez linek (výplatní páska, výpis) jako tabulka popisek → hodnota, oddíly formuláře pod sebou na jednom listu Excelu | ✔ (0.6.1, D-042) |
 | Notářské zápisy a smlouvy: pomlčkové výplně se před čtením smažou | ✔ (0.6.1) |
-| Okno „pracovní kopie“ (originál a výsledek vedle sebe, úpravy, uložení) | ✘ – další verze |
+| Okno „pracovní kopie“ (originál s rámečky a upravitelný výsledek vedle sebe, písmo, zarovnání, řádky tabulek, kopie tabulky, F3 další ke kontrole, uložení do .docx a .xlsx) | ✔ na větvi `vzhled-0.7` (D-043), čeká na schválení |
 | ODT/ODS, sloučené buňky, tvary, ruční písmo | ✘ |
 
 ## Bezpečí dat

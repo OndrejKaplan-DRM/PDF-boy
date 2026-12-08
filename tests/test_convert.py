@@ -162,7 +162,7 @@ def test_window_converts_in_background_next_to_the_original(cwin, tmp_path):
     ocr_cases.KINDS[kind](ocr_cases.FONTS["patkové"]).doc.save(path)
     win.open_path(path)
     assert "tool.convert" in win.cmd.actions if hasattr(win.cmd, "actions") else True
-    dialogs.ask_hook = lambda title, fields: {"scope": "all", "docx": True, "xlsx": True}
+    dialogs.ask_hook = lambda title, fields: {"scope": "all", "window": False, "docx": True, "xlsx": True}
     win.cmd.run("tool.convert")
     assert win.ocr_job is not None and win.ocr_job["kind"] == "prevod"
     end = time.time() + 120
@@ -171,3 +171,35 @@ def test_window_converts_in_background_next_to_the_original(cwin, tmp_path):
         time.sleep(0.02)
     rep = win.convert_last
     assert rep["tabulek"] == 1 and rep["vystupy"]["docx"].endswith("faktura (převod).docx") and os.path.isfile(rep["vystupy"]["xlsx"])
+
+
+def test_window_opens_working_copy_and_saves_from_it(cwin, tmp_path):
+    """Volba 4a (D-042): po převodu se otevře pracovní kopie; nic se neuloží, dokud to uživatel neuloží."""
+    import time
+
+    import ocr_cases
+    from pdfboy.ui import dialogs
+    app, win = cwin
+    kind = next(k for k in ocr_cases.KINDS if k.startswith("vyúčtování"))
+    path = str(tmp_path / "vyuctovani.pdf")
+    ocr_cases.KINDS[kind](ocr_cases.FONTS["patkové"]).doc.save(path)
+    win.open_path(path)
+    dialogs.ask_hook = lambda title, fields: {"scope": "all", "window": True}
+    win.cmd.run("tool.convert")
+    end = time.time() + 120
+    while time.time() < end and win.ocr_job is not None:
+        app.processEvents()
+        time.sleep(0.02)
+    cw = win.convert_windows[-1]
+    try:
+        app.processEvents()
+        assert cw.isVisible() and cw.model.tables() and not os.path.exists(str(tmp_path / "vyuctovani (převod).docx"))
+        assert cw.orig.pix is not None and any(k == "table" and box for _b, k, box in cw.orig.boxes)
+        dialogs.path_hook = lambda title, default: default
+        out = cw.save_docx()
+        assert out.endswith("vyuctovani (převod).docx") and os.path.isfile(out)
+    finally:
+        dialogs.path_hook = None
+        cw.force_close = True
+        cw.close()
+

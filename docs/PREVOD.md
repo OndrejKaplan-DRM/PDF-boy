@@ -35,11 +35,15 @@ originálu („název (převod).docx/.xlsx“, existující soubor se nepřepí�
 - Formulář z rámečků vedle sebe s vlastním řádkováním (fotky výplatních pásek Vema) se může v řádcích posunout o jeden řádek.
 - Měřeno na 60 vymyšlených dokumentech (`docs/PREVOD_MERENI.md`) a od 0.6.1 i na 7 Ondřejových skutečných (`docs/STAV.md` → 0.6.1, `tests/real_bench.py`).
 
-## Plán
+## Okno „Převod – pracovní kopie“ (D-043, větev `vzhled-0.7`, čeká na schválení vzhledu)
 
-Okno „Převod – pracovní kopie“ (D-041, volba 4a): vlevo originál s barevnými rámečky (text, tabulka, razítko), vpravo upravitelný
-výsledek, šedé pozadí, pruh „pracovní kopie“, pár písem, zarovnání a práce s tabulkami, uložení do .docx a .xlsx a kopie tabulky
-do schránky. Vzhled se nejdřív posoudí na snímcích z Windows (větev `vzhled-…`, D-033).
+Po převodu z okna (výchozí; v dialogu jde zvolit „bez okna“ = uložit rovnou jako 0.6.0) se otevře samostatné okno:
+vlevo stránka originálu s rámečky bloků (odstavce šedě čárkovaně, tabulky modře, razítka fialově; vybraný blok silněji, klik
+na rámeček přesune kurzor), vpravo upravitelný výsledek jako bílý list na tmavší šedé ploše s pruhem „PRACOVNÍ KOPIE – převod z …“.
+Lišta: Uložit Word (Ctrl+S), Uložit Excel (Ctrl+E), Zpět/Znovu, písmo, velikost, tučně, zarovnání, řádek tabulky přidat
+a smazat, Kopírovat tabulku (Ctrl+Shift+C, pro vložení do Excelu), Další ke kontrole (F3, žlutá místa), Je to správně
+(Ctrl+Enter, zruší žlutou). Nic se neukládá samo: zavření s neuloženými úpravami se zeptá. Model přichází z procesu
+`PDFboy-cli prevod --model` jako JSON, okno nenačítá OCR, Pillow, numpy ani OpenCV.
 
 ## Stavba
 
@@ -49,5 +53,6 @@ do schránky. Vzhled se nejdřív posoudí na snímcích z Windows (větev `vzhl
 | `core/conv_layout.py` | slova → odstavce a tabulky v pořadí čtení, kontroly a přepočet |
 | `core/conv_docx.py`, `core/conv_xlsx.py` | zápis .docx a .xlsx (zip + XML, bez knihoven) |
 | `core/convert.py` | vstup (PDF, obrázek), text z PDF nebo OCR, razítka jako obrázky, `run()` |
-| `ui/convert_ui.py` | příkaz v okně (proces `PDFboy-cli prevod --json`, průběh v pruhu, souhrn) |
+| `ui/convert_ui.py` | příkaz v okně (proces `PDFboy-cli prevod --json --model`, průběh v pruhu, otevře okno pracovní kopie) |
+| `ui/convert_win.py`, `ui/convert_doc.py` | okno pracovní kopie (originál s rámečky, úpravy, uložení); model ↔ QTextDocument |
 | `tests/test_convert.py`, `tests/conv_bench.py` | testy a měření na `tests/ocr_cases.py` (s `--libreoffice` i kontrola, že soubory otevře LibreOffice) |

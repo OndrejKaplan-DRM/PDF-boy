@@ -1,5 +1,11 @@
 # Změny
 
+## 0.7.0 – připravuje se (větev `vzhled-0.7`, čeká na schválení vzhledu)
+
+Okno „Převod – pracovní kopie“ (D-043): po převodu skenu, fotky nebo PDF se výsledek otevře vedle originálu, jde upravit
+(písmo, zarovnání, řádky tabulek, žlutá místa ke kontrole F3) a uložit do Wordu i Excelu; tabulku jde zkopírovat do Excelu.
+V dialogu převodu volba „bez okna“ (uloží rovnou jako dřív).
+
 ## 0.6.1 – 2026-12-08
 
 OCR a převod podle Ondřejových skutečných skenů (D-042). Na sedmi jeho dokumentech (výplatní pásky naskenované mobilem

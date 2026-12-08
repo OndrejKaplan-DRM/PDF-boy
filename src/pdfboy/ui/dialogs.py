@@ -127,6 +127,18 @@ confirm_hook = None      # testy: funkce (title, text) → bool
 save_hook = None         # testy: funkce (title, text) → "save" | "discard" | "cancel"
 
 
+path_hook = None         # testy: funkce (title, default) → cesta | "" (místo dialogu Uložit jako)
+
+
+def save_path(parent, title: str, default: str, ext: str) -> str:
+    """Kam uložit soubor (dialog Uložit jako); prázdný řetězec = zrušeno."""
+    if path_hook is not None:
+        return path_hook(title, default)
+    flt = {"docx": "Word (*.docx)", "xlsx": "Excel (*.xlsx)", "pdf": "PDF (*.pdf)"}.get(ext, f"*.{ext}")
+    path, _ = QFileDialog.getSaveFileName(parent, title, default, flt)
+    return path
+
+
 def save_changes(parent, names: list[str]) -> str:
     """Zavírání s neuloženými změnami: „save“ (uložit), „discard“ (neukládat), nebo „cancel“ (zpět k dokumentu).
     Bez save_hook a s confirm_hook (starší testy) znamená True „neukládat“ a False „zpět“."""

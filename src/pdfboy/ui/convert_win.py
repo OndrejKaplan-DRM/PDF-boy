@@ -1,0 +1,473 @@
+"""Okno „Převod – pracovní kopie“ (volba 4a, D-043): vlevo originál s rámečky odstavců a tabulek, vpravo upravitelný výsledek
+převodu na šedé ploše s pruhem „pracovní kopie“. Základní formátování (písmo, velikost, tučně, zarovnání), práce s tabulkami
+(řádek přidat a smazat, kopírovat jako tabulku pro Excel), přechod na další nejisté místo a jeho potvrzení, uložení do Wordu
+a Excelu. Model dokumentu přichází jako JSON z procesu `PDFboy-cli prevod --model` (OCR, Pillow, numpy ani OpenCV se do okna
+nenačtou); zápis .docx a .xlsx je čistý Python (core/conv_docx, conv_xlsx)."""
+from __future__ import annotations
+
+import os
+
+import pymupdf
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import (QAction, QBrush, QColor, QFont, QImage, QKeySequence, QPainter, QPalette, QPen, QPixmap,
+                           QTextCharFormat, QTextCursor)
+from PySide6.QtWidgets import (QApplication, QComboBox, QFontComboBox, QHBoxLayout, QLabel, QMainWindow, QScrollArea,
+                               QSplitter, QTextEdit, QToolBar, QToolButton, QVBoxLayout, QWidget)
+
+from ..core import conv_docx, conv_xlsx, safeio
+from ..core.conv_model import Doc, Para, Picture, Table
+from . import dialogs, glyphs, theme
+from .convert_doc import BLOCK, PAGE, SIZES, build_document, export_model, unsure
+
+class PaperEdit(QTextEdit):
+    """Editor s bílým listem na šedé ploše (pracovní kopie, ne hotový dokument)."""
+
+    def paintEvent(self, e):
+        p = QPainter(self.viewport())
+        size = self.document().documentLayout().documentSize()
+        r = QRectF(-self.horizontalScrollBar().value(), -self.verticalScrollBar().value(), size.width(), size.height())
+        p.fillRect(r.adjusted(2, 2, 2, 2), QColor(0, 0, 0, 40))     # stín
+        p.fillRect(r, QColor(theme.c["paper"]))
+        p.setPen(QColor(theme.c["page_edge"]))
+        p.drawRect(r.adjusted(0, 0, -1, -1))
+        p.end()
+        super().paintEvent(e)
+
+
+# ---------- levá strana: originál s rámečky ----------
+class Original(QWidget):
+    """Stránka originálu (vykreslená MuPDF v hlavním vlákně) s rámečky bloků převodu: odstavce šedě, tabulky modře,
+    vybraný blok silněji. Klik na rámeček přesune kurzor vpravo."""
+
+    def __init__(self, owner):
+        super().__init__()
+        self.owner = owner
+        self.pix: QPixmap | None = None
+        self.scale = 1.0
+        self.boxes: list[tuple[int, str, tuple]] = []
+        self.current = -1
+        self.setMinimumWidth(240)
+
+    def show_page(self, pdf, index: int, boxes: list, width: int):
+        page = pdf[index]
+        self.scale = max(0.2, (width - 24) / page.rect.width)
+        pm = page.get_pixmap(matrix=pymupdf.Matrix(self.scale, self.scale), alpha=False)
+        img = QImage(pm.samples, pm.width, pm.height, pm.stride, QImage.Format.Format_RGB888).copy()
+        self.pix = QPixmap.fromImage(img)
+        self.boxes = boxes
+        self.setFixedSize(self.pix.width() + 24, self.pix.height() + 24)
+        self.update()
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor(theme.c["desk"]))
+        if self.pix is None:
+            return
+        p.drawPixmap(12, 12, self.pix)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        for bi, kind, box in self.boxes:
+            if not box:
+                continue
+            r = QRectF(12 + box[0] * self.scale - 2, 12 + box[1] * self.scale - 2,
+                       (box[2] - box[0]) * self.scale + 4, (box[3] - box[1]) * self.scale + 4)
+            col = QColor(theme.c["accent"]) if kind == "table" else QColor(theme.c["ink3"])
+            if kind == "picture":
+                col = QColor(theme.c["stamp"])
+            sel = bi == self.current
+            pen = QPen(col, 2.5 if sel else 1.2)
+            if kind not in ("table", "picture") and not sel:
+                pen.setStyle(Qt.PenStyle.DashLine)
+            p.setPen(pen)
+            if sel:
+                fill = QColor(col)
+                fill.setAlpha(28)
+                p.setBrush(fill)
+            else:
+                p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRect(r)
+            if kind == "table":
+                p.setPen(QColor(theme.c["accent"]))
+                f = p.font()
+                f.setPointSizeF(7.5)
+                p.setFont(f)
+                p.drawText(QPointF(r.left() + 2, r.top() - 3), "tabulka")
+
+    def mousePressEvent(self, e):
+        x, y = (e.position().x() - 12) / self.scale, (e.position().y() - 12) / self.scale
+        hits = [(bi, box) for bi, _k, box in self.boxes if box and box[0] <= x <= box[2] and box[1] <= y <= box[3]]
+        if hits:
+            bi = min(hits, key=lambda h: (h[1][2] - h[1][0]) * (h[1][3] - h[1][1]))[0]
+            self.owner.goto_block(bi)
+
+
+# ---------- okno ----------
+class ConvertWindow(QMainWindow):
+    def __init__(self, parent, model: Doc, pdf_path: str, page_map: list[int], base: str, report: dict | None = None,
+                 cleanup=None):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.model, self.base, self.report, self.cleanup = model, base, report or {}, cleanup
+        self.page_map = page_map
+        self.pdf = pymupdf.open(pdf_path) if pdf_path and os.path.exists(pdf_path) else None
+        self.cur_page = 0
+        self.setWindowTitle(f"Převod – pracovní kopie – {os.path.basename(base)}[*]")
+        self.resize(1280, 820)
+        self._build()
+        self.doc, self.images = build_document(model)
+        self.edit.setDocument(self.doc)
+        self.doc.modificationChanged.connect(lambda m: self.setWindowModified(m))
+        self.edit.cursorPositionChanged.connect(self._cursor_moved)
+        self._update_counts()
+        self._cursor_moved()
+
+    # stavba
+    def _build(self):
+        bar = QToolBar("Převod")
+        bar.setMovable(False)
+        self.addToolBar(bar)
+        self.acts = {}
+
+        def act(key, text, fn, shortcut=None, icon=None, tip=None):
+            a = QAction(text, self)
+            if icon:
+                a.setIcon(glyphs.icon(icon))
+            if shortcut:
+                a.setShortcut(QKeySequence(shortcut))
+            a.setToolTip(f"{tip or text}" + (f" ({shortcut})" if shortcut else ""))
+            a.triggered.connect(fn)
+            bar.addAction(a)
+            self.acts[key] = a
+            return a
+
+        act("docx", "Uložit Word", self.save_docx, "Ctrl+S", "save", "Uložit do Wordu (.docx)")
+        act("xlsx", "Uložit Excel", self.save_xlsx, "Ctrl+E", "export", "Uložit tabulky do Excelu (.xlsx)")
+        bar.addSeparator()
+        act("undo", "Zpět", lambda: self.edit.undo(), "Ctrl+Z", "undo")
+        act("redo", "Znovu", lambda: self.edit.redo(), "Ctrl+Y", "redo")
+        bar.addSeparator()
+        self.font_box = QFontComboBox()
+        self.font_box.setMaximumWidth(170)
+        self.font_box.setToolTip("Písmo vybraného textu")
+        self.font_box.currentFontChanged.connect(lambda f: self._merge(family=f.family()))
+        bar.addWidget(self.font_box)
+        self.size_box = QComboBox()
+        self.size_box.setEditable(True)
+        self.size_box.addItems(SIZES)
+        self.size_box.setCurrentText("11")
+        self.size_box.setMaximumWidth(56)
+        self.size_box.setToolTip("Velikost písma")
+        self.size_box.textActivated.connect(lambda s: self._merge(size=s))
+        bar.addWidget(self.size_box)
+        act("bold", "Tučně", self.toggle_bold, "Ctrl+B", None)
+        act("left", "Vlevo", lambda: self.edit.setAlignment(Qt.AlignmentFlag.AlignLeft), "Ctrl+L")
+        act("center", "Na střed", lambda: self.edit.setAlignment(Qt.AlignmentFlag.AlignHCenter), "Ctrl+Shift+E")
+        act("right", "Vpravo", lambda: self.edit.setAlignment(Qt.AlignmentFlag.AlignRight), "Ctrl+R")
+        bar.addSeparator()
+        act("row_add", "Řádek +", self.row_add, None, "plus", "Přidat řádek tabulky pod kurzor")
+        act("row_del", "Řádek −", self.row_del, None, "minus", "Smazat řádek tabulky s kurzorem")
+        act("copy_table", "Kopírovat tabulku", self.copy_table, "Ctrl+Shift+C", "copy", "Tabulka s kurzorem do schránky (vložit do Excelu)")
+        bar.addSeparator()
+        act("next", "Další ke kontrole", self.next_unsure, "F3", "search", "Přejít na další žluté místo")
+        act("ok", "Je to správně", self.confirm, "Ctrl+Return", None, "Zrušit žlutou u vybraného nebo aktuálního místa")
+
+        central = QWidget()
+        lay = QVBoxLayout(central)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        self.banner = QLabel()
+        self.banner.setObjectName("prevodPruh")
+        self.banner.setWordWrap(True)
+        self.banner.setStyleSheet(f"QLabel#prevodPruh{{background:{theme.c['work_bar']};color:{theme.c['paper']};padding:5px 10px;font-weight:bold}}")
+        lay.addWidget(self.banner)
+        split = QSplitter(Qt.Orientation.Horizontal)
+        left = QWidget()
+        ll = QVBoxLayout(left)
+        ll.setContentsMargins(0, 0, 0, 0)
+        ll.setSpacing(0)
+        nav = QHBoxLayout()
+        nav.setContentsMargins(8, 3, 8, 3)
+        self.prev_btn, self.next_btn = QToolButton(), QToolButton()
+        self.prev_btn.setIcon(glyphs.icon("up"))
+        self.next_btn.setIcon(glyphs.icon("down"))
+        self.prev_btn.setToolTip("Předchozí strana originálu")
+        self.next_btn.setToolTip("Další strana originálu")
+        self.prev_btn.clicked.connect(lambda: self.show_page(self.cur_page - 1))
+        self.next_btn.clicked.connect(lambda: self.show_page(self.cur_page + 1))
+        self.page_lbl = QLabel()
+        nav.addWidget(QLabel("Originál"))
+        nav.addStretch(1)
+        nav.addWidget(self.prev_btn)
+        nav.addWidget(self.page_lbl)
+        nav.addWidget(self.next_btn)
+        ll.addLayout(nav)
+        self.orig = Original(self)
+        self.scroll = QScrollArea()
+        self.scroll.setWidget(self.orig)
+        self.scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.scroll.setStyleSheet(f"QScrollArea{{background:{theme.c['desk']};border:none}}")
+        ll.addWidget(self.scroll, 1)
+        split.addWidget(left)
+        right = QWidget()
+        rl = QVBoxLayout(right)
+        rl.setContentsMargins(0, 0, 0, 0)
+        rl.setSpacing(0)
+        head = QLabel("  Výsledek – upravitelný text (tabulky v modrém rámečku, žlutě = ke kontrole)")
+        head.setStyleSheet(f"color:{theme.c['ink2']};padding:4px 6px")
+        rl.addWidget(head)
+        self.edit = PaperEdit()
+        self.edit.setAcceptRichText(False)
+        self.edit.setLineWrapMode(QTextEdit.LineWrapMode.FixedPixelWidth)
+        self.edit.setLineWrapColumnOrWidth(720)
+        self.edit.setStyleSheet("QTextEdit{border:none}")
+        pal = self.edit.viewport().palette()                        # šedá plocha kolem listu: je to provizorium, ne dokument
+        pal.setColor(QPalette.ColorRole.Base, QColor(theme.c["work_desk"]))
+        self.edit.viewport().setPalette(pal)
+        self.edit.viewport().setAutoFillBackground(True)
+        self.edit.setPalette(pal)
+        self.edit.document().setDocumentMargin(18)
+        rl.addWidget(self.edit, 1)
+        split.addWidget(right)
+        split.setSizes([480, 800])
+        lay.addWidget(split, 1)
+        self.setCentralWidget(central)
+        self.counts = QLabel()
+        self.statusBar().addPermanentWidget(self.counts)
+
+    # stav
+    def _update_counts(self):
+        tables = sum(1 for p in self.model.pages for b in p.blocks if isinstance(b, Table))
+        paras = sum(1 for p in self.model.pages for b in p.blocks if isinstance(b, Para))
+        unsure = self._unsure_count()
+        checks = self.report.get("kontroly") or []
+        txt = (f"PRACOVNÍ KOPIE – převod z „{os.path.basename(self.base)}“. Originál se nemění; uloží se jen to, co uložíte "
+               f"tlačítky Uložit Word / Uložit Excel.  Ke kontrole (žlutě): {unsure}")
+        if checks:
+            txt += f" · přepočet tabulek nesedí: {len(checks)}"
+        self.banner.setText(txt)
+        self.counts.setText(f"stran {len(self.model.pages)} · odstavců {paras} · tabulek {tables} · ke kontrole {unsure}")
+
+    def _unsure_count(self) -> int:
+        n = 0
+        b = self.doc.begin()
+        while b.isValid():
+            it = b.begin()
+            while not it.atEnd():
+                f = it.fragment()
+                it += 1
+                if f.isValid() and f.text().strip() and f.charFormat().background().color().rgb() == unsure().rgb() \
+                        and f.charFormat().background().style() != Qt.BrushStyle.NoBrush:
+                    n += 1
+            b = b.next()
+        return n
+
+    def _block_of_cursor(self) -> tuple[int, int]:
+        cur = self.edit.textCursor()
+        table = cur.currentTable()
+        if table is not None:
+            f = table.format()
+            return int(f.property(PAGE) or 0), int(f.property(BLOCK) if f.property(BLOCK) is not None else -1)
+        bf = cur.block().blockFormat()
+        page = bf.property(PAGE)
+        b = cur.block()
+        while page is None and b.isValid():                         # nový odstavec napsaný ručně: strana z předchozího
+            b = b.previous()
+            page = b.blockFormat().property(PAGE)
+        blk = bf.property(BLOCK)
+        return int(page or 0), int(blk) if blk is not None else -1
+
+    def _cursor_moved(self):
+        page, blk = self._block_of_cursor()
+        if page != self.cur_page or self.orig.pix is None:
+            self.show_page(page)
+        if self.orig.current != blk:
+            self.orig.current = blk
+            self.orig.update()
+            self._scroll_to(blk)
+        f = self.edit.currentCharFormat()
+        self.size_box.blockSignals(True)
+        self.size_box.setCurrentText(str(round(f.fontPointSize() or 11)))
+        self.size_box.blockSignals(False)
+
+    def show_page(self, index: int):
+        if not self.model.pages:
+            return
+        index = max(0, min(len(self.model.pages) - 1, index))
+        self.cur_page = index
+        self.page_lbl.setText(f"strana {index + 1} z {len(self.model.pages)}")
+        self.prev_btn.setEnabled(index > 0)
+        self.next_btn.setEnabled(index < len(self.model.pages) - 1)
+        if self.pdf is None:
+            return
+        src = self.page_map[index] if index < len(self.page_map) else index
+        if src >= self.pdf.page_count:
+            return
+        boxes = []
+        for bi, b in enumerate(self.model.pages[index].blocks):
+            kind = "table" if isinstance(b, Table) else "picture" if isinstance(b, Picture) else "para"
+            boxes.append((bi, kind, getattr(b, "box", None)))
+        self.orig.show_page(self.pdf, src, boxes, max(300, self.scroll.viewport().width() - 6))
+
+    def _scroll_to(self, blk: int):
+        for bi, _k, box in self.orig.boxes:
+            if bi == blk and box:
+                self.scroll.ensureVisible(int(12 + (box[0] + box[2]) / 2 * self.orig.scale),
+                                          int(12 + (box[1] + box[3]) / 2 * self.orig.scale), 40, 120)
+                return
+
+    def goto_block(self, blk: int):
+        """Klik na rámeček vlevo → kurzor na začátek bloku vpravo."""
+        b = self.doc.begin()
+        while b.isValid():
+            f = b.blockFormat()
+            t = QTextCursor(b).currentTable()
+            pf = t.format() if t is not None else f
+            if pf.property(PAGE) == self.cur_page and pf.property(BLOCK) == blk:
+                cur = QTextCursor(b)
+                self.edit.setTextCursor(cur)
+                self.edit.ensureCursorVisible()
+                self.edit.setFocus()
+                return
+            b = b.next()
+
+    # úpravy
+    def _merge(self, family: str | None = None, size: str | None = None):
+        f = QTextCharFormat()
+        if family:
+            f.setFontFamilies([family])
+        if size:
+            try:
+                f.setFontPointSize(float(size.replace(",", ".")))
+            except ValueError:
+                return
+        cur = self.edit.textCursor()
+        if not cur.hasSelection():
+            cur.select(QTextCursor.SelectionType.WordUnderCursor)
+        cur.mergeCharFormat(f)
+        self.edit.mergeCurrentCharFormat(f)
+
+    def toggle_bold(self):
+        f = QTextCharFormat()
+        f.setFontWeight(QFont.Weight.Normal if self.edit.fontWeight() >= QFont.Weight.DemiBold else QFont.Weight.Bold)
+        cur = self.edit.textCursor()
+        if not cur.hasSelection():
+            cur.select(QTextCursor.SelectionType.WordUnderCursor)
+        cur.mergeCharFormat(f)
+
+    def row_add(self):
+        t = self.edit.textCursor().currentTable()
+        if t is None:
+            self.statusBar().showMessage("Kurzor není v tabulce.", 4000)
+            return
+        cell = t.cellAt(self.edit.textCursor())
+        r0, c0 = cell.row(), max(0, cell.column())
+        t.insertRows(r0 + 1, 1)
+        self.edit.setTextCursor(t.cellAt(r0 + 1, c0).firstCursorPosition())   # kurzor do nového řádku
+
+    def row_del(self):
+        cur = self.edit.textCursor()
+        t = cur.currentTable()
+        if t is None:
+            self.statusBar().showMessage("Kurzor není v tabulce.", 4000)
+            return
+        if t.rows() <= 1:
+            return
+        cell = t.cellAt(cur)
+        r0, c0 = cell.row(), max(0, cell.column())                  # buňka po smazání neplatí (pád Qt při čtení)
+        t.removeRows(r0, 1)
+        self.edit.setTextCursor(t.cellAt(min(r0, t.rows() - 1), c0).firstCursorPosition())   # kurzor zůstane v tabulce
+
+    def copy_table(self):
+        cur = self.edit.textCursor()
+        t = cur.currentTable()
+        if t is None:
+            self.statusBar().showMessage("Kurzor není v tabulce – klikněte do tabulky, kterou chcete kopírovat.", 5000)
+            return
+        model = export_model(self.doc, self.images)
+        starts = [f.firstPosition() for f in self.doc.rootFrame().childFrames() if hasattr(f, "cellAt")]
+        idx = starts.index(t.firstPosition()) if t.firstPosition() in starts else -1
+        tables = model.tables()
+        if 0 <= idx < len(tables):
+            QApplication.clipboard().setText(conv_xlsx.tsv(tables[idx]))
+            self.statusBar().showMessage(f"Tabulka ({len(tables[idx].rows)} řádků) je ve schránce – v Excelu Ctrl+V.", 5000)
+
+    def next_unsure(self):
+        start = self.edit.textCursor().selectionEnd()
+        b = self.doc.findBlock(start)
+        wrapped = False
+        while True:
+            if not b.isValid():
+                if wrapped:
+                    self.statusBar().showMessage("Žádné žluté místo už nezbývá.", 5000)
+                    return
+                b, wrapped = self.doc.begin(), True
+            it = b.begin()
+            while not it.atEnd():
+                f = it.fragment()
+                it += 1
+                if not f.isValid() or not f.text().strip():
+                    continue
+                cf = f.charFormat()
+                if cf.background().style() != Qt.BrushStyle.NoBrush and cf.background().color().rgb() == unsure().rgb() \
+                        and (f.position() >= start or wrapped):
+                    cur = QTextCursor(self.doc)
+                    cur.setPosition(f.position())
+                    cur.setPosition(f.position() + f.length(), QTextCursor.MoveMode.KeepAnchor)
+                    self.edit.setTextCursor(cur)
+                    self.edit.ensureCursorVisible()
+                    return
+            b = b.next()
+
+    def confirm(self):
+        cur = self.edit.textCursor()
+        if not cur.hasSelection():
+            self.next_unsure()
+            cur = self.edit.textCursor()
+            if not cur.hasSelection():
+                return
+        f = QTextCharFormat()
+        f.setBackground(QBrush(Qt.BrushStyle.NoBrush))
+        cur.mergeCharFormat(f)
+        self._update_counts()
+        self.next_unsure()
+
+    # uložení
+    def _target(self, ext: str) -> str:
+        title = "Uložit do Wordu" if ext == "docx" else "Uložit tabulky do Excelu"
+        return dialogs.save_path(self, title, safeio.unique_path(self.base + f" (převod).{ext}"), ext) or ""
+
+    def save_docx(self) -> str:
+        path = self._target("docx")
+        if not path:
+            return ""
+        model = export_model(self.doc, self.images, self.model.title)
+        safeio.atomic_write_bytes(path, conv_docx.to_bytes(model))
+        self.doc.setModified(False)
+        self.statusBar().showMessage(f"Uloženo: {path}", 8000)
+        return path
+
+    def save_xlsx(self) -> str:
+        model = export_model(self.doc, self.images, self.model.title)
+        if not model.tables():
+            dialogs.info(self, "Uložit Excel", "V převodu není žádná tabulka. Do Excelu jde jen obsah tabulek.")
+            return ""
+        path = self._target("xlsx")
+        if not path:
+            return ""
+        safeio.atomic_write_bytes(path, conv_xlsx.to_bytes(model))
+        self.statusBar().showMessage(f"Uloženo: {path}", 8000)
+        return path
+
+    def closeEvent(self, e):
+        if self.doc.isModified() and not getattr(self, "force_close", False):
+            ans = dialogs.save_changes(self, [f"převod „{os.path.basename(self.base)}“ (Word)"])
+            if ans == "cancel":
+                e.ignore()
+                return
+            if ans == "save" and not self.save_docx():
+                e.ignore()
+                return
+        if self.pdf is not None:
+            self.pdf.close()
+        if self.cleanup:
+            self.cleanup()
+        e.accept()

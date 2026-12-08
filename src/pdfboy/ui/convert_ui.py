@@ -24,26 +24,31 @@ def start(win, options: dict | None = None):
     ans = options or dialogs.ask(win, "Převést do Wordu a Excelu", [
         {"key": "scope", "label": "Rozsah", "kind": "choice", "default": "all",
          "choices": [("all", f"celý dokument ({tab.vdoc.page_count} str.)"), ("page", f"jen aktuální strana ({cur + 1})")]},
-        {"key": "docx", "label": "Výstupy", "kind": "bool", "default": True, "text": "Word (.docx): odstavce, nadpisy, tabulky, razítka jako obrázky"},
-        {"key": "xlsx", "label": "", "kind": "bool", "default": True, "text": "Excel (.xlsx): každá tabulka na vlastním listu, čísla jako čísla"}],
+        {"key": "window", "label": "Výsledek", "kind": "bool", "default": True,
+         "text": "otevřít pracovní kopii: originál a výsledek vedle sebe, úpravy, pak Uložit Word / Excel"},
+        {"key": "docx", "label": "Bez okna uložit", "kind": "bool", "default": True, "text": "Word (.docx): odstavce, nadpisy, tabulky, razítka jako obrázky"},
+        {"key": "xlsx", "label": "", "kind": "bool", "default": True, "text": "Excel (.xlsx): tabulky, čísla jako čísla"}],
         "Výsledek je upravitelný text, ne kopie vzhledu: žádná textová pole, řádky se spojí do odstavců.\n"
         "Skeny a fotky se nejdřív rozpoznají (OCR). Co si program nebyl jistý, je ve Wordu i Excelu žlutě;\n"
         "součty a součiny v tabulkách přepočítá a nesedící označí. Originál zůstane beze změny.", ok_text="Převést")
-    if ans is None or not (ans.get("docx", True) or ans.get("xlsx", True)):
+    window = bool(ans and ans.get("window", True))
+    if ans is None or not (window or ans.get("docx", True) or ans.get("xlsx", True)):
         return
     vdoc = tab.vdoc
-    tmp = None
+    tmp = tempfile.mkdtemp(prefix="pdfboy-prevod-")                # model pro okno, případně rozdělaný dokument
     if tab.path and vdoc.is_identity() and not vdoc.dirty:
         src = tab.path
     else:                                                          # rozdělaný dokument: převést aktuální stav
-        tmp = tempfile.mkdtemp(prefix="pdfboy-prevod-")
         src = os.path.join(tmp, "dokument.pdf")
         vdoc.build().save(src)
     folder = os.path.dirname(tab.path) if tab.path else win.cfg.state.get("last_dir", os.path.expanduser("~"))
     base = os.path.join(folder, os.path.splitext(os.path.basename(tab.path))[0] if tab.path else "dokument")
     args = ["prevod", src, "--json"]
-    args += ["--docx", base + " (převod).docx"] if ans.get("docx", True) else ["--bez-docx"]
-    args += ["--xlsx", base + " (převod).xlsx"] if ans.get("xlsx", True) else ["--bez-xlsx"]
+    if window:                                                     # ukládá až okno (Uložit Word / Excel)
+        args += ["--model", os.path.join(tmp, "model.json"), "--bez-docx", "--bez-xlsx"]
+    else:
+        args += ["--docx", base + " (převod).docx"] if ans.get("docx", True) else ["--bez-docx"]
+        args += ["--xlsx", base + " (převod).xlsx"] if ans.get("xlsx", True) else ["--bez-xlsx"]
     if ans.get("scope") == "page":
         args += ["--strany", str(cur + 1)]
     proc = QProcess(win)
@@ -51,7 +56,7 @@ def start(win, options: dict | None = None):
     if vdoc.main and vdoc.main.password and tmp is None:
         env.insert("PDFBOY_HESLO", vdoc.main.password)
     proc.setProcessEnvironment(env)
-    win.ocr_job = {"proc": proc, "tab": tab, "tmp": tmp, "buf": b"", "report": None, "err": b"", "kind": "prevod"}
+    win.ocr_job = {"proc": proc, "tab": tab, "tmp": tmp, "buf": b"", "report": None, "err": b"", "kind": "prevod", "base": base}
     proc.readyReadStandardOutput.connect(lambda: _read(win))
     proc.readyReadStandardError.connect(lambda: win.ocr_job and win.ocr_job.__setitem__("err", win.ocr_job["err"] + bytes(proc.readAllStandardError())))
     proc.finished.connect(lambda code, _status: _done(win, code))
@@ -102,18 +107,38 @@ def _done(win, code: int):
     _read(win)
     win.ocr_job = None
     win.ocr_bar.hide()
-    if job["tmp"]:
-        shutil.rmtree(job["tmp"], ignore_errors=True)
+
+    def cleanup():
+        if job["tmp"]:
+            shutil.rmtree(job["tmp"], ignore_errors=True)
+    rep = job["report"]
+    model_path = (rep or {}).get("vystupy", {}).get("model")
+    if job.get("cancelled") or code != 0 or rep is None or not model_path:
+        cleanup()
     if job.get("cancelled"):
         win.statusBar().showMessage("Převod zrušen. Nic se neuložilo.", 6000)
         return
-    rep = job["report"]
     if code != 0 or rep is None:
         err = job["err"].decode("utf-8", "replace").strip().splitlines()
         dialogs.error(win, "Převod do Wordu a Excelu", "Převod se nepovedl.\n\n" + "\n".join(err[-6:]))
         return
     win.convert_last = rep
+    if model_path:
+        open_window(win, model_path, job.get("base", "dokument"), rep, cleanup)
+        return
     dialogs.info(win, "Převod do Wordu a Excelu", summary(rep))
+
+
+def open_window(win, model_path: str, base: str, rep: dict | None = None, cleanup=None):
+    """Okno „Převod – pracovní kopie“ nad modelem z procesu převodu (D-042)."""
+    from ..core import conv_model
+    from .convert_win import ConvertWindow
+    with open(model_path, encoding="utf-8") as f:
+        data = json.load(f)
+    cw = ConvertWindow(win, conv_model.from_dict(data), data.get("zdroj", ""), data.get("strany_zdroje", []), base, rep, cleanup)
+    win.convert_windows = [w for w in getattr(win, "convert_windows", []) if w.isVisible()] + [cw]
+    cw.show()
+    return cw
 
 
 def outputs_exist(rep: dict) -> bool:

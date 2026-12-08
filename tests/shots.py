@@ -173,8 +173,43 @@ def main(argv=None) -> int:
             settle(30)
             m.grab().save(os.path.join(out, f"{args.style}_{name}.png"))
             m.close()
+    shot_convert(app, win, out, args.style, w, h)
     win.close()
     return 0
+
+
+def shot_convert(app, win, out: str, style: str, w: int, h: int):
+    """Okno „Převod – pracovní kopie“ (D-042) nad vymyšleným vyúčtováním (sken z tests/ocr_cases.py)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ocr_cases
+    from pdfboy.core import convert
+    from pdfboy.ui import convert_ui
+    kind = next(k for k in ocr_cases.KINDS if k.startswith("vyúčtování"))
+    src = os.path.join(out, "Vyuctovani.pdf")
+    case = ocr_cases.KINDS[kind](ocr_cases.FONTS["patkové"])
+    import random
+    img, dpi = ocr_cases.d_skew3(case.doc, __import__("numpy").random.default_rng(7))    # sken s mírným sklonem a šumem
+    ocr_cases.scan_pdf(img, dpi).save(src)
+    random.seed(7)
+    model = os.path.join(out, "model.json")
+    rep = convert.run(src, out_model=model)
+    cw = convert_ui.open_window(win, model, os.path.splitext(src)[0], rep)
+    cw.force_close = True
+    cw.move(0, 0)
+    cw.resize(w, h)
+    for _ in range(50):
+        app.processEvents()
+    cw.next_unsure()
+    for _ in range(20):
+        app.processEvents()
+    cw.grab().save(os.path.join(out, f"{style}_8_prevod.png"))
+    print("snímek: 8_prevod")
+    cw.goto_block(next((i for i, b in enumerate(cw.model.pages[0].blocks) if type(b).__name__ == "Table"), 0))
+    for _ in range(20):
+        app.processEvents()
+    cw.grab().save(os.path.join(out, f"{style}_9_prevod_tabulka.png"))
+    print("snímek: 9_prevod_tabulka")
+    cw.close()
 
 
 if __name__ == "__main__":
