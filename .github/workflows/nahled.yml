@@ -29,7 +29,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          python -m pytest tests/test_cycle.py tests/test_look.py tests/test_ui.py -q 2>&1 | tee nahled/pytest.txt
+          python -m pytest tests/test_cycle.py tests/test_ci_tools.py tests/test_look.py tests/test_ui.py -q 2>&1 | tee nahled/pytest.txt
           echo "návratový kód pytest: ${PIPESTATUS[0]}" >> nahled/pytest.txt
       - name: celá sada testů s výpisem po testech (jen když zpráva commitu obsahuje [cela-sada])
         if: ${{ contains(github.event.head_commit.message, '[cela-sada]') }}
@@ -67,6 +67,9 @@ jobs:
             done
           done
           rm -f nahled/t.pdf
+          # zkouška skriptu rozpočtu na Windows (v sestavení main ho pouští build.yml nad out/start.txt)
+          printf 'start 1 (zkouška skriptu): 2500 ms\nstart 2 (zkouška skriptu): 600 ms\n' > nahled/rozpocet_zkouska.txt
+          python packaging/start_budget.py nahled/rozpocet_zkouska.txt
       - name: výsledky do větve ci-nahled
         if: always()
         shell: bash

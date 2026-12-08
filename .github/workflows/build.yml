@@ -39,8 +39,9 @@ jobs:
           python -X utf8 spustit.py --cli ocr-stav | Tee-Object -FilePath out\ocr_stav.txt
           exit 0
       - name: testy jádra a okna na Windows
+        timeout-minutes: 25          # obvykle do 4 minut; 2026-12-08 jednou 19 minut bez zjištěné příčiny, proto i výpis nejpomalejších
         shell: bash
-        run: python -m pytest tests -q 2>&1 | tee out/pytest.txt
+        run: python -m pytest tests -q --durations=8 2>&1 | tee out/pytest.txt
       - name: sestavení
         shell: bash
         run: |
@@ -71,6 +72,9 @@ jobs:
           }
           $lines | Set-Content out\start.txt -Encoding UTF8
           $lines
+      - name: start proti rozpočtu z project.json (jen varuje)
+        shell: bash
+        run: python packaging/start_budget.py out/start.txt
       - name: příkazová řádka
         shell: bash
         run: |
@@ -110,6 +114,7 @@ jobs:
         shell: bash
         run: |
           echo "sha $GITHUB_SHA, běh $GITHUB_RUN_ID, stav ${{ job.status }}, $(date -u +%FT%TZ)" > out/stav.txt
+          grep -h "VAROVÁNÍ" out/start.txt >> out/stav.txt 2>/dev/null || true
           rm -f out/selftest/*.pdf out/slouceno.pdf out/selftest/*.txt
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
           git checkout --orphan ci-results

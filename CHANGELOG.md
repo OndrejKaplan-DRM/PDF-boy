@@ -7,7 +7,7 @@ vlevo pruh šesti nástrojů na stránku (výběr, komentář, fixa, text, obrá
 úkolu, vpravo pruh panelů (strany, osnova, komentáře, nálezy, složka). Řádek nabídek je pod tlačítkem ☰, lišta F2–F10 je ve výchozím
 stavu skrytá; zkratky fungují dál a obojí jde zapnout v Zobrazení. Fixa je nástroj: tažením přes text zvýrazní (klávesa H). Pole
 „Co chceš udělat?“ otevírá paletu příkazů. Úvodní stránka je list papíru se seznamem naposledy otevřených. Staré nastavení se
-jednou převede na nový vzhled. 84 testů.
+jednou převede na nový vzhled. CI porovnává změřený start s rozpočtem a varuje. 85 testů.
 
 ## 0.2.1 – 2026-12-08
 

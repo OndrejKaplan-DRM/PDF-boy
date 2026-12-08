@@ -58,6 +58,10 @@ z Ondřejova počítače) → další funkce. Nejdřív návrh okna k posouzení
 - [ ] Testy pro: okno porovnání, režimy barev, jednu instanci, EPUB/XPS.
 - [x] `ui/view.py` (563 → 364) a `ui/mainwin.py` (576 → 394) rozděleny 2026-12-08: stavba okna je v `ui/chrome.py`, úvodní seznam
       v `ui/welcome.py`, text a výběr ve `ui/view_text.py`, kreslení ve `ui/view_paint.py`.
-- [ ] CI nehlídá rozpočet startu z `project.json` → `budgets`: ve verzi 0.2.1 (běh 47940952403) trval první start po sestavení 8710 ms
-      (další tři 658, 648, 643 ms) a běh prošel. Doplnit varování do `out/stav.txt`; tvrdou bránu ne, první start na runneru kolísá.
+- [~] CI hlídá rozpočet startu z `project.json` → `budgets` varováním (`packaging/start_budget.py`, test `tests/test_ci_tools.py`):
+      věta jde do `out/start.txt`, `out/stav.txt` a k běhu v GitHubu; tvrdá brána to není, první start na serveru kolísá. Zatím jen na větvi
+      `vzhled-0.3` – v CI se poprvé pustí po sloučení do `main` (krok workflow na Windows neověřen).
+- [ ] Sestavení `main` 6e41ac1 (běh 48029587473): testy na Windows trvaly 19 min 14 s místo asi 3 minut a prošly; příčina neznámá
+      (podezření: čekání OCR z Windows po násilně ukončené instalaci češtiny). Na větvi přidán `--durations=8` a limit kroku 25 minut;
+      po příštím sestavení přečíst nejpomalejší testy v `out/pytest.txt`. Zvážit vyhození kroku instalace českého OCR (nikdy nedoběhl).
 - [ ] Podnět pro STANDARDS: katalog nemá typ „desktopová aplikace v Pythonu“ (viz `denik/podnety/pdf-boy.md`).
