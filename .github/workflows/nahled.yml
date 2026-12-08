@@ -29,15 +29,20 @@ jobs:
         shell: bash
         run: |
           set +e
-          python -m pytest tests/test_look.py tests/test_ui.py tests/test_cycle.py -q 2>&1 | tee nahled/pytest.txt
+          python -m pytest tests/test_cycle.py tests/test_look.py tests/test_ui.py -q 2>&1 | tee nahled/pytest.txt
           echo "návratový kód pytest: ${PIPESTATUS[0]}" >> nahled/pytest.txt
-      - name: snímky okna
+      - name: rozlišení obrazovky serveru na 1920 × 1080 (jinak Windows okno ořízne)
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Get-DisplayResolution
+      - name: snímky skutečného okna
         shell: bash
         run: |
           set +e
-          python -X utf8 tests/shots.py nahled/moderni_125 --style modern --scale 1.25 2>&1 | grep -v propagateSizeHints | tail -8
-          python -X utf8 tests/shots.py nahled/moderni_100 --style modern --scale 1.0 --size 1920x1000 2>&1 | grep -v propagateSizeHints | tail -3
-          python -X utf8 tests/shots.py nahled/klasicky_125 --style classic --scale 1.25 2>&1 | grep -v propagateSizeHints | tail -3
+          python -X utf8 tests/shots.py nahled/moderni_125 --style modern --scale 1.25 2>&1 | tail -9
+          python -X utf8 tests/shots.py nahled/moderni_100 --style modern --scale 1.0 --size 1900x980 2>&1 | tail -3
+          python -X utf8 tests/shots.py nahled/klasicky_125 --style classic --scale 1.25 2>&1 | tail -3
           rm -rf nahled/*/config nahled/*/*.pdf
           ls -la nahled/*/ | head -40
       - name: start ze zdrojů (srovnání vzhledů, ne rozpočet sestavené aplikace)

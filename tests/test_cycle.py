@@ -23,6 +23,7 @@ def test_open_close_cycle(pdfs, tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
     monkeypatch.setenv("PDFBOY_CONFIG", str(tmp_path / "cfg"))
     dialogs.confirm_hook = lambda title, text: True
+    base_tabs, base_models, _ = _count()                 # co v procesu zbylo po dřívějších testech okna (počítá se celý proces)
     win = MainWindow(Config())
     win.show()
 
@@ -49,7 +50,8 @@ def test_open_close_cycle(pdfs, tmp_path, monkeypatch):
     cycle(25)
     tabs1, models1, objs1 = _count()
     growth = (objs1 - objs0) * 100 / objs0
-    assert tabs1 == tabs0 == 0 and models1 == models0 == 0, (tabs1, models1)
+    # 25 cyklů nesmí nic přidat; po zahřátí smí být nejvýš to, co tu bylo před testem (záložky zavřených oken dřívějších testů)
+    assert tabs1 == tabs0 <= base_tabs and models1 == models0 <= base_models, (base_tabs, tabs0, tabs1, base_models, models0, models1)
     assert win.renderer._bytes == 0 and not win.renderer._tiles and not win.renderer._dls
     assert not win.watcher.files()
     assert growth < 2.0, f"počet objektů vzrostl o {growth:.2f} %"

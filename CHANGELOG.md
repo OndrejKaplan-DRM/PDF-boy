@@ -1,5 +1,14 @@
 # Změny
 
+## 0.3.0 – nevydáno (větev `vzhled-0.3`, čeká na posouzení návrhu)
+
+Moderní vzhled jako výchozí, klasický zůstává volbou (Nastavení → Vzhled). Jedna horní lišta s čárovými ikonami kreslenými kódem,
+vlevo pruh šesti nástrojů na stránku (výběr, komentář, fixa, text, obrázek nebo podpis, začernění) a „Všechny nástroje“ řazené podle
+úkolu, vpravo pruh panelů (strany, osnova, komentáře, nálezy, složka). Řádek nabídek je pod tlačítkem ☰, lišta F2–F10 je ve výchozím
+stavu skrytá; zkratky fungují dál a obojí jde zapnout v Zobrazení. Fixa je nástroj: tažením přes text zvýrazní (klávesa H). Pole
+„Co chceš udělat?“ otevírá paletu příkazů. Úvodní stránka je list papíru se seznamem naposledy otevřených. Staré nastavení se
+jednou převede na nový vzhled. 84 testů.
+
 ## 0.2.1 – 2026-12-08
 
 Podněty po první zkoušce na Ondřejově počítači. Text z PDF se špatnou mapou znaků (staré české dokumenty z PageMakeru a Distilleru:

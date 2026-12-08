@@ -62,9 +62,11 @@ def main(argv=None) -> int:
     ap.add_argument("out")
     ap.add_argument("--style", default="modern")
     ap.add_argument("--scale", default="1.25")
-    ap.add_argument("--size", default="1536x800", help="velikost okna v logických bodech (T460: 1920×1080 při 125 %)")
+    ap.add_argument("--size", default="1536x780", help="velikost okna v logických bodech (T460: 1920×1080 při 125 %)")
     args = ap.parse_args(argv)
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")     # i na Windows: skutečné okno by se ořízlo na rozlišení obrazovky serveru
+    # Ve Windows skutečné okno: platforma offscreen tam nemá systémová písma a popisky vyjdou jako čtverečky.
+    # Okno se vejde jen na obrazovku aspoň 1920 × 1080 (v CI ji nastavuje krok workflow).
+    os.environ.setdefault("QT_QPA_PLATFORM", "windows" if sys.platform == "win32" else "offscreen")
     os.environ["QT_SCALE_FACTOR"] = args.scale
     out = os.path.abspath(args.out)
     os.makedirs(out, exist_ok=True)
@@ -84,8 +86,11 @@ def main(argv=None) -> int:
     style.apply(app, cfg)
     win = MainWindow(cfg)
     w, h = (int(v) for v in args.size.split("x"))
+    win.move(0, 0)
     win.resize(w, h)
     win.show()
+    app.processEvents()
+    print("okno:", win.width(), "x", win.height(), "měřítko", win.devicePixelRatioF(), "písmo", app.font().family())
     dialogs.confirm_hook = lambda title, text: True
     annot_ui.text_hook = lambda title: "Zkontrolovat u nového kusu: v návodu je 3,0 l, na štítku 2,8 l."
 
