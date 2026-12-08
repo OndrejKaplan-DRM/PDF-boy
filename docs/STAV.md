@@ -2,7 +2,9 @@
 
 Poslední sešna: **2026-12-08 dopoledne** (dělení modulů, návrh moderního vzhledu). Další sešna začíná tady, pak `TODO.md`.
 
-- V `main` je verze **0.2.1** (commit `6e41ac1`: jen dělení `ui/mainwin.py` a `ui/view.py`, chování beze změny).
+- V `main` je verze **0.2.1**: dělení `ui/mainwin.py` a `ui/view.py` (commit `6e41ac1`, chování beze změny) a hlídání rozpočtu startu v CI.
+  Sestavení commitu `6e41ac1` (běh 48029587473) bylo po 50 minutách zrušeno: celý běh byl 3–7× pomalejší než obvykle (viz Naměřeno);
+  vydání „prubezne“ proto zůstalo u sestavení z `725f50f`, dokud nedoběhne další sestavení `main`.
 - Verze **0.3.0 „moderní vzhled“** je postavená na větvi **`vzhled-0.3`** a **čeká na Ondřejovo posouzení snímků** (poslány do konverzace
   2026-12-08). Do `main` se sloučí až po něm; do té doby vydání „prubezne“ zůstává 0.2.1.
 - Úplná předávka předchozí sešny: dokumenty projektu na claude.ai `claude/PDFboy_predavka_2026-12-08_cast1.md` až `_cast3.md`;
@@ -66,7 +68,7 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 
 | Měření | Hodnota | Kde |
 |---|---|---|
-| Start: proces → první strana → konec | Verze 0.2.1 (běh 47940952403): první start po sestavení **8,71 s**, další tři 0,66 / 0,65 / 0,64 s. Verze 0.2.0: 0,50 s teplý a 1,0 s první v jednom běhu, 0,80 s a 1,6 s v dalším. Verze 0.1.0: 0,59 s / 1,2 s. | Windows CI – teplý start se s OCR ani s 0.2.1 nezměnil; první start kolísá 1,0–8,7 s a příčina není ověřena (domněnka: antivirus na nové soubory, studený disk). Na T460 musí změřit Ondřej |
+| Start: proces → první strana → konec | Verze 0.2.1 po dělení modulů (běh 48029587473, **pomalý server**: testy 1147 s místo 161 s): 5,68 s a 3,23 / 3,45 / 3,34 s – tentýž kód ze zdrojů startuje na jiných serverech za 0,48–0,52 s, číslo tedy neříká nic o kódu. Verze 0.2.1 (běh 47940952403): první start po sestavení **8,71 s**, další tři 0,66 / 0,65 / 0,64 s. Verze 0.2.0: 0,50 s teplý a 1,0 s první v jednom běhu, 0,80 s a 1,6 s v dalším. Verze 0.1.0: 0,59 s / 1,2 s. | Windows CI – teplý start se s OCR ani s 0.2.1 nezměnil; první start kolísá 1,0–8,7 s a příčina není ověřena (domněnka: antivirus na nové soubory, studený disk). Na T460 musí změřit Ondřej |
 | OCR jedné strany s kontrolním čtením | 3,4 s medián (sandbox, 2 jádra), 3,8 s (Windows CI); špatně otočená strana 8–12 s | `docs/OCR_MERENI.md` |
 | OCR: zelená strana (36 ze 100 případů) | všech 913 čísel správně, znaky 99,7 % | tamtéž |
 | OCR: z chybně přečtených čísel program sám označil | 31 ze 42 (74 %) | tamtéž |

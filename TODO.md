@@ -58,10 +58,10 @@ z Ondřejova počítače) → další funkce. Nejdřív návrh okna k posouzení
 - [ ] Testy pro: okno porovnání, režimy barev, jednu instanci, EPUB/XPS.
 - [x] `ui/view.py` (563 → 364) a `ui/mainwin.py` (576 → 394) rozděleny 2026-12-08: stavba okna je v `ui/chrome.py`, úvodní seznam
       v `ui/welcome.py`, text a výběr ve `ui/view_text.py`, kreslení ve `ui/view_paint.py`.
-- [~] CI hlídá rozpočet startu z `project.json` → `budgets` varováním (`packaging/start_budget.py`, test `tests/test_ci_tools.py`):
-      věta jde do `out/start.txt`, `out/stav.txt` a k běhu v GitHubu; tvrdá brána to není, první start na serveru kolísá. Zatím jen na větvi
-      `vzhled-0.3` – v CI se poprvé pustí po sloučení do `main` (krok workflow na Windows neověřen).
-- [ ] Sestavení `main` 6e41ac1 (běh 48029587473): testy na Windows trvaly 19 min 14 s místo asi 3 minut a prošly; příčina neznámá
-      (podezření: čekání OCR z Windows po násilně ukončené instalaci češtiny). Na větvi přidán `--durations=8` a limit kroku 25 minut;
-      po příštím sestavení přečíst nejpomalejší testy v `out/pytest.txt`. Zvážit vyhození kroku instalace českého OCR (nikdy nedoběhl).
+- [x] CI hlídá rozpočet startu z `project.json` → `budgets` varováním (`packaging/start_budget.py`, test `tests/test_ci_tools.py`):
+      věta jde do `out/start.txt`, `out/stav.txt` a k běhu v GitHubu; tvrdá brána to není, první start na serveru kolísá.
+- [ ] Sestavení `main` 6e41ac1 (běh 48029587473) bylo po 50 minutách zrušeno: celý běh 3–7× pomalejší (testy 1147 s místo 161 s, teplý
+      start sestavené aplikace 3,2–3,5 s místo 0,65 s, měření OCR nedoběhlo). Nejspíš pomalý server; krok testů má teď `--durations=8`
+      a limit 25 minut. Když se to zopakuje: přečíst nejpomalejší testy v `out/pytest.txt` a zvážit vyhození kroku instalace českého OCR
+      do Windows (nikdy nedoběhl, stojí 4 minuty).
 - [ ] Podnět pro STANDARDS: katalog nemá typ „desktopová aplikace v Pythonu“ (viz `denik/podnety/pdf-boy.md`).
