@@ -21,13 +21,13 @@ v soukromé složce sešny (`/home/claude/ocr-private/`), pravda přepsaná ruč
 | Verze | Slova F1 | Čísla | Falešná čísla | Dvojice v textu | Ve Wordu | V Excelu | Čas |
 |---|---|---|---|---|---|---|---|
 | 0.6.0 | 83,5 % | 88,8 % | 36 | 66,1 % | 70,7 % | 29,8 % | 75 s |
-| **0.6.1** | **93,0 %** | **88,8 %** | **26** | **76,4 %** | **76,4 %** | **69,0 %** | **40 s** |
+| **0.6.1** | **93,0 %** | **88,8 %** | **26** | **77,7 %** | **77,7 %** | **69,0 %** | **41 s** |
 | OCR-boy 0.1.0 (pro srovnání) | 93,8 % | 88,1 % | 21 | 80,6 % | 80,2 % | 65,3 % | ~120 s |
 
 Co se změnilo: pomlčkové výplně se před čtením mažou (`core/ocr_clean.py`); maska barevného inkoustu z barevnosti místo
 sytosti (tmavý text s nádechem ze skenovací aplikace byl „razítko“ a vypadl z textu: notářský zápis 70,1 → 97,3 %, 36 → 8 s);
 formuláře bez linek jsou tabulky (`ocr_layout.form_tables`, převzato z OCR-boy; výplatní páska se dřív četla jako dva sloupce
-textu), oddíly formuláře na jednom listu Excelu; slova s rámečkem přes dva řádky se posadí do svého řádku (fotky pásek);
+textu), oddíly formuláře na jednom listu Excelu; slova s rámečkem přes dva řádky se posadí do řádku, kde mají inkoust a ten nepřetéká přes okraj rámečku (fotky pásek; na Windows s písmem Arial dřív vybralo souseda – test v CI);
 „14718“ je v Excelu číslo, „10.2024“ text. Zkoušeno a zamítnuto: zvětšení obrazu podle výšky písma (vždy horší), jen čeština.
 Záhlaví a první řádky linkované tabulky s vybledlými linkami patří k tabulce i jako jediný řádek (`ocr_layout.faded_rows`),
 řádky u linkované tabulky se jako formulář neberou (`near_grids`).
