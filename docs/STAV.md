@@ -2,9 +2,10 @@
 
 Poslední sešna: **2026-12-08 dopoledne** (dělení modulů, návrh moderního vzhledu). Další sešna začíná tady, pak `TODO.md`.
 
-- V `main` je verze **0.2.1**: dělení `ui/mainwin.py` a `ui/view.py` (commit `6e41ac1`, chování beze změny) a hlídání rozpočtu startu v CI.
-  Sestavení commitu `6e41ac1` (běh 48029587473) bylo po 50 minutách zrušeno: celý běh byl 3–7× pomalejší než obvykle (viz Naměřeno);
-  vydání „prubezne“ proto zůstalo u sestavení z `725f50f`, dokud nedoběhne další sestavení `main`.
+- V `main` je verze **0.2.1**: dělení `ui/mainwin.py` a `ui/view.py` (commit `6e41ac1`, chování beze změny) a hlídání rozpočtu startu v CI
+  (commit `99316ae`). Vydání „prubezne“ je sestavené z `99316ae` (běh 48038929199: 79 testů na Windows, start 1,07 s a 0,50 s).
+  Sestavení commitu `6e41ac1` (běh 48029587473) bylo předtím po 50 minutách zrušeno: celý běh byl 3–7× pomalejší (pomalý server,
+  viz Naměřeno); další sestavení téhož kódu už běželo normálně.
 - Verze **0.3.0 „moderní vzhled“** je postavená na větvi **`vzhled-0.3`** a **čeká na Ondřejovo posouzení snímků** (poslány do konverzace
   2026-12-08). Do `main` se sloučí až po něm; do té doby vydání „prubezne“ zůstává 0.2.1.
 - Úplná předávka předchozí sešny: dokumenty projektu na claude.ai `claude/PDFboy_predavka_2026-12-08_cast1.md` až `_cast3.md`;
@@ -23,10 +24,10 @@ Co bylo ověřeno a kde:
 
 | Co | Linux (sandbox) | Windows (GitHub Actions) | Ondřejův T460 |
 |---|---|---|---|
-| 85 testů (78 dosavadních, 6 nových v `tests/test_look.py`, 1 v `tests/test_ci_tools.py`) | ✔ 84 prošlo, 1 přeskočen (jen Windows), 108 s | ✔ 84 z nich prošlo za 132 s (náhled, běh 48034275020, ze zdrojů; test skriptu rozpočtu přibyl až potom) | — |
+| 86 testů (78 dosavadních, 7 v `tests/test_look.py`, 1 v `tests/test_ci_tools.py`) | ✔ 85 prošlo, 1 přeskočen (jen Windows), 113 s | ✔ celá sada ve stavu s 84 testy prošla za 132 s (náhled, běh 48034275020, ze zdrojů); dva později přidané testy prošly v náhledu 48039444139 (29 testů okna, vzhledu, cyklu a CI) | — |
 | Vzhled podle snímků (`tests/shots.py`) | ✔ měřítko 1,25 | ✔ skutečné okno, Segoe UI, 125 %, 1920 × 975 px (větev `ci-nahled`) | **čeká na posouzení** |
 | Klasický vzhled se staví a funguje dál | ✔ test + snímek | ✔ snímek | — |
-| Start ze zdrojů, moderní proti klasickému (proces → první strana) | medián 294 ms proti 281 ms v `main` (8 běhů, rozptyl 270–404 ms) | moderní 487–516 ms, klasický 494–519 ms (6 běhů) | **neměřeno** |
+| Start ze zdrojů, moderní proti klasickému (proces → první strana) | medián 294 ms proti 281 ms v `main` (8 běhů, rozptyl 270–404 ms) | moderní 480–516 ms, klasický 478–519 ms (dva běhy po 6 startech) | **neměřeno** |
 | Sestavená aplikace 0.3.0 (PyInstaller), zkouška v okně, start sestavené aplikace | — | **neověřeno** – sestaví se až po sloučení do `main` | **neověřeno** |
 
 Co na větvi chybí nebo je jinak, než by Ondřej mohl čekat:
@@ -49,7 +50,7 @@ Zip má 68 MB, složka 146 MB (OCR přidalo 24 MB: Pillow, jazyková data, vazby
 
 | Co | Linux (sandbox) | Windows (GitHub Actions, Server 2025) | Ondřejův T460 |
 |---|---|---|---|
-| 78 automatických testů (jádro, okno bez obrazovky, skutečné události myši, tažení, CLI, cyklus, OCR) | ✔ (1 přeskočen: jen Windows) | ✔ | — |
+| 79 automatických testů v `main` (jádro, okno bez obrazovky, skutečné události myši, tažení, CLI, cyklus, OCR, skript rozpočtu) | ✔ (1 přeskočen: jen Windows) | ✔ běh 48038929199, 163,9 s | — |
 | OCR: čtení, prohledávatelná kopie, text, CSV, semafor; v sestavené aplikaci spuštěné z okna jako proces na pozadí | ✔ | ✔ ve skutečném okně (`--selftest`, snímek `05_ocr_vysledek.png`) | **neověřeno** |
 | OCR: měření na 100 vymyšlených případech | ✔ znaky 98,1 %, čísla 98,8 % | ✔ stejná čísla (`out/OCR_MERENI_tess.md`) | — |
 | OCR na skutečných skenech (lékařské zprávy) | — (do veřejného repa nepatří) | — | **neověřeno – může jen Ondřej** |
@@ -68,7 +69,7 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 
 | Měření | Hodnota | Kde |
 |---|---|---|
-| Start: proces → první strana → konec | Verze 0.2.1 po dělení modulů (běh 48029587473, **pomalý server**: testy 1147 s místo 161 s): 5,68 s a 3,23 / 3,45 / 3,34 s – tentýž kód ze zdrojů startuje na jiných serverech za 0,48–0,52 s, číslo tedy neříká nic o kódu. Verze 0.2.1 (běh 47940952403): první start po sestavení **8,71 s**, další tři 0,66 / 0,65 / 0,64 s. Verze 0.2.0: 0,50 s teplý a 1,0 s první v jednom běhu, 0,80 s a 1,6 s v dalším. Verze 0.1.0: 0,59 s / 1,2 s. | Windows CI – teplý start se s OCR ani s 0.2.1 nezměnil; první start kolísá 1,0–8,7 s a příčina není ověřena (domněnka: antivirus na nové soubory, studený disk). Na T460 musí změřit Ondřej |
+| Start: proces → první strana → konec | Verze 0.2.1 po dělení modulů (běh 48038929199): první start po sestavení **1,07 s**, další tři 0,50 / 0,50 / 0,50 s; CI k tomu zapsala „v rozpočtu“. Týž kód o hodinu dřív (běh 48029587473, **pomalý server**: testy 1147 s místo 161 s): 5,68 s a 3,23 / 3,45 / 3,34 s – tentýž kód ze zdrojů startuje na jiných serverech za 0,48–0,52 s, číslo tedy neříká nic o kódu. Verze 0.2.1 (běh 47940952403): první start po sestavení **8,71 s**, další tři 0,66 / 0,65 / 0,64 s. Verze 0.2.0: 0,50 s teplý a 1,0 s první v jednom běhu, 0,80 s a 1,6 s v dalším. Verze 0.1.0: 0,59 s / 1,2 s. | Windows CI – teplý start se s OCR ani s 0.2.1 nezměnil; první start kolísá 1,0–8,7 s a příčina není ověřena (domněnka: antivirus na nové soubory, studený disk). Na T460 musí změřit Ondřej |
 | OCR jedné strany s kontrolním čtením | 3,4 s medián (sandbox, 2 jádra), 3,8 s (Windows CI); špatně otočená strana 8–12 s | `docs/OCR_MERENI.md` |
 | OCR: zelená strana (36 ze 100 případů) | všech 913 čísel správně, znaky 99,7 % | tamtéž |
 | OCR: z chybně přečtených čísel program sám označil | 31 ze 42 (74 %) | tamtéž |
@@ -79,8 +80,9 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 | A0 při 3200 %: 30 posunů | 0,31 s | sandbox |
 | Cyklus 25× otevřít–upravit–zavřít | přírůstek objektů 0 % | sandbox |
 
-Cíle ze zadání: teplý start do 1 s a první strana do 0,3 s jsou v CI splněny. Studený start do 2 s spolehlivě splněn není (poslední běh 8,71 s)
-a CI rozpočet nehlídá (viz TODO → Dluhy). Na T460 to musí změřit Ondřej: Nápověda → O aplikaci.
+Cíle ze zadání: teplý start do 1 s a první strana do 0,3 s jsou v CI splněny. První start po sestavení do 2 s splněn spolehlivě není:
+v pěti bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 s. CI teď každé měření porovná s rozpočtem a varuje
+(`out/start.txt`, `out/stav.txt`). Na T460 to musí změřit Ondřej: Nápověda → O aplikaci.
 
 ## Známé slabiny a pasti
 

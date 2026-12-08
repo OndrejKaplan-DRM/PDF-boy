@@ -60,8 +60,10 @@ z Ondřejova počítače) → další funkce. Nejdřív návrh okna k posouzení
       v `ui/welcome.py`, text a výběr ve `ui/view_text.py`, kreslení ve `ui/view_paint.py`.
 - [x] CI hlídá rozpočet startu z `project.json` → `budgets` varováním (`packaging/start_budget.py`, test `tests/test_ci_tools.py`):
       věta jde do `out/start.txt`, `out/stav.txt` a k běhu v GitHubu; tvrdá brána to není, první start na serveru kolísá.
-- [ ] Sestavení `main` 6e41ac1 (běh 48029587473) bylo po 50 minutách zrušeno: celý běh 3–7× pomalejší (testy 1147 s místo 161 s, teplý
-      start sestavené aplikace 3,2–3,5 s místo 0,65 s, měření OCR nedoběhlo). Nejspíš pomalý server; krok testů má teď `--durations=8`
-      a limit 25 minut. Když se to zopakuje: přečíst nejpomalejší testy v `out/pytest.txt` a zvážit vyhození kroku instalace českého OCR
-      do Windows (nikdy nedoběhl, stojí 4 minuty).
+- [x] Sestavení `main` 6e41ac1 (běh 48029587473) bylo po 50 minutách zrušeno: celý běh 3–7× pomalejší (testy 1147 s místo 161 s, teplý
+      start sestavené aplikace 3,2–3,5 s místo 0,65 s, měření OCR nedoběhlo). Byl to pomalý server: další sestavení téhož kódu
+      (99316ae, běh 48038929199) mělo testy za 164 s a start 0,50 s. Krok testů má teď `--durations=8` a limit 25 minut.
+- [ ] Krok instalace českého OCR do Windows v `build.yml` nedoběhl v žádném ze čtyř sestavení, u kterých jsem čas kroku ověřila
+      (47935530419, 47940952403, 48029587473, 48038929199: pokaždé 4 min 10 s až 4 min 57 s do vypršení limitu), a podle předávky ani dřív:
+      vyhodit, nebo nechat jen na ruční spuštění; druhý motor česky stejně ověří až Ondřej (`PDFboy-cli ocr-stav`).
 - [ ] Podnět pro STANDARDS: katalog nemá typ „desktopová aplikace v Pythonu“ (viz `denik/podnety/pdf-boy.md`).
