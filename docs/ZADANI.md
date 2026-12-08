@@ -104,3 +104,23 @@ Výběr z nástrojů Acrobatu (rozhodla Kristína za Ondřeje, 2026-12-08) – p
 | Vytvořit PDF (z obrázků, Word/Excel přes LibreOffice, pokud je nainstalovaný) | jádro má | **ano**, příkaz v okně |
 | Úvodní stránka s náhledy posledních souborů | seznam bez náhledů | **ano**, priorita |
 | Použít certifikát, Připravit formulář, Měření objektů, Tisková produkce, Standardy PDF/A, Akce s průvodcem, Usnadnění přístupu, Přidat média, Index vyhledávání, JavaScript, Vlastní nástroj | — | **ne** (mimo jeho use casy; PDF/A jen čtení v Info) |
+
+## Zadání od Ondřeje (2026-12-08 19:58): převod skenu do Wordu a Excelu, Průzkumník
+
+Doslova (výběr): „umožnit otevřít špatně ofocený scan *.pdf nebo *.jpg a udělat z něj *.docx … a být připraven na nejčastější prvky:
+tabulky, automatické tvary, razítka, podpisy… Většina programů to nějak podělá. Word to umí tak nějak napůl, stejně tak LibreOffice…
+Nemuselo by to být dokonalé, ale funkční. Stačilo by se zaměřit na to, v čem tradiční software chybuje. Bývají to často tabulky a velké
+množství nepřesných znaků… zaměřit se na správné rozložení sloupců a řádků, správné odsazení (počet tabelátorů) a možnost kompatibilní
+úpravy následně ve Wordu tak, aby se tam nevyskytovaly nějaké invalidní znaky, s kterými Word nebo případně Excel bojuje. Udělat takovou
+primitivní dokonalost… vyfotím si tabulku a ty mi jí hodíš z obrázku nebo PDFka s možností exportu do Wordu a Excelu.“
+
+„PDF-boy by měl speciální okno, u kterého by bylo zřejmé, že se jedná o jakési ‚provizórium‘ … nadstavbou… Jiné pozadí, třeba lehce šedé,
+okno s výrazně odlišným layoutem … Bylo by umožněno základní formátování, pár druhů písma, zarovnání a práce s tabulkami. Bylo by jasné,
+kde je text a kde už začíná nějaká tabulka… Proběhla by automatická kontrola (například, pokud by systém detekoval 30 tabulek na jedné
+stránce, asi je něco špatně; pokud by sloupce a řádky nedávaly žádný smysl … možná se nejedná o tabulku, ale jen oddělení dvou paragrafů
+textu vodorovnou linií). Obsahuje text sloupečky? Jak by interpretoval vědecký článek? Konverze textu z PDF do Docx často naráží třeba
+na to, že řádky textu končí znakem ‚enter‘ a ruší spojitý text…“
+
+„A PDF-boy by měl umět zobrazovat také strom souborů a náhledy všech (s filtrem PDF), podobně jako to máme u PicsVieweru. Tato funkce by
+měla ikonku v hlavním panelu… Byl by to takový ‚Průzkumník‘ – funkci můžeš hodně okopírovat z PicsVieweru… Snaž se ale držet ten čistý
+design, který máš teď.“

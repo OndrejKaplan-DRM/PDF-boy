@@ -50,6 +50,14 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
 - [ ] Od Ondřeje po vydání 0.4.0: zda „Rozpoznat znovu“ dalo na jeho skenu čitelný text a co mu ještě chybí. Ptát se na to, co vidí,
       ne na technické parametry.
 
+## Nové velké funkce (Ondřej 2026-12-08 19:58, `docs/ZADANI.md` → poslední oddíl; návrh v odpovědi téže sešny, čeká na volby)
+
+- [ ] **Převod skenu, fotky nebo PDF do Wordu a Excelu** (okno „Převod – pracovní kopie“): struktura místo polohy (odstavce, tabulky,
+      obrázky razítek a podpisů, žádná textová pole), spojování řádků do odstavců, sloupce textu, čisté znaky, čísla v Excelu jako čísla
+      (ale nuly na začátku a účty jako text), kontrola součtů a nesmyslných tabulek, nejistá slova žlutě; měření na `tests/ocr_cases.py`.
+- [ ] **Průzkumník:** strom složek + náhledy PDF (filtr), ikona v levém pruhu; převzít z PicsVieweru (MIT, stejný autor) `ui/panels.py`
+      FolderTree, `ui/browser.py`, `ui/filemodel.py`; náhledy ale jen v hlavním vlákně (PyMuPDF) a cache bez Pillow a sqlite (okno je nenačítá).
+
 ## Další verze vzhledu (Ondřej 2026-12-08 večer, `docs/ZADANI.md` → poslední upřesnění)
 
 - [ ] Úvodní stránka: poslední soubory s náhledy (mřížka / seznam), mazání jednoho i všech, bez reklam a doporučení.
