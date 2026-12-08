@@ -113,7 +113,7 @@ QToolTip {{ background: {tip}; color: #FFFFFF; border: 0; padding: 4px 7px; }}
 QPushButton#fkey {{ padding: 3px 6px; text-align: left; border: 1px solid {line}; border-radius: 5px; background: {paper}; }}
 QPushButton#fkey:hover {{ background: {hover}; }}
 QLineEdit#palette {{ font-size: 11pt; padding: 6px 8px; border: 1px solid {accent}; border-radius: 6px; background: {paper}; }}
-QWidget#hledani {{ background: {chrome}; border-top: 1px solid {line}; }}
+QWidget#hledani {{ background: {chrome}; border-bottom: 1px solid {line}; }}
 """
 
 UI_FONTS = ("Segoe UI", "Selawik", "Fira Sans", "Inter")       # Windows má Segoe UI; ostatní jen pro vývoj v Linuxu

@@ -1,37 +1,35 @@
 # Stav a předávka
 
-Poslední sešna: **2026-12-08 dopoledne** (dělení modulů, návrh moderního vzhledu). Další sešna začíná tady, pak `TODO.md`.
+Poslední sešna: **2026-12-08** (dopoledne dělení modulů a návrh vzhledu, v poledne schválení a vydání). Další sešna začíná tady, pak `TODO.md`.
 
-- V `main` je verze **0.2.1**: dělení `ui/mainwin.py` a `ui/view.py` (commit `6e41ac1`, chování beze změny) a hlídání rozpočtu startu v CI
-  (commit `99316ae`). Vydání „prubezne“ je sestavené z `99316ae` (běh 48038929199: 79 testů na Windows, start 1,07 s a 0,50 s).
-  Sestavení commitu `6e41ac1` (běh 48029587473) bylo předtím po 50 minutách zrušeno: celý běh byl 3–7× pomalejší (pomalý server,
-  viz Naměřeno); další sestavení téhož kódu už běželo normálně.
-- Verze **0.3.0 „moderní vzhled“** je postavená na větvi **`vzhled-0.3`** a **čeká na Ondřejovo posouzení snímků** (poslány do konverzace
-  2026-12-08). Do `main` se sloučí až po něm; do té doby vydání „prubezne“ zůstává 0.2.1.
-- Úplná předávka předchozí sešny: dokumenty projektu na claude.ai `claude/PDFboy_predavka_2026-12-08_cast1.md` až `_cast3.md`;
+- V `main` je verze **0.3.0 „moderní vzhled“**. Ondřej návrh posoudil na snímcích z Windows a 2026-12-08 schválil (sloučit a vydat;
+  boční panel po startu zavřený; řádek nabídek pod ☰; lišta hledání nahoře – D-034). Větev `vzhled-0.3` je sloučená.
+- Vydání „prubezne“: viz oddíl Jak to získat a tabulku ověření níže (sestavená aplikace 0.3.0 se ověřuje v CI po sloučení).
+- Předávka sešny 2026-12-07/08: dokumenty projektu na claude.ai `claude/PDFboy_predavka_2026-12-08_cast1.md` až `_cast3.md`;
   stav po této sešně `claude/PDFboy_stav_2026-12-08_vzhled.md`.
 
-## Verze 0.3.0 na větvi `vzhled-0.3` (čeká na posouzení)
+## Verze 0.3.0 – moderní vzhled (schváleno a sloučeno 2026-12-08)
 
-Co je postaveno (rozhodnutí D-027 až D-033 v `docs/DECISIONS.md` na větvi):
+Co je postaveno (rozhodnutí D-027 až D-034 v `docs/DECISIONS.md`):
 - moderní vzhled jako výchozí (`ui.style = modern`: Fusion + paleta + šablona stylů, barvy v `ui/theme.py`), klasický volbou v nastavení;
 - 28 čárových ikon kreslených kódem (`ui/glyphs.py`), horní lišta, levý pruh šesti nástrojů a „Všechny nástroje“, pravý pruh pěti panelů
   (`ui/chrome_modern.py`), řádek nabídek pod ☰, lišta F2–F10 ve výchozím stavu skrytá;
 - fixa jako nástroj (tažením; klávesa H), úvodní list se seznamem naposledy otevřených, vybraná strana v organizéru s rámečkem;
+- lišta hledání a nabídka OCR nahoře pod horní lištou (v klasickém vzhledu zůstávají dole);
 - starý soubor nastavení se jednou převede na nový vzhled (číslo verze v `nastaveni.json`).
 
 Co bylo ověřeno a kde:
 
 | Co | Linux (sandbox) | Windows (GitHub Actions) | Ondřejův T460 |
 |---|---|---|---|
-| 86 testů (78 dosavadních, 7 v `tests/test_look.py`, 1 v `tests/test_ci_tools.py`) | ✔ 85 prošlo, 1 přeskočen (jen Windows), 113 s | ✔ celá sada ve stavu s 84 testy prošla za 132 s (náhled, běh 48034275020, ze zdrojů); dva později přidané testy prošly v náhledu 48039444139 (29 testů okna, vzhledu, cyklu a CI) | — |
-| Vzhled podle snímků (`tests/shots.py`) | ✔ měřítko 1,25 | ✔ skutečné okno, Segoe UI, 125 %, 1920 × 975 px (větev `ci-nahled`) | **čeká na posouzení** |
+| 87 testů (78 dosavadních, 8 v `tests/test_look.py`, 1 v `tests/test_ci_tools.py`) | ✔ 86 prošlo, 1 přeskočen (jen Windows), 112 s | ✔ celá sada ve stavu s 84 testy prošla za 132 s (náhled, běh 48034275020, ze zdrojů); dva později přidané testy prošly v náhledu 48039444139 (29 testů okna, vzhledu, cyklu a CI) | — |
+| Vzhled podle snímků (`tests/shots.py`) | ✔ měřítko 1,25 | ✔ skutečné okno, Segoe UI, 125 %, 1920 × 975 px (větev `ci-nahled`) | schváleno podle snímků 2026-12-08; na jeho počítači **neověřeno** |
 | Klasický vzhled se staví a funguje dál | ✔ test + snímek | ✔ snímek | — |
 | Start ze zdrojů, moderní proti klasickému (proces → první strana) | medián 294 ms proti 281 ms v `main` (8 běhů, rozptyl 270–404 ms) | moderní 480–516 ms, klasický 478–519 ms (dva běhy po 6 startech) | **neměřeno** |
 | Sestavená aplikace 0.3.0 (PyInstaller), zkouška v okně, start sestavené aplikace | — | **neověřeno** – sestaví se až po sloučení do `main` | **neověřeno** |
 
-Co na větvi chybí nebo je jinak, než by Ondřej mohl čekat:
-- lišta hledání zůstala dole (jen nové ikony); místní nabídky stránky ikony nemají; tmavý vzhled okna není (jen tmavé barvy čtení);
+Co chybí nebo je jinak, než by Ondřej mohl čekat:
+- místní nabídky stránky ikony nemají; tmavý vzhled okna není (jen tmavé barvy čtení); dialogy mají tlačítka ve výchozím stylu;
 - tlačítka „Zpět“ a „Znovu“ mají v moderním vzhledu jen ikonu a šipku se seznamem kroků;
 - převod nastavení zavře boční panel i tomu, kdo ho měl otevřený (jednou; pak platí jeho volba).
 
@@ -101,10 +99,9 @@ v pěti bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 s. CI te
 
 ## Kde začít příště
 
-0. **Verze 0.3.0 – moderní vzhled**: návrh je postavený na větvi `vzhled-0.3` a čeká na Ondřejovu odpověď (schválit / upravit; boční panel
-   po startu zavřený nebo otevřený; řádek nabídek pod ☰ nebo vždy vidět; lišta hledání dole nebo nahoře). Po odpovědi: úpravy na větvi
-   (snímky z Windows dělá push větve přes `nahled.yml`, výsledek ve větvi `ci-nahled`), potom sloučit do `main`, počkat na sestavení,
-   přečíst `ci-results` (hlavně `out/start.txt` a snímky `--selftest`) a doplnit tento soubor.
+0. **Verze 0.3.0 je vydaná.** Zeptat se Ondřeje, jak vypadá na jeho počítači: ostrost ikon a písma při 125 %, pole „Co chceš udělat?“,
+   fixa tažením, lišta hledání nahoře; a co mu chybí. Další změny vzhledu zase na větvi `vzhled-…` se snímky z Windows (`nahled.yml`).
+   Potom podle D-026 nové funkce (TODO → Další funkce podle Acrobatu) a chytré načítání, až budou čísla startu z jeho stroje.
 1. Zeptat se Ondřeje na výsledek z T460 (viz TODO, první oddíl; start teď ukazuje O aplikaci) a na OCR na jeho skutečných skenech: co vyšlo zeleně/žlutě/červeně, jestli seznam
    „ke kontrole“ sedí s tím, co sám najde, a co vypsal `PDFboy-cli ocr-stav` (je tam motor `win`?).
 2. Podle toho doladit OCR (TODO → „OCR, co zbývá“). Každá změna rozpoznávání = znovu `tests/ocr_bench.py` a porovnat souhrn.

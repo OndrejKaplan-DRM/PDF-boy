@@ -89,6 +89,29 @@ def test_modern_is_default_and_classic_still_works(make_win, app, pdfs, tmp_path
         win.close()
 
 
+def test_find_bar_is_on_top_in_modern_and_at_bottom_in_classic(make_win, app, pdfs):
+    """D-034: lišta hledání a nabídka OCR jsou v moderním vzhledu nahoře pod horní lištou; klasický je má dole."""
+    for look, on_top in (("modern", True), ("classic", False)):
+        win = make_win(look)
+        tab = win.open_path(pdfs["text"])
+        settle(win, app)
+        win.find_open()
+        win.findbar.edit.setText("UNIKAT")
+        win.find_start()
+        settle(win, app)
+        app.processEvents()
+        assert win.findbar.isVisible() and tab.search.hits(0), look
+        bar_y = win.findbar.mapTo(win, QPoint(0, 0)).y()
+        tabs_y = win.tabs.mapTo(win, QPoint(0, 0)).y()
+        assert (bar_y < tabs_y) == on_top, (look, bar_y, tabs_y)
+        lay = win.centralWidget().layout()
+        assert (lay.indexOf(win.findbar) < lay.indexOf(win.pages)) == on_top
+        assert (lay.indexOf(win.ocr_bar) < lay.indexOf(win.pages)) == on_top
+        QTest.keyClick(win.findbar.edit, Qt.Key.Key_Escape)
+        assert not win.findbar.isVisible()
+        win.close()
+
+
 def test_tool_rail_follows_tab_and_marker_highlights_by_drag(make_win, app, pdfs):
     win = make_win("modern")
     tab = win.open_path(pdfs["text"])

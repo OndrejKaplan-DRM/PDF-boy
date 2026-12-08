@@ -42,8 +42,13 @@ def build_central(win):
     win.findbar.next.connect(win.find_next)
     win.findbar.closed.connect(win._find_closed)
     win.ocr_bar = ocr_ui.HintBar(win)                         # nabídka a průběh OCR (nemodální pruh)
-    lay.addWidget(win.ocr_bar)
-    lay.addWidget(win.findbar)
+    if theme.modern():                                        # D-034: hledání a nabídka OCR nahoře, hned pod horní lištou
+        lay.insertWidget(0, win.findbar)
+        lay.insertWidget(1, win.ocr_bar)
+        win.ocr_bar.set_top()
+    else:
+        lay.addWidget(win.ocr_bar)
+        lay.addWidget(win.findbar)
     win.setCentralWidget(central)
 
 

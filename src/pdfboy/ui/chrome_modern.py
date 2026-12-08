@@ -205,15 +205,20 @@ def side(win):
 
 
 def dress_findbar(bar):
-    """Lišta hledání: šipky a křížek stejným tahem jako ostatní ikony."""
+    """Lišta hledání: šipky a křížek stejným tahem jako ostatní ikony; prvky zarovnané vpravo, pod lupu v horní liště."""
     for b, glyph, tip in ((bar.b_prev, "up", "Předchozí nález (Shift+F3)"), (bar.b_next, "down", "Další nález (F3, Enter)"),
                           (bar.b_close, "close", "Zavřít hledání (Esc)")):
         b.setText("")
         b.setIcon(glyphs.icon(glyph))
         b.setIconSize(QSize(16, 16))
         b.setToolTip(tip)
-    bar.layout().setContentsMargins(10, 5, 8, 5)
-    bar.layout().setSpacing(8)
+    lay = bar.layout()
+    lay.setContentsMargins(10, 5, 8, 5)
+    lay.setSpacing(8)
+    lay.insertStretch(0, 1)
+    lay.setStretchFactor(bar.info, 0)
+    bar.info.setMinimumWidth(110)
+    bar.edit.setMinimumWidth(260)
 
 
 def tab_close_button(win, tab, index: int):

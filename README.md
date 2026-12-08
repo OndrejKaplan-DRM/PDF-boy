@@ -1,7 +1,7 @@
 # PDF-boy
 
 Přenosná čtečka a sada nástrojů pro PDF pro Windows. Čte rychle, strany skládá tažením, originál nikdy nepřepíše bez dotazu
-a nepoužívá síť. Vzhled ve stylu Total Commanderu / Windows XP. Jen pro vlastní použití (Ondřej Kaplan), ne pro komerci.
+a nepoužívá síť. Moderní světlý vzhled s ikonami kreslenými kódem; klasický ve stylu Total Commanderu / Windows XP je volbou v nastavení. Jen pro vlastní použití (Ondřej Kaplan), ne pro komerci.
 
 ## Stažení a spuštění
 

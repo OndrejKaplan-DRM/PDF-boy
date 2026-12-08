@@ -49,7 +49,7 @@ def worker_command(args: list[str]) -> tuple[str, list[str]]:
 
 
 class HintBar(QFrame):
-    """Nemodální pruh nad lištou hledání: nabídka OCR a průběh rozpoznávání. Nikdy nevyskakuje sám od sebe –
+    """Nemodální pruh u lišty hledání (klasický vzhled dole nad ní, moderní nahoře pod ní): nabídka OCR a průběh rozpoznávání. Nikdy nevyskakuje sám od sebe –
     ukáže se, až když uživatel udělá něco, co na skenu nemůže fungovat (hledání, výběr textu, export textu)."""
 
     def __init__(self, win):
@@ -71,6 +71,10 @@ class HintBar(QFrame):
         lay.addWidget(self.close_btn)
         self.mode = "hint"
         self.hide()
+
+    def set_top(self):
+        """Pruh je nahoře pod lištou hledání (moderní vzhled): dělicí linka patří dolů."""
+        self.setStyleSheet("#ocrbar { background: #fff8c4; border-bottom: 1px solid #b9a94a; } #ocrbar QLabel { color: #222; }")
 
     def offer(self, text: str):
         self.mode = "hint"
