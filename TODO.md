@@ -31,6 +31,15 @@ z Ondřejova počítače) → další funkce. Nejdřív návrh okna k posouzení
 - [ ] Písmena prostrkaného nadpisu („M y č k a“) spojovat do slov při kopírování.
 - [ ] Oznámit ve stavovém řádku, že text dokumentu byl opraven (špatná mapa znaků), a nabídnout uložení kopie s opravenou mapou.
 
+## Po zkoušce 0.3.0 (2026-12-08 14:49) – hotovo v 0.4.0 na větvi, čeká na posouzení
+
+- [x] Lišta a nabídky vždy dostupné, Soubor/Úpravy vidět (D-035); [x] lišta s popisky, Export, Zpět/Znovu, Uložit (D-037);
+  [x] pravé tlačítko s ikonami a víc voleb (D-038); [x] dotaz Uložit / Neukládat / Zrušit; [x] komentáře a časy ve stavovém řádku;
+  [x] vzhled 30 % k PicsVieweru / Total Commanderu (D-036); [x] rozbitá vrstva skenu → Rozpoznat znovu (D-039).
+- [ ] Zvlněné a šikmé skeny: vlastní OCR sklon vyrovnává, zvlnění (zakřivené řádky) ne – změřit na umělých zvlněných skenech
+  v `tests/ocr_bench.py`, teprve pak případně rovnat po řádcích.
+- [ ] Chytré načítání do 2 s: počkat na čísla ze stavového řádku z Ondřejova stroje (start, otevření).
+
 ## Nejdřív ověřit na T460 (nejde z CI)
 
 - [ ] Ostrost textu při měřítku Windows 125 % (CI běží při 100 %).

@@ -64,6 +64,74 @@ def page_kind(page: pymupdf.Page) -> str:
     return "smíšená" if cover > 0.04 else "text"
 
 
+# Textová vrstva skenu, kterou PDF už má (OCR skeneru nebo cizího programu), bývá rozbitá: slova rozsekaná na kousky
+# („po le č ník“), zaměněné znaky („Zu druh~“, „s I užb y“). Takovou vrstvu stojí za to nahradit vlastním OCR (D-039).
+BAD_LAYER = 0.10                 # od jakého podílu rozbitých řádků se nabídne „Rozpoznat znovu“ (kalibrace: tests/test_ocr_layer.py)
+REPLACE_FROM = 0.05              # při „Rozpoznat znovu“ se nahradí vrstva stran, které mají rozbitý aspoň každý dvacátý řádek
+_JUNK = set("~°¬·¦|\\{}<>^`´¨ˇ¤»«")
+_SHORT_OK = set("""a i k o s u v z č ve ze ke ku na do po za od se si je já ty on my vy to ta co či ač až by už ji jí mu mi
+ti ho ně ní tu ať ba no ne aj př tj ul st kč sb oz ič čr eu kg km cm mm ks of in at is it an be or as we he so me us am
+up the and for""".split())
+_MIXED_CASE = re.compile(r"[a-záčďéěíňóřšťúůýž][A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]")
+_ROMAN = re.compile(r"[IVXLC]+")
+_TITLES = {"phdr", "paeddr", "thdr", "mga", "bca", "phd", "thd", "pharmdr", "rsdr", "ičo", "dič"}
+
+
+def _broken(t: str, prev: str = "", raw: str = "") -> bool:
+    """Vypadá slovo jako kus rozbitého OCR? (zaměněné znaky, kousek slova, písmena a číslice napřeskáčku)"""
+    if any(c in _JUNK for c in (raw or t)):                  # „druh~:“ – vlnovka na kraji slova se počítá taky
+        return True
+    if t.lower() in _TITLES:
+        return False
+    if t == "I" and prev[:1].islower():                       # „s I užeb“: l přečtené jako I uprostřed věty
+        return True
+    if len(t) <= 2 and t.lower() not in _SHORT_OK and not _ROMAN.fullmatch(t) and not t.isdigit():
+        return True
+    if any(c.isdigit() for c in t) and any(c.isalpha() for c in t) and not re.fullmatch(r"\d+[^\d]{0,3}|[^\d]{1,4}\d+", t):
+        return True                                            # „1l0“, „s3ln“
+    return bool(_MIXED_CASE.search(t)) and "-" not in t       # „spoIečnost“: velké písmeno uprostřed malých
+
+
+def _tokens(words) -> list[tuple[str, str]]:
+    pairs = [(w, re.sub(r"^[\W_]+|[\W_]+$", "", w)) for w in words]
+    return [(w, t) for w, t in pairs if any(c.isalpha() for c in t)]
+
+
+def line_broken(words) -> bool | None:
+    """Je řádek rozbitý? (aspoň dvě rozbitá slova, nebo jedno na každých nejvýš 6 slov); None u řádku pod tři slova."""
+    toks = _tokens(words)
+    if len(toks) < 3:
+        return None
+    bad = sum(_broken(t, toks[k - 1][1] if k else "", raw) for k, (raw, t) in enumerate(toks))
+    return bad >= 2 or bad / len(toks) >= 0.15
+
+
+def scan_cover(page: pymupdf.Page) -> float:
+    """Jakou část stránky zabírá největší obrázek (0–1)."""
+    area = abs(page.rect) or 1.0
+    cover = 0.0
+    for img in page.get_images(full=True):
+        try:
+            for r in page.get_image_rects(img[0]):
+                cover = max(cover, abs(r & page.rect) / area)
+        except Exception:
+            pass
+    return cover
+
+
+def layer_quality(page: pymupdf.Page) -> float | None:
+    """Podíl rozbitých řádků v textové vrstvě skenu (0–1). Po řádcích, protože sken bývá rozbitý místy (šikmý okraj,
+    zvlněný papír) a průměr přes slova celé stránky by to rozředil. None, když stránka není sken s textovou vrstvou
+    (obrázek přes většinu stránky a aspoň 5 řádků po třech slovech)."""
+    if scan_cover(page) < 0.7:
+        return None
+    lines: dict = {}
+    for w in page.get_text("words"):
+        lines.setdefault((w[5], w[6]), []).append(w[4])
+    marks = [m for m in (line_broken(ws) for ws in lines.values()) if m is not None]
+    return sum(marks) / len(marks) if len(marks) >= 5 else None
+
+
 def text_layer(doc: pymupdf.Document, sample: int = 12) -> str:
     """Odhad z prvních stran: „text“, „sken bez textu“, „sken s textovou vrstvou“, „smíšené“."""
     n = min(doc.page_count, sample)

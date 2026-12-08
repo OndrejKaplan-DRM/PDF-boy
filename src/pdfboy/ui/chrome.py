@@ -8,7 +8,7 @@ from PySide6.QtGui import QIntValidator
 from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
                                QStackedWidget, QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
-from ..core import docinfo, safeio
+from ..core import annots, docinfo, safeio
 from . import annot_ui, chrome_modern, history_ui, menus, ocr_ui, ops, theme, welcome
 from .doctab import SIDE_THUMB
 from .pagegrid import PageGrid
@@ -93,10 +93,56 @@ def build_side(win):
 
 def build_status(win):
     sb = win.statusBar()
-    win.lbl = {k: QLabel("") for k in ("page", "zoom", "size", "fsize", "ver", "flags")}
+    win.lbl = {k: QLabel("") for k in ("time", "notes", "page", "zoom", "size", "fsize", "ver", "flags")}
     win.lbl["flags"].setObjectName("priznaky")
-    for k in ("flags", "ver", "fsize", "size", "zoom", "page"):
+    win.lbl["notes"].setObjectName("komentare")
+    win.lbl["notes"].setToolTip("Komentáře a zvýraznění v dokumentu: klikni a otevře se jejich seznam")
+    win.lbl["notes"].linkActivated.connect(lambda _h: _show_notes(win))
+    win.lbl["time"].setObjectName("casy")
+    win.lbl["time"].setToolTip("Jak dlouho trval start aplikace a otevření posledního dokumentu (cíl: do 2 s)")
+    for k in ("flags", "notes", "time", "ver", "fsize", "size", "zoom", "page"):
         sb.addPermanentWidget(win.lbl[k])
+
+
+def _show_notes(win):
+    win.side.setCurrentWidget(win.annot_panel)
+    win.dock.show()
+
+
+def _plural(n: int, one: str, few: str, many: str) -> str:
+    return one if n == 1 else few if 2 <= n <= 4 else many
+
+
+def notes_count(tab) -> int | None:
+    """Počet komentářů a zvýraznění; počítá se jednou na verzi dokumentu, u velkých dokumentů (nad 400 stran) ne."""
+    done, todo = tab.vdoc.history()
+    key = (tab.vdoc.rev, tab.vdoc.page_count, len(done), len(todo))          # změní se i krokem zpět a znovu
+    if getattr(tab, "_notes", (None,))[0] != key:
+        tab._notes = (key, len(annots.list_annots(tab.vdoc)) if tab.vdoc.page_count <= 400 else None)
+    return tab._notes[1]
+
+
+def show_times(win):
+    parts = []
+    if getattr(win, "start_ms", None) is not None:
+        parts.append(f"start {win.start_ms / 1000:.2f} s")
+    if getattr(win, "open_ms", None) is not None:
+        parts.append(f"otevření {win.open_ms / 1000:.2f} s")
+    win.lbl["time"].setText(" · ".join(parts).replace(".", ","))
+
+
+def ensure_reachable(win):
+    """K nabídkám se jde dostat vždy: řádkem nabídek, nebo tlačítkem ☰ v horní liště. V 0.3.0 šlo schovat obojí
+    (☰ byl v liště a lištu vypínalo staré nastavení), takže uživatel nenašel ani uložit, ani O aplikaci (D-035)."""
+    if not theme.modern():
+        win.menuBar().setVisible(True)
+        return
+    menubar = bool(win.cfg.get("ui.menubar"))
+    if not menubar and not win.cfg.get("ui.toolbar"):
+        win.cfg.set("ui.toolbar", True)
+        win.toolbar.setVisible(True)
+    win.menu_btn_act.setVisible(not menubar)
+    win.menu_sep_act.setVisible(not menubar)
 
 
 def build_toolbar(win):
@@ -216,6 +262,11 @@ def update_status(win):
         flags.append(f"k začernění: {vd.redact_pending}")
     win.lbl["flags"].setText(" · ".join(flags))
     win.lbl["flags"].setVisible(bool(flags))
+    n_notes = notes_count(tab)
+    word = _plural(n_notes or 0, "komentář", "komentáře", "komentářů")
+    win.lbl["notes"].setText(f'<a href="k" style="color:{theme.c["accent"]}; text-decoration:none;">{n_notes} {word}</a>'
+                             if n_notes else "")
+    win.lbl["notes"].setVisible(bool(n_notes))
     if not win.page_edit.hasFocus():
         win.page_edit.setText(str(cur + 1))
     win.page_total.setText(f" / {n} ")

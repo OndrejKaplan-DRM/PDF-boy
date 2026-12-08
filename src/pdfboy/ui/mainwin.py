@@ -100,6 +100,7 @@ class MainWindow(FindMixin, QMainWindow):
         if not os.path.isfile(path):
             self.statusBar().showMessage(f"Soubor neexistuje: {path}", 6000)
             return None
+        t0 = time.perf_counter()
         vdoc = self.load_vdoc(path)
         if vdoc is None:
             return None
@@ -116,6 +117,9 @@ class MainWindow(FindMixin, QMainWindow):
         self.watcher.addPath(path)
         if vdoc.main and vdoc.main.doc.is_repaired:
             self.statusBar().showMessage("Soubor byl poškozený, podařilo se ho načíst v opraveném stavu.", 8000)
+        self.open_ms = round((time.perf_counter() - t0) * 1000)      # ukáže se ve stavovém řádku (chrome.show_times)
+        QTimer.singleShot(400, lambda: ocr_ui.hint(self, "open"))    # až po vykreslení: rozbitý sken? (bez odkazu na záložku)
+        chrome.show_times(self)
         self.update_ui()
         return tab
 
@@ -147,8 +151,8 @@ class MainWindow(FindMixin, QMainWindow):
             return True
         if tab.vdoc.dirty and not force:
             self.tabs.setCurrentWidget(tab)
-            if not dialogs.confirm(self, "Neuložené změny", f"„{tab.vdoc.name}“ má neuložené změny.\nZavřít bez uložení?",
-                                   "Zavřít bez uložení", "Zpět k dokumentu", danger=True):
+            answer = dialogs.save_changes(self, [tab.vdoc.name])       # vždy nabídne uložit (D-037)
+            if answer == "cancel" or (answer == "save" and not ops.save_over(self, asked=True)):
                 return False
         self._remember(tab)
         if tab.path:
@@ -361,9 +365,11 @@ class MainWindow(FindMixin, QMainWindow):
         self.toolbar.setVisible(self.cfg.get("ui.toolbar"))
         self.fkeys.setVisible(self.cfg.get("ui.fkeys"))
         self.menuBar().setVisible(not theme.modern() or self.cfg.get("ui.menubar"))
+        chrome.ensure_reachable(self)
         self._fill_welcome()
         if getattr(self.cfg, "migrated", False):
-            self.statusBar().showMessage("Nový vzhled. Klasický vrátíš v nabídce ☰ → Úpravy → Nastavení → Vzhled; lištu F2–F10 v Zobrazení.", 15000)
+            self.statusBar().showMessage("Nabídky, horní lišta a F2–F10 jsou zase vidět. Schovat je jdou v Zobrazení; "
+                                         "klasický vzhled je v Úpravy → Nastavení → Vzhled.", 15000)
 
     def restore_session(self):
         for p in self.cfg.state.get("session", []):
@@ -380,9 +386,14 @@ class MainWindow(FindMixin, QMainWindow):
 
     def closeEvent(self, e):
         dirty = [t for t in self.all_tabs() if t.vdoc.dirty]
-        if dirty and not dialogs.confirm(self, "Neuložené změny",
-                                         "Neuložené změny mají: " + ", ".join(t.vdoc.name for t in dirty) +
-                                         "\nUkončit bez uložení?", "Ukončit bez uložení", "Zpět", danger=True):
+        answer = dialogs.save_changes(self, [t.vdoc.name for t in dirty]) if dirty else "discard"
+        if answer == "save":
+            for t in dirty:
+                self.tabs.setCurrentWidget(t)
+                if not ops.save_over(self, asked=True):
+                    answer = "cancel"
+                    break
+        if answer == "cancel":
             e.ignore()
             return
         self._closing = True

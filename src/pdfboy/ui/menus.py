@@ -5,7 +5,7 @@ import os
 
 from PySide6.QtWidgets import QMenu
 
-from . import ocr_ui, ops, ops_misc, printing, tools_ui
+from . import glyphs, ocr_ui, ops, ops_misc, printing, tools_ui
 
 FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hledat další"),
          ("F4", "view.organizer", "Organizér"), ("F5", "page.insert", "Vložit soubor"),
@@ -13,7 +13,7 @@ FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hl
          ("F8", "page.delete", "Smazat strany"), ("F9", "view.sidebar", "Panel"), ("F10", "tool.palette", "Příkazy")]
 
 MENUS = [
-    ("&Soubor", ["file.open", "@recent", "file.merge", None, "file.save_copy", "file.save_over", None,
+    ("&Soubor", ["file.open", "@recent", "file.merge", None, "file.save_over", "file.save_copy", None,
                  ("Exportovat", ["file.export_images", "file.export_text"]), "file.print", "file.print_preview", None,
                  "file.info", "file.reveal", "file.copy_path", None, "file.close", "file.quit"]),
     ("Ú&pravy", ["edit.undo", "edit.redo", None, "edit.copy", "edit.select_all", "edit.copy_page_image", None,
@@ -53,8 +53,8 @@ def register(win):
 
     c("file.open", "&Otevřít…", win.open_dialog, "Ctrl+O", doc=False, group="Soubor").setIconText("Otevřít")
     c("file.merge", "Sloučit soubory do nového dokumentu…", lambda: ops.merge_new(win), doc=False, group="Soubor")
-    c("file.save_copy", "&Uložit kopii…", lambda: ops.save_copy(win), ["Ctrl+S", "F2"], group="Soubor").setIconText("Uložit kopii")
-    c("file.save_over", "Uložit – přepsat originál…", lambda: ops.save_over(win), "Ctrl+Shift+S", group="Soubor")
+    c("file.save_copy", "Uložit &kopii…", lambda: ops.save_copy(win), ["Ctrl+Shift+S", "F2"], group="Soubor").setIconText("Uložit kopii")
+    c("file.save_over", "&Uložit", lambda: ops.save_over(win), "Ctrl+S", group="Soubor")      # přepis až po potvrzení a se zálohou (D-037)
     c("file.export_images", "Strany jako obrázky…", lambda: ops.export_images(win), group="Export")
     c("file.export_text", "Text do souboru…", lambda: ops.export_text(win), group="Export")
     c("file.print", "&Tisk…", lambda: printing.print_dialog(win), "Ctrl+P", group="Soubor")
@@ -182,19 +182,25 @@ def page_menu(win) -> QMenu:
 
 
 def view_menu(win) -> QMenu:
-    """Místní nabídka stránky. S označeným textem je nahoře to, co se s textem dělá nejčastěji (jako v Acrobatu):
-    kopírovat, zvýraznit, komentář; bez označení komentář a psaní na stránku. Zbytek je pod tím a v podnabídkách."""
+    """Místní nabídka stránky (pravé tlačítko). S označeným textem je nahoře to, co se s textem dělá nejčastěji (jako
+    v Acrobatu): kopírovat, zvýraznit, podtrhnout, přeškrtnout, komentář, začernit; bez označení komentář, psaní, obrázek
+    nebo podpis na místo kliknutí. Pod tím strana, zobrazení, zpět a znovu, uložit a tisk; ikony jako v liště (D-038)."""
     m = QMenu(win)
     tab = win.tab()
     if tab and not tab.organizer() and tab.view.sel_range():
         _fill(win, m, ["edit.copy", None, "annot.highlight",
                        ("Zvýraznit jinou barvou", ["annot.highlight_zelená", "annot.highlight_růžová", "annot.highlight_modrá"]),
-                       "annot.comment_sel", "annot.underline", "annot.strike", None, "edit.find"])
+                       "annot.underline", "annot.strike", "annot.comment_sel", None, "redact.selection", "edit.find"])
     else:
-        _fill(win, m, ["annot.note", "annot.typewriter", "annot.image", "annot.delete", None, "edit.select_all", "edit.find"])
-    _fill(win, m, [None, ("Zobrazení", ["view.fit_width", "view.fit_page", "view.actual", "view.facing"]),
-                   ("Strana", ["page.rot_r", "page.rot_l", "page.delete", "page.extract", "edit.copy_page_image"]),
-                   None, "edit.undo", "edit.redo", None, "file.info"])
+        _fill(win, m, ["annot.note", "annot.typewriter", "annot.image", "annot.delete", None,
+                       "edit.select_all", "edit.find", "edit.copy_page_image"])
+    _fill(win, m, [None, ("Strana", ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract",
+                                     "page.duplicate", "page.insert"]),
+                   ("Zobrazení", ["view.zoom_in", "view.zoom_out", "view.actual", "view.fit_width", "view.fit_page", "view.facing"]),
+                   None, "edit.undo", "edit.redo", None, "file.save_over", "file.save_copy", "file.print", None, "file.info"])
+    for sub in m.actions():                                   # podnabídky s ikonou, ať jsou vidět stejně jako příkazy
+        if sub.menu() is not None and sub.text() in ("Strana", "Zobrazení", "Zvýraznit jinou barvou"):
+            sub.setIcon(glyphs.icon({"Strana": "pages", "Zobrazení": "fit_page", "Zvýraznit jinou barvou": "marker"}[sub.text()]))
     return m
 
 

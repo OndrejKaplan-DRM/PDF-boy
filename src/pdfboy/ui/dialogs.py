@@ -124,6 +124,28 @@ def ask(parent, title: str, fields: list[dict], intro: str = "", ok_text: str = 
 
 ask_hook = None          # testy: funkce (title, fields) → dict | None
 confirm_hook = None      # testy: funkce (title, text) → bool
+save_hook = None         # testy: funkce (title, text) → "save" | "discard" | "cancel"
+
+
+def save_changes(parent, names: list[str]) -> str:
+    """Zavírání s neuloženými změnami: „save“ (uložit), „discard“ (neukládat), nebo „cancel“ (zpět k dokumentu).
+    Bez save_hook a s confirm_hook (starší testy) znamená True „neukládat“ a False „zpět“."""
+    one = len(names) == 1
+    title = "Uložit změny?"
+    text = (f"„{names[0]}“ má neuložené změny." if one else "Neuložené změny mají: " + ", ".join(f"„{n}“" for n in names) + ".") + \
+        "\n\nUložit je před zavřením? Původní verze zůstane jako záloha (.bak)."
+    if save_hook is not None:
+        return save_hook(title, text)
+    if confirm_hook is not None:
+        return "discard" if confirm_hook(title, text) else "cancel"
+    box = QMessageBox(QMessageBox.Icon.Question, title, text, parent=parent)
+    b_save = box.addButton("Uložit" if one else "Uložit vše", QMessageBox.ButtonRole.AcceptRole)
+    b_drop = box.addButton("Neukládat", QMessageBox.ButtonRole.DestructiveRole)
+    box.addButton("Zrušit", QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(b_save)
+    box.exec()
+    hit = box.clickedButton()
+    return "save" if hit is b_save else "discard" if hit is b_drop else "cancel"
 
 
 def confirm(parent, title: str, text: str, yes: str = "Ano", no: str = "Ne", danger: bool = False) -> bool:

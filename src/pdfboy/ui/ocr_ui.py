@@ -76,10 +76,12 @@ class HintBar(QFrame):
         """Pruh je nahoře pod lištou hledání (moderní vzhled): dělicí linka patří dolů."""
         self.setStyleSheet("#ocrbar { background: #fff8c4; border-bottom: 1px solid #b9a94a; } #ocrbar QLabel { color: #222; }")
 
-    def offer(self, text: str):
+    def offer(self, text: str, replace: bool = False):
         self.mode = "hint"
+        self.replace = replace
         self.label.setText(text)
-        self.action.setText("Rozpoznat text (OCR)…")
+        self.label.setWordWrap(True)
+        self.action.setText("Rozpoznat znovu (OCR)…" if replace else "Rozpoznat text (OCR)…")
         self.show()
 
     def progress(self, text: str):
@@ -93,7 +95,7 @@ class HintBar(QFrame):
             cancel(self.win)
         else:
             self.hide()
-            start(self.win)
+            start(self.win, replace=getattr(self, "replace", False))
 
     def _dismiss(self):
         tab = self.win.tab()
@@ -102,14 +104,36 @@ class HintBar(QFrame):
         self.hide()
 
 
+def bad_layer_pages(tab, limit: int = 40) -> list[int]:
+    """Strany skenu, jejichž textová vrstva (od skeneru nebo cizího programu) je rozbitá (D-039). Prvních `limit` stran,
+    jednou na verzi dokumentu."""
+    key = (tab.vdoc.rev, tab.vdoc.page_count)
+    if getattr(tab, "_ocr_bad", (None,))[0] != key:
+        bad = []
+        for i in range(min(tab.vdoc.page_count, limit)):
+            q = docinfo.layer_quality(tab.vdoc.load(i))
+            if q is not None and q >= docinfo.BAD_LAYER:
+                bad.append(i)
+        tab._ocr_bad = (key, bad)
+    return tab._ocr_bad[1]
+
+
 def hint(win, why: str) -> bool:
-    """Nabídne OCR, pokud má dokument strany bez textu. why: find | text | select. Vrací, zda se nabídka ukázala."""
+    """Nabídne OCR, pokud má dokument strany bez textu, nebo sken s rozbitou textovou vrstvou.
+    why: find | text | select (sken bez textu i rozbitá vrstva) | open | copy (jen rozbitá vrstva). Vrací, zda se nabídka ukázala."""
     tab = win.tab()
     if not tab or getattr(win, "ocr_job", None) or getattr(tab, "_ocr_dismissed", False) or not data_dir():
         return False
-    n = len(scan_pages(tab))
+    n = len(scan_pages(tab)) if why in ("find", "text", "select") else 0
     if not n:
-        return False
+        bad = bad_layer_pages(tab)
+        if not bad:
+            return False
+        total = tab.vdoc.page_count
+        where = "tohoto skenu" if len(bad) == total else f"{len(bad)} z {total} stran skenu"
+        win.ocr_bar.offer(f"Text {where} je rozbitý (sken byl nakřivo nebo zvlněný a program, který ho četl, se spletl) – "
+                          "kopírování a hledání dává nesmysly.", replace=True)
+        return True
     total = tab.vdoc.page_count
     whole = n == total
     what = "Celý dokument je sken bez textu" if whole else f"{n} z {total} stran je sken bez textu"
@@ -125,7 +149,7 @@ def tab_changed(win):
         win.ocr_bar.hide()
 
 
-def start(win, options: dict | None = None):
+def start(win, options: dict | None = None, replace: bool = False):
     tab = win.tab()
     if not tab:
         return
@@ -137,12 +161,15 @@ def start(win, options: dict | None = None):
         return
     scans = scan_pages(tab)
     mixed = tab._ocr_scan[2]
-    if not scans and not mixed:
+    bad = bad_layer_pages(tab) if replace else []
+    if not scans and not mixed and not bad:
         dialogs.info(win, "OCR", "Dokument už text má a nejsou v něm obrázky – není co rozpoznávat.\n\n"
                                   "Jak dobře by OCR četlo právě tento typ dokumentu, zjistíte příkazem „Vyzkoušet OCR na tomto dokumentu“.")
         return
     cur = tab.view.current
     scope = [("all", f"všechny strany bez textu ({len(scans)})" + (f" a obrázky na {len(mixed)} stranách s textem" if mixed else ""))]
+    if replace:
+        scope = [("all", f"strany s rozbitým textem ({len(bad)}{'+' if tab.vdoc.page_count > 40 else ''}) a strany bez textu ({len(scans)})")]
     if cur in scans or cur in mixed:
         scope.append(("page", f"jen aktuální strana ({cur + 1})"))
     ans = options or dialogs.ask(win, "Rozpoznat text ve skenu (OCR)", [
@@ -152,6 +179,7 @@ def start(win, options: dict | None = None):
         {"key": "csv", "label": "", "kind": "bool", "default": False, "text": "tabulky do souborů .csv (pro Excel)"},
         {"key": "careful", "label": "Způsob", "kind": "bool", "default": True,
          "text": "kontrolní čtení – trvá asi dvakrát déle, ale označí místa, kde si program není jistý"}],
+        ("Rozbitý text skenu se v kopii nahradí novým rozpoznáním; obraz stránek zůstane stejný.\n" if replace else "") +
         "Originál zůstane beze změny; výstupy se uloží vedle něj. Rozpoznávání běží na pozadí a jde zrušit.\n"
         "Čísla, data a jména po OCR vždy zkontrolujte podle obrazu – program ukáže, kde hlavně.", ok_text="Rozpoznat")
     if ans is None:
@@ -174,6 +202,8 @@ def start(win, options: dict | None = None):
         args += ["--tabulky", base + " (ocr) tabulky"]
     if not ans.get("careful", True):
         args.append("--rychle")
+    if replace:
+        args.append("--nahradit")
     if ans.get("scope") == "page":
         args += ["--strany", str(cur + 1)]
     proc = QProcess(win)

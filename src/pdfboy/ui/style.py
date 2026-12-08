@@ -59,8 +59,14 @@ QPushButton#prikazy {{ background: {paper}; border: 1px solid {line}; border-rad
 QPushButton#prikazy:hover {{ border-color: {ink3}; color: {ink}; }}
 QPushButton#prikazy QLabel {{ color: {ink3}; }}
 QToolButton#zavrit_zalozku {{ padding: 2px; margin-left: 6px; border-radius: 4px; }}
-QWidget#panel_hlava {{ background: {chrome}; border-bottom: 1px solid {line}; }}
-QWidget#panel_hlava QLabel {{ font-weight: bold; color: {ink}; }}
+QWidget#panel_hlava {{ background: {accent}; border: 0; }}
+QWidget#panel_hlava QLabel {{ font-weight: bold; color: #FFFFFF; }}
+QToolButton#panel_zavrit:hover {{ background: rgba(255, 255, 255, 46); }}
+QToolButton#panel_zavrit:pressed {{ background: rgba(255, 255, 255, 80); }}
+QPushButton#fkey {{ background: transparent; border: 1px solid transparent; border-radius: 5px; padding: 3px 8px;
+    text-align: left; color: {ink}; }}
+QPushButton#fkey:hover {{ background: {hover}; border-color: {line}; }}
+QPushButton#fkey:pressed {{ background: {press}; }}
 
 QToolBar QLineEdit, QToolBar QComboBox, QWidget#hledani QLineEdit {{ background: {paper}; border: 1px solid {line}; border-radius: 6px;
     padding: 3px 6px; selection-background-color: {accent}; selection-color: #FFFFFF; }}
@@ -78,7 +84,7 @@ QTabBar#docs::tab:selected {{ background: {paper}; color: {ink}; font-weight: bo
 
 QStatusBar {{ background: {chrome}; border-top: 1px solid {line}; color: {ink2}; }}
 QStatusBar::item {{ border: 0; }}
-QStatusBar QLabel {{ padding: 1px 9px; color: {ink2}; }}
+QStatusBar QLabel {{ padding: 1px 9px; color: {ink2}; border-left: 1px solid {line}; }}
 QStatusBar QLabel#priznaky {{ color: #8A5A00; font-weight: bold; }}
 
 QDockWidget {{ color: {ink}; font-weight: bold; }}

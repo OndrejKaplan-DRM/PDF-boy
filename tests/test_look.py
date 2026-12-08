@@ -65,19 +65,26 @@ def test_modern_is_default_and_classic_still_works(make_win, app, pdfs, tmp_path
         settle(win, app)
         img = win.grab().toImage()
         assert len({img.pixel(x, y) for x in range(40, img.width(), 97) for y in range(60, img.height(), 53)}) >= 3, look
-        # lišta F2–F10 je ve výchozím stavu skrytá (D-024), zkratky fungují dál; jde zapnout v obou vzhledech
-        assert not win.fkeys.isVisible() and "F4" in win.cmd.keys_of("view.organizer")
+        # lišta F2–F10 je od 0.4 zase vidět (D-036, ruší D-024); zkratky fungují i bez ní; jde vypnout
+        assert win.fkeys.isVisible() and "F4" in win.cmd.keys_of("view.organizer")
         QTest.keyClick(win, Qt.Key.Key_F4)
         assert tab.organizer()
         QTest.keyClick(win, Qt.Key.Key_F4)
         assert not tab.organizer()
+        assert win.fkeys.isVisible() and win.cfg.get("ui.fkeys") is True        # 0.4: F2–F10 vidět (D-036)
         win.cmd.run("view.fkeys")
-        assert win.fkeys.isVisible() and win.cfg.get("ui.fkeys") is True
+        assert not win.fkeys.isVisible() and win.cfg.get("ui.fkeys") is False
+        win.cmd.run("view.fkeys")
+        assert win.fkeys.isVisible()
         assert win.toolbar.isVisible() and win.page_edit.text() == "1" and win.page_total.text().strip() == "/ 12"
         if look == "modern":
-            assert not win.menuBar().isVisible() and len(win.rail_tools) == 6 and len(win.rail_panels) == 5
+            assert win.menuBar().isVisible() and not win.menu_btn.isVisible()   # 0.4: řádek nabídek vidět, ☰ tedy ne (D-035)
+            assert len(win.rail_tools) == 6 and len(win.rail_panels) == 5
             assert win.dockWidgetArea(win.dock) == Qt.DockWidgetArea.RightDockWidgetArea and not win.dock.isVisible()
             assert theme.c["accent"] in app.styleSheet()
+            win.cmd.run("view.menubar")
+            app.processEvents()
+            assert not win.menuBar().isVisible() and win.menu_btn.isVisible() and win.cfg.get("ui.menubar") is False
             win.cmd.run("view.menubar")
             assert win.menuBar().isVisible() and win.cfg.get("ui.menubar") is True
         else:
@@ -225,9 +232,9 @@ def test_icons_are_drawn_in_screen_pixels_and_menus_know_their_commands(make_win
 def test_old_settings_move_to_modern_once(tmp_path):
     folder = tmp_path / "stare"
     folder.mkdir()
-    (folder / "nastaveni.json").write_text(json.dumps({"ui.style": "classic", "ui.fkeys": True, "ui.sidebar": True, "print.dpi": 150}), encoding="utf-8")
+    (folder / "nastaveni.json").write_text(json.dumps({"ui.style": "classic", "ui.fkeys": False, "ui.sidebar": True, "print.dpi": 150}), encoding="utf-8")
     cfg = Config(str(folder))
-    assert cfg.migrated and cfg.get("ui.style") == "modern" and cfg.get("ui.fkeys") is False and cfg.get("ui.sidebar") is False
+    assert cfg.migrated and cfg.get("ui.style") == "modern" and cfg.get("ui.fkeys") is True and cfg.get("ui.sidebar") is False
     assert cfg.get("print.dpi") == 150                                   # ostatní volby zůstávají
     assert json.loads((folder / "nastaveni.json").read_text(encoding="utf-8"))["_verze"] == VERSION
     cfg.set("ui.style", "classic")                                       # vlastní volba po převodu už platí napořád

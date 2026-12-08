@@ -1,6 +1,13 @@
 # Stav a předávka
 
-Poslední sešna: **2026-12-08** (dopoledne dělení modulů a návrh vzhledu, v poledne schválení a vydání). Další sešna začíná tady, pak `TODO.md`.
+Poslední sešna: **2026-12-08** (dopoledne dělení modulů a návrh vzhledu, v poledne schválení a vydání 0.3.0, odpoledne 0.4.0 podle Ondřejovy zkoušky). Další sešna začíná tady, pak `TODO.md`.
+
+- **0.4.0 je na větvi `vzhled-0.4` a čeká na Ondřejovo posouzení na snímcích z Windows (D-033).** Ondřej 0.3.0 vyzkoušel 2026-12-08
+  14:31–14:45 a napsal „Vše jsi až moc schovala“. Příčina: staré nastavení `ui.toolbar` schovalo lištu i s ☰, převod ho nevracel,
+  takže se nedalo dostat k nabídkám (ani k O aplikaci). 0.4.0: nabídky a lišta vidět vždy (D-035), vzhled o 30 % k PicsVieweru
+  a Total Commanderu (D-036), Ctrl+S = Uložit se zálohou a dotaz Uložit / Neukládat / Zrušit (D-037), místní nabídka s ikonami
+  (D-038), „Rozpoznat znovu“ pro rozbitou textovou vrstvu skenu (D-039), stavový řádek s komentáři a dobou startu a otevření.
+  Testy v Linuxu: viz Naměřeno. Průběžná předávka: `claude/PDFboy_predavka_2026-12-08_odpoledne_cast1.md` až `_cast3.md`.
 
 - V `main` je verze **0.3.0 „moderní vzhled“**. Ondřej návrh posoudil na snímcích z Windows a 2026-12-08 schválil (sloučit a vydat;
   boční panel po startu zavřený; řádek nabídek pod ☰; lišta hledání nahoře – D-034). Větev `vzhled-0.3` je sloučená (zůstala na `3273a58`, jde smazat).
@@ -103,6 +110,9 @@ v šesti bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 
 
 ## Kde začít příště
 
+0. **Ondřejovo posouzení 0.4.0** na snímcích z Windows (větev `ci-nahled`). Po schválení sloučit do `main` a vydat.
+   Od něj: číslo „start … s“ a „otevření … s“ ze stavového řádku (vpravo dole) na jeho stroji; zda „Rozpoznat znovu“ na jeho skenu
+   dalo čitelný text. Bez těch čísel se chytré načítání ladí naslepo.
 0. **Verze 0.3.0 je vydaná.** Zeptat se Ondřeje, jak vypadá na jeho počítači: ostrost ikon a písma při 125 %, pole „Co chceš udělat?“,
    fixa tažením, lišta hledání nahoře; a co mu chybí. Další změny vzhledu zase na větvi `vzhled-…` se snímky z Windows (`nahled.yml`).
    Potom podle D-026 nové funkce (TODO → Další funkce podle Acrobatu) a chytré načítání, až budou čísla startu z jeho stroje.

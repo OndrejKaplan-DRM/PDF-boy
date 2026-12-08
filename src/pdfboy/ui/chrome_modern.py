@@ -1,5 +1,6 @@
-"""Moderní vzhled okna (výchozí od 0.3.0): jedna horní lišta s ikonami, vlevo pruh šesti nástrojů na stránku,
-vpravo pruh panelů. Příkazy a zkratky zůstávají v menus.py; tady se jen rozmísťují. Klasický vzhled staví chrome.py."""
+"""Moderní vzhled okna (výchozí od 0.3.0): řádek nabídek, horní lišta s popisky u nejčastějších příkazů, vlevo pruh
+šesti nástrojů na stránku, vpravo pruh panelů, dole F2–F10 (0.4: nic důležitého není schované, D-035).
+Příkazy a zkratky zůstávají v menus.py; tady se jen rozmísťují. Klasický vzhled staví chrome.py."""
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt
@@ -11,9 +12,22 @@ from . import annot_ui, glyphs, history_ui, menus
 
 ICON = QSize(20, 20)
 RAIL_ICON = QSize(22, 22)
-BAR_ICONS = {"file.open": "open", "file.save_copy": "save", "file.print": "print", "go.prev": "up", "go.next": "down",
-             "view.zoom_out": "minus", "view.zoom_in": "plus", "view.fit_width": "fit_width", "view.fit_page": "fit_page",
-             "view.organizer": "grid", "edit.find": "search"}
+# ikony příkazů: v liště, v nabídkách i v místní nabídce (pravé tlačítko)
+BAR_ICONS = {"file.open": "open", "file.save_over": "save", "file.save_copy": "save", "file.print": "print", "file.info": "info",
+             "file.export_images": "image", "file.export_text": "export", "file.merge": "page_add", "file.close": "close",
+             "edit.undo": "undo", "edit.redo": "redo", "edit.copy": "copy", "edit.select_all": "select", "edit.find": "search",
+             "edit.copy_page_image": "image", "edit.settings": "settings", "edit.keys": "settings",
+             "go.prev": "up", "go.next": "down", "view.zoom_out": "minus", "view.zoom_in": "plus",
+             "view.fit_width": "fit_width", "view.fit_page": "fit_page", "view.organizer": "grid", "view.sidebar": "pages",
+             "page.rot_r": "rotate_r", "page.rot_l": "rotate_l", "page.delete": "trash", "page.extract": "export",
+             "page.duplicate": "copy", "page.insert": "page_add",
+             "annot.highlight": "marker", "annot.note": "note", "annot.typewriter": "text", "annot.image": "sign",
+             "annot.delete": "trash", "annot.comment_sel": "comments", "annot.underline": "underline", "annot.strike": "strike",
+             "annot.panel": "comments", "form.fill": "text", "redact.selection": "redact", "redact.area": "redact",
+             "tool.ocr": "ocr", "tool.ocr_trial": "ocr", "tool.palette": "search", "tool.password": "lock", "tool.unlock": "lock",
+             "help.about": "info", "help.keys": "help"}
+# v liště s popiskem (nejčastější příkazy jsou hned vidět, ne jen ikona s nápovědou): příkaz → popisek
+LABELS = {"file.open": "Otevřít", "file.save_over": "Uložit", "file.print": "Tisk", "view.organizer": "Strany", "tool.ocr": "OCR"}
 # nástroj (název v annot_ui; None = čtení), ikona, název, nápověda
 TOOLS = [(None, "select", "Výběr a čtení", "Výběr a čtení: označování textu, posun stránky, odkazy (Esc)"),
          ("note", "note", "Komentář", "Komentář: klikni na místo poznámky (N)"),
@@ -72,22 +86,42 @@ def _tasks_menu(win) -> QMenu:
     return m
 
 
+def _labelled(tb: QToolBar, act: QAction, text: str):
+    act.setIconText(text)
+    tb.widgetForAction(act).setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+
+
+def _export_button(win) -> QToolButton:
+    m = QMenu(win)
+    menus._fill(win, m, ["file.export_images", "file.export_text", "edit.copy_page_image", None, "file.save_copy"])
+    b = _menu_button("export", "Export: strany jako obrázky, text do souboru, kopie PDF", m, ICON)
+    b.setText("Export")
+    b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+    return b
+
+
 def toolbar(win):
     tb = _bar(win, "Horní lišta", "nastroje", ICON)
     for cid, glyph in BAR_ICONS.items():
-        win.cmd[cid].setIcon(glyphs.icon(glyph))
-        win.cmd[cid].setToolTip(_tip(win, cid))
+        if cid in win.cmd.actions:
+            win.cmd[cid].setIcon(glyphs.icon(glyph))
+            win.cmd[cid].setToolTip(_tip(win, cid))
     win.menu_btn = _menu_button("menu", "Nabídka: všechny příkazy podle skupin", _main_menu(win), ICON)
-    tb.addWidget(win.menu_btn)
-    tb.addSeparator()
-    for cid in ("file.open", "file.save_copy", "file.print"):
+    win.menu_btn_act = tb.addWidget(win.menu_btn)       # jen když je řádek nabídek schovaný (chrome.ensure_reachable)
+    win.menu_sep_act = tb.addSeparator()
+    for cid in ("file.open", "file.save_over", "file.print"):
         tb.addAction(win.cmd[cid])
+        _labelled(tb, win.cmd[cid], LABELS[cid])
     tb.addSeparator()
-    for b, glyph in zip(history_ui.buttons(win), ("undo", "redo")):     # kroky zpět a znovu se seznamem kroků
+    for b, glyph, text in zip(history_ui.buttons(win), ("undo", "redo"), ("Zpět", "Znovu")):  # se seznamem kroků
         b.setIcon(glyphs.icon(glyph))
         b.setIconSize(ICON)
-        b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        b.setText(text)
+        b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         tb.addWidget(b)
+    tb.addSeparator()
+    win.export_btn = _export_button(win)
+    tb.addWidget(win.export_btn)
     tb.addSeparator()
     tb.addAction(win.cmd["go.prev"])
     win.page_edit = QLineEdit()
@@ -114,8 +148,11 @@ def toolbar(win):
     win.zoom_box.lineEdit().returnPressed.connect(win._zoom_entered)
     win.zoom_box.activated.connect(lambda _i: win._zoom_entered())
     tb.addWidget(win.zoom_box)
-    for cid in ("view.zoom_in", "view.fit_width", "view.fit_page", None, "view.organizer"):
+    for cid in ("view.zoom_in", "view.fit_width", "view.fit_page", None):
         tb.addSeparator() if cid is None else tb.addAction(win.cmd[cid])
+    for cid in ("view.organizer", "tool.ocr"):
+        tb.addAction(win.cmd[cid])
+        _labelled(tb, win.cmd[cid], LABELS[cid])
     gap = QWidget()
     gap.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
     tb.addWidget(gap)
@@ -133,7 +170,7 @@ def _palette_field(win) -> QPushButton:
     b.setObjectName("prikazy")
     b.setFlat(True)
     b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-    b.setFixedWidth(250)
+    b.setFixedWidth(210)
     b.setToolTip("Napiš kus názvu a Enter: všechny příkazy aplikace na jednom místě (F10)")
     b.setCursor(Qt.CursorShape.IBeamCursor)
     lay = QHBoxLayout(b)
@@ -192,7 +229,8 @@ def side(win):
     lay.setContentsMargins(12, 5, 5, 5)
     win.dock_title = QLabel("Strany")
     close = QToolButton()
-    close.setIcon(glyphs.icon("close"))
+    close.setObjectName("panel_zavrit")
+    close.setIcon(glyphs.solid("close", "#FFFFFF", 14))
     close.setIconSize(QSize(14, 14))
     close.setToolTip("Zavřít panel (F9)")
     close.clicked.connect(win.dock.hide)

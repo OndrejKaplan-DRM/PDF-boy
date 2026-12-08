@@ -117,18 +117,24 @@ def save_over(win, asked: bool = False) -> bool:
     if not _sign_ok(win, tab):
         return False
     bak = win.cfg.get("files.backup")
-    if not dialogs.confirm(win, "Přepsat originál",
-                           f"Opravdu přepsat původní soubor?\n\n{tab.path}\n\n" +
-                           ("Předtím udělám zálohu vedle něj (.bak)." if bak else "Záloha je v nastavení vypnutá!"),
-                           "Přepsat originál", "Storno", danger=True):
+    done = win.__dict__.setdefault("saved_over", set())       # soubory přepsané v této relaci: záloha originálu už existuje
+    again = os.path.abspath(tab.path) in done
+    if not asked and not again and not dialogs.confirm(
+            win, "Uložit do původního souboru",
+            f"Uložit změny do souboru?\n\n{tab.path}\n\n" +
+            ("Původní verzi nejdřív schovám vedle něj jako zálohu (.bak)." if bak else "Záloha je v nastavení vypnutá!"),
+            "Uložit", "Storno", danger=not bak):
         return False
-    if bak:
+    if bak and not again:
         try:
             safeio.backup(tab.path)
         except OSError as e:
             dialogs.error(win, "Zálohu nejde vytvořit", f"{e}\n\nOriginál nepřepisuji.")
             return False
-    return _write(win, tab, tab.path)
+    ok = _write(win, tab, tab.path)
+    if ok:
+        done.add(os.path.abspath(tab.path))                     # další Ctrl+S už se neptá ani nezálohuje znovu (D-037)
+    return ok
 
 
 def merge_new(win, files: list[str] | None = None):
@@ -394,6 +400,8 @@ def copy(win):
     if text:
         QGuiApplication.clipboard().setText(text)
         _msg(win, f"Zkopírováno {len(text)} znaků.", 2500)
+        from . import ocr_ui
+        ocr_ui.hint(win, "copy")                                   # rozbitá vrstva skenu → nabídnout rozpoznat znovu (D-039)
     else:
         from . import ocr_ui
         ocr_ui.hint(win, "select")                                 # na skenu není co kopírovat → nabídnout OCR
@@ -479,6 +487,8 @@ def toggle_bar(win, key: str, widget):
     vis = not widget.isVisible()
     widget.setVisible(vis)
     win.cfg.set(key, vis)
+    from . import chrome
+    chrome.ensure_reachable(win)
 
 
 def toggle_menubar(win):

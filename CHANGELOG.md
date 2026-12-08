@@ -1,5 +1,17 @@
 # Změny
 
+## 0.4.0 – 2026-12-08 (na větvi vzhled-0.4, čeká na posouzení)
+
+Nic důležitého není schované (Ondřejova zkouška 0.3.0: „Vše jsi až moc schovala“). Řádek nabídek Soubor, Úpravy… je vidět;
+☰ zůstává jen pro toho, kdo řádek schová, a k nabídkám se jde dostat vždy (v 0.3.0 schovalo staré nastavení lištu i s ☰).
+Horní lišta má popisky u nejčastějších příkazů: Otevřít, Uložit, Tisk, Zpět, Znovu, Export (obrázky, text, kopie), Strany, OCR.
+Ctrl+S ukládá do původního souboru (poprvé se zeptá a udělá zálohu .bak), kopie je Ctrl+Shift+S a F2. Zavření s neuloženými
+změnami nabízí Uložit / Neukládat / Zrušit. Pravé tlačítko má ikony a víc voleb (podtrhnout, přeškrtnout, začernit, strana,
+zobrazení, uložit, tisk). Vzhled se přiblížil PicsVieweru a Total Commanderu: lišta F2–F10 je zase vidět, hlavička panelu je modrý
+pruh, pole stavového řádku jsou oddělená. Stavový řádek ukazuje počet komentářů (klik otevře jejich seznam) a dobu startu
+a otevření dokumentu. Sken s rozbitou textovou vrstvou od skeneru PDF-boy pozná a nabídne „Rozpoznat znovu“: OCR v kopii starou
+vrstvu nahradí. Nastavení se jednou převede (verze 4). 14 nových ikon.
+
 ## 0.3.0 – 2026-12-08
 
 Moderní vzhled jako výchozí, klasický zůstává volbou (Nastavení → Vzhled). Jedna horní lišta s čárovými ikonami kreslenými kódem,

@@ -150,13 +150,21 @@ def main(argv=None) -> int:
     win.find_next(1)
     shot("4_hledani")
     win.findbar.close_bar()
+    from pdfboy.ui import menus
+    win.cmd.run("edit.select_all")                        # pravé tlačítko na označeném textu: ikony a volby (D-038)
+    m = menus.view_menu(win)
+    m.popup(win.mapToGlobal(QPoint(420, 160)))
+    settle(30)
+    m.grab().save(os.path.join(out, f"{args.style}_7_prave_tlacitko.png"))
+    m.close()
+    tab.view.clear_selection()
     while win.tabs.count():
         win.close_tab(0, force=True)
     win.dock.hide()
     win.statusBar().clearMessage()
     shot("0_uvod")
-    for name, menu in (("5_nabidka", getattr(win, "menu_btn", None)), ("6_vsechny_nastroje", None)):
-        m = menu.menu() if menu is not None else None
+    for name, menu in (("5_nabidka", win.menuBar().actions()[0]), ("6_vsechny_nastroje", None)):
+        m = menu.menu() if menu is not None else None       # 0.4: nabídka Soubor z řádku nabídek (D-035)
         if m is None and win.rail_tools:
             from pdfboy.ui import chrome_modern
             m = chrome_modern._tasks_menu(win)

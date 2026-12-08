@@ -24,6 +24,7 @@ def add_parsers(sub) -> None:
     p.add_argument("--text", help="uložit rozpoznaný text do souboru")
     p.add_argument("--tabulky", help="složka pro tabulky ve formátu CSV")
     p.add_argument("--rychle", action="store_true", help="jen jedno čtení (bez kontrolního; méně označených nejistot)")
+    p.add_argument("--nahradit", action="store_true", help="rozbitou textovou vrstvu skenu nahradit novým rozpoznáním")
     p.add_argument("--jazyk", help="např. ces+eng (výchozí)")
     p.add_argument("--motory", help="tess, win nebo tess,win (výchozí: vše, co je k dispozici)")
     p.add_argument("--heslo")
@@ -61,7 +62,7 @@ def run(a) -> int:
             print(f"strana {page['strana']}: {page['semafor']} ({page['proc']})", flush=True)
 
     rep = ocr_out.run(a.pdf, pages=pages, out_pdf=out_pdf, out_txt=a.text or "", out_csv=a.tabulky or "", lang=a.jazyk,
-                      careful=not a.rychle, engs=tuple(a.motory.split(",")) if a.motory else None, password=a.heslo or "",
+                      careful=not a.rychle, replace=a.nahradit, engs=tuple(a.motory.split(",")) if a.motory else None, password=a.heslo or "",
                       progress=progress)
     if a.json:
         print(json.dumps({"udalost": "konec", "zprava": rep}, ensure_ascii=False), flush=True)

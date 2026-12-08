@@ -9,7 +9,7 @@ import os
 
 import pymupdf
 
-from . import ocr, ocr_layout, safeio
+from . import docinfo, ocr, ocr_layout, safeio
 
 GREEN_UNCERTAIN = 0.04           # nejvýš tolik nejistých slov pro zelenou
 RED_UNCERTAIN = 0.15             # nad tolik nejistých slov je stránka červená
@@ -126,16 +126,31 @@ def csv_tables(results: dict) -> list[tuple[str, str]]:
     return out
 
 
+def strip_text(page: pymupdf.Page):
+    """Odstraní ze stránky textovou vrstvu; obraz skenu, kresby a poznámky zůstanou."""
+    page.add_redact_annot(page.rect)
+    page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
+                          text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+
+
 def run(pdf: str, *, pages: list[int] | None = None, out_pdf: str = "", out_txt: str = "", out_csv: str = "",
         lang: str | None = None, careful: bool = True, engs: tuple | None = None, password: str = "",
-        progress=None) -> dict:
+        progress=None, replace: bool = False) -> dict:
     """Rozpozná stránky bez textu (a obrázky na stránkách s textem) a zapíše zvolené výstupy.
     Vstupní soubor se neotvírá pro zápis; výstupy se píší atomicky a nikdy nepřepisují existující soubor."""
     doc = pymupdf.open(pdf)
     if doc.is_encrypted and not doc.authenticate(password or ""):
         raise RuntimeError("Soubor je chráněný heslem.")
     engs = tuple(engs or ocr.engines())
-    todo = [i for i in (pages if pages is not None else range(doc.page_count)) if ocr.page_kind(doc[i]) in ("sken", "smíšená")]
+    scope = list(pages if pages is not None else range(doc.page_count))
+    replaced = []
+    if replace:                                                     # rozbitou vrstvu skenu nahradit vlastním OCR (D-039)
+        for i in scope:
+            q = docinfo.layer_quality(doc[i])
+            if q is not None and q >= docinfo.REPLACE_FROM:
+                strip_text(doc[i])
+                replaced.append(i)
+    todo = [i for i in scope if ocr.page_kind(doc[i]) in ("sken", "smíšená")]
     results, rep = {}, {"soubor": pdf, "stran": doc.page_count, "motory": list(engs), "jazyk": lang or ocr.default_lang(),
                         "strany": [], "vystupy": {}}
     for k, i in enumerate(todo):
@@ -145,6 +160,7 @@ def run(pdf: str, *, pages: list[int] | None = None, out_pdf: str = "", out_txt:
         if progress:
             progress(k + 1, len(todo), rep["strany"][-1])
     rep["preskoceno"] = doc.page_count - len(todo) if pages is None else len(pages) - len(todo)
+    rep["nahrazeno"] = [i + 1 for i in replaced]
     if out_pdf and results:
         font = pymupdf.Font("helv")
         for i, res in results.items():

@@ -7,8 +7,11 @@ import os
 from . import paths
 from .core import safeio
 
-VERSION = 3                # verze souboru nastavení; starší soubor (0.1–0.2) se při načtení jednou převede, viz Config.load
-RESET_FROM_OLD = ("ui.style", "ui.fkeys", "ui.sidebar")   # co se při převodu vrací na nové výchozí hodnoty (D-023, D-024)
+VERSION = 4                # verze souboru nastavení; starší soubor se při načtení jednou převede, viz Config.load
+# co se při převodu ze starší verze vrací na nové výchozí hodnoty: verze → klíče (D-031, D-035)
+RESETS = {3: ("ui.style", "ui.fkeys", "ui.sidebar"),
+          4: ("ui.toolbar", "ui.menubar", "ui.fkeys")}       # 0.4: lišta, nabídky a F2–F10 zase vidět (0.3.0 je schovala)
+RESET_FROM_OLD = tuple(dict.fromkeys(k for keys in RESETS.values() for k in keys))
 
 # klíč: (výchozí, popis, volby | (min, max) | None)
 SCHEMA: dict[str, tuple] = {
@@ -19,8 +22,8 @@ SCHEMA: dict[str, tuple] = {
     "ui.style": ("modern", "Vzhled", ["modern", "classic", "system", "fusion"]),
     "ui.font_pt": (0, "Velikost písma (0 = podle vzhledu)", (0, 24)),
     "ui.toolbar": (True, "Zobrazit horní lištu", None),
-    "ui.fkeys": (False, "Zobrazit lištu funkčních kláves F2–F10 (zkratky fungují i bez ní)", None),
-    "ui.menubar": (False, "Zobrazit řádek nabídek (moderní vzhled ho schovává pod tlačítko ☰)", None),
+    "ui.fkeys": (True, "Zobrazit lištu funkčních kláves F2–F10 (zkratky fungují i bez ní)", None),
+    "ui.menubar": (True, "Zobrazit řádek nabídek (Soubor, Úpravy…); bez něj jsou nabídky pod tlačítkem ☰", None),
     "ui.sidebar": (False, "Zobrazit boční panel", None),
     "ui.single_instance": (True, "Jedna instance (další soubor = nová záložka)", None),
     "ui.restore_session": (True, "Po spuštění obnovit otevřené dokumenty", None),
@@ -58,11 +61,14 @@ class Config:
 
     def load(self):
         data = self._read(self._path("nastaveni.json"))
-        old = bool(data) and int(data.get("_verze", 0) or 0) < VERSION
+        was = int(data.get("_verze", 0) or 0) if data else VERSION
+        old = was < VERSION
+        reset = {k for v, keys in RESETS.items() if v > was for k in keys}
         for k, v in data.items():
-            if k in SCHEMA and not (old and k in RESET_FROM_OLD):
+            if k in SCHEMA and k not in reset:
                 self.set(k, v, save=False)
-        self.migrated = old            # okno to jednou oznámí; klasický vzhled zůstává volbou v nastavení
+        self.migrated = old            # okno to jednou oznámí; vlastní volby po převodu už platí napořád
+        self.migrated_from = was
         if old:
             self.save()
         st = self._read(self._path("stav.json"))
