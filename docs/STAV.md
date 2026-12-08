@@ -1,15 +1,23 @@
 # Stav a předávka
 
-Poslední sešna: **2026-12-08 večer** – Ondřej schválil 0.4.0 (sloučit a vydat; lišta F2–F10 dole zůstává vidět), sloučeno a vydáno.
+Poslední sešna: **2026-12-08 večer** – 0.4.0 schválena a vydána, pak **0.5.0 „OCR fotek z mobilu“** (Ondřejova volba 1b: numpy a OpenCV).
 Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba: pravda je v repu.
 
-- **Vydaná verze je 0.4.0** (`main` `038d8c2`, sestavení 48118591953, 2026-12-08 17:43 UTC): 103 testů na Windows prošlo (194 s),
-  zkouška sestavené aplikace ve skutečném okně 10 kroků v pořádku (okno 639 ms, první strana 64 ms), start 0,83 s první a 0,51 s další
-  (v rozpočtu 2,0 / 1,0 s), OCR na 100 případech beze změny (znaky 98,1 %, čísla 98,8 %, řádky tabulek 92,0 %).
-  Zip 71 087 166 bajtů, sha256 `090ffa2f83b959c2dcf68b98323358709b62178814e9ab3a5b99db82bfab69d8`.
-- Proč 0.4.0: Ondřej 0.3.0 vyzkoušel 2026-12-08 14:31–14:45 a napsal „Vše jsi až moc schovala“. Příčina: staré nastavení `ui.toolbar`
-  schovalo lištu i s ☰, převod nastavení ho nevracel, takže se nedalo dostat k nabídkám (ani k Uložit a O aplikaci); zavření se změnami
-  nabízelo jen „zavřít bez uložení“.
+- **Vydaná verze je 0.5.0** (`main` `376fdfc`, sestavení 48137009852, 2026-12-08 19:17 UTC): 109 testů na Windows (227 s), zkouška
+  sestavené aplikace v okně 10 kroků v pořádku (okno 859 ms, první strana 52 ms), start 0,77 s první a 0,51 s další (v rozpočtu),
+  sestavená aplikace fotku narovná („foto: list narovnán“ v `out/ocr_cli.txt`). Zip 115 134 216 bajtů (dřív 71 MB), složka 257 MB
+  (dřív 146 MB): OpenCV `cv2.pyd` 86 MB a OpenBLAS z numpy 21 MB. Start okna se nezměnil (okno je nenačítá).
+  sha256 `f10881a90cfad94f9debc45b3ddd0e0834d113c6a6985c836c16bb169eec9c08`.
+- OCR na 120 případech (Windows CI): znaky 97,6 %, čísla 98,9 %, řádky tabulek 91,4 %; nové fotky na stole 93,6 % (bez narovnání 71,7 %),
+  fotka vložená na šířku 93,8 % (77,8 %); skeny beze změny (fotka se pozná jen u fotek: 0 z 90 skenů, 30 z 30 fotek).
+
+## Verze 0.5.0 – OCR fotek z mobilu (D-040)
+
+Fotka listu na stole se pozná podle okraje, list se najde jako uzavřený obrys z hran, nebo ze čtyř přímek proložených světlou plochou,
+když přesahuje záběr (skrytý roh se dopočítá), narovná se perspektiva, rozlišení se odhadne z výšky písma (`core/ocr_photo.py`). Fotka
+vložená do PDF pootočená se čte z obrázku i s maticí umístění. Textová vrstva kopie sedí na slovech i po narovnání (afinní přiblížení
+pro každé slovo). Vrstva z mobilní skenovací aplikace (Adobe Scan…) se nabídne k „Rozpoznat znovu“ vždy; formuláře se posuzují
+po řádcích podle polohy. Měřeno na 6 skutečných dokumentech od Ondřeje (smazány) a na 30 umělých fotkách v `tests/ocr_cases.py`.
 
 ## Verze 0.4.0 – nic důležitého není schované (schváleno a vydáno 2026-12-08)
 
@@ -103,14 +111,16 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 
 ## Kde začít příště
 
-0. **0.4.0 je vydaná.** Od Ondřeje čekat (neúkolovat ho technicky, ptát se na to, co vidí): co ukazuje stavový řádek vpravo dole
+0. **Ondřejovy volby k převodu do Wordu/Excelu a k Průzkumníku** (návrh v konverzaci 2026-12-08 20:0x, zadání doslova v `docs/ZADANI.md`,
+   úkoly v `TODO.md` → Nové velké funkce). Pak podle volby 1: jádro převodu s měřením, nebo Průzkumník.
+1. **0.5.0 je vydaná.** Od Ondřeje čekat (neúkolovat ho technicky, ptát se na to, co vidí): co ukazuje stavový řádek vpravo dole
    („start … s · otevření … s“), zda našel všechno, co potřebuje, zda „Rozpoznat znovu“ dalo na jeho skenu čitelný text, co mu chybí.
-1. **OCR fotek z mobilu** (perspektiva, stín, zvlněný list, nízké rozlišení): Ondřej 2026-12-08 dodal skutečné fotky a skeny k testu
+2. **OCR, co zbývá** (zvlněný list, kontrolní čtení jiným rozvržením, tessdata_best): Ondřej 2026-12-08 dodal skutečné fotky a skeny k testu
    (do repa nepatří – osobní údaje; po sešně smazány). PDF-boy 0.4 na nich: slova 71 %, čísla 74 %, 83 falešných čísel; postup
-   ze skillu `ocr-skeny` 92 % / 91 % / 27 (26 z nich označí). Návrh přenosu do aplikace: `TODO.md` → OCR fotek; rozhodne Ondřej.
-2. Chytré načítání do 2 s podle čísla z jeho stroje (`TODO.md`).
-3. Další funkce podle Acrobatu (`TODO.md` → Další funkce); změny vzhledu na větvi `vzhled-…` se snímky z Windows (D-033).
-4. Dluhy: krok instalace českého OCR do Windows v `build.yml` (4 min, nikdy nedoběhne); smazat sloučené větve `vzhled-0.3`, `vzhled-0.4`.
+   ze skillu `ocr-skeny` 92 % / 91 % / 27 (26 z nich označí). Narovnání fotek je v 0.5.0; zbytek v `TODO.md`.
+3. Chytré načítání do 2 s podle čísla z jeho stroje (`TODO.md`).
+4. Další funkce podle Acrobatu (`TODO.md` → Další funkce); změny vzhledu na větvi `vzhled-…` se snímky z Windows (D-033).
+5. Dluhy: velikost sestavení s OpenCV (257 MB složka – zvážit menší náhradu); krok instalace českého OCR do Windows v `build.yml` (4 min, nikdy nedoběhne); smazat sloučené větve `vzhled-0.3`, `vzhled-0.4`.
 
 Startovní prompt další sešny: „Navazujeme na PDF-boy (repo OndrejKaplan-DRM/PDF-boy). Přečti CLAUDE.md a pokračuj podle docs/STAV.md
 → Kde začít příště. /sw-standardy“ + co Ondřej viděl na svém stroji.
