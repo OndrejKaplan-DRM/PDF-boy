@@ -1,6 +1,6 @@
 {
  "std_version": "1.3.0",
- "date": "2026-12-08T00:06",
+ "date": "2026-12-08T01:04",
  "stage": "S2",
  "eslint": false,
  "results": {
@@ -308,13 +308,13 @@
   "J3": {
    "f": 1.0,
    "values": {
-    "decisions": 12
+    "decisions": 16
    }
   },
   "J4": {
    "f": 1.0,
    "values": {
-    "unsummarized": 5
+    "unsummarized": 7
    }
   },
   "J5": {

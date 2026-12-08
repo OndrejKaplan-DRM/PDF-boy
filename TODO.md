@@ -13,7 +13,9 @@ Hotovo ve verzi 0.2.1:
 - [x] Aktivní záložka dokumentu je výrazná (bílá, tučně, modrý pruh).
 - [x] Měření startu: stavový řádek po startu a Nápověda → O aplikaci (poslední, medián, nejdelší).
 
-Další krok – verze 0.3.0 „moderní vzhled“ (velká přestavba okna; návrh v odpovědi z 2026-12-08, čeká na 4 Ondřejova rozhodnutí):
+Další krok – verze 0.3.0 „moderní vzhled“ (velká přestavba okna). Rozhodnuto 2026-12-08 (D-023 až D-026): moderní vzhled výchozí a klasický
+volbou; lišta F2–F10 skrytá, zkratky fungují dál; levý pruh se šesti nástroji; pořadí vzhled → chytré načítání (až budou čísla startu
+z Ondřejova počítače) → další funkce. Nejdřív návrh okna k posouzení (snímek z testu), potom stavba:
 - [ ] Vzhled blíž Acrobat Readeru: světlé ploché okno, jednoduché čárové ikony kreslené kódem (žádné soubory, žádné zdržení při startu),
       nahoře jedna lišta (soubor, zpět/znovu, strana, zvětšení, hledání), vlevo úzký pruh nástrojů (výběr, komentář, fixa, text, podpis/obrázek,
       začernění), vpravo úzký pruh panelů (strany, osnova, komentáře, nálezy). Klasický vzhled ponechat jako volbu v nastavení.
@@ -51,5 +53,7 @@ Další krok – verze 0.3.0 „moderní vzhled“ (velká přestavba okna; náv
 ## Dluhy
 
 - [ ] Testy pro: okno porovnání, režimy barev, jednu instanci, EPUB/XPS.
-- [ ] `ui/view.py` a `ui/mainwin.py` jsou těsně pod 600 řádky – při dalším růstu dělit.
+- [ ] `ui/view.py` (563) a `ui/mainwin.py` (576) jsou těsně pod 600 řádky – před přestavbou okna pro 0.3.0 rozdělit.
+- [ ] CI nehlídá rozpočet startu z `project.json` → `budgets`: ve verzi 0.2.1 (běh 47940952403) trval první start po sestavení 8710 ms
+      (další tři 658, 648, 643 ms) a běh prošel. Doplnit varování do `out/stav.txt`; tvrdou bránu ne, první start na runneru kolísá.
 - [ ] Podnět pro STANDARDS: katalog nemá typ „desktopová aplikace v Pythonu“ (viz `denik/podnety/pdf-boy.md`).

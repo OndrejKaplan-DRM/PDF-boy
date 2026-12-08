@@ -1,6 +1,8 @@
 # Stav a předávka
 
-Poslední sešna: **2026-12-07/08** (druhá: OCR a podněty po první zkoušce). Verze **0.2.1**. Další sešna začíná tady, pak `TODO.md`.
+Poslední sešna: **2026-12-07/08** (založení, OCR, podněty po první zkoušce). Verze **0.2.1**. Další sešna začíná tady, pak `TODO.md`.
+Rozhodnutí pro 0.3.0 padla 2026-12-08 (D-023 až D-026). Úplná předávka sešny je v dokumentech projektu na claude.ai:
+`claude/PDFboy_predavka_2026-12-08_cast1.md` až `_cast3.md`.
 
 ## Co je hotové
 
@@ -36,7 +38,7 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 
 | Měření | Hodnota | Kde |
 |---|---|---|
-| Start: proces → první strana → konec | 0,50 s teplý a 1,0 s první po sestavení v jednom běhu CI, 0,80 s a 1,6 s v dalším (jiný stroj; mezi běhy se měnil jen kód OCR, který se při startu nenačítá). Verze 0.1.0: 0,59 s / 1,2 s. | Windows CI – rozptyl mezi stroji je větší než případný vliv OCR; na T460 musí změřit Ondřej |
+| Start: proces → první strana → konec | Verze 0.2.1 (běh 47940952403): první start po sestavení **8,71 s**, další tři 0,66 / 0,65 / 0,64 s. Verze 0.2.0: 0,50 s teplý a 1,0 s první v jednom běhu, 0,80 s a 1,6 s v dalším. Verze 0.1.0: 0,59 s / 1,2 s. | Windows CI – teplý start se s OCR ani s 0.2.1 nezměnil; první start kolísá 1,0–8,7 s a příčina není ověřena (domněnka: antivirus na nové soubory, studený disk). Na T460 musí změřit Ondřej |
 | OCR jedné strany s kontrolním čtením | 3,4 s medián (sandbox, 2 jádra), 3,8 s (Windows CI); špatně otočená strana 8–12 s | `docs/OCR_MERENI.md` |
 | OCR: zelená strana (36 ze 100 případů) | všech 913 čísel správně, znaky 99,7 % | tamtéž |
 | OCR: z chybně přečtených čísel program sám označil | 31 ze 42 (74 %) | tamtéž |
@@ -47,7 +49,8 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 | A0 při 3200 %: 30 posunů | 0,31 s | sandbox |
 | Cyklus 25× otevřít–upravit–zavřít | přírůstek objektů 0 % | sandbox |
 
-Cíle ze zadání (start do 1 s / 2 s, první strana do 0,3 s) jsou v CI splněny; na T460 to musí potvrdit Ondřej.
+Cíle ze zadání: teplý start do 1 s a první strana do 0,3 s jsou v CI splněny. Studený start do 2 s spolehlivě splněn není (poslední běh 8,71 s)
+a CI rozpočet nehlídá (viz TODO → Dluhy). Na T460 to musí změřit Ondřej: Nápověda → O aplikaci.
 
 ## Známé slabiny a pasti
 
@@ -66,7 +69,9 @@ Cíle ze zadání (start do 1 s / 2 s, první strana do 0,3 s) jsou v CI splněn
 
 ## Kde začít příště
 
-0. **Verze 0.3.0 – moderní vzhled**: nejdřív Ondřejova 4 rozhodnutí (viz TODO → Podněty → Další krok), pak přestavba okna.
+0. **Verze 0.3.0 – moderní vzhled**: rozhodnuto (D-023 až D-026) – moderní výchozí a klasický volbou; lišta F2–F10 skrytá, zkratky dál fungují;
+   levý pruh se šesti nástroji; nejdřív vzhled, pak funkce. Začni návrhem okna k posouzení (snímek z testu), před stavbou rozděl
+   `ui/mainwin.py` a `ui/view.py`.
 1. Zeptat se Ondřeje na výsledek z T460 (viz TODO, první oddíl; start teď ukazuje O aplikaci) a na OCR na jeho skutečných skenech: co vyšlo zeleně/žlutě/červeně, jestli seznam
    „ke kontrole“ sedí s tím, co sám najde, a co vypsal `PDFboy-cli ocr-stav` (je tam motor `win`?).
 2. Podle toho doladit OCR (TODO → „OCR, co zbývá“). Každá změna rozpoznávání = znovu `tests/ocr_bench.py` a porovnat souhrn.
