@@ -89,6 +89,9 @@ jobs:
           python -X utf8 -c "import sys; sys.path.insert(0, 'tests'); import ocr_cases; c = next(x for x in ocr_cases.cases() if 'na stole' in x[3]); c[5].save('out/foto_stul.pdf')"
           ./dist/PDFboy/PDFboy-cli.exe ocr out/foto_stul.pdf --bez-pdf --text out/ocr_foto.txt --json 2>&1 | tail -1 > out/ocr_foto.json || true
           if grep -q "narovnán" out/ocr_foto.json; then echo "foto: list narovnán v sestavené aplikaci" | tee -a out/ocr_cli.txt; else echo "POZOR: foto se v sestavené aplikaci nenarovnalo" | tee -a out/ocr_cli.txt; fi
+          # převod do Wordu a Excelu (D-041) v sestavené aplikaci
+          ./dist/PDFboy/PDFboy-cli.exe prevod out/foto_stul.pdf --docx out/prevod.docx --xlsx out/prevod.xlsx --json 2>&1 | tail -1 > out/prevod.json || true
+          if [ -s out/prevod.docx ]; then echo "převod: docx $(stat -c %s out/prevod.docx) B, xlsx $(stat -c %s out/prevod.xlsx 2>/dev/null || echo 0) B" | tee -a out/ocr_cli.txt; else echo "POZOR: převod v sestavené aplikaci nevytvořil docx" | tee -a out/ocr_cli.txt; fi
           python -X utf8 tests/ocr_bench.py --engines tess --out out/OCR_MERENI_tess.md --json out/ocr_tess.json 2>/dev/null || true
           if grep -q '"win"' out/ocr_stav.txt; then
             python -X utf8 tests/ocr_bench.py --engines tess,win --out out/OCR_MERENI_tess_win.md --json out/ocr_tess_win.json 2>/dev/null || true

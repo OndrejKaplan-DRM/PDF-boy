@@ -52,6 +52,17 @@ Stav k 2026-12-08 (verze 0.3.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Krok zpět a znovu pro všechny stránkové operace i poznámky (200 kroků); tlačítka na liště se seznamem kroků a údajem „krok 5 z 12“; nová úprava po kroku zpět kroky „znovu“ nezahodí, odloží je jako větev | ✔ |
 | Kopírování stran mezi záložkami přes schránku | ✘ |
 
+## Převod do Wordu a Excelu (0.6.0, D-041)
+
+| Funkce | Stav |
+|---|---|
+| Sken, fotka (JPG, PNG…) nebo PDF → .docx: odstavce (ne řádky s Enterem), nadpisy, odrážky, tabulky s mřížkou, razítka jako obrázky | ✔ (`docs/PREVOD.md`) |
+| Tabulky → .xlsx: list na tabulku, čísla jako čísla, data jako data, identifikátory (nuly na začátku, účty, RČ, PSČ) jako text | ✔ |
+| Přepočet tabulek (a × b = c, řádek Celkem) a nejisté čtení žlutě ve Wordu i Excelu | ✔ |
+| Kontroly: nesmyslná tabulka → text, víc než 8 tabulek na stránce → upozornění, vybledlá část tabulky se připojí | ✔ |
+| Okno „pracovní kopie“ (originál a výsledek vedle sebe, úpravy, uložení) | ✘ – další verze |
+| ODT/ODS, sloučené buňky, tvary, ruční písmo | ✘ |
+
 ## Bezpečí dat
 
 | Zásada | Jak je splněna | Stav |

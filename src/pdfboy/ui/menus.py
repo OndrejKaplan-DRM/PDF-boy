@@ -5,7 +5,7 @@ import os
 
 from PySide6.QtWidgets import QMenu
 
-from . import glyphs, ocr_ui, ops, ops_misc, printing, tools_ui
+from . import convert_ui, glyphs, ocr_ui, ops, ops_misc, printing, tools_ui
 
 FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hledat další"),
          ("F4", "view.organizer", "Organizér"), ("F5", "page.insert", "Vložit soubor"),
@@ -27,7 +27,7 @@ MENUS = [
     ("S&tránky", ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract", "page.duplicate",
                   "page.reverse", None, "page.insert", "page.replace", None, "page.split"]),
     ("&Nástroje", ["tool.shrink", None, "tool.meta", "tool.meta_clean", None, "tool.password", "tool.unlock", None,
-                   "tool.compare", None, "tool.ocr", "tool.ocr_trial", "@tools_more", None, "tool.palette"]),
+                   "tool.compare", None, "tool.ocr", "tool.ocr_trial", "tool.convert", "@tools_more", None, "tool.palette"]),
     ("Nápo&věda", ["help.keys", "help.about"]),
 ]
 
@@ -123,6 +123,7 @@ def register(win):
     c("tool.compare", "Porovnat s jiným PDF…", lambda: tools_ui.compare(win), group="Nástroje")
     c("tool.ocr", "Rozpoznat text ve skenu (OCR)…", lambda: ocr_ui.start(win), "Ctrl+Shift+R", group="Nástroje")
     c("tool.ocr_trial", "Vyzkoušet OCR na tomto dokumentu…", lambda: ocr_ui.trial(win), group="Nástroje")
+    c("tool.convert", "Převést do Wordu a Excelu…", lambda: convert_ui.start(win), "Ctrl+Shift+W", group="Nástroje")
     c("tool.palette", "Paleta příkazů…", win.show_palette, ["F10", "Ctrl+Shift+P"], doc=False, group="Nástroje").setIconText("Příkazy")
     c("help.keys", "Přehled klávesových zkratek", lambda: ops_misc.show_keys(win), "F1", doc=False, group="Nápověda")
     c("help.about", "O aplikaci", lambda: ops_misc.about(win), doc=False, group="Nápověda")

@@ -52,7 +52,8 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
 
 ## Nové velké funkce (Ondřej 2026-12-08 19:58, `docs/ZADANI.md` → poslední oddíl; návrh v odpovědi téže sešny, čeká na volby)
 
-- [ ] **Převod skenu, fotky nebo PDF do Wordu a Excelu** (okno „Převod – pracovní kopie“): struktura místo polohy (odstavce, tabulky,
+- [x] **Jádro převodu do Wordu a Excelu – 0.6.0 (D-041)**, příkaz v Nástrojích a v Export ▾; měření `docs/PREVOD_MERENI.md`.
+- [ ] **Okno „Převod – pracovní kopie“** (volba 4a) na větvi `vzhled-0.7` se snímky z Windows; původní popis: struktura místo polohy (odstavce, tabulky,
       obrázky razítek a podpisů, žádná textová pole), spojování řádků do odstavců, sloupce textu, čisté znaky, čísla v Excelu jako čísla
       (ale nuly na začátku a účty jako text), kontrola součtů a nesmyslných tabulek, nejistá slova žlutě; měření na `tests/ocr_cases.py`.
 - [ ] **Průzkumník:** strom složek + náhledy PDF (filtr), ikona v levém pruhu; převzít z PicsVieweru (MIT, stejný autor) `ui/panels.py`

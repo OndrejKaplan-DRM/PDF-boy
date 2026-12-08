@@ -123,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "text":
             v = VDoc.open(a.pdf)
             print(f"{tools.export_text(v, range(v.page_count), a.vystup)} znaků → {a.vystup}")
-        elif a.cmd.startswith("ocr"):
+        elif a.cmd.startswith("ocr") or a.cmd == "prevod":
             return ocr_cli.run(a)
         elif a.cmd == "bez-metadat":
             v = VDoc.open(a.pdf)

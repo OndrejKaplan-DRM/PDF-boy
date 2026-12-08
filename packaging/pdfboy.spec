@@ -20,7 +20,8 @@ except Exception:
 
 a = Analysis([os.path.join(ROOT, "spustit.py")], pathex=[os.path.join(ROOT, "src")], binaries=[],
              datas=[(os.path.join(ROOT, "LICENSE"), "."), (os.path.join(ROOT, "packaging", "CTI-ME.txt"), ".")],
-             hiddenimports=["pdfboy.cli", "pdfboy.selftest", "pdfboy.core.ocr", "pdfboy.core.ocr_out", "pdfboy.core.ocr_win", "pdfboy.core.ocr_photo", "cv2", "numpy"] + WINRT, excludes=EXCLUDES, noarchive=False)
+             hiddenimports=["pdfboy.cli", "pdfboy.selftest", "pdfboy.core.ocr", "pdfboy.core.ocr_out", "pdfboy.core.ocr_win", "pdfboy.core.ocr_photo", "cv2", "numpy",
+                            "pdfboy.core.convert", "pdfboy.core.conv_layout", "pdfboy.core.conv_docx", "pdfboy.core.conv_xlsx", "pdfboy.core.conv_model"] + WINRT, excludes=EXCLUDES, noarchive=False)
 # Co aplikace nepotřebuje: softwarové OpenGL, překladač shaderů a hlavně TLS (aplikace nesmí na síť).
 DROP = ("opengl32sw.dll", "d3dcompiler_47.dll", "libcrypto-3-x64.dll", "libssl-3-x64.dll", "qopensslbackend",
         "qschannelbackend", "qcertonlybackend", "Qt6Pdf", "Qt6Quick", "Qt6Qml", "Qt6VirtualKeyboard",

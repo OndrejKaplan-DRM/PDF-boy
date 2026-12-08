@@ -19,6 +19,7 @@ a nepoužívá síť. Moderní světlý vzhled s ikonami kreslenými kódem, ř�
 | Soubory | sloučení, rozdělení (po N, rozsahy, záložky), vytažení stran, zmenšení s náhledem kvality a cílovou velikostí, strany jako obrázky, text do souboru |
 | Bezpečí dat | Ctrl+S uloží do originálu (poprvé po potvrzení a se zálohou `.bak`), kopie Ctrl+Shift+S / F2; zavření s neuloženými změnami se vždy zeptá Uložit / Neukládat / Zrušit; zápis přes dočasný soubor, varování u podepsaných PDF, kontrola uloženého souboru |
 | Info | technický rentgen: rozměry, písma, obrázky a DPI, šifrování a oprávnění, podpisy, JavaScript, přílohy, co zabírá místo |
+| Převod do Wordu a Excelu | sken, fotka nebo PDF → .docx (odstavce, tabulky, razítka) a .xlsx (tabulky, čísla jako čísla); přepočet tabulek a nejistá místa žlutě – `docs/PREVOD.md` |
 | OCR skenů | rozpoznání textu česky a anglicky bez internetu: prohledávatelná kopie (obraz se nemění), text, tabulky do CSV; narovná sklon i otočení, razítka čte zvlášť; semafor spolehlivosti a seznam míst ke kontrole s výřezy obrazu; běží na pozadí – popis a meze v `docs/OCR.md` |
 | Ostatní | metadata (úprava, vymazání včetně XMP), heslo AES-256 a oprávnění, odstranění hesla, porovnání dvou verzí, tisk a náhled tisku, paleta příkazů (F10), přemapování zkratek, příkazová řádka `PDFboy-cli.exe` |
 

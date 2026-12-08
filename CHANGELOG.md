@@ -1,5 +1,14 @@
 # Změny
 
+## 0.6.0 – 2026-12-08
+
+Převod skenu, fotky nebo PDF do Wordu a Excelu (D-041): `Nástroje → Převést do Wordu a Excelu…` (Ctrl+Shift+W, také v Export ▾)
+a `PDFboy-cli prevod`. Výsledek je upravitelná struktura, ne kopie vzhledu: odstavce místo řádků s Enterem, nadpisy, tabulky
+s mřížkou, razítka jako obrázky v řádku. Čísla v Excelu jako čísla, účty a rodná čísla jako text. Tabulky se přepočítají
+(a × b = c, řádek Celkem) a co nesedí, je žlutě; žlutě je i nejisté čtení OCR. Zápis .docx a .xlsx vlastní, bez knihoven.
+Měření na 60 vymyšlených dokumentech: tabulky se správným tvarem 100 % u PDF s textem i skenů, čísla v Excelu 98,6 %,
+všechny soubory otevře Word (python-docx), Excel (openpyxl) i LibreOffice. Okno „pracovní kopie“ přijde v další verzi.
+
 ## 0.5.0 – 2026-12-08
 
 OCR fotek z mobilu (D-040). Fotka dokumentu na stole se pozná podle okraje, který není papír; list se najde (i když přesahuje

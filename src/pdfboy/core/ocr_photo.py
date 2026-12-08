@@ -286,7 +286,10 @@ def straighten(rgb: Image.Image):
     dst = np.array([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]], np.float32)
     m = cv2.getPerspectiveTransform(quad.astype(np.float32), dst)
     flat = cv2.warpPerspective(np.asarray(rgb), m, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    out = Image.fromarray(flat)
+    cut = max(2, round(0.008 * min(w, h)))                      # proužek stolu podél hrany listu pryč (jinak „razítka“)
+    flat = flat[cut:h - cut, cut:w - cut]
+    m = np.array([[1, 0, -cut], [0, 1, -cut], [0, 0, 1]], np.float64) @ m
+    out = Image.fromarray(np.ascontiguousarray(flat))
     ch = char_height(out.convert("L"))
     dpi = 300 * ch / 28 if ch else 72 * max(w, h) / 842            # bez písma: list A4
     inv = np.linalg.inv(m)

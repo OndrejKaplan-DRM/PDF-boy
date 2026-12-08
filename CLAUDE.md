@@ -22,6 +22,7 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 | Proč je to takhle | `docs/DECISIONS.md`, `.std/journal.jsonl` |
 | Kde je který modul | `docs/MAP.md` (generuje `std.py map`) |
 | Příkazy, zkratky, nabídky | `src/pdfboy/ui/menus.py` (jediné místo) |
+| Převod do Wordu a Excelu: jak funguje, meze, měření | `docs/PREVOD.md`, `docs/PREVOD_MERENI.md` (generuje `tests/conv_bench.py`) |
 | OCR: jak funguje, meze, jak číst semafor | `docs/OCR.md`; měření na 120 případech `docs/OCR_MERENI.md` (generuje `tests/ocr_bench.py`, `--poskozeni foto` jen fotky) |
 | Nastavení a jeho meze | `src/pdfboy/config.py` → `SCHEMA` (jediné místo) |
 | Vzhled: barvy, šablona stylů, ikony, rozložení moderního okna | `ui/theme.py`, `ui/style.py`, `ui/glyphs.py`, `ui/chrome_modern.py` (klasický: `ui/chrome.py`) |

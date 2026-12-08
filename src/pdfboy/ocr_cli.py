@@ -35,10 +35,23 @@ def add_parsers(sub) -> None:
     p.add_argument("--dpi", type=int, default=200, help="rozlišení napodobeného skenu (výchozí 200)")
     p.add_argument("--heslo")
     p = sub.add_parser("ocr-stav", help="co je pro OCR k dispozici (jazyky, motory)")
+    p = sub.add_parser("prevod", help="převod skenu, fotky nebo PDF do Wordu (.docx) a Excelu (.xlsx, jen tabulky)")
+    p.add_argument("vstup", help="PDF nebo obrázek (JPG, PNG, TIFF…)")
+    p.add_argument("--docx", help="kam uložit .docx (výchozí: vedle originálu, „název (převod).docx“)")
+    p.add_argument("--xlsx", help="kam uložit .xlsx s tabulkami (výchozí: vedle originálu)")
+    p.add_argument("--bez-docx", action="store_true")
+    p.add_argument("--bez-xlsx", action="store_true")
+    p.add_argument("--strany", default="vše")
+    p.add_argument("--rychle", action="store_true", help="OCR jen jedním čtením (méně označených nejistot)")
+    p.add_argument("--jazyk")
+    p.add_argument("--heslo")
+    p.add_argument("--json", action="store_true", help="průběh a výsledek jako řádky JSON (pro okno aplikace)")
 
 
 def run(a) -> int:
     from .core import ocr, ocr_out
+    if a.cmd == "prevod":
+        return convert_cmd(a)
     if a.cmd == "ocr-stav":
         print(json.dumps(status(), ensure_ascii=False))
         return 0
@@ -68,6 +81,38 @@ def run(a) -> int:
         print(json.dumps({"udalost": "konec", "zprava": rep}, ensure_ascii=False), flush=True)
     else:
         print(summary(rep))
+    return 0
+
+
+def convert_cmd(a) -> int:
+    """Převod do Wordu a Excelu (D-041). Originál se nemění, existující soubor se nepřepíše."""
+    from .core import convert
+    a.heslo = a.heslo or os.environ.get("PDFBOY_HESLO", "")
+    src = convert.open_input(a.vstup)
+    count = src.page_count if not src.is_encrypted or src.authenticate(a.heslo or "") else 0
+    src.close()
+    pages = None if a.strany == "vše" else ranges.parse(a.strany, count)
+    docx, xlsx = convert.default_outputs(a.vstup)
+
+    def progress(done, total, page):
+        if a.json:
+            print(json.dumps({"udalost": "strana", "hotovo": done, "z": total, "zdroj": page.source, "varovani": page.warnings},
+                             ensure_ascii=False), flush=True)
+        else:
+            print(f"strana {done}/{total}: {'text z PDF' if page.source == 'text' else 'OCR'}"
+                  + (f" – {len(page.warnings)} upozornění" if page.warnings else ""), flush=True)
+
+    rep = convert.run(a.vstup, out_docx="" if a.bez_docx else (a.docx or docx), out_xlsx="" if a.bez_xlsx else (a.xlsx or xlsx),
+                      pages=pages, lang=a.jazyk, careful=not a.rychle, progress=progress, password=a.heslo or "")
+    if a.json:
+        print(json.dumps({"udalost": "konec", "zprava": rep}, ensure_ascii=False), flush=True)
+    else:
+        print(f"Stran {rep['stran']}, odstavců {rep['odstavcu']}, tabulek {rep['tabulek']}, obrázků {rep['obrazku']}; "
+              f"nejistých slov {rep['nejistych_slov']}, nejistých buněk {rep['nejistych_bunek']} (ve Wordu i Excelu žlutě).")
+        for k, v in rep["vystupy"].items():
+            print(f"{k}: {v}")
+        for w in rep["varovani"]:
+            print("pozor: " + w)
     return 0
 
 
