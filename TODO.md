@@ -34,8 +34,17 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
 - [x] Lišta a nabídky vždy dostupné, Soubor/Úpravy vidět (D-035); [x] lišta s popisky, Export, Zpět/Znovu, Uložit (D-037);
   [x] pravé tlačítko s ikonami a víc voleb (D-038); [x] dotaz Uložit / Neukládat / Zrušit; [x] komentáře a časy ve stavovém řádku;
   [x] vzhled 30 % k PicsVieweru / Total Commanderu (D-036); [x] rozbitá vrstva skenu → Rozpoznat znovu (D-039).
-- [ ] Zvlněné a šikmé skeny: vlastní OCR sklon vyrovnává, zvlnění (zakřivené řádky) ne – změřit na umělých zvlněných skenech
-  v `tests/ocr_bench.py`, teprve pak případně rovnat po řádcích.
+- [ ] **OCR fotek a skenů z mobilu (změřeno 2026-12-08 na 6 skutečných dokumentech, deník):** PDF-boy 0.4 slova 71 %, čísla 74 %,
+  83 falešných čísel; postup ze skillu `ocr-skeny` 92 % / 91 % / 27 (26 označeno). K přenesení (návrh, čeká na Ondřeje):
+  1. obrázek z PDF i s maticí umístění (pootočené fotky), narovnání listu i přes okraj záběru, vyrovnání světla, zvětšení na ~32 px –
+     Pillow umí perspektivu (`Image.transform(PERSPECTIVE)`), hledání rohů listu bez numpy je práce navíc (D-017);
+  2. kontrolní čtení jiným rozvržením místo druhého měřítka (odhalilo 26 z 27 chybných čísel);
+  3. `tessdata_best` místo `_fast` (+4 body, ces +7 MB, pomalejší);
+  4. do `tests/ocr_bench.py` umělé fotky: perspektiva, list přes okraj, stín, 110 DPI, vybledlý tenký tisk (vzor `selftest.py` skillu).
+- [ ] Textová vrstva z mobilní skenovací aplikace (Paper Capture): `docinfo.layer_quality` ji u formuláře nepozná (vrací None,
+  řádky podle bloků MuPDF jsou krátké) → řádky podle polohy; producent „Paper Capture“/„Adobe Scan“ → vždy nabídnout „Rozpoznat znovu“.
+  Semafor u stránky s vrstvou nesmí psát „nepodařilo se přečíst skoro nic“.
+- [ ] Zvlněné skeny (zakřivené řádky): zatím jen vyrovnání sklonu; změřit na umělých zvlněných skenech, pak případně rovnat po řádcích.
 - [ ] Chytré načítání do 2 s: počkat na čísla ze stavového řádku z Ondřejova stroje (vpravo dole „start … s · otevření … s“).
 - [ ] Od Ondřeje po vydání 0.4.0: zda „Rozpoznat znovu“ dalo na jeho skenu čitelný text a co mu ještě chybí. Ptát se na to, co vidí,
       ne na technické parametry.

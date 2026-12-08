@@ -106,7 +106,8 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 0. **0.4.0 je vydaná.** Od Ondřeje čekat (neúkolovat ho technicky, ptát se na to, co vidí): co ukazuje stavový řádek vpravo dole
    („start … s · otevření … s“), zda našel všechno, co potřebuje, zda „Rozpoznat znovu“ dalo na jeho skenu čitelný text, co mu chybí.
 1. **OCR fotek z mobilu** (perspektiva, stín, zvlněný list, nízké rozlišení): Ondřej 2026-12-08 dodal skutečné fotky a skeny k testu
-   (do repa nepatří – osobní údaje; po sešně smazány). Výsledek a návrh: deník 2026-12-08 večer (`std.py digest`) a `TODO.md` → OCR.
+   (do repa nepatří – osobní údaje; po sešně smazány). PDF-boy 0.4 na nich: slova 71 %, čísla 74 %, 83 falešných čísel; postup
+   ze skillu `ocr-skeny` 92 % / 91 % / 27 (26 z nich označí). Návrh přenosu do aplikace: `TODO.md` → OCR fotek; rozhodne Ondřej.
 2. Chytré načítání do 2 s podle čísla z jeho stroje (`TODO.md`).
 3. Další funkce podle Acrobatu (`TODO.md` → Další funkce); změny vzhledu na větvi `vzhled-…` se snímky z Windows (D-033).
 4. Dluhy: krok instalace českého OCR do Windows v `build.yml` (4 min, nikdy nedoběhne); smazat sloučené větve `vzhled-0.3`, `vzhled-0.4`.
