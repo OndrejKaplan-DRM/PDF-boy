@@ -126,7 +126,8 @@ def _stamp_pictures(page: pymupdf.Page, res, words: list) -> list[tuple[float, P
         text = clean(" ".join(w.text for w in sorted(g, key=lambda w: (round(w.y0 / 4), w.x0))))
         if sum(ch.isalnum() for ch in text) < 3:                   # zbytek okraje fotky nebo šmouha, ne razítko
             continue
-        out.append((min(w.y0 for w in g), Picture(pix.tobytes("png"), box.width, box.height, f"razítko (přečteno: {text})")))
+        out.append((min(w.y0 for w in g), Picture(pix.tobytes("png"), box.width, box.height, f"razítko (přečteno: {text})",
+                                                  (box.x0, box.y0, box.x1, box.y1))))
     return out
 
 
@@ -142,17 +143,22 @@ def convert_page(page: pymupdf.Page, *, lang=None, careful=True, engs=None) -> P
         res = ocr.recognize_page(work, lang=lang, careful=careful, engs=engs)
         words = [w for w in res.words if w.kind == "text"]
         items, warnings = conv_layout.page_blocks(words, res.tables, res.size[0])
+        for _y, b in items:                                         # rámečky bloků z rámce OCR (narovnaná fotka) na stránku
+            if getattr(b, "box", None):
+                x0, y0, x1, y1 = b.box
+                pts = [res.to_page(x, y) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+                b.box = (min(q[0] for q in pts), min(q[1] for q in pts), max(q[0] for q in pts), max(q[1] for q in pts))
         items += _stamp_pictures(work, res, res.words)
         color, why, _st = ocr_out.grade(res)
         if color != "zelená":
             warnings.insert(0, f"OCR: {color} – {why}")
         items.sort(key=lambda it: it[0])
-        out = Page([b for _y, b in items], "ocr", warnings)
+        out = Page([b for _y, b in items], "ocr", warnings, (page.rect.width, page.rect.height))
         out.unsure = sum(1 for w in words if w.uncertain)
         return out
     words = text_words(page)
     items, warnings = conv_layout.page_blocks(words, text_grids(page), page.rect.width)
-    out = Page([b for _y, b in items], "text", warnings)
+    out = Page([b for _y, b in items], "text", warnings, (page.rect.width, page.rect.height))
     out.unsure = 0
     return out
 
@@ -195,12 +201,20 @@ def report(doc: Doc, outputs: dict) -> dict:
             "kontroly": [n for t in tables for n in t.notes], "varovani": doc.warnings(), "vystupy": outputs}
 
 
-def run(path: str, *, out_docx: str = "", out_xlsx: str = "", pages=None, lang=None, careful=True, engs=None,
-        progress=None, password: str = "") -> dict:
-    """Převede a zapíše výstupy (nikdy nepřepíše existující soubor, originál se nemění). Vrací zprávu pro okno a CLI."""
-    from . import conv_docx, conv_xlsx
+def run(path: str, *, out_docx: str = "", out_xlsx: str = "", out_model: str = "", pages=None, lang=None, careful=True,
+        engs=None, progress=None, password: str = "") -> dict:
+    """Převede a zapíše výstupy (nikdy nepřepíše existující soubor, originál se nemění). Vrací zprávu pro okno a CLI.
+    out_model: model dokumentu jako JSON pro okno „Převod – pracovní kopie“ (i se stranami zdroje, které převod četl)."""
+    import json
+    from . import conv_docx, conv_model, conv_xlsx
     doc = convert(path, pages=pages, lang=lang, careful=careful, engs=engs, progress=progress, password=password)
     outputs = {}
+    if out_model:
+        data = conv_model.to_dict(doc)
+        data["zdroj"] = os.path.abspath(path)
+        data["strany_zdroje"] = list(pages) if pages is not None else list(range(len(doc.pages)))
+        safeio.atomic_write_bytes(out_model, json.dumps(data, ensure_ascii=False).encode("utf-8"))
+        outputs["model"] = out_model
     if out_docx:
         out_docx = safeio.unique_path(out_docx)
         safeio.atomic_write_bytes(out_docx, conv_docx.to_bytes(doc))

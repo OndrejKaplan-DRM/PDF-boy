@@ -31,6 +31,12 @@ KEEP = {"%", "+", "/", "=", "&", "§", "°", "€", "±", "×", "<", ">"}       
 PUNCT = ".,;:()[]|\"'„“"
 UNSURE = {"nestabilní", "neshoda", "podezřelé", "opraveno"}
 CROSS_LIMIT = float(os.environ.get("PDFBOY_CROSS_LIMIT", "0.30"))   # nad tento podíl neshod se druhému motoru nevěří
+TRACE: list | None = None        # stopa čtení pro názornou ukázku postupu (tests/ocr_trace.py); None = nic se nezapisuje
+
+
+def _trace(kind: str, **data) -> None:
+    if TRACE is not None:
+        TRACE.append((kind, data))
 
 
 def tessdata_dir() -> str | None:
@@ -283,17 +289,19 @@ def _one(rgb: Image.Image, gray: Image.Image, work_dpi: float, lang: str, carefu
         rgb, gray = im.quarter(rgb, quarter), im.quarter(gray, quarter)
         turns.append((float(quarter), w1, h1, *gray.size))
         notes.append(f"stránka byla otočená o {quarter}°")
-    mask = im.color_mask(rgb)
+    strict = im.color_mask(rgb)                                    # kde razítka jsou (barevnost; tmavý text s nádechem ne)
+    mask = im.ink_mask(rgb)                                        # čím jsou nakreslená: i bledé a rozmazané tahy
     stamp_boxes = []
-    frac = sum(mask.resize((64, 64), im.BOX).tobytes()) / (64 * 64 * 255)
+    frac = sum(strict.resize((64, 64), im.BOX).tobytes()) / (64 * 64 * 255)
     flat = gray
     if 0.0005 < frac < 0.12:
-        stamp_boxes = [b for b in im.blobs(mask) if (b[2] - b[0]) * (b[3] - b[1]) < 0.25 * gray.width * gray.height]
+        stamp_boxes = [b for b in im.blobs(strict) if (b[2] - b[0]) * (b[3] - b[1]) < 0.25 * gray.width * gray.height]
         if stamp_boxes:
             flat = gray.copy()                                     # barevný inkoust z hlavního čtení vymazat
             for b in stamp_boxes:
                 part = mask.crop(b).filter(ImageFilter.MaxFilter(3))
                 flat.paste(ImageChops.lighter(gray.crop(b), part), b[:2])
+    _trace("razitka", boxes=list(stamp_boxes), mask=mask.copy(), img=flat.copy())
     w1, h1 = flat.size
     if angle:
         flat = flat.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=255)
@@ -301,9 +309,17 @@ def _one(rgb: Image.Image, gray: Image.Image, work_dpi: float, lang: str, carefu
         notes.append(f"sken byl nakloněný o {abs(angle):.1f}°".replace(".", ","))
     elif flat is gray:
         flat = gray.copy()
+    _trace("sklon", angle=angle, quarter=quarter, img=flat.copy())
     grids = im.table_grids(flat)
+    before = flat.copy() if TRACE is not None else None
     vert = im.erase_rules(flat)
+    if TRACE is not None:
+        _trace("linky", before=before, img=flat.copy(), grids=grids)
+    fillers = _erase_fillers(flat)
+    if fillers:
+        notes.append(f"pomlčkové výplně vymazány před čtením: {fillers}")
     raw = _clean(read(flat, lang, engs[0]), vert)
+    _trace("cteni1", words=list(raw), engine=engs[0], img=flat.copy())
     bad: dict[int, str] = {}
     flag = "nestabilní"
     if careful and raw:
@@ -323,7 +339,14 @@ def _one(rgb: Image.Image, gray: Image.Image, work_dpi: float, lang: str, carefu
         if other is None:
             k2 = 0.8
             small = flat.resize((round(flat.width * k2), round(flat.height * k2)), Image.Resampling.LANCZOS)
-            bad = disagreements(raw, _clean(read(small, lang, engs[0]), vert, k2), k2)
+            second = _clean(read(small, lang, engs[0]), vert, k2)
+            _trace("cteni2", words=[(t, x0 / k2, y0 / k2, x1 / k2, y1 / k2) for t, x0, y0, x1, y1 in second], scale=k2)
+            bad = disagreements(raw, second, k2)
+        elif other is not None:
+            _trace("cteni2", words=list(other), engine=engs[1], scale=1.0)
+        _trace("neshody", bad=dict(bad))
+    raw = _tighten(raw, flat)                                      # až po porovnání čtení (to páruje původní rámečky)
+    _trace("zuzeno", words=list(raw))
     pt = 72.0 / work_dpi
     words = []
     for i, (t, x0, y0, x1, y1) in enumerate(raw):
@@ -365,12 +388,62 @@ def _one(rgb: Image.Image, gray: Image.Image, work_dpi: float, lang: str, carefu
         notes.append(f"část stránky ({res.unread:.0%}) vypadá jako text, ale nepřečetla se")
     for box in stamp_boxes:
         res.stamps += 1
-        for w in _stamp_words(gray, mask, box, lang, engs[0], place):
+        sw = _stamp_words(gray, mask, box, lang, engs[0], place)
+        _trace("razitko_text", box=box, words=[(w.text, w.x0, w.y0, w.x1, w.y1) for w in sw])
+        for w in sw:
             w.x0, w.y0, w.x1, w.y1 = w.x0 * pt, w.y0 * pt, w.x1 * pt, w.y1 * pt
             words.append(w)
+    _trace("hotovo", pt=pt, words=[(w.text, w.x0 / pt, w.y0 / pt, w.x1 / pt, w.y1 / pt, w.kind, w.uncertain, w.alt) for w in words])
     if res.stamps:
         notes.append(f"barevná razítka nebo podpisy: {res.stamps} (čteno zvlášť, vždy ke kontrole)")
     return res
+
+
+def _tighten(raw: list[tuple], gray: Image.Image) -> list[tuple]:
+    """Slova s rámečkem přes dva řádky (Tesseract spojil řádky formuláře s velkými mezerami, MuPDF dává slovům výšku
+    celého spojeného řádku) posadí do řádku, kde mají inkoust: ze svislých pruhů inkoustu v rámečku vybere ten, který
+    pokrývá nejvíc šířky slova, a rámeček slova vystředí na něj (výška zůstane běžná). Na fotkách výplatních pásek
+    takových slov bylo 14–28 na stranu a řádky se míchaly („Tarif“ s „Příplatek“)."""
+    if len(raw) < 5:
+        return raw
+    hs = sorted(w[4] - w[2] for w in raw)
+    med = hs[len(hs) // 2]
+    out = []
+    for t, x0, y0, x1, y1 in raw:
+        if y1 - y0 <= 1.4 * med or x1 - x0 < 3:
+            out.append((t, x0, y0, x1, y1))
+            continue
+        box = (int(x0), int(y0), int(x1) + 1, int(y1) + 1)
+        ink = gray.crop(box).point(lambda v: 255 if v < 128 else 0)
+        w, h = ink.size
+        rows = ink.resize((1, h), im.BOX).tobytes()
+        bands, start = [], None
+        for y in range(h + 1):
+            on = y < h and rows[y] > 3
+            if on and start is None:
+                start = y
+            elif not on and start is not None:
+                if y - start >= 0.3 * med:
+                    bands.append((start, y))
+                start = None
+        if len(bands) < 2:
+            out.append((t, x0, y0, x1, y1))
+            continue
+        best = max(bands, key=lambda b: sum(1 for c in ink.crop((0, b[0], w, b[1])).resize((w, 1), im.BOX).tobytes() if c))
+        mid = y0 + (best[0] + best[1]) / 2
+        out.append((t, x0, mid - med / 2, x1, mid + med / 2))
+    return out
+
+
+def _erase_fillers(gray: Image.Image) -> int:
+    """Pomlčkové výplně notářských zápisů a smluv („Za druhé: ------“) pryč, jinak se čtou jako „mmm eeen“."""
+    try:
+        from . import ocr_clean
+    except ImportError:                                            # bez numpy a OpenCV se čte jako dřív
+        return 0
+    if TRACE is not None:
+        _trace("vyplne", runs=ocr_clean.dash_runs(gray))
+    return ocr_clean.erase_dash_runs(gray)
 
 
 def looks_bad(res: PageResult) -> bool:
@@ -418,7 +491,9 @@ def recognize_image(rgb: Image.Image, src_dpi: float, *, lang: str | None = None
     if k > 1.0:
         rgb = rgb.resize((round(rgb.width * k), round(rgb.height * k)), Image.Resampling.BICUBIC)
     work_dpi = src_dpi * k
+    _trace("vstup", img=rgb.copy())
     rgb, gray = im.normalize(rgb)
+    _trace("svetlo", img=rgb.copy())
     if fixed:
         return _one(rgb, gray, work_dpi, lang, careful, engs, 0, 0.0)
     (a0, s0), (a90, s90) = im.skew_angle(gray), im.skew_angle(im.quarter(gray, 90))

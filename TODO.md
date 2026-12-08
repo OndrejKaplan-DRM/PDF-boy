@@ -50,6 +50,20 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
 - [ ] Od Ondřeje po vydání 0.4.0: zda „Rozpoznat znovu“ dalo na jeho skenu čitelný text a co mu ještě chybí. Ptát se na to, co vidí,
       ne na technické parametry.
 
+## Skutečné skeny (Ondřejův balík RoughScans, 2026-12-08 noc; měřítko `tests/real_bench.py`, D-042)
+
+- [x] 0.6.1: pomlčkové výplně, maska razítek z barevnosti, formuláře bez linek jako tabulky, rámečky přes dva řádky, čísla bez
+      mezery tisíců; slova 83,5 → 93,0 %, Excel 29,8 → 69,0 % (`docs/STAV.md` → 0.6.1).
+- [ ] `tessdata_best` místo fast (pásky +2 až +9 bodů slov, d1 čísla 32 → 38 ze 40; 3× pomalejší, +26 MB) – **čeká na Ondřejovu volbu**.
+- [ ] Oddíly formuláře vedle sebe s vlastním řádkováním (fotky pásek Vema: rámečky Odměňování / Odpracovaná doba / … mají jiné
+      řádky; „Tarif 15 700“ padne mezi dva řádky souseda) → rozdělit oddíl na svislé pruhy, když se řádky pruhů nekryjí.
+- [ ] Jednořádkový oddíl formuláře („Informace o výpočtu … Chyby 0 Hlášení 0“) do Excelu (teď jen odstavec ve Wordu).
+- [ ] Rozmazaný sken z mobilu (páska d2: slova 76 %, čísla 30 ze 40); skill s best + psm 6 má 83 %.
+- [ ] Kontrolní čtení čísel jiným rozvržením (skill: psm 11 odhalil 26 z 27 chybných čísel) – MuPDF rozvržení nastavit nedovolí;
+      zkusit čtení po řádcích (výřez řádku = psm 7).
+- [ ] Pravdu pro skutečné dokumenty má Ondřej (`pravda_RoughScans.zip` z chatu 2026-12-08); v další sešně ji přiloží s PDF.
+- [ ] Podpis exe (SmartScreen): SignPath Foundation – připravit `CODE_SIGNING.md` a krok v `build.yml`, až Ondřej řekne a podá žádost.
+
 ## Nové velké funkce (Ondřej 2026-12-08 19:58, `docs/ZADANI.md` → poslední oddíl; návrh v odpovědi téže sešny, čeká na volby)
 
 - [x] **Jádro převodu do Wordu a Excelu – 0.6.0 (D-041)**, příkaz v Nástrojích a v Export ▾; měření `docs/PREVOD_MERENI.md`.
@@ -73,7 +87,7 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
       je písmo a ikony ostré).
 - [ ] Start na T460: cíl do 1 s teplý, do 2 s studený (CI: 0,65 s / 1,05 s na rychlejším stroji). Číslo je od 0.4.0 trvale ve stavovém řádku.
 - [ ] Tisk na skutečné tiskárně (otestován jen tisk do PDF).
-- [ ] Reakce antiviru na nepodepsaný PDFboy.exe.
+- [x] Reakce antiviru na nepodepsaný PDFboy.exe: SmartScreen varuje (Ondřejovy snímky 2026-12-08) → Odblokovat zip, nebo podpis (výše).
 - [ ] Nastavit jako prohlížeč F3 v Total Commanderu a vyzkoušet otevření druhého souboru do běžícího okna.
 
 ## Další funkce
@@ -103,7 +117,5 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
 - [ ] Krok instalace českého OCR do Windows v `build.yml` nedoběhl v žádném ze čtyř sestavení, u kterých jsem čas kroku ověřila
       (47935530419, 47940952403, 48029587473, 48038929199: pokaždé 4 min 10 s až 4 min 57 s do vypršení limitu), a podle předávky ani dřív:
       vyhodit, nebo nechat jen na ruční spuštění; druhý motor česky stejně ověří až Ondřej (`PDFboy-cli ocr-stav`).
-- [ ] Deník sešny 2026-12-08 večer je jen v `.std/journal.jsonl`: připojení STANDARDS (push) automatické schvalování odmítlo; příští sešna ho spojí do `STANDARDS/denik/journal/pdf-boy.jsonl`.
 - [ ] Podnět pro STANDARDS: katalog nemá typ „desktopová aplikace v Pythonu“ (viz `denik/podnety/pdf-boy.md`).
-- [ ] Přenést `.std/podnety.md` (4 podněty z 2026-12-08: I5 falešně, testovací závislosti, rozpočet velikosti sestavení, náhradní postup deníku) do `STANDARDS/denik/podnety/pdf-boy.md` a soubor smazat.
 - [ ] Smazat sloučené větve `vzhled-0.3` a `vzhled-0.4` (v `main` od 0.3.0 a 0.4.0); sešna 2026-12-08 večer to nesměla (automatické schvalování mazání na GitHubu odmítlo) – Ondřej v Branches, nebo sešna s povolením.

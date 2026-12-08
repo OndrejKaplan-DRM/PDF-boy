@@ -85,7 +85,9 @@ def paragraphs(lines: list[list], x0: float, x1: float, body: float) -> list[tup
             align = "center"
         elif len(cur) <= 2 and lx0 - x0 > 0.45 * width and x1 - lx1 < 0.04 * width:
             align = "right"
-        out.append((min(w.y0 for w in cur[0]), Para(_runs(words), kind, align)))
+        allw = [w for ln in cur for w in ln]
+        box = (min(w.x0 for w in allw), min(w.y0 for w in allw), max(w.x1 for w in allw), max(w.y1 for w in allw))
+        out.append((min(w.y0 for w in cur[0]), Para(_runs(words), kind, align, box)))
         cur.clear()
 
     tops = [min(w.y0 for w in ln) for ln in lines if ln]
@@ -138,6 +140,15 @@ def _joined(a, b, text: str):
 def _cell(words: list) -> Cell:
     words = [w for ln in L.lines_of(words) for w in ln] if words else []
     return Cell(clean(" ".join(w.text for w in words)), any(_unsure(w) for w in words), bool(words) and all(_bold(w) for w in words))
+
+
+def _split_cells(line: list, xs: list[float]) -> list[Cell]:
+    """Řádek bez linek do sloupců mřížky xs (podle středu slova)."""
+    cells = [[] for _ in range(len(xs) - 1)]
+    for w in line:
+        cx = (w.x0 + w.x1) / 2
+        cells[max(0, min(len(xs) - 2, sum(1 for x in xs[1:-1] if cx >= x)))].append(w)
+    return [_cell(c) for c in cells]
 
 
 def grid_table(words: list, ys: list[float], xs: list[float]) -> Table:
@@ -315,16 +326,42 @@ def page_blocks(words: list, grids: list, width: float) -> tuple[list, list[str]
     for g in grids:
         ys, xs = g["ys"], g["xs"]
         inside = [w for w in words if xs[0] <= (w.x0 + w.x1) / 2 <= xs[-1] and ys[0] <= (w.y0 + w.y1) / 2 <= ys[-1]]
-        tables.append((ys[0], grid_table(inside, ys, xs), inside, xs))
+        gt = grid_table(inside, ys, xs)
+        gt.box = (xs[0], ys[0], xs[-1], ys[-1])
+        tables.append((ys[0], gt, inside, xs))
         used.update(id(w) for w in inside)
     rest = [w for w in words if id(w) not in used]
     lines = L.lines_of(rest)
     body = median([_height(ln) for ln in lines]) if lines else 10.0
+    faded: set[int] = set()
+    for k, (y, gt, inside, xs) in enumerate(list(tables)):         # řádky s vybledlými linkami nad a pod mřížkou
+        free = [i for i in range(len(lines)) if i not in faded]
+        above, below = L.faded_rows([lines[i] for i in free], grids[k])
+        above, below = [free[i] for i in above], [free[i] for i in below]
+        if not above and not below:
+            continue
+        gt.rows = [_split_cells(lines[i], xs) for i in above] + gt.rows + [_split_cells(lines[i], xs) for i in below]
+        ws = inside + [w for i in above + below for w in lines[i]]
+        gt.box = (min(xs[0], min(w.x0 for w in ws)), min(w.y0 for w in ws) if above else gt.box[1],
+                  max(xs[-1], max(w.x1 for w in ws)), max(w.y1 for w in ws) if below else gt.box[3])
+        tables[k] = (min([y] + [min(w.y0 for w in lines[i]) for i in above]), gt, ws, xs)
+        faded.update(above + below)
+    rest = [w for i, ln in enumerate(lines) if i not in faded for w in ln]
+    lines = [ln for i, ln in enumerate(lines) if i not in faded]
     x0 = min((w.x0 for w in rest), default=0.0)
     x1 = max((w.x1 for w in rest), default=width)
+    forms: set[int] = set()
+    for a, b, bounds, group in L.form_tables(lines, skip=L.near_grids(lines, grids)):   # formuláře dřív než sloupce textu
+        t = loose_table(lines[a:b + 1], bounds)
+        t.group = f"form{group}"                                   # oddíly jednoho formuláře: v Excelu na jednom listu
+        tables.append((min(w.y0 for w in lines[a]), t, [w for ln in lines[a:b + 1] for w in ln], None))
+        forms.update(range(a, b + 1))
+    chunk = [sum(1 for t in forms if t < k and t + 1 not in forms) for k in range(len(lines))]
+    chunk = [c for k, c in enumerate(chunk) if k not in forms]
+    lines = [ln for k, ln in enumerate(lines) if k not in forms]
     gap = L.column_gap(lines)
     if gap is None:
-        loose = L.loose_tables(lines)
+        loose = L.loose_tables_in(lines, chunk)
         taken: set[int] = set()
         for a, b, bounds in loose:
             tables.append((min(w.y0 for w in lines[a]), loose_table(lines[a:b + 1], bounds), [w for ln in lines[a:b + 1] for w in ln], None))
@@ -357,7 +394,9 @@ def page_blocks(words: list, grids: list, width: float) -> tuple[list, list[str]
                 band_right.append(b)
     tables = _merge_faded(tables, body)
     good = 0
-    for y, t, _ws, _xs in tables:
+    for y, t, ws, _xs in tables:
+        if ws and t.box is None:
+            t.box = (min(w.x0 for w in ws), min(w.y0 for w in ws), max(w.x1 for w in ws), max(w.y1 for w in ws))
         why = sane(t)
         if why:
             warnings.append(f"tabulka převedena na text ({why})")

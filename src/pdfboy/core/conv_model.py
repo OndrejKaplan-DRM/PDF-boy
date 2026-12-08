@@ -19,6 +19,7 @@ class Para:
     runs: list
     kind: str = "p"              # p | h1 | h2 | li | caption
     align: str = "left"          # left | center | right
+    box: tuple | None = None     # (x0, y0, x1, y1) v bodech původní stránky – rámeček v okně převodu
 
     @property
     def text(self) -> str:
@@ -37,6 +38,8 @@ class Table:
     rows: list                   # [[Cell]] – všechny řádky stejně dlouhé
     ruled: bool = True
     notes: list = field(default_factory=list)
+    group: str = ""              # oddíly jednoho formuláře (výplatní páska): v Excelu pod sebou na jednom listu
+    box: tuple | None = None
 
     @property
     def ncols(self) -> int:
@@ -49,6 +52,7 @@ class Picture:
     width_pt: float
     height_pt: float
     alt: str = ""
+    box: tuple | None = None
 
 
 @dataclass
@@ -56,6 +60,7 @@ class Page:
     blocks: list = field(default_factory=list)
     source: str = "ocr"          # ocr | text (PDF s vlastním textem)
     warnings: list = field(default_factory=list)
+    size: tuple = (0.0, 0.0)     # rozměr původní stránky v bodech
 
 
 @dataclass
@@ -68,6 +73,40 @@ class Doc:
 
     def warnings(self) -> list:
         return [f"str. {i + 1}: {w}" for i, p in enumerate(self.pages) for w in p.warnings]
+
+
+# ---------- JSON (proces převodu → okno) ----------
+def to_dict(doc: Doc) -> dict:
+    import base64
+
+    def block(b) -> dict:
+        if isinstance(b, Para):
+            return {"t": "p", "kind": b.kind, "align": b.align, "box": b.box,
+                    "runs": [[r.text, r.unsure, r.bold] for r in b.runs]}
+        if isinstance(b, Table):
+            return {"t": "table", "ruled": b.ruled, "notes": b.notes, "group": b.group, "box": b.box,
+                    "rows": [[[c.text, c.unsure, c.bold] for c in r] for r in b.rows]}
+        return {"t": "pic", "png": base64.b64encode(b.png).decode("ascii"), "w": b.width_pt, "h": b.height_pt, "alt": b.alt, "box": b.box}
+    return {"schema": 1, "title": doc.title,
+            "pages": [{"source": p.source, "warnings": p.warnings, "size": list(p.size), "blocks": [block(b) for b in p.blocks]}
+                      for p in doc.pages]}
+
+
+def from_dict(d: dict) -> Doc:
+    import base64
+
+    def box(v):
+        return tuple(v) if v else None
+
+    def block(b):
+        if b["t"] == "p":
+            return Para([Run(t, u, bo) for t, u, bo in b["runs"]], b.get("kind", "p"), b.get("align", "left"), box(b.get("box")))
+        if b["t"] == "table":
+            return Table([[Cell(t, u, bo) for t, u, bo in r] for r in b["rows"]], b.get("ruled", True), list(b.get("notes", [])),
+                         b.get("group", ""), box(b.get("box")))
+        return Picture(base64.b64decode(b["png"]), b["w"], b["h"], b.get("alt", ""), box(b.get("box")))
+    return Doc([Page([block(b) for b in p["blocks"]], p.get("source", "ocr"), list(p.get("warnings", [])),
+                     tuple(p.get("size") or (0.0, 0.0))) for p in d.get("pages", [])], d.get("title", ""))
 
 
 # ---------- znaky ----------
@@ -91,7 +130,9 @@ def clean(s: str) -> str:
 
 # ---------- čísla ----------
 _NUM = re.compile(r"^[+\-−]?(?:\d{1,3}(?:[  ]\d{3})+|\d+)(?:[,.]\d+)?$")
-_KEEP_TEXT = re.compile(r"^(0\d+|\d{5,}/\d{4}|\d{6}/\d{3,4}|\d{3} ?\d{2}|\+?\d{3} ?\d{3} ?\d{3} ?\d{3})$")
+# Text, ne číslo: nula na začátku, účet, rodné číslo, PSČ („405 02“ jen s mezerou: bez ní je to častěji částka, které OCR
+# spolklo úzkou mezeru tisíců – „14718“ na výplatní pásce), telefon, měsíc a rok („10.2024“, „5.2025“).
+_KEEP_TEXT = re.compile(r"^(0\d+|\d{5,}/\d{4}|\d{6}/\d{3,4}|\d{3} \d{2}|\+?\d{3} ?\d{3} ?\d{3} ?\d{3}|\d{1,2}\.(19|20)\d{2})$")
 DATE = re.compile(r"^(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})$")
 CURRENCY = re.compile(r"\s*(Kč|CZK|EUR|€|\$|USD|%)$")
 

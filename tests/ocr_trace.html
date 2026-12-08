@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF-boy – jak čte OCR</title>
+<meta name="claude:search" content="Animovaný přehrávač, který krok za krokem ukazuje, jak program PDF-boy čte naskenovanou stránku: úklid obrazu, hledání razítek, narovnání, mazání linek a výplní, čtecí rámeček nad řádky a zrcadlová stránka s výsledkem. Lze přehrávat, krokovat a měnit rychlost. Dokument v ukázce je vymyšlený.">
+<style>
+  :root { --ink:#1E2329; --ink2:#56606D; --line:#D4D8DE; --desk:#E3E6EB; --accent:#2459C0; --red:#D62828; --purple:#8E44AD; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #F4F5F7; }
+  header { padding: 10px 16px 6px; display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+  h1 { font-size: 17px; margin: 0; }
+  .sub { color: var(--ink2); font-size: 12.5px; }
+  .bar { display: flex; gap: 8px; align-items: center; padding: 6px 16px; flex-wrap: wrap; border-bottom: 1px solid var(--line); background: #fff; }
+  button { font: inherit; padding: 4px 10px; border: 1px solid var(--line); background: #fff; border-radius: 4px; cursor: pointer; }
+  button:hover { background: #E6E9EE; }
+  button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .steps { display: flex; gap: 4px; flex-wrap: wrap; padding: 6px 16px; }
+  .steps button { font-size: 12px; padding: 2px 7px; }
+  .now { padding: 6px 16px; min-height: 44px; }
+  .now b { color: var(--red); }
+  main { display: flex; gap: 14px; padding: 6px 16px 16px; align-items: flex-start; overflow-x: auto; }
+  .pane { background: var(--desk); padding: 10px; border-radius: 6px; }
+  .pane h2 { font-size: 12.5px; color: var(--ink2); margin: 0 0 6px; font-weight: 600; }
+  canvas { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); display: block; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; padding: 0 16px 6px; font-size: 12px; color: var(--ink2); }
+  .sw { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin-right: 4px; border: 2px solid; }
+  .stats { font-size: 12px; color: var(--ink2); padding: 0 16px 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Jak PDF-boy čte sken</h1>
+  <span class="sub">Polohy, pořadí čtení, neshody a výsledky jsou skutečné; čas je přehrávání. Dokument je vymyšlený.</span>
+</header>
+<div class="bar">
+  <button id="play" class="on">▶ Přehrát</button>
+  <button id="prev">◀ krok</button>
+  <button id="next">krok ▶</button>
+  <label>rychlost <input id="speed" type="range" min="0.25" max="4" step="0.25" value="1"></label>
+  <span id="spd" class="sub">1×</span>
+</div>
+<div class="steps" id="steps"></div>
+<div class="legend">
+  <span><span class="sw" style="border-color:var(--red)"></span>čtecí rámeček (1. čtení)</span>
+  <span><span class="sw" style="border-color:var(--accent)"></span>kontrolní čtení</span>
+  <span><span class="sw" style="border-color:var(--purple)"></span>razítko (čte se zvlášť)</span>
+  <span><span class="sw" style="border-color:#E0A800;background:#FFE58A"></span>neshoda = ke kontrole</span>
+  <span><span class="sw" style="border-color:#9AA2AD;border-style:dashed"></span>dočasná značka</span>
+</div>
+<div class="now" id="now"></div>
+<main>
+  <div class="pane"><h2 id="lt">Obraz, který program vidí</h2><canvas id="left"></canvas></div>
+  <div class="pane"><h2>Zrcadlová stránka – co z toho vypadlo</h2><canvas id="right"></canvas></div>
+</main>
+<div class="stats" id="stats"></div>
+<script>
+const D = /*DATA*/null;
+const S = Object.fromEntries(D.stages.map(s => [s.id, s]));
+const imgs = {};
+for (const s of D.stages) { const im = new Image(); im.src = s.src; imgs[s.id] = im; }
+const L = document.getElementById("left"), R = document.getElementById("right");
+const lc = L.getContext("2d"), rc = R.getContext("2d");
+const base = S.cisto;
+L.width = R.width = base.w; L.height = R.height = base.h;
+
+// řádky prvního čtení v pořadí, jak je Tesseract vydal (bloky → řádky → slova)
+const lines = [];
+D.read1.forEach((w, i) => {
+  const [t, x0, y0, x1, y1] = w, yc = (y0 + y1) / 2, h = y1 - y0;
+  const cur = lines[lines.length - 1];
+  if (cur && Math.abs(yc - cur.yc) < 0.6 * h && x0 > cur.x1 - 4) { cur.w.push(i); cur.x1 = Math.max(cur.x1, x1); cur.y0 = Math.min(cur.y0, y0); cur.y1 = Math.max(cur.y1, y1); }
+  else lines.push({ w: [i], x0, x1, y0, y1, yc });
+});
+const bad = new Set(Object.keys(D.bad).map(Number));
+const lineLen = lines.reduce((a, l) => a + (l.x1 - l.x0), 0);
+
+let speed = 1;
+const steps = [
+  { id: "vstup", t: "Sken, jak přišel", d: "Program dostane obrázek stránky. Nic neví o písmenech – jen o tmavých a světlých bodech.", dur: 1.6, img: "vstup" },
+  { id: "svetlo", t: "Vyrovnání světla", d: "Odhadne pozadí (papír) a odečte ho: stín, nažloutlý papír a šedý tisk se srovnají, papír je bílý, inkoust tmavý.", dur: 1.8, img: "svetlo" },
+  { id: "razitka", t: "Hledání barevného inkoustu", d: "Barevné body (razítko, modré pero) se vystřihnou z hlavního čtení a přečtou zvlášť – jinak by se míchaly s textem.", dur: 2.4, img: "razitka", marks: "stamps" },
+  { id: "sklon", t: "Narovnání sklonu", d: () => `Zkouší úhly a hledá ten, při kterém jsou řádky v součtech nejostřejší. Tady ${D.angle >= 0 ? "+" : ""}${String(D.angle).replace(".", ",")}°.`, dur: 1.8, img: "sklon" },
+  { id: "linky", t: "Linky tabulek pryč", d: "Dlouhé rovné čáry (mřížka tabulky) si program zapamatuje pro tabulku a z obrazu je vymaže – Tesseract by linkovanou oblast vzal jako obrázek.", dur: 2.2, img: "linky" },
+  { id: "vyplne", t: "Pomlčkové výplně pryč", d: () => `Řady krátkých čárek (${D.fillers.length}×) chrání listinu před dopsáním. Označí je a smaže – jinak se čtou jako „mmm eeen“.`, dur: 2.4, img: "cisto", marks: "fillers" },
+  { id: "radky", t: "Rozdělení na řádky", d: () => `Tesseract najde bloky a v nich ${lines.length} řádků. Každý řádek pak čte jako jeden proužek.`, dur: 1.8, img: "cisto", marks: "lines" },
+  { id: "cteni1", t: "1. čtení (Tesseract)", d: "Neuronová síť jede proužkem řádku zleva doprava po svislých sloupcích bodů a skládá znaky. Co přejede, objeví se vpravo na stejném místě.", dur: () => 2 + lineLen / (420 * speed), img: "cisto", marks: "read1" },
+  { id: "cteni2", t: () => "Kontrolní čtení – " + D.engine2, d: "Stejné místo se přečte ještě jednou jinak. Kde vyjde jiné slovo (hlavně jiné číslo), slovo zežloutne: tam se člověk musí podívat.", dur: () => 1.5 + lineLen / (900 * speed), img: "cisto", marks: "read2" },
+  { id: "razitko", t: "Razítko zvlášť", d: "Z výřezu razítka zůstanou jen barevné body, srovná se jeho vlastní sklon, zvětší se a přečte. Do Wordu jde jako obrázek s přečteným popiskem.", dur: 2.2, img: "razitka", marks: "stamp" },
+  { id: "skladani", t: "Skládání: odstavce a tabulky", d: "Z poloh slov se složí řádky, odstavce bez Enteru na konci řádku a tabulky (sloupce podle mezer nebo podle smazaných linek).", dur: 2.6, img: "cisto", marks: "blocks" },
+  { id: "uklid", t: "Úklid a výsledek", d: "Dočasné značky zmizí, mezisnímky se zahodí. Zůstane text, tabulky a žlutá místa ke kontrole. Originál se nezměnil.", dur: 2.4, img: "cisto", marks: "final" },
+];
+const val = (v) => typeof v === "function" ? v() : v;
+let k = 0, t0 = performance.now(), playing = true, paused = 0;
+
+const box = (c, b, color, w = 2, dash = null, fill = null) => {
+  c.save(); c.strokeStyle = color; c.lineWidth = w; if (dash) c.setLineDash(dash);
+  if (fill) { c.fillStyle = fill; c.fillRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); }
+  c.strokeRect(b[0] - 1, b[1] - 1, b[2] - b[0] + 2, b[3] - b[1] + 2); c.restore();
+};
+const medH = (() => { const hs = D.read1.map(w => w[4] - w[2]).sort((a, b) => a - b); return hs[hs.length >> 1] || 10; })();
+const word = (c, w, color = "#1E2329", bg = null) => {
+  const [t, x0, y0, x1, y1] = w, h = Math.min(2.2 * medH, Math.max(0.9 * medH, y1 - y0));
+  if (bg) { c.fillStyle = bg; c.fillRect(x0 - 1, y0, x1 - x0 + 2, h); }
+  c.fillStyle = color; c.font = `${Math.max(6, h * 0.78)}px Georgia, serif`; c.textBaseline = "alphabetic";
+  c.fillText(t, x0, y1 - h * 0.2, Math.max(4, x1 - x0 + 2));
+};
+
+function drawLeft(st, p) {
+  const id = st.img, im = imgs[id], s = S[id];
+  lc.clearRect(0, 0, L.width, L.height);
+  if (id === "svetlo" && p < 0.5) { lc.globalAlpha = 1; lc.drawImage(imgs.vstup, 0, 0, S.vstup.w, S.vstup.h); lc.globalAlpha = p * 2; }
+  if (im.complete) lc.drawImage(im, 0, 0, s.w, s.h);
+  lc.globalAlpha = 1;
+  document.getElementById("lt").textContent = "Obraz, který program vidí – " + s.title.toLowerCase();
+}
+
+function step(now) {
+  const st = steps[k];
+  const dur = val(st.dur) * 1000 / (st.id === "cteni1" || st.id === "cteni2" ? 1 : speed);
+  const tp = playing ? now - t0 : paused;
+  const p = Math.min(1, tp / dur);
+  drawLeft(st, p);
+  rc.clearRect(0, 0, R.width, R.height);
+  // vpravo: co už bylo přečteno
+  const shown1 = (st.id === "cteni1") ? null : (k > steps.findIndex(s => s.id === "cteni1"));
+  let counter = "";
+  if (shown1) D.read1.forEach((w, i) => word(rc, w, "#1E2329", k > steps.findIndex(s => s.id === "cteni2") && bad.has(i) ? "#FFE58A" : null));
+  const m = st.marks;
+  if (m === "stamps") D.stamp_boxes.forEach(b => box(lc, b, "#E07B00", 2.5, [6, 4]));
+  if (m === "fillers") {
+    const on = p < 0.7 && Math.floor(p * 10) % 2 === 0;
+    D.fillers.forEach(b => box(lc, [b[0], b[1] - 2, b[2], b[3] + 2], "#D62828", 2, null, on ? "rgba(214,40,40,.35)" : null));
+    if (p > 0.7) { lc.globalAlpha = (p - 0.7) / 0.3; lc.fillStyle = "#fff"; D.fillers.forEach(b => lc.fillRect(b[0] - 3, b[1] - 4, b[2] - b[0] + 6, b[3] - b[1] + 8)); lc.globalAlpha = 1; }
+  }
+  if (m === "lines") lines.forEach((l, i) => { if (i / lines.length <= p) box(lc, [l.x0, l.y0, l.x1, l.y1], "#9AA2AD", 1, [4, 3]); });
+  if (m === "read1") {
+    let budget = p * lineLen, li = 0;
+    for (; li < lines.length; li++) {
+      const l = lines[li], len = l.x1 - l.x0;
+      if (budget >= len) { l.w.forEach(i => word(rc, D.read1[i])); budget -= len; continue; }
+      const bx = l.x0 + budget;
+      box(lc, [l.x0, l.y0 - 2, l.x1, l.y1 + 2], "#D62828", 2.5);
+      lc.fillStyle = "rgba(214,40,40,.25)"; lc.fillRect(l.x0, l.y0 - 2, bx - l.x0, l.y1 - l.y0 + 4);
+      lc.fillStyle = "#D62828"; lc.fillRect(bx - 1, l.y0 - 5, 2.5, l.y1 - l.y0 + 10);
+      box(rc, [l.x0, l.y0 - 2, l.x1, l.y1 + 2], "#D62828", 1.5);
+      l.w.forEach(i => { if (D.read1[i][3] <= bx) word(rc, D.read1[i]); });
+      break;
+    }
+    counter = `řádek ${Math.min(lines.length, li + 1)} z ${lines.length}`;
+  }
+  if (m === "read2") {
+    let budget = p * lineLen, li = 0;
+    for (; li < lines.length; li++) {
+      const l = lines[li], len = l.x1 - l.x0;
+      if (budget >= len) { l.w.forEach(i => { if (bad.has(i)) word(rc, D.read1[i], "#1E2329", "#FFE58A"); }); budget -= len; continue; }
+      const bx = l.x0 + budget;
+      box(lc, [l.x0, l.y0 - 2, l.x1, l.y1 + 2], "#2459C0", 2.5);
+      lc.fillStyle = "#2459C0"; lc.fillRect(bx - 1, l.y0 - 5, 2.5, l.y1 - l.y0 + 10);
+      box(rc, [l.x0, l.y0 - 2, l.x1, l.y1 + 2], "#2459C0", 1.5);
+      break;
+    }
+    if (p >= 1) bad.forEach(i => { const w = D.read1[i]; rc.fillStyle = "#8a5a00"; rc.font = "10px system-ui"; rc.fillText("jinak: " + (D.bad[i] || "–"), w[1], w[2] - 2); });
+    counter = `řádek ${Math.min(lines.length, li + 1)} z ${lines.length}, neshod ${bad.size}`;
+  }
+  if (m === "stamp") {
+    D.stamp_boxes.forEach(b => box(lc, b, "#8E44AD", 3));
+    const n = Math.floor(p * (D.stamp_words.length + 1));
+    D.stamp_words.slice(0, n).forEach(w => word(rc, w, "#8E44AD"));
+  }
+  if (m === "blocks" || m === "final") {
+    rc.clearRect(0, 0, R.width, R.height);
+    D.final.forEach(w => word(rc, w, w[5] === "razítko" ? "#8E44AD" : "#1E2329", w[6] ? "#FFE58A" : null));
+    if (m === "blocks") D.blocks.forEach((b, i) => {
+      if (i / D.blocks.length > p) return;
+      const col = b.t === "table" ? "#2459C0" : "#9AA2AD";
+      box(lc, b.box, col, b.t === "table" ? 2.5 : 1.2, b.t === "table" ? null : [5, 3]);
+      box(rc, b.box, col, b.t === "table" ? 2.5 : 1.2, b.t === "table" ? null : [5, 3]);
+      rc.fillStyle = col; rc.font = "10px system-ui";
+      rc.fillText(b.t === "table" ? `tabulka ${b.rows.length} × ${b.rows[0] ? b.rows[0].length : 0}` : (b.t === "h1" || b.t === "h2" ? "nadpis" : "odstavec"), b.box[0], b.box[1] - 3);
+    });
+  }
+  const n = document.getElementById("now");
+  n.innerHTML = `<b>${k + 1}/${steps.length} · ${val(st.t)}</b> — ${val(st.d)} <span class="sub">${counter}</span>`;
+  document.querySelectorAll("#steps button").forEach((b, i) => b.classList.toggle("on", i === k));
+  if (playing && p >= 1) { if (k < steps.length - 1) { k++; t0 = now; } else { playing = false; paused = tp; setPlay(); } }
+  requestAnimationFrame(step);
+}
+function setPlay() { const b = document.getElementById("play"); b.textContent = playing ? "❚❚ Pauza" : "▶ Přehrát"; b.classList.toggle("on", playing); }
+function go(i) { k = Math.max(0, Math.min(steps.length - 1, i)); t0 = performance.now(); paused = 0; }
+document.getElementById("play").onclick = () => {
+  if (playing) { playing = false; paused = performance.now() - t0; }
+  else { if (k === steps.length - 1 && paused > 0) go(0); playing = true; t0 = performance.now() - paused; }
+  setPlay();
+};
+document.getElementById("prev").onclick = () => { go(k - 1); playing = false; paused = 1e9; setPlay(); };
+document.getElementById("next").onclick = () => { go(k + 1); playing = false; paused = 1e9; setPlay(); };
+document.getElementById("speed").oninput = (e) => { speed = +e.target.value; document.getElementById("spd").textContent = speed + "×"; };
+const sb = document.getElementById("steps");
+steps.forEach((s, i) => { const b = document.createElement("button"); b.textContent = (i + 1) + ". " + val(s.t).split(" (")[0].split(" – ")[0]; b.onclick = () => { go(i); }; sb.appendChild(b); });
+const unsure = D.final.filter(w => w[6]).length;
+document.getElementById("stats").textContent = `Slov ${D.final.length}, z toho z razítka ${D.final.filter(w => w[5] === "razítko").length}; ke kontrole ${unsure}; bloků ${D.blocks.length}. Poznámky čtení: ${D.notes.join("; ")}.`;
+setPlay();
+requestAnimationFrame(step);
+</script>
+</body>
+</html>

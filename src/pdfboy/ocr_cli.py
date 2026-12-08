@@ -41,6 +41,7 @@ def add_parsers(sub) -> None:
     p.add_argument("--xlsx", help="kam uložit .xlsx s tabulkami (výchozí: vedle originálu)")
     p.add_argument("--bez-docx", action="store_true")
     p.add_argument("--bez-xlsx", action="store_true")
+    p.add_argument("--model", help="model dokumentu jako JSON (pro okno „Převod – pracovní kopie“)")
     p.add_argument("--strany", default="vše")
     p.add_argument("--rychle", action="store_true", help="OCR jen jedním čtením (méně označených nejistot)")
     p.add_argument("--jazyk")
@@ -103,7 +104,8 @@ def convert_cmd(a) -> int:
                   + (f" – {len(page.warnings)} upozornění" if page.warnings else ""), flush=True)
 
     rep = convert.run(a.vstup, out_docx="" if a.bez_docx else (a.docx or docx), out_xlsx="" if a.bez_xlsx else (a.xlsx or xlsx),
-                      pages=pages, lang=a.jazyk, careful=not a.rychle, progress=progress, password=a.heslo or "")
+                      out_model=a.model or "", pages=pages, lang=a.jazyk, careful=not a.rychle, progress=progress,
+                      password=a.heslo or "")
     if a.json:
         print(json.dumps({"udalost": "konec", "zprava": rep}, ensure_ascii=False), flush=True)
     else:

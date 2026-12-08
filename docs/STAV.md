@@ -1,7 +1,8 @@
 # Stav a předávka
 
-Poslední sešna: **2026-12-08 večer** – 0.4.0 schválena a vydána, 0.5.0 „OCR fotek z mobilu“ (volba 1b), pak **0.6.0 „převod do Wordu
-a Excelu“** (volby 1a 2a 3a 4a 5a). Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
+Poslední sešna: **2026-12-08 noc (4. sešna)** – Ondřejovy skutečné skeny (RoughScans) jako měřítko → **0.6.1** (OCR a převod podle
+nich, D-042), synchronizace s OCR-boy (`docs/SYNC_OCR.md`), okno „Převod – pracovní kopie“ na větvi `vzhled-0.7` (čeká na schválení
+snímků). Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
 
 - **Vydaná verze je 0.6.0** (`main` `ccd5d4c`, sestavení 48154058421, 2026-12-08 20:50 UTC): 129 testů na Windows (398 s), start 1,04 s
   první a 0,68 s další (v rozpočtu), sestavená aplikace fotku narovná a převede sken (`out/ocr_cli.txt`: „převod: docx 106798 B,
@@ -9,6 +10,35 @@ a Excelu“** (volby 1a 2a 3a 4a 5a). Další sešna začíná oddílem **„Kde
   sha256 `7a980d056ea10677431fd37ede7ce65660968f1f3f6d31d7c66829ab9b8b839d`.
   První běh 48151692632 spadl: testy převodu potřebují `python-docx` a `openpyxl` (jen k ověření souborů), v `requirements-dev.txt` chyběly.
 - OCR na 120 případech (Windows CI): znaky 97,6 %, čísla 98,9 %, řádky tabulek 91,4 %; fotky na stole 93,6 % (bez narovnání 71,7 %).
+
+## Verze 0.6.1 – OCR a převod podle skutečných skenů (D-042)
+
+Ondřej poslal 7 skutečných PDF „lidové kvality“ (výplatní pásky: 3 skeny z Adobe Scan, z toho jeden rozmazaný a jeden s vrstvou
+Paper Capture, 3 fotky na stole jiného mzdového systému; notářský zápis 7 stran s pomlčkovými výplněmi a razítky). Leží jen
+v soukromé složce sešny (`/home/claude/ocr-private/`), pravda přepsaná ručně z obrazu (`.grid`, 1 336 slov, 329 čísel,
+242 dvojic popisek → hodnota). Měří `python tests/real_bench.py SLOŽKA --dev` (v procesu, s mezipamětí OCR).
+
+| Verze | Slova F1 | Čísla | Falešná čísla | Dvojice v textu | Ve Wordu | V Excelu | Čas |
+|---|---|---|---|---|---|---|---|
+| 0.6.0 | 83,5 % | 88,8 % | 36 | 66,1 % | 70,7 % | 29,8 % | 75 s |
+| **0.6.1** | **93,0 %** | **88,8 %** | **26** | **76,4 %** | **76,4 %** | **69,0 %** | **40 s** |
+| OCR-boy 0.1.0 (pro srovnání) | 93,8 % | 88,1 % | 21 | 80,6 % | 80,2 % | 65,3 % | ~120 s |
+
+Co se změnilo: pomlčkové výplně se před čtením mažou (`core/ocr_clean.py`); maska barevného inkoustu z barevnosti místo
+sytosti (tmavý text s nádechem ze skenovací aplikace byl „razítko“ a vypadl z textu: notářský zápis 70,1 → 97,3 %, 36 → 8 s);
+formuláře bez linek jsou tabulky (`ocr_layout.form_tables`, převzato z OCR-boy; výplatní páska se dřív četla jako dva sloupce
+textu), oddíly formuláře na jednom listu Excelu; slova s rámečkem přes dva řádky se posadí do svého řádku (fotky pásek);
+„14718“ je v Excelu číslo, „10.2024“ text. Zkoušeno a zamítnuto: zvětšení obrazu podle výšky písma (vždy horší), jen čeština.
+Záhlaví a první řádky linkované tabulky s vybledlými linkami patří k tabulce i jako jediný řádek (`ocr_layout.faded_rows`),
+řádky u linkované tabulky se jako formulář neberou (`near_grids`).
+Otevřené: `tessdata_best` (+2 až +9 bodů na páskách, 3× pomalejší – Ondřejova volba), oddíly formuláře vedle sebe s vlastním
+řádkováním (fotky Vema: „Tarif 15 700“ mezi dvěma řádky sousedního rámečku), rozmazaný sken (F1 76 %).
+
+Vymyšlené dokumenty (sandbox, 2 jádra): převod (`docs/PREVOD_MERENI.md`) buňky 93,5 → **97,1 %**, tabulky se správným tvarem
+97,9 → **100 %** (48/48), vybledlý papír buňky 77,0 → 98,8 %, čísla v Excelu 98,6 → 98,8 %, odstavce 91,7 → 91,3 % (nadpis
+jedné fotky přečten jinak). OCR (`docs/OCR_MERENI.md`): znaky 97,6 %, čísla 98,9 %, řádky tabulek 92,2 %, razítko 81,5 %.
+Předchozí `OCR_MERENI.md` byl z 0.5.0 a jiného stroje (nejhorší případ „foto vložené na šířku“ tam 97,7 %, tady 54,9 %
+v 0.6.0 i 0.6.1 stejně) – srovnávat jen běhy na témže stroji; rozhodne běh na Windows v CI.
 
 ## Verze 0.6.0 – převod do Wordu a Excelu (D-041)
 
@@ -115,23 +145,30 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 - Uložení kopie upraveného podepsaného PDF podpis zneplatní – aplikace varuje, ale zachovat ho neumí (přírůstkové uložení není).
 - Ověření podpisu neposuzuje důvěryhodnost vydavatele certifikátu (bez sítě to nejde).
 - Tisk kreslí strany jako obrázek v rozlišení z nastavení (výchozí 300 DPI) – spolehlivé, ale velké tiskové úlohy.
-- Nepodepsaný `PDFboy.exe`: Windows SmartScreen může při prvním spuštění varovat.
+- Nepodepsaný `PDFboy.exe`: Windows SmartScreen při spuštění varuje („Systém Windows ochránil váš počítač“, Ondřej 2026-12-08).
+  Obejití bez podpisu: zip po stažení Vlastnosti → **Odblokovat** a teprve pak rozbalit (`Unblock-File`). Podpis zdarma pro
+  open-source: SignPath Foundation (vydavatel „SignPath Foundation“, žádost podává Ondřej, CI krok připravit); Microsoft Artifact
+  Signing jednotlivcům jen v USA a Kanadě.
 - OCR: nečte ruční písmo; šikmé razítko na šedém nebo černobílém skenu; drobné písmo pod 100 DPI; u fotek mobilem může pomíchat pořadí sloupců;
-  háčky a čárky se občas ztratí bez označení. Měřeno jen na vymyšlených dokumentech. Úplný seznam: `docs/OCR.md` → Meze.
+  háčky a čárky se občas ztratí bez označení. Měřeno na 120 vymyšlených případech a od 0.6.1 i na 7 Ondřejových skutečných
+  dokumentech (výše). Úplný seznam: `docs/OCR.md` → Meze.
 - OCR z okna u rozdělaného (neuloženého) dokumentu čte dočasnou kopii; u zaheslovaného rozdělaného dokumentu vznikne kopie bez hesla.
 
 ## Kde začít příště
 
-1. **Okno „Převod – pracovní kopie“** (Ondřejova volba 4a, `TODO.md` → Nové velké funkce): na větvi `vzhled-0.7`, snímky z Windows
-   (`nahled.yml`) a čekat na schválení (D-033). Vlevo originál s barevnými rámečky odstavců a tabulek, vpravo upravitelný výsledek
-   (`QTextDocument` z `conv_model.Doc`), šedé pozadí a pruh „pracovní kopie“; písma, zarovnání, úpravy tabulek, uložit .docx/.xlsx,
-   kopírovat tabulku. Převod v okně dál jako proces (`prevod --json`, přidat výstup modelu jako JSON), aby okno nenačítalo OCR.
-2. Od Ondřeje čekat (neúkolovat ho technicky, ptát se na to, co vidí): jak dopadl převod jeho dokumentu, co ukazuje stavový řádek
-   vpravo dole, zda „Rozpoznat znovu“ dalo na jeho skenu čitelný text.
-3. **Průzkumník** (strom složek + náhledy PDF) – `TODO.md`.
-4. OCR, co zbývá (zvlněný list, kontrolní čtení jiným rozvržením, tessdata_best) a převod vybledlého papíru (buňky 77 %).
-5. Dluhy: velikost sestavení s OpenCV (složka 257 MB – zvážit menší náhradu); krok instalace českého OCR do Windows v `build.yml`;
-   smazat sloučené větve `vzhled-0.3`, `vzhled-0.4` (sandbox to nesmí); deník převést do STANDARDS (push tam sandbox v téhle sešně nesměl).
+1. **Okno „Převod – pracovní kopie“** (D-043, větev `vzhled-0.7`, snímky `modern_8_prevod.png`, `modern_9_prevod_tabulka.png`
+   na větvi `ci-nahled`): čeká na Ondřejovo schválení vzhledu (D-033). Po schválení sloučit do `main` jako 0.7.0; když Ondřej
+   něco vytkne, opravit na větvi a poslat nové snímky. Testy okna `tests/test_convert_win.py` (na větvi).
+2. **Rozhodnutí od Ondřeje** (rychlé volby): `tessdata_best` místo fast (pásky +2 až +9 bodů slov, 3× pomalejší, +26 MB);
+   vizualizace průchodu OCR (prototyp `tests/ocr_trace.html`, artefakt z 2026-12-08) – zda ji chce v aplikaci; podpis exe
+   přes SignPath Foundation (žádost podává on).
+3. **Skutečné skeny:** Ondřej přiloží `RoughScans.zip` + `pravda_RoughScans.zip` (pravda z této sešny) do soukromé složky
+   (`/home/claude/ocr-private/raw`, `truth`), pak `python tests/real_bench.py SLOŽKA --dev`. Dál podle `TODO.md` → Skutečné skeny:
+   oddíly formuláře vedle sebe s vlastním řádkováním (fotky Vema), jednořádkový oddíl do Excelu, rozmazaný sken (F1 76 %).
+4. Synchronizace s OCR-boy (`docs/SYNC_OCR.md`): co oni převzali od nás (maska z barevnosti, pomlčkové výplně, `real_bench`),
+   co nového mají oni; jejich repo jen číst.
+5. Dluhy: velikost sestavení s OpenCV; krok instalace českého OCR do Windows v `build.yml`; smazat sloučené větve `vzhled-0.3`,
+   `vzhled-0.4` (sandbox to nesmí). Průzkumník (strom složek + náhledy PDF) – `TODO.md`.
 
 Startovní prompt další sešny: „Navazujeme na PDF-boy (repo OndrejKaplan-DRM/PDF-boy). Přečti CLAUDE.md a pokračuj podle docs/STAV.md
 → Kde začít příště. /sw-standardy“ + co Ondřej viděl na svém stroji.

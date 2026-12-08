@@ -93,33 +93,46 @@ def to_bytes(doc: Doc) -> bytes:
     tables = doc.tables()
     st = _Styles()
     sheets = []
-    for k, t in enumerate(tables, 1):
-        rows_xml, widths = [], [8] * t.ncols
-        head = all(number(c.text) is None for c in t.rows[0]) and len(t.rows) > 1
-        for i, row in enumerate(t.rows, 1):
-            cells = []
-            for j, c in enumerate(row):
-                if not c.text:
-                    continue
-                val, kind, fmt = cell_value(c.text)
-                bold = c.bold or (i == 1 and head)
-                ref = f"{_col(j)}{i}"
-                widths[j] = max(widths[j], min(60, len(c.text) + 2))
-                if kind == "text":
-                    s = st.xf(st.fmt_id(None), c.unsure, bold)
-                    cells.append(f'<c r="{ref}" t="inlineStr" s="{s}"><is><t xml:space="preserve">{escape(val)}</t></is></c>')
-                else:
-                    fid = st.fmt_id(*fmt) if isinstance(fmt, tuple) else st.fmt_id(fmt)
-                    s = st.xf(fid, c.unsure, bold)
-                    cells.append(f'<c r="{ref}" s="{s}"><v>{repr(float(val)) if kind == "číslo" else int(val)}</v></c>')
-            rows_xml.append(f'<row r="{i}">{"".join(cells)}</row>')
+    blocks: list[list] = []                                        # listy: [tabulka, …]; oddíly formuláře pod sebou
+    for t in tables:
+        if t.group and blocks and blocks[-1][-1].group == t.group:
+            blocks[-1].append(t)
+        else:
+            blocks.append([t])
+    for group in blocks:
+        rows_xml, widths, i0 = [], [8] * max(t.ncols for t in group), 0
+        head0 = False
+        for gi, t in enumerate(group):
+            head = all(number(c.text) is None for c in t.rows[0]) and len(t.rows) > 1
+            head0 = head0 or (gi == 0 and head and len(group) == 1)
+            for i, row in enumerate(t.rows, 1):
+                cells = []
+                r = i0 + i
+                for j, c in enumerate(row):
+                    if not c.text:
+                        continue
+                    val, kind, fmt = cell_value(c.text)
+                    bold = c.bold or (i == 1 and head)
+                    ref = f"{_col(j)}{r}"
+                    widths[j] = max(widths[j], min(60, len(c.text) + 2))
+                    if kind == "text":
+                        sx = st.xf(st.fmt_id(None), c.unsure, bold)
+                        cells.append(f'<c r="{ref}" t="inlineStr" s="{sx}"><is><t xml:space="preserve">{escape(val)}</t></is></c>')
+                    else:
+                        fid = st.fmt_id(*fmt) if isinstance(fmt, tuple) else st.fmt_id(fmt)
+                        sx = st.xf(fid, c.unsure, bold)
+                        cells.append(f'<c r="{ref}" s="{sx}"><v>{repr(float(val)) if kind == "číslo" else int(val)}</v></c>')
+                rows_xml.append(f'<row r="{r}">{"".join(cells)}</row>')
+            i0 += len(t.rows)
+            for note in t.notes:
+                i0 += 1
+                rows_xml.append(f'<row r="{i0 + 1}"><c r="A{i0 + 1}" t="inlineStr"><is><t>{escape("Kontrola: " + note)}</t></is></c></row>')
+            i0 += 1                                                # prázdný řádek mezi oddíly
         cols = "".join(f'<col min="{j + 1}" max="{j + 1}" width="{w}" customWidth="1"/>' for j, w in enumerate(widths))
         freeze = ('<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
-                  '</sheetView></sheetViews>') if head else ""
-        notes = "".join(f'<row r="{len(t.rows) + 2 + n}"><c r="A{len(t.rows) + 2 + n}" t="inlineStr"><is><t>{escape("Kontrola: " + note)}</t></is></c></row>'
-                        for n, note in enumerate(t.notes))
+                  '</sheetView></sheetViews>') if head0 else ""
         sheets.append(('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-                       f'{freeze}<cols>{cols}</cols><sheetData>{"".join(rows_xml)}{notes}</sheetData></worksheet>'))
+                       f'{freeze}<cols>{cols}</cols><sheetData>{"".join(rows_xml)}</sheetData></worksheet>'))
     if not sheets:
         sheets.append('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
                       '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>V dokumentu nebyla nalezena žádná tabulka.</t></is></c></row></sheetData></worksheet>')

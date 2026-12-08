@@ -259,13 +259,8 @@ def _drop_frame_edges(poly, w: int, h: int, tol: float = 4.0):
 
 def char_height(gray: Image.Image) -> float | None:
     """Medián výšky znaků v bodech obrazu (podle něj se odhadne rozlišení fotky, rozměr listu neznáme)."""
-    import cv2
-    import numpy as np
-    g = np.asarray(gray)
-    bw = cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 31, 15)
-    _n, _l, stats, _c = cv2.connectedComponentsWithStats(bw, 8)
-    hs = [hh for _x, _y, ww, hh, area in stats[1:] if 4 <= hh <= 200 and 2 <= ww <= 3 * hh and area >= 8]
-    return float(np.median(hs)) if len(hs) > 30 else None
+    from .ocr_clean import char_height as ch
+    return ch(gray)
 
 
 def straighten(rgb: Image.Image):
