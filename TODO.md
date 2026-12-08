@@ -93,5 +93,6 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
 - [ ] Krok instalace českého OCR do Windows v `build.yml` nedoběhl v žádném ze čtyř sestavení, u kterých jsem čas kroku ověřila
       (47935530419, 47940952403, 48029587473, 48038929199: pokaždé 4 min 10 s až 4 min 57 s do vypršení limitu), a podle předávky ani dřív:
       vyhodit, nebo nechat jen na ruční spuštění; druhý motor česky stejně ověří až Ondřej (`PDFboy-cli ocr-stav`).
+- [ ] Deník sešny 2026-12-08 večer je jen v `.std/journal.jsonl`: připojení STANDARDS (push) automatické schvalování odmítlo; příští sešna ho spojí do `STANDARDS/denik/journal/pdf-boy.jsonl`.
 - [ ] Podnět pro STANDARDS: katalog nemá typ „desktopová aplikace v Pythonu“ (viz `denik/podnety/pdf-boy.md`).
-- [ ] Smazat sloučené větve `vzhled-0.3` a `vzhled-0.4` (v `main` od 0.3.0 a 0.4.0).
+- [ ] Smazat sloučené větve `vzhled-0.3` a `vzhled-0.4` (v `main` od 0.3.0 a 0.4.0); sešna 2026-12-08 večer to nesměla (automatické schvalování mazání na GitHubu odmítlo) – Ondřej v Branches, nebo sešna s povolením.
