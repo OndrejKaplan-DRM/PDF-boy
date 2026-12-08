@@ -165,6 +165,23 @@ def test_panel_rail_opens_and_closes_side_panel(make_win, app, pdfs):
     assert panels["annot_panel"].isChecked() and win.dock_title.text() == "Komentáře"
 
 
+def test_rails_survive_saved_layout(make_win, app, monkeypatch, tmp_path):
+    """Uložené rozložení se schovaným pruhem (nebo z klasického vzhledu) nesmí pruhy v moderním vzhledu schovat."""
+    win = make_win("modern")
+    assert win.contextMenuPolicy() == Qt.ContextMenuPolicy.NoContextMenu
+    win.tool_rail.hide()
+    win.panel_rail.hide()
+    win.save_session()
+    folder = win.cfg.folder
+    win.close()
+    cfg = Config(folder)
+    again = MainWindow(cfg)
+    again.show()
+    assert again.tool_rail.isVisible() and again.panel_rail.isVisible()
+    assert again.dockWidgetArea(again.dock) == Qt.DockWidgetArea.RightDockWidgetArea
+    again.close()
+
+
 def test_icons_are_drawn_in_screen_pixels_and_menus_know_their_commands(make_win, app):
     theme.use("modern")
     for name in glyphs.ICONS:

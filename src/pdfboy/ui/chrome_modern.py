@@ -177,6 +177,7 @@ def rails(win):
     win.addToolBar(Qt.ToolBarArea.RightToolBarArea, pr)
     win.panel_rail = pr
     win.resizeDocks([win.dock], [196], Qt.Orientation.Horizontal)
+    win.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)    # výchozí nabídka okna umí pruhy schovat a nic je nevrátí
     win.dock.visibilityChanged.connect(lambda v: sync_panels(win, bool(v)))
     win.side.currentChanged.connect(lambda _i: sync_panels(win))
     sync_panels(win)
@@ -225,6 +226,15 @@ def tab_close_button(win, tab, index: int):
     b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
     b.clicked.connect(lambda: win.close_tab(win.tabs.indexOf(tab)))
     win.tabs.tabBar().setTabButton(index, QTabBar.ButtonPosition.RightSide, b)
+
+
+def after_restore(win):
+    """Po obnovení uloženého rozložení: pruhy jsou vidět vždy a panel zůstává vpravo."""
+    win.tool_rail.show()
+    win.panel_rail.show()
+    if win.dockWidgetArea(win.dock) != Qt.DockWidgetArea.RightDockWidgetArea:
+        win.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, win.dock)
+    sync_panels(win)
 
 
 def pick_tool(win, name: str | None):

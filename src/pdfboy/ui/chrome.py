@@ -166,6 +166,11 @@ def decorate_tab(win, tab, index: int):
         chrome_modern.tab_close_button(win, tab, index)
 
 
+def after_restore(win):
+    if win.rail_tools:
+        chrome_modern.after_restore(win)
+
+
 def sync(win):
     if win.rail_tools:
         chrome_modern.sync_tools(win)

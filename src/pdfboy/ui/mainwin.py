@@ -356,6 +356,7 @@ class MainWindow(FindMixin, QMainWindow):
                 self.restoreState(QByteArray(base64.b64decode(st["dock"])), STATE_VERSION[theme.modern()])
         except Exception:
             pass
+        chrome.after_restore(self)
         self.dock.setVisible(self.cfg.get("ui.sidebar"))
         self.toolbar.setVisible(self.cfg.get("ui.toolbar"))
         self.fkeys.setVisible(self.cfg.get("ui.fkeys"))
