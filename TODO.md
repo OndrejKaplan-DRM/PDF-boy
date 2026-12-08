@@ -16,10 +16,13 @@ Hotovo ve verzi 0.2.1:
 Další krok – verze 0.3.0 „moderní vzhled“ (velká přestavba okna). Rozhodnuto 2026-12-08 (D-023 až D-026): moderní vzhled výchozí a klasický
 volbou; lišta F2–F10 skrytá, zkratky fungují dál; levý pruh se šesti nástroji; pořadí vzhled → chytré načítání (až budou čísla startu
 z Ondřejova počítače) → další funkce. Nejdřív návrh okna k posouzení (snímek z testu), potom stavba:
-- [ ] Vzhled blíž Acrobat Readeru: světlé ploché okno, jednoduché čárové ikony kreslené kódem (žádné soubory, žádné zdržení při startu),
-      nahoře jedna lišta (soubor, zpět/znovu, strana, zvětšení, hledání), vlevo úzký pruh nástrojů (výběr, komentář, fixa, text, podpis/obrázek,
-      začernění), vpravo úzký pruh panelů (strany, osnova, komentáře, nálezy). Klasický vzhled ponechat jako volbu v nastavení.
-- [ ] Méně harampádí: v liště jen to nejčastější, zbytek v paletě příkazů (F10) a v nabídce „Všechny nástroje“ řazené podle toho, co chci udělat.
+- [~] Vzhled blíž Acrobat Readeru: **postaveno na větvi `vzhled-0.3` (2026-12-08), čeká na Ondřejovo posouzení snímků**; do `main` až po něm.
+      Světlé ploché okno, 28 čárových ikon kreslených kódem, jedna horní lišta, vlevo pruh šesti nástrojů, vpravo pruh pěti panelů,
+      úvodní list, klasický vzhled volbou v nastavení. Snímky: `python tests/shots.py SLOŽKA`; z Windows je dělá workflow `nahled.yml`
+      (větev `ci-nahled`). Po schválení: sloučit do `main`, přečíst `ci-results`, doplnit `docs/STAV.md`.
+- [~] Méně harampádí: v liště jen to nejčastější; zbytek v paletě (pole „Co chceš udělat?“, F10), pod ☰ a ve „Všech nástrojích“ řazených
+      podle úkolu (levý pruh dole). Čeká na posouzení spolu se vzhledem.
+- [ ] Po posouzení doladit: lišta hledání nahoře místo dole?; ikony v místních nabídkách; tmavý vzhled okna k tmavým barvám čtení.
 - [ ] Chytré načítání: okno a první strana hned; nástroje (tisk, porovnání, poznámky, formuláře) načíst ve volné chvíli po startu; OCR až při použití
       (to už platí). Nejdřív změřit na T460 (O aplikaci → Start), cíl do 2000 ms; pak teprve odkládat importy – v sandboxu dělají importy vlastního
       kódu jen ~50 ms z 200, zbytek je Qt a MuPDF.
@@ -55,6 +58,10 @@ z Ondřejova počítače) → další funkce. Nejdřív návrh okna k posouzení
 - [ ] Testy pro: okno porovnání, režimy barev, jednu instanci, EPUB/XPS.
 - [x] `ui/view.py` (563 → 364) a `ui/mainwin.py` (576 → 394) rozděleny 2026-12-08: stavba okna je v `ui/chrome.py`, úvodní seznam
       v `ui/welcome.py`, text a výběr ve `ui/view_text.py`, kreslení ve `ui/view_paint.py`.
-- [ ] CI nehlídá rozpočet startu z `project.json` → `budgets`: ve verzi 0.2.1 (běh 47940952403) trval první start po sestavení 8710 ms
-      (další tři 658, 648, 643 ms) a běh prošel. Doplnit varování do `out/stav.txt`; tvrdou bránu ne, první start na runneru kolísá.
+- [x] CI hlídá rozpočet startu z `project.json` → `budgets` varováním (`packaging/start_budget.py`, test `tests/test_ci_tools.py`):
+      věta jde do `out/start.txt`, `out/stav.txt` a k běhu v GitHubu; tvrdá brána to není, první start na serveru kolísá.
+- [ ] Sestavení `main` 6e41ac1 (běh 48029587473) bylo po 50 minutách zrušeno: celý běh 3–7× pomalejší (testy 1147 s místo 161 s, teplý
+      start sestavené aplikace 3,2–3,5 s místo 0,65 s, měření OCR nedoběhlo). Nejspíš pomalý server; krok testů má teď `--durations=8`
+      a limit 25 minut. Když se to zopakuje: přečíst nejpomalejší testy v `out/pytest.txt` a zvážit vyhození kroku instalace českého OCR
+      do Windows (nikdy nedoběhl, stojí 4 minuty).
 - [ ] Podnět pro STANDARDS: katalog nemá typ „desktopová aplikace v Pythonu“ (viz `denik/podnety/pdf-boy.md`).
