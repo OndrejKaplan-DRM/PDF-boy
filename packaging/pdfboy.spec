@@ -4,7 +4,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 ICON = os.path.join(ROOT, "packaging", "pdfboy.ico")
-EXCLUDES = ["tkinter", "pandas", "scipy", "matplotlib", "lxml", "fontTools", "IPython", "pytest",
+EXCLUDES = ["tkinter", "pandas", "docx", "openpyxl", "scipy", "matplotlib", "lxml", "fontTools", "IPython", "pytest",
             "setuptools", "pkg_resources", "psutil", "ssl", "_ssl", "pyhanko", "requests", "urllib3", "yaml", "networkx", "onnxruntime", "pymupdf4llm", "unittest", "pydoc", "doctest", "lib2to3", "test", "sqlite3",
             "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtQuickWidgets", "PySide6.QtSql", "PySide6.QtTest",
             "PySide6.QtOpenGL", "PySide6.QtOpenGLWidgets", "PySide6.QtDBus", "PySide6.QtDesigner", "PySide6.QtHelp",
