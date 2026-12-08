@@ -1,0 +1,65 @@
+name: nahled
+# Snímky okna z Windows k posouzení vzhledu na pracovní větvi (písmo Segoe UI, měřítko 125 %). Nic nesestavuje ani nevydává.
+# Výsledek: větev ci-nahled, složka nahled/ (čte ho vývojová sešna: git fetch --depth=1 origin ci-nahled).
+on:
+  push:
+    branches: ['vzhled-**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: nahled-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: závislosti
+        shell: bash
+        run: |
+          mkdir -p nahled
+          python -m pip install -r requirements.txt -r requirements-dev.txt 2>&1 | tail -2
+      - name: testy okna a vzhledu na Windows
+        shell: bash
+        run: |
+          set +e
+          python -m pytest tests/test_look.py tests/test_ui.py tests/test_cycle.py -q 2>&1 | tee nahled/pytest.txt
+          echo "návratový kód pytest: ${PIPESTATUS[0]}" >> nahled/pytest.txt
+      - name: snímky okna
+        shell: bash
+        run: |
+          set +e
+          python -X utf8 tests/shots.py nahled/moderni_125 --style modern --scale 1.25 2>&1 | grep -v propagateSizeHints | tail -8
+          python -X utf8 tests/shots.py nahled/moderni_100 --style modern --scale 1.0 --size 1920x1000 2>&1 | grep -v propagateSizeHints | tail -3
+          python -X utf8 tests/shots.py nahled/klasicky_125 --style classic --scale 1.25 2>&1 | grep -v propagateSizeHints | tail -3
+          rm -rf nahled/*/config nahled/*/*.pdf
+          ls -la nahled/*/ | head -40
+      - name: start ze zdrojů (srovnání vzhledů, ne rozpočet sestavené aplikace)
+        shell: bash
+        run: |
+          set +e
+          python -c "import sys; sys.path.insert(0, 'tests'); import gen_pdfs; gen_pdfs.text_doc('nahled/t.pdf', 12)"
+          for look in modern classic; do
+            mkdir -p "cfg_$look"; echo "{\"_verze\": 3, \"ui.style\": \"$look\"}" > "cfg_$look/nastaveni.json"
+            for i in 1 2 3 4 5 6; do
+              echo "$look $i: $(PDFBOY_CONFIG="$PWD/cfg_$look" python -X utf8 spustit.py --startup-probe nahled/t.pdf 2>/dev/null | tail -1)" | tee -a nahled/start_zdroje.txt
+            done
+          done
+          rm -f nahled/t.pdf
+      - name: výsledky do větve ci-nahled
+        if: always()
+        shell: bash
+        run: |
+          echo "sha $GITHUB_SHA, větev $GITHUB_REF_NAME, běh $GITHUB_RUN_ID, stav ${{ job.status }}, $(date -u +%FT%TZ)" > nahled/stav.txt
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan ci-nahled
+          git rm -rf --cached . > /dev/null
+          git add -f nahled
+          git commit -q -m "nahled ${GITHUB_RUN_ID}"
+          git push -f origin ci-nahled

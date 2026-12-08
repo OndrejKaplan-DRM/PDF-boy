@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLin
                                QStackedWidget, QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
 from ..core import docinfo, safeio
-from . import annot_ui, history_ui, menus, ocr_ui, ops, welcome
+from . import annot_ui, chrome_modern, history_ui, menus, ocr_ui, ops, theme, welcome
 from .doctab import SIDE_THUMB
 from .pagegrid import PageGrid
 from .panels import FindBar, FolderPanel, OutlinePanel, ResultsPanel
@@ -21,18 +21,22 @@ def build_central(win):
     lay.setContentsMargins(0, 0, 0, 0)
     lay.setSpacing(0)
     win.pages = QStackedWidget()
-    win.welcome = welcome.build(win)
+    win.welcome_page = welcome.build(win)
     win.tabs = QTabWidget()
+    win.tabs.setObjectName("dokumenty")
     win.tabs.setDocumentMode(True)
     win.tabs.setTabsClosable(True)
     win.tabs.setMovable(True)
     win.tabs.tabCloseRequested.connect(win.close_tab)
     win.tabs.currentChanged.connect(win._tab_changed)
     win.tabs.tabBar().setObjectName("docs")                    # výrazná aktivní záložka (ui/style.py)
-    win.pages.addWidget(win.welcome)
+    win.pages.addWidget(win.welcome_page)
     win.pages.addWidget(win.tabs)
     lay.addWidget(win.pages, 1)
     win.findbar = FindBar()
+    win.findbar.setObjectName("hledani")
+    if theme.modern():
+        chrome_modern.dress_findbar(win.findbar)
     win.findbar.hide()
     win.findbar.changed.connect(win.find_start)
     win.findbar.next.connect(win.find_next)
@@ -48,6 +52,7 @@ def build_side(win):
     win.dock.setObjectName("panel")
     win.dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetMovable | QDockWidget.DockWidgetFeature.DockWidgetClosable)
     win.side = QTabWidget()
+    win.side.setObjectName("panel")
     win.side.setDocumentMode(True)
     win.side_grid = PageGrid(SIDE_THUMB, big=False)
     win.outline = OutlinePanel()
@@ -66,6 +71,8 @@ def build_side(win):
     win.side.currentChanged.connect(lambda _i: win.side.currentWidget() is win.annot_panel and win.annot_panel.refill(win.tab()))
     win.dock.setWidget(win.side)
     win.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, win.dock)
+    if theme.modern():
+        chrome_modern.side(win)
     win.dock.setVisible(win.cfg.get("ui.sidebar"))
     win.side_grid.currentRowChanged.connect(win._side_row)
     win.side_grid.activatedRow.connect(win._side_row)
@@ -82,11 +89,14 @@ def build_side(win):
 def build_status(win):
     sb = win.statusBar()
     win.lbl = {k: QLabel("") for k in ("page", "zoom", "size", "fsize", "ver", "flags")}
+    win.lbl["flags"].setObjectName("priznaky")
     for k in ("flags", "ver", "fsize", "size", "zoom", "page"):
         sb.addPermanentWidget(win.lbl[k])
 
 
 def build_toolbar(win):
+    if theme.modern():
+        return chrome_modern.toolbar(win)
     tb = QToolBar("Nástroje", win)
     tb.setObjectName("nastroje")
     tb.setMovable(False)
@@ -144,6 +154,23 @@ def build_fkeys(win):
     win.fkeys.setVisible(win.cfg.get("ui.fkeys"))
 
 
+def build_rails(win):
+    """Levý pruh nástrojů a pravý pruh panelů má jen moderní vzhled; klasický má vše v liště a v kartách panelu."""
+    win.rail_tools, win.rail_panels = {}, {}
+    if theme.modern():
+        chrome_modern.rails(win)
+
+
+def decorate_tab(win, tab, index: int):
+    if theme.modern():
+        chrome_modern.tab_close_button(win, tab, index)
+
+
+def sync(win):
+    if win.rail_tools:
+        chrome_modern.sync_tools(win)
+
+
 def update_status(win):
     tab = win.tab()
     if not tab:
@@ -151,6 +178,7 @@ def update_status(win):
             lab.setText("")
         win.page_edit.setText("")
         win.page_total.setText(" / 0 ")
+        win.zoom_box.setEditText("")
         return
     v, vd = tab.view, tab.vdoc
     n = vd.page_count
@@ -165,7 +193,7 @@ def update_status(win):
     win.lbl["ver"].setText(fmt)
     flags = []
     if vd.dirty:
-        flags.append("ZMĚNĚNO")
+        flags.append("neuložené změny" if theme.modern() else "ZMĚNĚNO")
     if vd.has_signatures():
         flags.append("podepsáno")
     if src and src.encrypted:

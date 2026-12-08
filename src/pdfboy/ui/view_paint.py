@@ -4,6 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 
+from . import theme
 from .render import PAPER, TILE
 
 
@@ -12,7 +13,7 @@ class PaintMixin:
 
     def paintEvent(self, _e):
         p = QPainter(self.viewport())
-        p.fillRect(self.viewport().rect(), self.bg)
+        p.fillRect(self.viewport().rect(), QColor(theme.desk(self.r.mode)))
         if self.vdoc is None or not self._rects:
             p.end()
             return
@@ -53,7 +54,7 @@ class PaintMixin:
             for pm, tx0, ty0 in tiles:
                 if not pm.isNull():
                     p.drawPixmap(dx + tx0, dy + ty0, pm)
-            p.setPen(QPen(QColor(0x40, 0x40, 0x40), 1))
+            p.setPen(QPen(QColor(theme.page_edge(self.r.mode)), 1))
             p.drawRect(dx - 1, dy - 1, w + 1, h + 1)
             self._paint_overlays(p, i, dx, dy)
         if vis:                                            # přednačtení sousedních stran

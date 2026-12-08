@@ -7,17 +7,21 @@ import os
 from . import paths
 from .core import safeio
 
+VERSION = 3                # verze souboru nastavení; starší soubor (0.1–0.2) se při načtení jednou převede, viz Config.load
+RESET_FROM_OLD = ("ui.style", "ui.fkeys", "ui.sidebar")   # co se při převodu vrací na nové výchozí hodnoty (D-023, D-024)
+
 # klíč: (výchozí, popis, volby | (min, max) | None)
 SCHEMA: dict[str, tuple] = {
     "view.fit": ("width", "Výchozí přizpůsobení", ["width", "page", "none"]),
     "view.mode": ("single", "Rozložení stran", ["single", "facing"]),
     "view.colors": ("normal", "Barvy čtení", ["normal", "sepia", "dark"]),
     "view.cache_mb": (192, "Mezipaměť vykreslených stran (MB)", (32, 2048)),
-    "ui.style": ("classic", "Vzhled", ["classic", "system", "fusion"]),
-    "ui.font_pt": (0, "Velikost písma (0 = systémová)", (0, 24)),
-    "ui.toolbar": (True, "Zobrazit panel nástrojů", None),
-    "ui.fkeys": (True, "Zobrazit lištu funkčních kláves", None),
-    "ui.sidebar": (True, "Zobrazit boční panel", None),
+    "ui.style": ("modern", "Vzhled", ["modern", "classic", "system", "fusion"]),
+    "ui.font_pt": (0, "Velikost písma (0 = podle vzhledu)", (0, 24)),
+    "ui.toolbar": (True, "Zobrazit horní lištu", None),
+    "ui.fkeys": (False, "Zobrazit lištu funkčních kláves F2–F10 (zkratky fungují i bez ní)", None),
+    "ui.menubar": (False, "Zobrazit řádek nabídek (moderní vzhled ho schovává pod tlačítko ☰)", None),
+    "ui.sidebar": (False, "Zobrazit boční panel", None),
     "ui.single_instance": (True, "Jedna instance (další soubor = nová záložka)", None),
     "ui.restore_session": (True, "Po spuštění obnovit otevřené dokumenty", None),
     "ui.thumb_size": (150, "Velikost miniatur v organizéru", (110, 220)),
@@ -53,9 +57,14 @@ class Config:
             return {}
 
     def load(self):
-        for k, v in self._read(self._path("nastaveni.json")).items():
-            if k in SCHEMA:
+        data = self._read(self._path("nastaveni.json"))
+        old = bool(data) and int(data.get("_verze", 0) or 0) < VERSION
+        for k, v in data.items():
+            if k in SCHEMA and not (old and k in RESET_FROM_OLD):
                 self.set(k, v, save=False)
+        self.migrated = old            # okno to jednou oznámí; klasický vzhled zůstává volbou v nastavení
+        if old:
+            self.save()
         st = self._read(self._path("stav.json"))
         for k, v in st.items():
             self.state[k] = v
@@ -86,7 +95,7 @@ class Config:
     def save(self):
         try:
             safeio.atomic_write_bytes(self._path("nastaveni.json"),
-                                      json.dumps(self.values, ensure_ascii=False, indent=1).encode("utf-8"))
+                                      json.dumps({"_verze": VERSION, **self.values}, ensure_ascii=False, indent=1).encode("utf-8"))
         except OSError:
             pass
 

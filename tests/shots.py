@@ -1,0 +1,168 @@
+"""Snímky okna k posouzení vzhledu (není to test: nic neověřuje, jen ukládá obrázky).
+
+    python tests/shots.py SLOŽKA [--style modern|classic] [--scale 1.25]
+
+Běží bez obrazovky v Linuxu i ve skutečném okně na Windows (CI). Dokument je vymyšlený návod, žádná skutečná data."""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+
+CHAPTERS = [("Než začnete", "Zvlhčovač Mlha 300 je určen pro obytné místnosti do 35 m². Před prvním zapnutím nechte přístroj dvě hodiny "
+             "stát při pokojové teplotě a odstraňte přepravní pojistku pod nádržkou."),
+            ("Popis přístroje", "Přístroj tvoří základna s ultrazvukovým měničem, odnímatelná nádržka o objemu 3 litry, otočná tryska "
+             "a ovládací kolečko. Kontrolka na přední straně svítí bíle při provozu a oranžově, když dochází voda."),
+            ("Plnění nádržky", "Nádržku sejměte, otočte dnem vzhůru a vyšroubujte uzávěr. Plňte studenou pitnou vodou; nejlépe převařenou "
+             "nebo filtrovanou. Tvrdá voda zanechává na nábytku bílý prach a zkracuje životnost měniče."),
+            ("Zapnutí a nastavení výkonu", "Kolečkem otočte doprava. Výkon se mění plynule od 80 do 300 ml za hodinu. Pro ložnici "
+             "doporučujeme nastavení do poloviny stupnice a vlhkost hlídat vlhkoměrem; cílem je 40 až 55 %."),
+            ("Čištění", "Jednou týdně vylijte zbylou vodu, základnu vytřete měkkým hadříkem a měnič očistěte přiloženým štětečkem. "
+             "Jednou měsíčně odstraňte vodní kámen roztokem kyseliny citronové: lžíce na půl litru vlažné vody, nechte 20 minut působit."),
+            ("Co dělat, když", "Přístroj nemlží: zkontrolujte hladinu vody a zda je nádržka správně nasazena. Mlha je cítit: vyměňte vodu "
+             "a vyčistěte nádržku. Kontrolka bliká: měnič je zanesen vodním kamenem, proveďte čištění podle předchozí kapitoly.")]
+TABLE = [("Příkon", "25 W"), ("Objem nádržky", "3,0 l"), ("Výkon zvlhčování", "80–300 ml/h"), ("Doba provozu na jedno naplnění", "10–36 h"),
+         ("Hlučnost", "do 32 dB"), ("Rozměry", "210 × 210 × 325 mm"), ("Hmotnost", "1,4 kg")]
+
+
+def make_pdf(path: str):
+    import pymupdf
+    doc = pymupdf.open()
+    css = ("body{font-family:sans-serif;font-size:11pt;line-height:1.45;color:#1a1a1a} h1{font-size:25pt;margin:0 0 4pt 0} "
+           "h2{font-size:16pt;margin:14pt 0 5pt 0} .sub{color:#666;font-size:12pt} td{padding:3pt 14pt 3pt 0;border-bottom:0.5pt solid #bbb} "
+           "p{margin:0 0 7pt 0}")
+    toc = []
+    fill = ("Dodržujte pokyny v tomto návodu; výrobce neodpovídá za škody způsobené jiným použitím. Návod uschovejte pro další potřebu "
+            "a předejte ho s přístrojem, pokud ho darujete nebo prodáte. ")
+    for n, (title, text) in enumerate(CHAPTERS, 1):
+        page = doc.new_page()
+        html = ""
+        if n == 1:
+            html += "<h1>Zvlhčovač vzduchu Mlha 300</h1><p class='sub'>Návod k použití · model M300-B · vydání 2</p>"
+        html += f"<h2>{n}. {title}</h2><p>{text}</p><p>{fill * 2}</p>"
+        if n == 2:
+            html += "<h2>Technické údaje</h2><table>" + "".join(f"<tr><td>{a}</td><td><b>{b}</b></td></tr>" for a, b in TABLE) + "</table>"
+        html += f"<p>{text} {fill}</p><p>{fill * 3}</p>"
+        page.insert_htmlbox(pymupdf.Rect(64, 60, 531, 790), html, css=css)
+        page.insert_text((64, 815), "Mlha 300 – návod k použití", fontsize=8, color=(0.45, 0.45, 0.45))
+        page.insert_text((520, 815), str(n), fontsize=8, color=(0.45, 0.45, 0.45))
+        toc.append([1, f"{n}. {title}", n])
+        if n == 2:
+            toc.append([2, "Technické údaje", n])
+    doc.set_toc(toc)
+    doc.save(path)
+    doc.close()
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out")
+    ap.add_argument("--style", default="modern")
+    ap.add_argument("--scale", default="1.25")
+    ap.add_argument("--size", default="1536x800", help="velikost okna v logických bodech (T460: 1920×1080 při 125 %)")
+    args = ap.parse_args(argv)
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")     # i na Windows: skutečné okno by se ořízlo na rozlišení obrazovky serveru
+    os.environ["QT_SCALE_FACTOR"] = args.scale
+    out = os.path.abspath(args.out)
+    os.makedirs(out, exist_ok=True)
+    os.environ["PDFBOY_CONFIG"] = os.path.join(out, "config")
+
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    from pdfboy.config import Config
+    from pdfboy.ui import annot_ui, dialogs, style
+    from pdfboy.ui.mainwin import MainWindow
+
+    app = QApplication(sys.argv[:1])
+    cfg = Config()
+    cfg.set("ui.style", args.style, save=False)
+    cfg.set("ui.restore_session", False, save=False)
+    style.apply(app, cfg)
+    win = MainWindow(cfg)
+    w, h = (int(v) for v in args.size.split("x"))
+    win.resize(w, h)
+    win.show()
+    dialogs.confirm_hook = lambda title, text: True
+    annot_ui.text_hook = lambda title: "Zkontrolovat u nového kusu: v návodu je 3,0 l, na štítku 2,8 l."
+
+    def settle(rounds: int = 400):
+        for _ in range(rounds):
+            app.processEvents()
+            if not win.renderer.busy():
+                break
+        app.processEvents()
+
+    def shot(name: str):
+        settle()
+        win.grab().save(os.path.join(out, f"{args.style}_{name}.png"))
+        print("snímek:", name)
+
+    a, b = os.path.join(out, "Mlha 300 navod.pdf"), os.path.join(out, "Zaruka a servis.pdf")
+    make_pdf(a)
+    make_pdf(b)
+    win.open_path(b)
+    tab = win.open_path(a)
+    settle()
+    shot("1_cteni")
+
+    # pracovní stav: panel stran, 100 %, fixa a komentář
+    tab.view.set_zoom(1.0)
+    if win.rail_panels:
+        win.rail_panels["side_grid"].trigger()
+    else:
+        win.dock.show()
+    settle()
+    view = tab.view
+    words = view.words(0)
+    def at(k):                                             # střed slova k v souřadnicích výřezu
+        r = view.page_rect_on_screen(0, __import__("pymupdf").Rect(words[k][:4]))
+        d = view.devicePixelRatioF()
+        return QPoint(round(r.center().x() / d), round(r.center().y() / d))
+    k0 = next(k for k, wd in enumerate(words) if wd[4].startswith("Před"))
+    k1 = next(k for k, wd in enumerate(words) if wd[4].startswith("nádržkou"))
+    annot_ui.set_tool(win, "marker")
+    vp = view.viewport()
+    QTest.mousePress(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at(k0))
+    QTest.mouseMove(vp, at(k0 + 3))
+    QTest.mouseMove(vp, at(k1))
+    QTest.mouseRelease(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at(k1))
+    settle()
+    shot("2_prace")
+    win.cmd.run("view.organizer")
+    settle()
+    shot("3_organizer")
+    win.cmd.run("view.organizer")
+    annot_ui.set_tool(win, None)
+    win.find_open()
+    win.findbar.edit.setText("nádržk")
+    settle()
+    for _ in range(60):
+        app.processEvents()
+    win.find_next(1)
+    shot("4_hledani")
+    win.findbar.close_bar()
+    while win.tabs.count():
+        win.close_tab(0, force=True)
+    win.dock.hide()
+    win.statusBar().clearMessage()
+    shot("0_uvod")
+    for name, menu in (("5_nabidka", getattr(win, "menu_btn", None)), ("6_vsechny_nastroje", None)):
+        m = menu.menu() if menu is not None else None
+        if m is None and win.rail_tools:
+            from pdfboy.ui import chrome_modern
+            m = chrome_modern._tasks_menu(win)
+        if m is not None:
+            m.popup(win.mapToGlobal(QPoint(60, 60)))
+            settle(30)
+            m.grab().save(os.path.join(out, f"{args.style}_{name}.png"))
+            m.close()
+    win.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

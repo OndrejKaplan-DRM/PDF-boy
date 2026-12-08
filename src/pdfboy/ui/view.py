@@ -10,7 +10,6 @@ from collections import Counter
 
 import pymupdf
 from PySide6.QtCore import QPoint, QRect, Qt, Signal
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QAbstractScrollArea
 
 from .render import page_matrix
@@ -40,7 +39,6 @@ class PageView(InputMixin, TextMixin, PaintMixin, QAbstractScrollArea):
         self.zoom = 1.0
         self.fit: str | None = "width"
         self.mode = "single"
-        self.bg = QColor(0x80, 0x80, 0x80)
         self.tool: str | None = None           # None = čtení; jinak nástroj, který si bere myš
         self.search = None                     # objekt s hits(i) a current (stránka, pořadí)
         self._init_text()

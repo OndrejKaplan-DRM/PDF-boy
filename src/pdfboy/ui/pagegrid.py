@@ -5,11 +5,12 @@ import json
 import os
 from collections import OrderedDict
 
-from PySide6.QtCore import QAbstractListModel, QMimeData, QModelIndex, QPoint, QSize, Qt, Signal
+from PySide6.QtCore import QAbstractListModel, QMimeData, QModelIndex, QPoint, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QAbstractItemView, QListView
+from PySide6.QtWidgets import QAbstractItemView, QListView, QStyle, QStyledItemDelegate
 
 from ..core import docinfo
+from . import theme
 
 MIME = "application/x-pdfboy-rows"
 
@@ -118,6 +119,40 @@ class PageModel(QAbstractListModel):
         return Qt.DropAction.MoveAction
 
 
+class _PageCell(QStyledItemDelegate):
+    """Moderní vzhled: vybraná strana zůstane bílá a dostane modrý rámeček (výchozí kreslení ji celou přebarví)."""
+
+    def paint(self, p, option, index):
+        pm = index.data(Qt.ItemDataRole.DecorationRole)
+        r = option.rect
+        sel = bool(option.state & QStyle.StateFlag.State_Selected)
+        label = option.fontMetrics.height() + 6
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        if sel:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(theme.c["accent_soft"]))
+            p.drawRoundedRect(QRectF(r).adjusted(1, 1, -1, -1), 6, 6)
+        if isinstance(pm, QPixmap) and not pm.isNull():
+            area = QRectF(r).adjusted(7, 7, -7, -label)
+            size = pm.deviceIndependentSize()
+            k = min(area.width() / size.width(), area.height() / size.height(), 1.0)
+            w, h = size.width() * k, size.height() * k
+            target = QRectF(area.x() + (area.width() - w) / 2, area.y() + (area.height() - h) / 2, w, h)
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+            p.drawPixmap(target, pm, QRectF(pm.rect()))
+            p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(QColor(theme.c["accent" if sel else "page_edge"]), 2 if sel else 1))
+            p.drawRect(target)
+        font = p.font()
+        font.setBold(sel)
+        p.setFont(font)
+        p.setPen(QColor(theme.c["accent" if sel else "ink2"]))
+        p.drawText(QRect(r.left(), r.bottom() - label, r.width(), label), Qt.AlignmentFlag.AlignCenter, str(index.data(Qt.ItemDataRole.DisplayRole)))
+        p.restore()
+
+
 class PageGrid(QListView):
     activatedRow = Signal(int)                 # dvojklik / Enter
     currentRowChanged = Signal(int)
@@ -145,6 +180,8 @@ class PageGrid(QListView):
         self.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.setSpacing(4)
+        if theme.modern():
+            self.setItemDelegate(_PageCell(self))
         self.set_size(size)
         self.doubleClicked.connect(lambda i: self.activatedRow.emit(i.row()))
 
@@ -276,7 +313,7 @@ class PageGrid(QListView):
             r = self.visualRect(self.model().index(n - 1))
             x = r.right() + 2
         p = QPainter(self.viewport())
-        p.setPen(QPen(QColor("#316AC5"), 3))
+        p.setPen(QPen(QColor(theme.c["accent"]), 3))
         p.drawLine(x, r.top(), x, r.bottom())
         p.end()
 

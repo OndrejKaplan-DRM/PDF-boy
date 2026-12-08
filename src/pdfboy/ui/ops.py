@@ -481,6 +481,14 @@ def toggle_bar(win, key: str, widget):
     win.cfg.set(key, vis)
 
 
+def toggle_menubar(win):
+    from . import theme
+    if not theme.modern():
+        _msg(win, "V klasickém vzhledu je řádek nabídek vidět vždy.")
+        return
+    toggle_bar(win, "ui.menubar", win.menuBar())
+
+
 def follow_link(win, tab, i: int, link: dict):
     kind = link.get("kind")
     if kind == pymupdf.LINK_GOTO and "page" in link:

@@ -21,7 +21,7 @@ MENUS = [
                  "edit.settings", "edit.keys"]),
     ("&Zobrazení", ["view.zoom_in", "view.zoom_out", "view.actual", "view.fit_page", "view.fit_width", None,
                     "view.facing", ("Barvy čtení", ["view.colors_normal", "view.colors_sepia", "view.colors_dark"]), None,
-                    "view.organizer", "view.sidebar", "view.toolbar", "view.fkeys", "view.fullscreen"]),
+                    "view.organizer", "view.sidebar", "view.toolbar", "view.fkeys", "view.menubar", "view.fullscreen"]),
     ("Pře&jít", ["go.first", "go.prev", "go.next", "go.last", "go.page", None, "go.back", "go.fwd", None,
                  "go.prev_file", "go.next_file", None, "go.next_tab", "go.prev_tab"]),
     ("S&tránky", ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract", "page.duplicate",
@@ -29,6 +29,20 @@ MENUS = [
     ("&Nástroje", ["tool.shrink", None, "tool.meta", "tool.meta_clean", None, "tool.password", "tool.unlock", None,
                    "tool.compare", None, "tool.ocr", "tool.ocr_trial", "@tools_more", None, "tool.palette"]),
     ("Nápo&věda", ["help.keys", "help.about"]),
+]
+
+# „Všechny nástroje“ v levém pruhu moderního vzhledu: řazeno podle toho, co chci udělat
+TASKS = [
+    ("Uspořádat strany", ["view.organizer", None, "page.rot_r", "page.rot_l", "page.delete", "page.extract", "page.duplicate",
+                          "page.reverse", None, "page.insert", "page.replace", "page.split", "file.merge"]),
+    ("Poznámky a zvýraznění", ["annot.highlight", "annot.underline", "annot.strike", "annot.comment_sel", None,
+                               "annot.note", "annot.typewriter", "annot.image", None, "annot.panel"]),
+    ("Vyplnit a podepsat", ["form.fill", "annot.typewriter", "annot.image", None, "sig.verify"]),
+    ("Začernit citlivé údaje", ["redact.selection", "redact.area"]),
+    ("Text ze skenu (OCR)", ["tool.ocr", "tool.ocr_trial"]),
+    ("Heslo a metadata", ["tool.password", "tool.unlock", None, "tool.meta", "tool.meta_clean"]),
+    ("Exportovat", ["file.export_images", "file.export_text", "edit.copy_page_image"]),
+    None, "tool.shrink", "tool.compare", None, "tool.palette",
 ]
 
 
@@ -75,6 +89,7 @@ def register(win):
     c("view.sidebar", "Boční panel", lambda: win.dock.setVisible(not win.dock.isVisible()), "F9", doc=False, group="Zobrazení")
     c("view.toolbar", "Panel nástrojů", lambda: ops.toggle_bar(win, "ui.toolbar", win.toolbar), doc=False, group="Zobrazení")
     c("view.fkeys", "Lišta funkčních kláves", lambda: ops.toggle_bar(win, "ui.fkeys", win.fkeys), doc=False, group="Zobrazení")
+    c("view.menubar", "Řádek nabídek", lambda: ops.toggle_menubar(win), doc=False, group="Zobrazení")
     c("view.fullscreen", "Celá obrazovka", lambda: win.showNormal() if win.isFullScreen() else win.showFullScreen(), "F11", doc=False, group="Zobrazení")
 
     c("go.first", "První strana", tabdo(lambda t: t.view.goto(0)), "Ctrl+Home", group="Přejít")
@@ -121,16 +136,16 @@ def _fill(win, menu: QMenu, items):
         elif isinstance(it, tuple):
             _fill(win, menu.addMenu(it[0]), it[1])
         elif it == "@recent":
-            win.recent_menu = menu.addMenu("Otevřít znovu")
-            win.recent_menu.aboutToShow.connect(lambda: _fill_recent(win))
+            win.recent_menu = sub = menu.addMenu("Otevřít znovu")
+            sub.aboutToShow.connect(lambda m=sub: _fill_recent(win, m))
         elif it == "@tools_more":
             _fill(win, menu, tools_ui.EXTRA_MENU)
         else:
             menu.addAction(win.cmd[it])
 
 
-def _fill_recent(win):
-    m = win.recent_menu
+def _fill_recent(win, m=None):
+    m = m or win.recent_menu
     m.clear()
     for p in win.cfg.state.get("recent", [])[:20]:
         if os.path.isfile(p):

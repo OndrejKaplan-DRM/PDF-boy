@@ -148,7 +148,7 @@ class FindBar(QWidget):
             c.toggled.connect(lambda _v: self.changed.emit())
         self.info = QLabel("")
         lay.addWidget(self.info, 1)
-        b_close = QToolButton()
+        self.b_close = b_close = QToolButton()
         b_close.setText("✕")
         b_close.setToolTip("Zavřít hledání (Esc)")
         lay.addWidget(b_close)

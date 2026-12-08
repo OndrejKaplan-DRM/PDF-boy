@@ -11,7 +11,8 @@ from ..core import annots, sigs
 from . import dialogs, tools_ui
 
 text_hook = None          # testy: funkce (titulek) → text | None
-HINTS = {"typewriter": "Psací stroj: klikni na místo, kam chceš psát. Esc nástroj ukončí.",
+HINTS = {"marker": "Fixa: táhni myší přes text a zvýrazní se. Esc nástroj ukončí.",
+         "typewriter": "Psací stroj: klikni na místo, kam chceš psát. Esc nástroj ukončí.",
          "note": "Komentář: klikni na místo poznámky. Esc nástroj ukončí.",
          "image": "Obrázek: táhni myší obdélník, kam se má vložit. Esc nástroj ukončí.",
          "redact": "Začernění: táhni myší přes oblast. Obsah se nevratně odstraní až při uložení. Esc nástroj ukončí."}
@@ -45,16 +46,21 @@ def set_tool(win, name: str | None):
         return
     tab.set_organizer(False)
     tab.tool_name = name
-    tab.view.tool = {None: None, "typewriter": "point", "note": "point", "image": "rect", "redact": "rect"}[name]
+    tab.view.tool = {None: None, "marker": "text", "typewriter": "point", "note": "point", "image": "rect", "redact": "rect"}[name]
     tab.view.viewport().setCursor(Qt.CursorShape.CrossCursor if name else Qt.CursorShape.ArrowCursor)
     _msg(win, HINTS.get(name, "Nástroj ukončen."), 0 if name else 2500)
     tab.view.setFocus()
+    win.sync_tools()
 
 
 def on_tool(win, tab, kind: str, i: int, data):
     name = getattr(tab, "tool_name", None)
     if kind == "cancel":
         set_tool(win, None)
+        return
+    if name == "marker":
+        if kind == "text":
+            markup_selection(win, "highlight")
         return
     try:
         if name == "typewriter" and kind == "point":
@@ -108,6 +114,16 @@ def markup_selection(win, kind: str = "highlight", color: str = "žlutá", conte
     if kind == "redact":
         _msg(win, f"K začernění označeno oblastí: {tab.vdoc.redact_pending}. Obsah se odstraní při uložení (F2).", 0)
     return n
+
+
+def highlight_or_marker(win):
+    """Klávesa H: s označeným textem ho zvýrazní; bez označení zapne (nebo vypne) fixu, která zvýrazňuje tažením."""
+    tab = win.tab()
+    if tab and tab.view.sel_range():
+        return markup_selection(win, "highlight")
+    if tab:
+        set_tool(win, None if tab.tool_name == "marker" else "marker")
+    return 0
 
 
 def pick_image(win, path: str | None = None):
@@ -275,7 +291,7 @@ def verify_signatures(win):
 def register(win):
     c = win.cmd.add
     g = "Poznámky"
-    c("annot.highlight", "Zvýraznit vybraný text", lambda: markup_selection(win, "highlight"), "H", group=g)
+    c("annot.highlight", "Zvýraznit vybraný text / fixa", lambda: highlight_or_marker(win), "H", group=g)
     for name in ("zelená", "růžová", "modrá"):
         c(f"annot.highlight_{name}", f"Zvýraznit – {name}", lambda n=name: markup_selection(win, "highlight", n), group=g)
     c("annot.comment_sel", "Komentář k označenému textu…", lambda: comment_selection(win), "Shift+N", group=g)
@@ -295,7 +311,7 @@ def register(win):
                                                   "annot.typewriter", "annot.note", "annot.image", None, "annot.panel"]),
                               "form.fill", "sig.verify", ("Začernění", ["redact.selection", "redact.area"])]
     tools_ui.VIEW_MENU[:] = ["annot.highlight", "annot.typewriter", "annot.delete"]
-    for name in ("typewriter", "note", "image", "redact"):
+    for name in ("marker", "typewriter", "note", "image", "redact"):
         tools_ui._TOOL_HANDLERS[name] = on_tool
 
 

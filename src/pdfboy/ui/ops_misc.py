@@ -14,7 +14,8 @@ from .ops import set_colors
 # ---------- nastavení a nápověda ----------
 def settings(win):
     labels = {"width": "na šířku", "page": "celá strana", "none": "neměnit", "single": "jedna strana", "facing": "dvě vedle sebe",
-              "normal": "běžné", "sepia": "sépie", "dark": "tmavé", "classic": "klasický (XP)", "system": "systémový", "fusion": "Fusion"}
+              "normal": "běžné", "sepia": "sépie", "dark": "tmavé", "modern": "moderní", "classic": "klasický (XP)",
+              "system": "systémový", "fusion": "Fusion", "fixa": "fixa", "rovné": "rovné"}
     fields = []
     for key, (default, label, rule) in SCHEMA.items():
         cur = win.cfg.get(key)

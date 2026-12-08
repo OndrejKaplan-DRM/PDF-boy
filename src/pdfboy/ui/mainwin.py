@@ -11,12 +11,13 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QMainWindow
 
 from .. import APP_NAME
 from ..core.vdoc import NeedsPassword, VDoc, WrongPassword
-from . import chrome, dialogs, history_ui, menus, ocr_ui, ops, welcome
+from . import chrome, dialogs, history_ui, menus, ocr_ui, ops, theme, welcome
 from .commands import Commands, Palette
 from .doctab import DocTab
 from .find import FindMixin
 from .render import Renderer
 
+STATE_VERSION = {False: 0, True: 3}       # verze uloženého rozložení lišt: klasický vzhled, moderní vzhled
 OPEN_FILTER = ("Dokumenty (*.pdf *.xps *.epub *.cbz *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp);;"
                "PDF (*.pdf);;Obrázky (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp);;Vše (*)")
 
@@ -41,6 +42,7 @@ class MainWindow(FindMixin, QMainWindow):
         menus.build_menus(self)
         chrome.build_toolbar(self)
         chrome.build_fkeys(self)
+        chrome.build_rails(self)
         self.cmd.apply_keys(cfg.state.get("keys", {}))
         self.watcher = QFileSystemWatcher(self)
         self.watcher.fileChanged.connect(self._file_changed)
@@ -131,6 +133,7 @@ class MainWindow(FindMixin, QMainWindow):
         tab.grid.deleteRequested.connect(lambda: ops.delete_pages(self))
         tab.grid.menuRequested.connect(lambda pos: menus.page_menu(self).exec(pos))
         idx = self.tabs.addTab(tab, tab.title())
+        chrome.decorate_tab(self, tab, idx)
         self.tabs.setTabToolTip(idx, vdoc.path or "")
         self.pages.setCurrentWidget(self.tabs)
         self.tabs.setCurrentWidget(tab)
@@ -155,7 +158,7 @@ class MainWindow(FindMixin, QMainWindow):
         tab.deleteLater()
         if self.tabs.count() == 0:
             self._fill_welcome()
-            self.pages.setCurrentWidget(self.welcome)
+            self.pages.setCurrentWidget(self.welcome_page)
         self.update_ui()
         return True
 
@@ -216,6 +219,7 @@ class MainWindow(FindMixin, QMainWindow):
             self.cmd["view.facing"].blockSignals(True)
             self.cmd["view.facing"].setChecked(tab.view.mode == "facing")
             self.cmd["view.facing"].blockSignals(False)
+        chrome.sync(self)
         self.update_status()
 
     def update_status(self):
@@ -241,6 +245,9 @@ class MainWindow(FindMixin, QMainWindow):
 
     def _fill_welcome(self):
         welcome.fill(self)
+
+    def sync_tools(self):
+        chrome.sync(self)
 
     # ---------- soubory ----------
     def open_dialog(self):
@@ -321,7 +328,12 @@ class MainWindow(FindMixin, QMainWindow):
     def show_palette(self):
         pal = Palette(self.cmd, self)
         geo = self.geometry()
-        pal.move(geo.x() + (geo.width() - pal.width()) // 2, geo.y() + 80)
+        field = getattr(self, "palette_btn", None)
+        if field is not None and field.isVisible():            # moderní vzhled: paleta se rozbalí pod polem „Co chceš udělat?“
+            corner = field.mapToGlobal(field.rect().bottomRight())
+            pal.move(corner.x() - pal.width(), corner.y() + 4)
+        else:
+            pal.move(geo.x() + (geo.width() - pal.width()) // 2, geo.y() + 80)
         if pal.exec() and pal.chosen:
             QTimer.singleShot(0, lambda c=pal.chosen: self.cmd.run(c))
 
@@ -340,14 +352,17 @@ class MainWindow(FindMixin, QMainWindow):
         try:
             if st.get("geometry"):
                 self.restoreGeometry(QByteArray(base64.b64decode(st["geometry"])))
-            if st.get("dock"):
-                self.restoreState(QByteArray(base64.b64decode(st["dock"])))
+            if st.get("dock"):                                 # rozložení lišt se pamatuje zvlášť pro každý vzhled (číslo verze)
+                self.restoreState(QByteArray(base64.b64decode(st["dock"])), STATE_VERSION[theme.modern()])
         except Exception:
             pass
         self.dock.setVisible(self.cfg.get("ui.sidebar"))
         self.toolbar.setVisible(self.cfg.get("ui.toolbar"))
         self.fkeys.setVisible(self.cfg.get("ui.fkeys"))
+        self.menuBar().setVisible(not theme.modern() or self.cfg.get("ui.menubar"))
         self._fill_welcome()
+        if getattr(self.cfg, "migrated", False):
+            self.statusBar().showMessage("Nový vzhled. Klasický vrátíš v nabídce ☰ → Úpravy → Nastavení → Vzhled; lištu F2–F10 v Zobrazení.", 15000)
 
     def restore_session(self):
         for p in self.cfg.state.get("session", []):
@@ -359,7 +374,7 @@ class MainWindow(FindMixin, QMainWindow):
             self._remember(t)
         self.cfg.state["session"] = [t.path for t in self.all_tabs() if t.path]
         self.cfg.state["geometry"] = base64.b64encode(bytes(self.saveGeometry())).decode()
-        self.cfg.state["dock"] = base64.b64encode(bytes(self.saveState())).decode()
+        self.cfg.state["dock"] = base64.b64encode(bytes(self.saveState(STATE_VERSION[theme.modern()]))).decode()
         self.cfg.save_state()
 
     def closeEvent(self, e):

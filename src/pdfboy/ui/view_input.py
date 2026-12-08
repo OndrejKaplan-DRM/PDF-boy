@@ -77,7 +77,10 @@ class InputMixin:
         elif kind == "select":
             self.selectionChanged.emit()
             if self.tool == "text" and self.sel:
-                self.toolEvent.emit("text", self.sel_range()[0][0], None)
+                if (pos - drag[2]).manhattanLength() >= 4:         # až po tažení; pouhé kliknutí nic nezvýrazní
+                    self.toolEvent.emit("text", self.sel_range()[0][0], None)
+                else:
+                    self.clear_selection()
         elif kind == "link":
             if (pos - drag[2]).manhattanLength() < 6:
                 self.linkActivated.emit(drag[1], drag[3])
