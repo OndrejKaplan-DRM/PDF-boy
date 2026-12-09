@@ -44,3 +44,18 @@ Notářský zápis str. 1 zvlášť: PDF-boy 0.6.0 70,1 %, OCR-boy 95,7 %, vrstv
 - Oddíly formuláře vedle sebe s vlastním řádkováním (rámečky Vema: „Tarif 15 700“ leží mezi dvěma řádky sousedního rámečku).
 - Kontrolní čtení čísel jiným rozvržením (skill: psm 11 odhalil 26 z 27 chybných čísel); MuPDF rozvržení nastavit nedovolí.
 - `tessdata_best`: u PDF-boy +2 až +9 bodů na páskách, 3× pomalejší (čeká na Ondřejovu volbu).
+
+## 2026-12-09 – OCR-boy 0.2.0 (z jejich deníku ve STANDARDS, `denik/journal/ocr.jsonl`), k převzetí příště
+
+- **Razítko proti zabarvenému textu:** OCR-boy došel ke stejné chybě (sytost HSV) a k barevnosti max − min, ale našel i její mez:
+  **vyfocené razítko má barevnost jen ~65**, pevný práh (u nás 90, u nich zkoušen 70) ho mine. Jejich řešení: sousedství
+  barevných bodů s tmavými tahy (zabarvený text 0,4–1,0, razítko 0,0) + barevnost tmavých bodů proti nádechu stránky; formulář
+  na fotce znaky 97,2 → 98,1 %. U nás tomu odpovídá pokles „Razítko %“ u fotek na stole 100 → 92,9 % (`docs/OCR_MERENI.md`).
+  → převzít do `ocr_img.color_mask` / hledání razítek a změřit `ocr_bench.py --poskozeni foto` + `real_bench.py`.
+- **Kontrolní součty:** nejistou číslici potvrdí jen souvislá řada čísel ve sloupci (2 128 = 588 + 150 + 1 390); součty 2–3 čísel
+  jen jako informace (náhodná shoda ~1 % na částku). U nás `conv_layout.check_numbers` (a × b = c, řádek Celkem) – porovnat.
+- **Datum „20. 4. 2025“:** pravidlo pro desetinnou čárku mazalo i mezeru za tečkou; u tečky rozhoduje mezera v obraze ≥ 0,35 šířky
+  znaku. U nás ověřit, zda podobné spojování nemáme (`conv_model.clean`).
+- **Průchod rozpoznáváním naživo** (Ondřejův nápad s červenými čtecími rámečky): OCR-boy 0.2.0 ho má v okně (proces hlásí
+  události do stdout a `prubeh.jsonl`, okno kreslí rámečky a umí přehrání). PDF-boy má zatím jen záznam `ocr.TRACE`
+  a prototyp `tests/ocr_trace.html`; když ho Ondřej bude chtít i v PDF-boy, vzít formát událostí od OCR-boy, ať je jeden.

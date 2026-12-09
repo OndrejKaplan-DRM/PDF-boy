@@ -4,7 +4,9 @@ Poslední sešna: **2026-12-08 noc (4. sešna)** – Ondřejovy skutečné skeny
 nich, D-042), synchronizace s OCR-boy (`docs/SYNC_OCR.md`), okno „Převod – pracovní kopie“ na větvi `vzhled-0.7` (čeká na schválení
 snímků). Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
 
-- **Vydaná verze je 0.6.0** (`main` `ccd5d4c`, sestavení 48154058421, 2026-12-08 20:50 UTC): 129 testů na Windows (398 s), start 1,04 s
+- **Vydaná verze je 0.6.1** (`main` `53b9507`, sestavení 48191590081, 2026-12-09 00:18 UTC, Releases → „prubezne“): 144 testů
+  na Windows (323 s), start 872 ms první a 565 ms teplý, sestavená aplikace narovná fotku a převede sken (docx 107 001 B, xlsx 2 714 B).
+- Předchozí 0.6.0 (`main` `ccd5d4c`, sestavení 48154058421, 2026-12-08 20:50 UTC): 129 testů na Windows (398 s), start 1,04 s
   první a 0,68 s další (v rozpočtu), sestavená aplikace fotku narovná a převede sken (`out/ocr_cli.txt`: „převod: docx 106798 B,
   xlsx 2714 B“; soubory `out/prevod.docx`, `out/prevod.xlsx` ve větvi `ci-results`). Zip 110 MB,
   sha256 `7a980d056ea10677431fd37ede7ce65660968f1f3f6d31d7c66829ab9b8b839d`.
@@ -37,8 +39,9 @@ Otevřené: `tessdata_best` (+2 až +9 bodů na páskách, 3× pomalejší – O
 Vymyšlené dokumenty (sandbox, 2 jádra): převod (`docs/PREVOD_MERENI.md`) buňky 93,5 → **97,1 %**, tabulky se správným tvarem
 97,9 → **100 %** (48/48), vybledlý papír buňky 77,0 → 98,8 %, čísla v Excelu 98,6 → 98,8 %, odstavce 91,7 → 91,3 % (nadpis
 jedné fotky přečten jinak). OCR (`docs/OCR_MERENI.md`): znaky 97,6 %, čísla 98,9 %, řádky tabulek 92,2 %, razítko 81,5 %.
-Předchozí `OCR_MERENI.md` byl z 0.5.0 a jiného stroje (nejhorší případ „foto vložené na šířku“ tam 97,7 %, tady 54,9 %
-v 0.6.0 i 0.6.1 stejně) – srovnávat jen běhy na témže stroji; rozhodne běh na Windows v CI.
+Předchozí `OCR_MERENI.md` byl nejspíš z 0.5.0 (nejhorší případ „foto vložené na šířku“ tam 97,7 %; 0.6.0 i 0.6.1 na témže
+stroji 54,9 %, Windows CI 0.6.1 totéž) – otevřené v `TODO.md`. Windows CI (běh 48191590081, `53b9507`): 144 testů prošlo,
+start 872 ms první a 565 ms teplý, OCR 120 případů shodně se sandboxem (znaky 97,6 %, čísla 98,9 %, řádky tabulek 92,1 %).
 
 ## Verze 0.6.0 – převod do Wordu a Excelu (D-041)
 
@@ -165,8 +168,9 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 3. **Skutečné skeny:** Ondřej přiloží `RoughScans.zip` + `pravda_RoughScans.zip` (pravda z této sešny) do soukromé složky
    (`/home/claude/ocr-private/raw`, `truth`), pak `python tests/real_bench.py SLOŽKA --dev`. Dál podle `TODO.md` → Skutečné skeny:
    oddíly formuláře vedle sebe s vlastním řádkováním (fotky Vema), jednořádkový oddíl do Excelu, rozmazaný sken (F1 76 %).
-4. Synchronizace s OCR-boy (`docs/SYNC_OCR.md`): co oni převzali od nás (maska z barevnosti, pomlčkové výplně, `real_bench`),
-   co nového mají oni; jejich repo jen číst.
+4. Synchronizace s OCR-boy (`docs/SYNC_OCR.md` → 2026-12-09): převzít jejich rozlišení razítka a zabarveného textu (vyfocené
+   razítko má barevnost ~65, náš práh 90 ho mine), porovnat kontrolní součty; průchod OCR naživo mají hotový (formát událostí
+   vzít od nich, kdyby ho Ondřej chtěl i tady). Jejich repo jen číst.
 5. Dluhy: velikost sestavení s OpenCV; krok instalace českého OCR do Windows v `build.yml`; smazat sloučené větve `vzhled-0.3`,
    `vzhled-0.4` (sandbox to nesmí). Průzkumník (strom složek + náhledy PDF) – `TODO.md`.
 
