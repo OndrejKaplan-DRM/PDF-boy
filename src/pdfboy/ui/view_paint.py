@@ -89,3 +89,7 @@ class PaintMixin:
             for r in rects:
                 q = r * m
                 p.fillRect(QRect(round(dx + q.x0), round(dy + q.y0), max(1, round(q.width)), max(1, round(q.height))), col)
+        live = getattr(self, "live", None)                         # čtecí rámeček OCR na pozadí (ui/ocr_live.py)
+        if live is not None and live.page == i:
+            _x, _y, w, h = self._rects[i]
+            live.paint(p, m or self._matrix(i), dx, dy, w, h)

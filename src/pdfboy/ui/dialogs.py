@@ -4,10 +4,10 @@ from __future__ import annotations
 import os
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
                                QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QProgressDialog,
-                               QPushButton, QSpinBox, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QPushButton, QSpinBox, QStyle, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 
 class Form(QDialog):
@@ -171,10 +171,18 @@ def confirm(parent, title: str, text: str, yes: str = "Ano", no: str = "Ne", dan
     return box.clickedButton() is b_yes
 
 
-def info(parent, title: str, text: str):
+def info(parent, title: str, text: str, rich: bool = False, pixmap=None):
+    """Oznámení bez zvuku: ikona „i“ jako obrázek, ne jako typ zprávy (ten ve Windows spustí systémový gong;
+    Ondřej 2026-12-10 u O aplikaci). Chyby a varování zvuk mají dál."""
     if confirm_hook is not None:
         return
-    QMessageBox.information(parent, title, text)
+    box = QMessageBox(QMessageBox.Icon.NoIcon, title, text, QMessageBox.StandardButton.Ok, parent)
+    box.setIconPixmap(pixmap or parent.style().standardIcon(QStyle.StandardPixmap.SP_MessageBoxInformation).pixmap(40, 40)
+                      if parent is not None else QPixmap())
+    if rich:
+        box.setTextFormat(Qt.TextFormat.RichText)
+        box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    box.exec()
 
 
 def error(parent, title: str, text: str):

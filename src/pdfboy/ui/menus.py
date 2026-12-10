@@ -13,7 +13,7 @@ FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hl
          ("F8", "page.delete", "Smazat strany"), ("F9", "view.sidebar", "Panel"), ("F10", "tool.palette", "Příkazy")]
 
 MENUS = [
-    ("&Soubor", ["file.open", "@recent", "file.merge", None, "file.save_over", "file.save_copy", None,
+    ("&Soubor", ["file.open", "@recent", "file.merge", "file.merge_open", None, "file.save_over", "file.save_copy", None,
                  ("Exportovat", ["file.export_images", "file.export_text"]), "file.print", "file.print_preview", None,
                  "file.info", "file.reveal", "file.copy_path", None, "file.close", "file.quit"]),
     ("Ú&pravy", ["edit.undo", "edit.redo", None, "edit.copy", "edit.select_all", "edit.copy_page_image", None,
@@ -53,6 +53,7 @@ def register(win):
 
     c("file.open", "&Otevřít…", win.open_dialog, "Ctrl+O", doc=False, group="Soubor").setIconText("Otevřít")
     c("file.merge", "Sloučit soubory do nového dokumentu…", lambda: ops.merge_new(win), doc=False, group="Soubor")
+    c("file.merge_open", "Sloučit otevřené dokumenty…", lambda: ops.merge_open(win), "Ctrl+Shift+M", doc=False, group="Soubor")
     c("file.save_copy", "Uložit &kopii…", lambda: ops.save_copy(win), ["Ctrl+Shift+S", "F2"], group="Soubor").setIconText("Uložit kopii")
     c("file.save_over", "&Uložit", lambda: ops.save_over(win), "Ctrl+S", group="Soubor")      # přepis až po potvrzení a se zálohou (D-037)
     c("file.export_images", "Strany jako obrázky…", lambda: ops.export_images(win), group="Export")

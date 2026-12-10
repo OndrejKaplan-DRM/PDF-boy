@@ -206,9 +206,11 @@ class MainWindow(FindMixin, QMainWindow):
     def update_ui(self):
         tab = self.tab()
         self.cmd.set_doc_state(tab is not None)
+        marks = getattr(self, "marked_tabs", set())
         for i, t in enumerate(self.all_tabs()):
-            if self.tabs.tabText(i) != t.title():
-                self.tabs.setTabText(i, t.title())
+            want = ("✓ " if t in marks else "") + t.title()          # ✓ = označená ke sloučení (Ctrl+klik)
+            if self.tabs.tabText(i) != want:
+                self.tabs.setTabText(i, want)
         self.setWindowTitle(f"{tab.title()} – {APP_NAME}" if tab else APP_NAME)
         history_ui.refresh(self, tab)
         if tab:

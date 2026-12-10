@@ -213,6 +213,44 @@ def test_merge_new_and_password(win, app, pdfs, tmp_path):
     win.password_hook = None
 
 
+def test_ctrl_click_marks_tabs_and_merges_open_documents(win, app, pdfs, tmp_path):
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtCore import QEvent, QPointF
+    win.open_path(pdfs["text"])
+    second = win.open_path(pdfs["druhy"])
+    second.view.goto(0)
+    win.cmd.run("page.delete")                                     # neuložená změna se do sloučení vezme
+    bar = win.tabs.tabBar()
+    win.tabs.setCurrentIndex(0)
+
+    def click(i, mods):
+        pos = QPointF(bar.tabRect(i).center())
+        ev = QMouseEvent(QEvent.Type.MouseButtonPress, pos, pos, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, mods)
+        app.sendEvent(bar, ev)
+    click(1, Qt.KeyboardModifier.ControlModifier)
+    assert win.tabs.currentIndex() == 0 and len(win.marked_tabs) == 2   # Ctrl+klik označí i aktuální, nepřepne
+    assert win.tabs.tabText(1).startswith("✓ ")
+    tab = ops.merge_open(win)
+    assert tab is not None and tab.vdoc.page_count == 12 + 4 and tab.organizer()
+    assert not win.marked_tabs and not win.tabs.tabText(0).startswith("✓ ")
+    out = str(tmp_path / "otevrene.pdf")
+    assert ops.save_copy(win, out) and pymupdf.open(out).page_count == 16
+
+
+def test_about_is_formatted_and_silent(win, app, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    from pdfboy.ui import ops_misc
+    seen = {}
+    dialogs.confirm_hook = None
+    monkeypatch.setattr(QMessageBox, "exec", lambda self: seen.update(icon=self.icon(), fmt=self.textFormat(), text=self.text()) or 0)
+    try:
+        ops_misc.about(win)
+    finally:
+        dialogs.confirm_hook = lambda title, text: True
+    assert seen["icon"] == QMessageBox.Icon.NoIcon                 # typ „informace“ by ve Windows zahrál gong
+    assert seen["fmt"] == Qt.TextFormat.RichText and "<b>" in seen["text"] and "font-weight:bold" in seen["text"]
+
+
 def test_shrink_meta_password_tools(win, app, pdfs, tmp_path):
     win.open_path(copy_of(pdfs, "sken", tmp_path))
     out = str(tmp_path / "maly.pdf")

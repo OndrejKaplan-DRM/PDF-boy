@@ -3,7 +3,7 @@
 Funkce berou hlavní okno a věší na něj své části (win.tabs, win.dock, win.toolbar…); stav dokumentů řeší mainwin."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QIntValidator
 from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
                                QStackedWidget, QTabWidget, QToolBar, QVBoxLayout, QWidget)
@@ -13,6 +13,27 @@ from . import annot_ui, chrome_modern, history_ui, menus, ocr_ui, ops, theme, we
 from .doctab import SIDE_THUMB
 from .pagegrid import PageGrid
 from .panels import FindBar, FolderPanel, OutlinePanel, ResultsPanel
+
+
+class TabMarks(QObject):
+    """Ctrl+klik na záložku dokumentu ji označí ke sloučení (i s aktuální), Shift+klik rozsah, klik bez Ctrl/Shift
+    označení zruší. Sloučení: Soubor → Sloučit otevřené dokumenty (Ctrl+Shift+M)."""
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.win = win
+
+    def eventFilter(self, obj, e):
+        if e.type() == QEvent.Type.MouseButtonPress and e.button() == Qt.MouseButton.LeftButton:
+            mods = e.modifiers()
+            idx = obj.tabAt(e.position().toPoint())
+            if idx >= 0 and mods & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier):
+                ops.mark_tab(self.win, idx, bool(mods & Qt.KeyboardModifier.ShiftModifier))
+                return True                                        # označení nepřepíná záložku
+            if getattr(self.win, "marked_tabs", None):
+                self.win.marked_tabs = set()
+                ops._paint_marks(self.win)
+        return False
 
 
 def build_central(win):
@@ -30,6 +51,8 @@ def build_central(win):
     win.tabs.tabCloseRequested.connect(win.close_tab)
     win.tabs.currentChanged.connect(win._tab_changed)
     win.tabs.tabBar().setObjectName("docs")                    # výrazná aktivní záložka (ui/style.py)
+    win.tab_marks = TabMarks(win)                              # Ctrl/Shift+klik označí záložky ke sloučení
+    win.tabs.tabBar().installEventFilter(win.tab_marks)
     win.pages.addWidget(win.welcome_page)
     win.pages.addWidget(win.tabs)
     lay.addWidget(win.pages, 1)

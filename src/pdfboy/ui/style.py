@@ -77,7 +77,7 @@ QToolBar QComboBox::drop-down {{ border: 0; width: 0; }}
 QTabWidget#dokumenty::pane {{ border: 0; border-top: 1px solid {line}; }}
 QTabWidget#dokumenty::tab-bar {{ left: 8px; }}
 QTabBar#docs {{ background: {chrome}; }}
-QTabBar#docs::tab {{ background: transparent; color: {ink2}; padding: 7px 12px 6px 12px; margin: 4px 2px 0 0; border: 1px solid transparent;
+QTabBar#docs::tab {{ background: {press}; color: {ink2}; padding: 7px 12px 6px 12px; margin: 4px 4px 0 0; border: 1px solid {line};
     border-bottom: 0; border-top-left-radius: 7px; border-top-right-radius: 7px; min-width: 90px; }}
 QTabBar#docs::tab:hover:!selected {{ background: {hover}; color: {ink}; }}
 QTabBar#docs::tab:selected {{ background: {paper}; color: {ink}; font-weight: bold; border-color: {line}; border-top: 2px solid {accent}; }}
