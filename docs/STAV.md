@@ -5,7 +5,10 @@ Poslední sešna: **2026-12-10 noc (5. sešna)** – Ondřejova kritika (snímky
 D-044 až D-046) a na větvi `vzhled-0.7` čtecí rámeček během OCR, O aplikaci, záložky a sloučení otevřených dokumentů.
 Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
 
-- **Vydaná verze je 0.6.2** (`main` `f51372b`, sestavení 48462574610, 2026-12-10 03:32 UTC, Releases → „prubezne“): 151 testů
+- **Vydaná verze je 0.7.0** (`main` `02a97db`, sestavení 48661824662, 2026-12-10 22:46 UTC, Releases → „prubezne“, zip 115 MB):
+  162 testů na Windows (417 s), start 975 ms první a 626 ms teplý, samotest a převod (docx 106 992 B, xlsx 2 709 B) zelené,
+  OCR na 120 případech beze změny proti 0.6.2 (znaky 97,6 %, čísla 99,0 %, tichá čísla 11, semafor 33/84/3).
+- Předchozí 0.6.2 (`main` `f51372b`, sestavení 48462574610, 2026-12-10 03:32 UTC, Releases → „prubezne“): 151 testů
   na Windows (295 s), start 799 ms první a 528 ms teplý, samotest OCR zelený, převod docx 106 992 B, xlsx 2 709 B; zip 110 MB,
   sha256 `748c3be88b343ab9a11ae485e1d4530a218c3757c733580cb7b5089d810636af`. OCR na 120 případech (Windows): znaky 97,6 %,
   čísla 99,0 %, chybná slova označena 194 z 344 (56 %), ke kontrole 489 slov (3,5 %), tichá čísla 11, semafor 33/84/3.
@@ -204,7 +207,11 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 ## Kde začít příště
 
 1. **0.7.0 vydána z větve `vzhled-0.7`** (Ondřej schválil snímky „2a“ 2026-12-10 23:16): okno převodu, čtecí rámeček OCR, O aplikaci,
-   označené záložky a Sloučit otevřené. Výsledek CI číst z `ci-results`; větve `vzhled-0.3`, `vzhled-0.4`, `vzhled-0.7` smazat.
+   označené záložky a Sloučit otevřené. Sloučené větve `vzhled-0.3`, `vzhled-0.4`, `vzhled-0.7` smazat až se souhlasem Ondřeje
+   (mazání vzdálených větví sešna sama neprovede).
+   **Další krok (1a):** OCR přes OCR-boy podle smlouvy v `docs/SYNC_OCR.md` (adaptér `ui/ocr_ui.py` → `OCRboy-cli prevod --proces
+   --profil rychly`, textová vrstva z modelu, nouzové OCR MuPDF bez OpenCV); sada nástrojů: projekt claude.ai
+   `claude/Sada_Boy_spoluprace_2026-12-10.md` (role, `nastroj.json`, Odeslat do, rozpočet kroků).
 2. **Rozhodnutí 2026-12-10:** OCR převezme jádro OCR-boy (1a, smlouva v `docs/SYNC_OCR.md`), `tessdata_best` ne (3a). Čeká:
    návrh nové ikony aplikace; podpis exe přes SignPath Foundation (žádost podává on).
 3. **Kalibrace na skutečných dokumentech 2026-12-10** (pravda a výstupy v soukromém `OCR-testdata`, sem jen čísla):
