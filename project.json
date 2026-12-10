@@ -47,7 +47,7 @@
     ],
     "changelog": "CHANGELOG.md"
   },
-  "version": "0.6.1",
+  "version": "0.6.2",
   "license": "AGPL-3.0-or-later",
   "description": "Přenosná čtečka a nástroje pro PDF pro Windows (Python + Qt + MuPDF)."
 }

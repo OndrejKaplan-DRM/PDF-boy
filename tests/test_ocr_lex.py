@@ -20,7 +20,8 @@ def test_garbled_reading_is_told_from_rare_but_real_words():
     lex, main = ocr_lex.words("ces+eng", ocr.tessdata_dir()), ocr_lex.words("ces", ocr.tessdata_dir())
     for w in ("vcrcjuus:", "savcicmuy", "přůem", "Výpo&t", "CXLU"):
         assert ocr_lex.garbled(w, lex, main), w                    # trojice písmen, které čeština nezná
-    for w in ("nekardiální", "vertebrogenní.", "Habart", "MultiSport", "Izolačka", "oběhově", "den", "Page"):
+    for w in ("nekardiální", "vertebrogenní.", "Habart", "MultiSport", "Izolačka", "oběhově", "den", "Page", "µmol/l", "mIU/l",
+              "žluťoučký", "úpěl"):
         assert not ocr_lex.garbled(w, lex, main), w                # odborná slova, jména a anglická slova bez poplachu
 
 
@@ -30,7 +31,7 @@ def test_word_without_diacritics_gets_the_czech_form_as_the_other_reading():
     assert ocr_lex.accented("snizeno.", main) == ["sníženo."]
     assert ocr_lex.accented("Draslik", main) == ["Draslík"]
     assert set(ocr_lex.accented("oznaceny", main)) == {"označeny", "označený"}
-    for w in ("Draslík", "pacient", "Habart", "kreatinin", "12,5", "Ve"):
+    for w in ("Draslík", "oběhově", "pacient", "Habart", "kreatinin", "12,5", "Ve"):
         assert ocr_lex.accented(w, main) == [], w                  # správně, neznámé bez protějšku, číslo, krátké
 
 

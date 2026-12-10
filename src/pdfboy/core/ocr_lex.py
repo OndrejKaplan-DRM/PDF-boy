@@ -18,7 +18,7 @@ from collections import Counter
 _cache: dict[str, frozenset | None] = {}
 _plain: dict = {}
 _tri: dict[int, Counter] = {}
-RARE = 3                              # trojice písmen, která je ve slovníku méně než tolikrát, je „nečeská“
+RARE = 1                              # trojice písmen, kterou slovník nezná vůbec, je „nečeská“ (3 označilo i „žluťoučký“)
 WORD_DAWG, UNICHARSET = 19, 21        # pořadí položek v souboru .traineddata (tessdatamanager.h)
 
 
@@ -93,8 +93,8 @@ def accented(word: str, lex: frozenset) -> list[str]:
     """Tvary s diakritikou, když slovo ve slovníku není, ale bez háčků a čárek se shoduje se slovem slovníku
     („snizeno“ → [„sníženo“], „oznaceny“ → [„označeny“, „označený“]). Jinak []. Velká písmena se přenesou ze čtení."""
     w = word.strip(".,;:()[]|\"'„“!?–-")
-    if len(w) < 3 or not w.isalpha() or known(w, lex):
-        return []
+    if len(w) < 3 or not w.isalpha() or plain(w) != w.lower() or known(w, lex):
+        return []                                                  # slovo s háčky je nemá „ztracené“ („oběhově“)
     if id(lex) not in _plain:
         idx: dict = {}
         for x in lex:
@@ -132,8 +132,8 @@ def garbled(word: str, lex: frozenset, main: frozenset | None = None) -> bool:
     na lékařských zprávách plané poplachy (měření D-044). Trojice se berou z hlavního jazyka (`main`, čeština):
     s angličtinou navíc by prošlo i „savcicmuy“."""
     w = word.strip(".,;:()[]|\"'„“!?–-")
-    if len(w) < 4 or known(w, lex):
-        return False
+    if len(w) < 4 or "/" in w or known(w, lex):
+        return False                                               # jednotky („µmol/l“, „mIU/l“) slovník nezná
     tri = trigrams(main or lex)
     s = "^" + w.lower() + "$"
     return any(tri[s[i:i + 3]] < RARE for i in range(len(s) - 2))

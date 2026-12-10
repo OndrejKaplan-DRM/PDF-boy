@@ -140,7 +140,8 @@ def save_over(win, asked: bool = False) -> bool:
 
 def merge_new(win, files: list[str] | None = None):
     if files is None:
-        files, _ = QFileDialog.getOpenFileNames(win, "Sloučit soubory (pořadí pak upravíš v organizéru)",
+        files, _ = QFileDialog.getOpenFileNames(win, "Vyber soubory ke sloučení (Ctrl+klik = víc souborů); "
+                                                "uložíš je až potom – Uložit kopii (F2)",
                                                 win.cfg.state.get("last_dir", ""), INSERT_FILTER)
     if not files:
         return None
