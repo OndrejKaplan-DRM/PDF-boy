@@ -35,6 +35,7 @@ def test_compare_ignores_punctuation_splitting_and_lost_diacritics():
               ("Zdravotní", 11, 71, 89, 81), ("Zdrav...", 12, 80, 60, 92), ("72.0", 281, 41, 319, 51)]
     # „Zdrav…“ z dalšího řádku leží středem mimo pruh slova, „Hruby“ jen ztratilo čárku, „navíc“ druhé čtení nepřečetlo
     assert vote.compare(first, second) == {1: "147", 3: "", 7: "72.0"}
+    assert vote.compare(first, second, strict=True) == {1: "147", 3: "", 5: "Hruby", 7: "72.0"}   # pro pojistku motoru háčky platí
 
 
 def test_referee_decides_by_majority_not_by_veto(monkeypatch):

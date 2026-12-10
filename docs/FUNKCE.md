@@ -15,7 +15,7 @@ Stav k 2026-12-08 (verze 0.3.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | 6 | Porovnat dvě verze (text + vizuálně) | ◐ | Nástroje → Porovnat (jádro testováno, okno porovnání jen ručně) |
 | 7 | Psací stroj, formulář, obrázek podpisu, zvýraznění, komentář | ✔ | T, Nástroje → Vyplnit formulář, I, H, N |
 | 8 | Ověřit elektronický podpis | ✔ | Nástroje → Ověřit elektronické podpisy |
-| 9 | OCR skenu (česky + anglicky): prohledávatelná kopie, text, tabulky do CSV, semafor spolehlivosti, místa ke kontrole | ✔ | `Nástroje → Rozpoznat text ve skenu (OCR)…` (Ctrl+Shift+R), `PDFboy-cli ocr`; sken s rozbitou textovou vrstvou nebo s vrstvou z mobilní skenovací aplikace se pozná a nabídne „Rozpoznat znovu“ (kopie s novou vrstvou, D-039); fotka z mobilu se narovná (0.5.0, D-040); popis a meze `docs/OCR.md`, měření `docs/OCR_MERENI.md` |
+| 9 | OCR skenu (česky + anglicky): prohledávatelná kopie, text, tabulky do CSV, semafor spolehlivosti, místa ke kontrole | ✔ | `Nástroje → Rozpoznat text ve skenu (OCR)…` (Ctrl+Shift+R), `PDFboy-cli ocr`; sken s rozbitou textovou vrstvou nebo s vrstvou z mobilní skenovací aplikace se pozná a nabídne „Rozpoznat znovu“ (kopie s novou vrstvou, D-039); fotka z mobilu se narovná (0.5.0, D-040); druhé čtení hlasuje a sporná slova a čísla rozhodne třetí čtení, slovo bez háčků dostane návrh s háčky (0.6.2, D-044); textová vrstva po řádcích (D-045); popis a meze `docs/OCR.md`, měření `docs/OCR_MERENI.md` |
 | 10 | Začernit tak, aby to nešlo obnovit | ✔ | Nástroje → Začernění (ověřuje se po uložení) |
 | 11 | PDF ↔ obrázky, PDF → text; Word/Excel → PDF přes LibreOffice | ◐ | Soubor → Exportovat; F5 vloží obrázky. Word/Excel: funkce v jádře je, příkaz v okně chybí |
 | 12 | Tisk: rozsah, měřítko, oboustranně, víc stran na list | ◐ | Ctrl+P (rozsah a přizpůsobení ano; oboustranně a víc stran na list nechává na ovladači tiskárny) |
@@ -62,6 +62,7 @@ Stav k 2026-12-08 (verze 0.3.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Kontroly: nesmyslná tabulka → text, víc než 8 tabulek na stránce → upozornění, vybledlá část tabulky se připojí | ✔ |
 | Formulář bez linek (výplatní páska, výpis) jako tabulka popisek → hodnota, oddíly formuláře pod sebou na jednom listu Excelu | ✔ (0.6.1, D-042) |
 | Notářské zápisy a smlouvy: pomlčkové výplně se před čtením smažou | ✔ (0.6.1) |
+| Hotový .docx a .xlsx se hned otevře ve Wordu a Excelu (aplikací, která má v systému tyto přípony; lze vypnout); průběh hlásí stranu, krok a čas | ✔ (0.6.2, D-046) |
 | Okno „pracovní kopie“ (originál a výsledek vedle sebe, úpravy, uložení) | ✘ – další verze |
 | ODT/ODS, sloučené buňky, tvary, ruční písmo | ✘ |
 
@@ -71,7 +72,7 @@ Stav k 2026-12-08 (verze 0.3.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 |---|---|---|
 | Originál se nepřepíše bez dotazu | Uložit (Ctrl+S) přepíše originál poprvé až po potvrzení a se zálohou, další uložení téhož souboru v relaci už bez ptaní; Uložit kopii Ctrl+Shift+S a F2 (od 0.4.0, D-037) | ✔ |
 | Zavření s neuloženými změnami | dotaz Uložit / Neukládat / Zrušit na všech cestách (✕ záložky, Ctrl+W, zavření okna, Ctrl+Q; vše přes `close_tab` a `closeEvent` → `dialogs.save_changes`) | ✔ (test zavření záložky v `tests/test_reach.py`) |
-| Záloha při přepisu | `soubor.pdf.bak` vedle originálu (lze vypnout) | ✔ |
+| Záloha při přepisu | předchozí verze jako očíslovaná kopie `soubor (1).pdf`, `(2)`… vedle originálu (lze vypnout, D-046) | ✔ |
 | Atomický zápis | dočasný soubor vedle cíle → přejmenování; nezdařený zápis originál nepoškodí | ✔ |
 | Kontrola po uložení | uložený soubor se otevře a spočítají se strany | ✔ |
 | Podepsané PDF | příznak „podepsáno“; před uložením úprav varování, že podpis přestane platit | ✔ |

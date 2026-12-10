@@ -1,9 +1,11 @@
 # Stav a předávka
 
-Poslední sešna: **2026-12-08 noc (4. sešna)** – Ondřejovy skutečné skeny (RoughScans) jako měřítko → **0.6.1** (OCR a převod podle
-nich, D-042), synchronizace s OCR-boy (`docs/SYNC_OCR.md`), okno „Převod – pracovní kopie“ na větvi `vzhled-0.7` (čeká na schválení
-snímků). Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
+Poslední sešna: **2026-12-10 noc (5. sešna)** – Ondřejova kritika (snímky, převedený .docx, 16min hlasová zpráva) → **0.6.2**
+(OCR hlasuje místo veta, slovník, textová vrstva po řádcích, průběh po krocích, otevření výsledku převodu, očíslované kopie;
+D-044 až D-046) a na větvi `vzhled-0.7` čtecí rámeček během OCR, O aplikaci, záložky a sloučení otevřených dokumentů.
+Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
 
+- **0.6.2** je v `main` (2026-12-10); sestavení a zkouška na Windows po pushi, výsledek ve větvi `ci-results` (`out/stav.txt`).
 - **Vydaná verze je 0.6.1** (`main` `53b9507`, sestavení 48191590081, 2026-12-09 00:18 UTC, Releases → „prubezne“): 144 testů
   na Windows (323 s), start 872 ms první a 565 ms teplý, sestavená aplikace narovná fotku a převede sken (docx 107 001 B, xlsx 2 714 B).
 - Předchozí 0.6.0 (`main` `ccd5d4c`, sestavení 48154058421, 2026-12-08 20:50 UTC): 129 testů na Windows (398 s), start 1,04 s
@@ -12,6 +14,44 @@ snímků). Další sešna začíná oddílem **„Kde začít příště“** do
   sha256 `7a980d056ea10677431fd37ede7ce65660968f1f3f6d31d7c66829ab9b8b839d`.
   První běh 48151692632 spadl: testy převodu potřebují `python-docx` a `openpyxl` (jen k ověření souborů), v `requirements-dev.txt` chyběly.
 - OCR na 120 případech (Windows CI): znaky 97,6 %, čísla 98,9 %, řádky tabulek 91,4 %; fotky na stole 93,6 % (bez narovnání 71,7 %).
+
+## Verze 0.6.2 – kritika 2026-12-10 (D-044 až D-046)
+
+Ondřej: „jedno čtení má téměř vše dobře a druhé skoro všechno podělá a ty mezi nimi uvažuješ v logickém kontextu jako AND“;
+„Lokace znaků by přece měla fitovat na určité konkrétní řádkování…“; v hlasové zprávě: žádná zpráva o průběhu OCR, neví, kam se
+uložil převod, nechce .bak, gong u O aplikaci, splývající záložky, sloučení Ctrl/Shift+klikem na záložky.
+
+Měřeno na 30 vymyšlených fotkách (`tests/ocr_bench.py --poskozeni foto`, sandbox se 2 jádry). „Slabý druhý motor“ = druhé
+čtení anglickým Tesseractem, které ztrácí háčky (`PDFBOY_WIN_SIM=eng`) – tak čte OCR z Windows bez českého balíčku.
+
+| Varianta | Chybná slova | Z nich označeno | Označeno celkem | Plané poplachy | Chybná čísla označená | Tichá čísla | Semafor Z/Ž/Č | Čas |
+|---|---|---|---|---|---|---|---|---|
+| 0.6.1, jen Tesseract | 159 | 115 (72 %) | 242 | 127 | 16 ze 17 | 1 | 8/17/5 | 180 s |
+| **0.6.2, jen Tesseract** | 158 | 102 (65 %) | **205** | **103** | **14 ze 14** | **0** | 8/20/2 | 172 s |
+| 0.6.1, slabý druhý motor | 165 | 105 (64 %) | 315 | 210 | 17 ze 17 | 0 | 8/13/9 | 180 s |
+| **0.6.2, slabý druhý motor** | 164 | 102 (62 %) | **206** | **104** | 14 ze 14 | 0 | 8/20/2 | 176 s |
+| 0.6.1, 5 fotek, kde slabý motor prošel pojistkou („AND“) | 54 | 28 | 145 | 117 | | | 0/0/5 | |
+| **0.6.2, týchž 5 fotek** | 52 | 30 | **62** | **32** | | | **0/5/0** | |
+
+Plané poplachy jsou správně přečtená slova označená ke kontrole. Hlasování ubralo hlavně je; chybných slov se označí o něco méně
+(72 → 65 %), protože rozhodčí čtení dělá tentýž motor a chybu, kterou dělá pokaždé stejně, přehlasuje. Řádek se slabým motorem je změřený
+ještě s mezí trojic písmen 3 (pak snížena na 1 – „žluťoučký“ už není „mimo slovník“; jen Tesseract to změnilo o jedno slovo).
+
+- **Hlasování** (`core/ocr_vote.py`): párování podle těsného obrysu inkoustu; ztracené háčky nejsou neshoda; sporná slova a všechna
+  čísla potřetí z kontaktního archu výřezů (zvětšení na ~60 px), většina rozhoduje; prázdné rozhodčí čtení shodu dvou čtení neruší.
+- **Slovník** (`core/ocr_lex.py`): rozbalení `lstm-word-dawg` z `ces.traineddata` vlastním kódem (290 431 tvarů, shoda
+  s `dawg2wordlist`), `ces+eng` 582 020 tvarů za 0,87 s (jen v procesu OCR). „bez diakritiky“ s návrhem, „mimo slovník“ podle
+  trojic písmen (z češtiny; s angličtinou by prošlo i „savcicmuy“). Samotné „není ve slovníku“ dávalo plané poplachy (lékařská slova).
+- **Slabý druhý motor se simuluje** proměnnou `PDFBOY_WIN_SIM=eng` (druhé čtení anglickým Tesseractem, bez háčků) – tak vypadá OCR
+  z Windows bez českého balíčku. Měření: `tests/ocr_bench.py --poskozeni foto [--engines tess,win]`, starý kód v pracovní kopii.
+- **Textová vrstva** (`ocr_out.line_metrics`): 22–37 velikostí písma na stránku → 4 (čistý sken 8,0 / 10,0 / 11,9 / 13,7 bodu).
+- **Průběh**: událost `faze` z `PDFboy-cli ocr|prevod --json` (strana, krok, rámečky slov), pruh s časem. **Otevření výsledku**:
+  `convert.open` (QDesktopServices; v testech `PDFBOY_NO_OPEN`). **Zálohy**: `safeio.backup_name` → „soubor (N).pdf“.
+- **Vlastní vrstva**: stránka z OCR nese `PieceInfo/PDFboy`; `docinfo.layer_quality` ji nehlásí jako rozbitou (kopie z 0.6.1:
+  klíčové slovo + veškerý text stránky v Helvetice MuPDF). `insert_pdf` značku nepřenese (sloučený dokument ji ztratí).
+- Zamítnuto: pravidlo velkého písmena uvnitř slova přes `[A-ZÀ-Ž]` (rozsah obsahuje i malá písmena s háčky – označilo by vše);
+  „bez diakritiky“ i u slov, která háčky mají („oběhově“ → „oběhové“); slovníková kontrola jednotek („µmol/l“); slabý motor
+  ponechat vždy (pojistka bez háčků: +7 chybných slov, tiché číslo „11.2026“, většina občas vzala jeho „pmol/|“).
 
 ## Verze 0.6.1 – OCR a převod podle skutečných skenů (D-042)
 
@@ -153,26 +193,24 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
   open-source: SignPath Foundation (vydavatel „SignPath Foundation“, žádost podává Ondřej, CI krok připravit); Microsoft Artifact
   Signing jednotlivcům jen v USA a Kanadě.
 - OCR: nečte ruční písmo; šikmé razítko na šedém nebo černobílém skenu; drobné písmo pod 100 DPI; u fotek mobilem může pomíchat pořadí sloupců;
-  háčky a čárky se občas ztratí bez označení. Měřeno na 120 vymyšlených případech a od 0.6.1 i na 7 Ondřejových skutečných
+  háčky a čárky se občas ztratí (od 0.6.2 označeno „bez diakritiky“ s návrhem, jen když čeština tvar bez háčků nezná); chybu, kterou motor udělá pokaždé stejně, hlasování nepozná. Měřeno na 120 vymyšlených případech a od 0.6.1 i na 7 Ondřejových skutečných
   dokumentech (výše). Úplný seznam: `docs/OCR.md` → Meze.
 - OCR z okna u rozdělaného (neuloženého) dokumentu čte dočasnou kopii; u zaheslovaného rozdělaného dokumentu vznikne kopie bez hesla.
 
 ## Kde začít příště
 
-1. **Okno „Převod – pracovní kopie“** (D-043, větev `vzhled-0.7`, snímky `modern_8_prevod.png`, `modern_9_prevod_tabulka.png`
-   na větvi `ci-nahled`): čeká na Ondřejovo schválení vzhledu (D-033). Po schválení sloučit do `main` jako 0.7.0; když Ondřej
-   něco vytkne, opravit na větvi a poslat nové snímky. Testy okna `tests/test_convert_win.py` (na větvi).
-2. **Rozhodnutí od Ondřeje** (rychlé volby): `tessdata_best` místo fast (pásky +2 až +9 bodů slov, 3× pomalejší, +26 MB);
-   vizualizace průchodu OCR (prototyp `tests/ocr_trace.html`, artefakt z 2026-12-08) – zda ji chce v aplikaci; podpis exe
-   přes SignPath Foundation (žádost podává on).
-3. **Skutečné skeny:** Ondřej přiloží `RoughScans.zip` + `pravda_RoughScans.zip` (pravda z této sešny) do soukromé složky
-   (`/home/claude/ocr-private/raw`, `truth`), pak `python tests/real_bench.py SLOŽKA --dev`. Dál podle `TODO.md` → Skutečné skeny:
-   oddíly formuláře vedle sebe s vlastním řádkováním (fotky Vema), jednořádkový oddíl do Excelu, rozmazaný sken (F1 76 %).
-4. Synchronizace s OCR-boy (`docs/SYNC_OCR.md` → 2026-12-09): převzít jejich rozlišení razítka a zabarveného textu (vyfocené
-   razítko má barevnost ~65, náš práh 90 ho mine), porovnat kontrolní součty; průchod OCR naživo mají hotový (formát událostí
-   vzít od nich, kdyby ho Ondřej chtěl i tady). Jejich repo jen číst.
+1. **Větev `vzhled-0.7`** (D-033, čeká na Ondřejovo schválení snímků z Windows, větev `ci-nahled`): okno „Převod – pracovní kopie“
+   (D-043, snímky `modern_8_prevod.png`, `modern_9_prevod_tabulka.png`), čtecí rámeček během OCR (`modern_12_ocr_cteni.png`,
+   `ui/ocr_live.py`), O aplikaci (`modern_10_o_aplikaci.png`), označené záložky (`modern_11_zalozky_oznacene.png`, `ui/ops_tabs.py`).
+   Po schválení sloučit do `main` jako 0.7.0; výtky opravit na větvi a poslat nové snímky.
+2. **Rozhodnutí od Ondřeje** (rychlé volby v odpovědi 2026-12-10): `tessdata_best` (celé, nebo jen pro rozhodčí čtení sporných
+   slov); návrh nové ikony aplikace; podpis exe přes SignPath Foundation (žádost podává on).
+3. **Skutečné skeny:** `RoughScans.zip` je v nahraných souborech sešny 2026-12-08 (jen PDF), pravda `pravda_RoughScans.zip` chybí.
+   S pravdou: `python tests/real_bench.py SLOŽKA --dev` a porovnat 0.6.1 / 0.6.2 (hlasování na skutečných fotkách neověřeno).
+4. OCR dál (`TODO.md` → Kritika 2026-12-10, Skutečné skeny): chyby, které motor dělá pokaždé stejně; oddíly formuláře vedle sebe;
+   laboratorní list na šířku (případ 36, znaky 54,9 %); `core/ocr.py` na hranici 600 řádků – nejdřív vyčlenit pravidla tvaru slova.
 5. Dluhy: velikost sestavení s OpenCV; krok instalace českého OCR do Windows v `build.yml`; smazat sloučené větve `vzhled-0.3`,
-   `vzhled-0.4` (sandbox to nesmí). Průzkumník (strom složek + náhledy PDF) – `TODO.md`.
+   `vzhled-0.4`. Průzkumník (strom složek + náhledy PDF) – `TODO.md`.
 
 Startovní prompt další sešny: „Navazujeme na PDF-boy (repo OndrejKaplan-DRM/PDF-boy). Přečti CLAUDE.md a pokračuj podle docs/STAV.md
 → Kde začít příště. /sw-standardy“ + co Ondřej viděl na svém stroji.

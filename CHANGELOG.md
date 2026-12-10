@@ -1,5 +1,26 @@
 # Změny
 
+## 0.6.2 – 2026-12-10
+
+Podle Ondřejovy kritiky z 2026-12-10 (snímky a hlasová zpráva).
+
+- **Kontrolní čtení OCR hlasuje** (D-044). Dosud stačila jakákoli neshoda dvou čtení a slovo bylo nejisté, takže slabé druhé
+  čtení (např. OCR z Windows bez češtiny) označilo skoro všechno. Teď sporná slova a všechna čísla přečte potřetí rozhodčí čtení
+  ze zvětšených výřezů a rozhodne většina; slabší čtení, které jen ztratí háčky, se nepočítá. Na 30 vymyšlených fotkách se slabým
+  druhým čtením: v případech, kde ho dřívější pojistka nechala, nejistých 145 → 62, planých poplachů 117 → 32, červená 5 → 0.
+  Na všech 30 se slabým druhým čtením plané poplachy 210 → 104, červená 9 → 2. Jen Tesseract: plané poplachy 127 → 103, chybná čísla označená 94 → 100 %, tichá čísla 1 → 0 (chybných slov označeno 72 → 65 %).
+- **Slovník z jazykových dat** (bez nové přílohy): slovo bez háčků, které čeština zná jen s háčky, se označí s návrhem
+  („snizeno“ → „sníženo“); slovo s trojicí písmen, kterou čeština nezná, je „mimo slovník“. Velké písmeno uvnitř slova
+  („verteLrogenni“) je podezřelé.
+- **Textová vrstva kopie po řádcích** (D-045): řádek má jedno účaří a jednu velikost písma, velikosti na stránce se sjednotí
+  do tříd. Na zkušebních stránkách 22–37 různých velikostí → 4; výběr textu drží řádek.
+- **Průběh**: pruh hlásí stranu, krok („rozhodčí čtení: 14 sporných slov a všechna čísla“, „zapisuji Word“) a běžící čas.
+- **Výsledek převodu se hned otevře** ve Wordu a Excelu (aplikací přiřazenou k .docx a .xlsx; vypnout v nastavení) a stavový řádek
+  řekne, kam se uložil (D-046).
+- **Žádné .bak**: při uložení do originálu zůstane předchozí verze jako očíslovaná kopie „soubor (1).pdf“, „(2)“… (D-046).
+- Kopie po OCR má stranu, která ležela vzhůru nohama nebo na boku, otočenou správně; vlastní textovou vrstvu už aplikace
+  nehlásí jako „rozbitou“ (stránka nese značku PieceInfo).
+
 ## 0.6.1 – 2026-12-08
 
 OCR a převod podle Ondřejových skutečných skenů (D-042). Na sedmi jeho dokumentech (výplatní pásky naskenované mobilem

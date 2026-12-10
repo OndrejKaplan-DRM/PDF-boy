@@ -302,7 +302,7 @@ def _one(rgb: Image.Image, gray: Image.Image, work_dpi: float, lang: str, carefu
             if not second:
                 second, engs = None, engs[:1]
         if second is not None:
-            off = len(vote.compare(raw, second))
+            off = len(vote.compare(raw, second, strict=True))
             if off > CROSS_LIMIT * len(raw):                       # motory se rozcházejí plošně: jiný jazyk nebo dělení slov
                 notes.append(f"druhý motor ({engs[1]}) se s prvním rozchází u {off / len(raw):.0%} slov – nepoužit")
                 second, engs = None, engs[:1]

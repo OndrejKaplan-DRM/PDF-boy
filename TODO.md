@@ -50,6 +50,23 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
 - [ ] Od Ondřeje po vydání 0.4.0: zda „Rozpoznat znovu“ dalo na jeho skenu čitelný text a co mu ještě chybí. Ptát se na to, co vidí,
       ne na technické parametry.
 
+## Kritika 2026-12-10 (snímky, převedený .docx a hlasová zpráva)
+
+- [x] OCR: druhé čtení hlasuje místo veta, rozhodčí čtení sporných slov a čísel, slovník z jazykových dat – 0.6.2 (D-044).
+- [x] Textová vrstva po řádcích, třídy velikostí písma – 0.6.2 (D-045).
+- [x] Průběh OCR a převodu po krocích s časem; výsledek převodu se otevře ve Wordu a Excelu; očíslované kopie místo .bak;
+      otočená strana v kopii po OCR – 0.6.2 (D-046).
+- [ ] Větev `vzhled-0.7` (čeká na snímky a Ondřejovo schválení, D-033): čtecí rámeček během OCR a převodu (`ui/ocr_live.py`),
+      O aplikaci bez gongu a uspořádané, oddělené záložky, Ctrl/Shift+klik na záložky + „Sloučit otevřené dokumenty“ (Ctrl+Shift+M),
+      jasnější titulek dialogu sloučení souborů („Vyber soubory ke sloučení… uložíš je až potom“), okno „Převod – pracovní kopie“.
+- [ ] Hezčí ikona aplikace – Ondřej zmínil v hlasové zprávě; návrh až po schválení 0.7 (otázka v odpovědi 2026-12-10).
+- [ ] OCR, co hlasování nespraví: chyby, které motor udělá pokaždé stejně (rozhodčí čtení dělá tentýž Tesseract) – zkusit rozhodčí
+      čtení s `tessdata_best` jen pro sporná slova (+26 MB, ale jen pár desítek slov na stranu) a změřit; slova bez háčků, která jsou
+      ve slovníku Tesseractu i bez háčků („vysledky“).
+- [ ] Ověřit hlasování na Ondřejových skutečných dokumentech (`tests/real_bench.py`, chybí `pravda_RoughScans.zip`).
+- [ ] `core/ocr.py` má 598 řádků (mez 600): příští změna = vyčlenit pravidla tvaru slova (`suspicious`, `fix_units`, `plausibility`).
+- [ ] Převod: nadpis z šumu záhlaví stránky („Page [o;]“ jako Nadpis 1 v Ondřejově .docx) – nadpis jen z řádku, který je slovy.
+
 ## Skutečné skeny (Ondřejův balík RoughScans, 2026-12-08 noc; měřítko `tests/real_bench.py`, D-042)
 
 - [x] 0.6.1: pomlčkové výplně, maska razítek z barevnosti, formuláře bez linek jako tabulky, rámečky přes dva řádky, čísla bez

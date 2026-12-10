@@ -72,8 +72,10 @@ def align(first: list, second: list) -> list[list[int]]:
     return out
 
 
-def compare(first: list, second: list) -> dict[int, str]:
-    """Sporná slova prvního čtení: {index: jak je přečetlo druhé čtení ('' = nepřečetlo)}."""
+def compare(first: list, second: list, strict: bool = False) -> dict[int, str]:
+    """Sporná slova prvního čtení: {index: jak je přečetlo druhé čtení ('' = nepřečetlo)}. `strict`: i ztracené háčky
+    jsou neshoda (pro rozhodnutí, zda druhému motoru vůbec věřit: motor bez češtiny se má zahodit, ne přehlasovat)."""
+    eq = (lambda a, b: _key(a).casefold() == _key(b).casefold()) if strict else same
     bad = {}
     for i, idx in enumerate(align(first, second)):
         t = first[i][0]
@@ -84,8 +86,8 @@ def compare(first: list, second: list) -> dict[int, str]:
         tight = all(second[b][1] - second[a][3] < 0.25 * h or not any(c.isalnum() for c in second[a][0] + second[b][0])
                     or not any(c.isalnum() for c in second[a][0]) or not any(c.isalnum() for c in second[b][0])
                     for a, b in zip(idx, idx[1:]))
-        joined = same(t, "".join(toks)) and tight                  # jiné dělení: těsné kousky nebo interpunkce („138 / 84“), ne „2026 v“
-        if toks and (joined or any(same(t, s) for s in toks)):
+        joined = eq(t, "".join(toks)) and tight                    # jiné dělení: těsné kousky nebo interpunkce („138 / 84“), ne „2026 v“
+        if toks and (joined or any(eq(t, s) for s in toks)):
             continue
         bad[i] = " ".join(toks)
     return bad
