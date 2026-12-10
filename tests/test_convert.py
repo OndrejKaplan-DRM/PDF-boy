@@ -162,15 +162,26 @@ def test_window_converts_in_background_next_to_the_original(cwin, tmp_path):
     ocr_cases.KINDS[kind](ocr_cases.FONTS["patkové"]).doc.save(path)
     win.open_path(path)
     assert "tool.convert" in win.cmd.actions if hasattr(win.cmd, "actions") else True
+    from pdfboy.ui import convert_ui
+    opened, seen = [], []
+    convert_ui.open_hook = lambda p: (opened.append(p), True)[1]
+    shown = win.ocr_bar.progress
+    win.ocr_bar.progress = lambda text: (seen.append(text), shown(text))
     dialogs.ask_hook = lambda title, fields: {"scope": "all", "window": False, "docx": True, "xlsx": True}
-    win.cmd.run("tool.convert")
-    assert win.ocr_job is not None and win.ocr_job["kind"] == "prevod"
-    end = time.time() + 120
-    while time.time() < end and win.ocr_job is not None:
-        app.processEvents()
-        time.sleep(0.02)
+    try:
+        win.cmd.run("tool.convert")
+        assert win.ocr_job is not None and win.ocr_job["kind"] == "prevod"
+        end = time.time() + 120
+        while time.time() < end and win.ocr_job is not None:
+            app.processEvents()
+            time.sleep(0.02)
+    finally:
+        convert_ui.open_hook = None
+        win.ocr_bar.progress = shown
     rep = win.convert_last
     assert rep["tabulek"] == 1 and rep["vystupy"]["docx"].endswith("faktura (převod).docx") and os.path.isfile(rep["vystupy"]["xlsx"])
+    assert sorted(os.path.splitext(p)[1] for p in opened) == [".docx", ".xlsx"]        # výsledek se hned otevře
+    assert "Převod do Wordu a Excelu: strana 1 z 1 – začínám…" in seen and any("zapisuji Word" in s for s in seen)   # po krocích
 
 
 def test_window_opens_working_copy_and_saves_from_it(cwin, tmp_path):
@@ -196,9 +207,14 @@ def test_window_opens_working_copy_and_saves_from_it(cwin, tmp_path):
         assert cw.isVisible() and cw.model.tables() and not os.path.exists(str(tmp_path / "vyuctovani (převod).docx"))
         assert cw.orig.pix is not None and any(k == "table" and box for _b, k, box in cw.orig.boxes)
         dialogs.path_hook = lambda title, default: default
+        from pdfboy.ui import convert_ui
+        opened = []
+        convert_ui.open_hook = lambda p: (opened.append(p), True)[1]
         out = cw.save_docx()
-        assert out.endswith("vyuctovani (převod).docx") and os.path.isfile(out)
+        assert out.endswith("vyuctovani (převod).docx") and os.path.isfile(out) and opened == [out]   # uložené se otevře
+        assert cw.statusBar().currentMessage().startswith("Uloženo a otevřeno ve Wordu")
     finally:
+        convert_ui.open_hook = None
         dialogs.path_hook = None
         cw.force_close = True
         cw.close()

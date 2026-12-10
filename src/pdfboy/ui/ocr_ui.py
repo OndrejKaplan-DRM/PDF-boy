@@ -10,7 +10,9 @@ import sys
 import tempfile
 
 import pymupdf
-from PySide6.QtCore import QProcess, QProcessEnvironment, Qt
+import time
+
+from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout)
@@ -70,6 +72,10 @@ class HintBar(QFrame):
         lay.addWidget(self.action)
         lay.addWidget(self.close_btn)
         self.mode = "hint"
+        self.text, self.t0 = "", 0.0
+        self.clock = QTimer(self)                                  # běžící čas: je vidět, že se pracuje
+        self.clock.setInterval(1000)
+        self.clock.timeout.connect(self._tick)
         self.hide()
 
     def set_top(self):
@@ -78,6 +84,7 @@ class HintBar(QFrame):
 
     def offer(self, text: str, replace: bool = False):
         self.mode = "hint"
+        self.clock.stop()
         self.replace = replace
         self.label.setText(text)
         self.label.setWordWrap(True)
@@ -85,10 +92,24 @@ class HintBar(QFrame):
         self.show()
 
     def progress(self, text: str):
+        if self.mode != "job" or not self.isVisible():
+            self.t0 = time.monotonic()
+            self.clock.start()
         self.mode = "job"
-        self.label.setText(text)
+        self.text = text
+        self._tick()
         self.action.setText("Zrušit")
         self.show()
+
+    def _tick(self):
+        if self.mode != "job":
+            self.clock.stop()
+            return
+        self.label.setText(f"{self.text}   ⏱ {int(time.monotonic() - self.t0)} s")
+
+    def hideEvent(self, e):
+        self.clock.stop()
+        super().hideEvent(e)
 
     def _act(self):
         if self.mode == "job":
@@ -241,15 +262,57 @@ def _read(win):
         except ValueError:
             continue
         if msg.get("udalost") == "strana":
-            win.ocr_bar.progress(f"OCR: hotovo {msg['hotovo']} z {msg['z']} stran (strana {msg['strana']}: {msg['semafor']})…")
+            job["done"] = msg["hotovo"]
+            job.setdefault("graded", []).append(f"{msg['strana']}: {msg['semafor']}")
+            win.ocr_bar.progress(f"OCR: hotovo {msg['hotovo']} z {msg['z']} stran (" + ", ".join(job["graded"][-3:]) + ")")
+        elif msg.get("udalost") == "faze":
+            win.ocr_bar.progress(phase_text("OCR", job, msg))
+            live_event(job, msg)
         elif msg.get("udalost") == "konec":
             job["report"] = msg["zprava"]
+
+
+def phase_text(what: str, job: dict, msg: dict) -> str:
+    """Text pruhu pro krok práce: „OCR: strana 2 z 3 (v dokumentu 5) – kontrolní čtení…“."""
+    if msg["text"] == "strana":
+        job["page"] = (msg["poradi"], msg["z"], msg["strana"])
+        job["phase"] = "začínám"
+    elif msg["text"] == "slova":                                   # rámečky přečtených slov (čtecí rámeček v okně)
+        job["words"] = msg.get("boxy", [])
+        job["phase"] = f"přečteno slov: {len(job['words'])}, nejistých {sum(b[4] for b in job['words'])}"
+    else:
+        job["phase"] = msg["text"]
+    k, n, real = job.get("page", (0, 0, 0))
+    where = f"strana {k} z {n}" + (f" (v dokumentu {real})" if real != k else "") if n else "připravuji"
+    return f"{what}: {where} – {job.get('phase', '')}…"
+
+
+def live_event(job: dict, msg: dict) -> None:
+    """Čtecí rámeček v zobrazení dokumentu (ui/ocr_live.py): začátek strany a přečtená slova. Jen ukázka postupu:
+    chyba v ní nesmí shodit čtení."""
+    try:
+        if msg["text"] == "strana":
+            if job.get("live") is None:
+                from .ocr_live import LiveRead
+                job["live"] = LiveRead(job["tab"].view)
+            job["live"].start_page(msg["strana"] - 1)
+        elif msg["text"] == "slova" and job.get("live") is not None:
+            job["live"].words(msg.get("boxy", []))
+    except (KeyError, TypeError, AttributeError, RuntimeError):
+        pass
+
+
+def live_end(job: dict, cancelled: bool = False) -> None:
+    live = job.get("live")
+    if live is not None:
+        live.stop() if cancelled else live.finish()
 
 
 def cancel(win):
     job = getattr(win, "ocr_job", None)
     if job:
         job["cancelled"] = True
+        live_end(job, cancelled=True)
         job["proc"].kill()
 
 
@@ -260,6 +323,7 @@ def _done(win, code: int):
     _read(win)
     win.ocr_job = None
     win.ocr_bar.hide()
+    live_end(job, cancelled=bool(job.get("cancelled")) or code != 0)
     if job["tmp"]:
         shutil.rmtree(job["tmp"], ignore_errors=True)
     if job.get("cancelled"):

@@ -122,7 +122,8 @@ def save_over(win, asked: bool = False) -> bool:
     if not asked and not again and not dialogs.confirm(
             win, "Uložit do původního souboru",
             f"Uložit změny do souboru?\n\n{tab.path}\n\n" +
-            ("Původní verzi nejdřív schovám vedle něj jako zálohu (.bak)." if bak else "Záloha je v nastavení vypnutá!"),
+            (f"Původní verzi nejdřív schovám vedle něj jako {os.path.basename(safeio.backup_name(tab.path))}." if bak
+             else "Záloha je v nastavení vypnutá!"),
             "Uložit", "Storno", danger=not bak):
         return False
     if bak and not again:

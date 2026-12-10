@@ -133,15 +133,16 @@ def about(win):
     from .icon import app_icon
 
     def row(label: str, value: str) -> str:
-        return f"<tr><td style='padding:2px 10px 2px 0; color:#555'>{label}</td><td>{escape(value)}</td></tr>"
+        return (f"<tr><td style='padding:2px 10px 2px 0; color:#555; white-space:nowrap'>{label}</td>"
+                f"<td style='white-space:nowrap'>{escape(value)}</td></tr>")
     starts = _starts(win).strip()
     html = (f"<p style='margin:0'><span style='font-size:15pt; font-weight:bold'>{APP_NAME} {__version__}</span><br>"
-            "<b>Přenosná čtečka a nástroje pro PDF.</b> Jen pro vlastní použití.</p>"
+            "<span style='white-space:nowrap'><b>Přenosná čtečka a nástroje pro PDF.</b> Jen pro vlastní použití.</span></p>"
             "<table style='margin-top:10px'>"
             + row("Nastavení", win.cfg.folder) + row("Složka aplikace", paths.app_dir())
             + (row("Start", starts.removeprefix("Start: ")) if starts else "")
-            + row("Knihovny", f"PyMuPDF {pymupdf.__version__} (MuPDF {pymupdf.mupdf_version}, AGPL-3.0), "
-                              f"Qt for Python {qt_ver} (LGPL-3.0)")
+            + row("Knihovny", f"PyMuPDF {pymupdf.__version__} (MuPDF {pymupdf.mupdf_version}, AGPL-3.0)")
+            + row("", f"Qt for Python {qt_ver} (LGPL-3.0)")
             + row("Zdrojový kód", "github.com/OndrejKaplan-DRM/PDF-boy (AGPL-3.0)") + "</table>"
             "<p style='margin-top:10px'>Aplikace nepoužívá síť: nic neodesílá, nic nestahuje.</p>")
     dialogs.info(win, "O aplikaci", html, rich=True, pixmap=app_icon().pixmap(48, 48))

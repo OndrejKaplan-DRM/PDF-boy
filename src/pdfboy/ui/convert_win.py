@@ -437,7 +437,7 @@ class ConvertWindow(QMainWindow):
         model = export_model(self.doc, self.images, self.model.title)
         safeio.atomic_write_bytes(path, conv_docx.to_bytes(model))
         self.doc.setModified(False)
-        self.statusBar().showMessage(f"Uloženo: {path}", 8000)
+        self._opened(path)
         return path
 
     def save_xlsx(self) -> str:
@@ -449,8 +449,16 @@ class ConvertWindow(QMainWindow):
         if not path:
             return ""
         safeio.atomic_write_bytes(path, conv_xlsx.to_bytes(model))
-        self.statusBar().showMessage(f"Uloženo: {path}", 8000)
+        self._opened(path)
         return path
+
+    def _opened(self, path: str) -> None:
+        """Po uložení výsledek otevřít ve Wordu nebo Excelu (volba convert.open, D-046) a říct, kde leží."""
+        from . import convert_ui
+        cfg = getattr(self.parent(), "cfg", None)
+        app = "ve Wordu" if path.endswith(".docx") else "v Excelu"
+        done = bool(cfg and cfg.get("convert.open")) and convert_ui.open_file(path)
+        self.statusBar().showMessage((f"Uloženo a otevřeno {app}: " if done else "Uloženo: ") + path, 12000)
 
     def closeEvent(self, e):
         if self.doc.isModified() and not getattr(self, "force_close", False):

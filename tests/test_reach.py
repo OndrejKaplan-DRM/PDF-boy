@@ -102,7 +102,7 @@ def test_closing_with_changes_offers_save(make_win, app, pdfs, tmp_path):
     assert not win.close_tab() and win.tabs.count() == 1 and "doklad.pdf" in asked[0] and "Uložit" in asked[0]
     dialogs.save_hook = lambda title, text: "save"
     assert win.close_tab() and win.tabs.count() == 0
-    assert src.read_bytes() != before and os.path.exists(str(src) + ".bak")
+    assert src.read_bytes() != before and os.path.exists(str(src)[:-4] + " (1).pdf")      # záloha je očíslované PDF
     assert pymupdf.open(str(src))[0].rotation == 90
     (tmp_path / "jiny").mkdir()
     tab, src2 = _dirty(win, pdfs, tmp_path / "jiny")
@@ -120,7 +120,7 @@ def test_second_save_does_not_ask_again(make_win, app, pdfs, tmp_path):
     win.cmd.run("page.rot_r")
     win.cmd.run("file.save_over")
     assert asked == ["Uložit do původního souboru"] and pymupdf.open(str(src))[0].rotation == 180
-    assert pymupdf.open(str(src) + ".bak")[0].rotation == 0                   # záloha drží originál, ne první uložení
+    assert pymupdf.open(str(src)[:-4] + " (1).pdf")[0].rotation == 0          # záloha drží originál, ne první uložení
 
 
 def test_right_click_menu_has_icons_and_more_choices(make_win, app, pdfs, tmp_path):

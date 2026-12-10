@@ -8,7 +8,7 @@ import sys
 import pymupdf
 import pytest
 
-from pdfboy.core import ocr, ocr_layout, ocr_out
+from pdfboy.core import docinfo, ocr, ocr_layout, ocr_out
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 needs_data = pytest.mark.skipif(not ocr.languages(), reason="chybí ocr/tessdata (python packaging/get_tessdata.py)")
@@ -26,27 +26,64 @@ def test_fix_units_and_suspicious():
     assert not ocr.suspicious("5,4") and not ocr.suspicious("mmol/l") and not ocr.suspicious("100mg") and not ocr.suspicious("10^9/l")
 
 
-def test_disagreements_ignore_punctuation_and_find_changes():
-    first = [("Sodík", 10, 10, 60, 22), ("141", 80, 10, 110, 22), ("mmol/l", 130, 10, 190, 22), ("navíc", 10, 40, 60, 52)]
-    second = [("Sodík,", 8, 8, 48, 18), ("147", 64, 8, 88, 18), ("mmol/l]", 104, 8, 152, 18)]
-    bad = ocr.disagreements(first, second, 0.8)
-    assert bad == {1: "147", 3: ""}
+def test_compare_ignores_punctuation_splitting_and_lost_diacritics():
+    from pdfboy.core import ocr_vote as vote
+    first = [("Sodík", 10, 10, 60, 22), ("141", 80, 10, 110, 22), ("mmol/l", 130, 10, 190, 22), ("navíc", 10, 40, 60, 52),
+             ("138/84", 200, 10, 260, 22), ("Hrubý", 280, 10, 330, 22), ("Zdravotní", 10, 70, 90, 82), ("72,0", 280, 40, 320, 52)]
+    second = [("Sodík,", 11, 11, 59, 21), ("147", 81, 11, 109, 21), ("mmol/l]", 131, 11, 189, 21),
+              ("138", 200, 11, 224, 21), ("/", 228, 11, 234, 21), ("84", 238, 11, 260, 21), ("Hruby", 281, 11, 329, 21),
+              ("Zdravotní", 11, 71, 89, 81), ("Zdrav...", 12, 80, 60, 92), ("72.0", 281, 41, 319, 51)]
+    # „Zdrav…“ z dalšího řádku leží středem mimo pruh slova, „Hruby“ jen ztratilo čárku, „navíc“ druhé čtení nepřečetlo
+    assert vote.compare(first, second) == {1: "147", 3: "", 7: "72.0"}
 
 
-def test_cross_check_tolerates_different_word_splitting():
-    first = [("138/84", 10, 10, 70, 22), ("Sodík", 100, 10, 150, 22), ("141", 170, 10, 200, 22), ("sám", 10, 40, 40, 52)]
-    second = [("138", 10, 10, 34, 22), ("/", 38, 10, 44, 22), ("84", 48, 10, 70, 22), ("Sodik", 101, 11, 149, 21), ("141,", 170, 10, 204, 22)]
-    assert ocr.cross_check(first, second) == {1: "Sodik", 3: ""}
+def test_referee_decides_by_majority_not_by_veto(monkeypatch):
+    from PIL import Image
+    from pdfboy.core import ocr_vote as vote
+    first = [("slevy", 10, 10, 60, 30), ("15 987", 100, 10, 150, 30), ("6d", 200, 10, 220, 30), ("Sodík", 300, 10, 350, 30)]
+    second = [("stew", 10, 10, 60, 30), ("15 937", 100, 10, 150, 30), ("Sodik", 301, 11, 349, 29)]
+    asked = []
+
+    def fake_referee(gray, words, picks, read, others):            # rozhodčí čtení sporných slov
+        asked.extend(picks)
+        return dict(zip(picks, ["slevy", "15 937", "8d"]))
+    monkeypatch.setattr(vote, "referee", fake_referee)
+    res = vote.decide(first, second, Image.new("L", (400, 60), 255), None)
+    assert asked == [0, 1, 2]                                      # „Sodik“ jen bez čárky: nespor
+    assert res[0] == ("ok", "slevy", "stew")                       # slabší čtení samo nic nezpochybní
+    assert res[1] == ("oprava", "15 937", "15 987")                # druhé a rozhodčí čtení proti prvnímu
+    assert res[2][0] == "sporné"                                   # každé čtení jinak
+
+
+def test_referee_sheet_reads_each_disputed_word_alone():
+    from PIL import Image, ImageDraw, ImageFont
+    from pdfboy.core import ocr, ocr_vote as vote
+    if not ocr.languages():
+        pytest.skip("chybí jazyková data OCR")
+    img = Image.new("L", (900, 200), 255)
+    d = ImageDraw.Draw(img)
+    try:
+        f = ImageFont.truetype("DejaVuSans.ttf", 30)
+    except OSError:
+        f = ImageFont.load_default()
+    d.text((20, 20), "Zdravotní odvod 1 370", fill=0, font=f)
+    d.text((20, 62), "Příplatek osobní", fill=0, font=f)
+    words = [(t, x0, y0, x1, y1) for t, x0, y0, x1, y1 in ocr.read(img, ocr.default_lang())]
+    pick = [i for i, w in enumerate(words) if w[0].startswith("Zdrav") or w[0] == "1"]
+    got = vote.referee(img, words, pick, lambda sheet: ocr.read(sheet, ocr.default_lang()), [tuple(w[1:5]) for w in words])
+    assert any(v.startswith("Zdravotn") for v in got.values()) and not any("Příplatek" in v for v in got.values())
 
 
 def test_second_engine_is_dropped_when_it_fails_or_disagrees_wholesale(monkeypatch):
     from PIL import Image
-    words = [(f"slovo{i}", 20 + 60 * (i % 8), 20 + 30 * (i // 8), 70 + 60 * (i % 8), 40 + 30 * (i // 8)) for i in range(24)]
+    words = [(f"slovo{chr(97 + i)}", 20 + 60 * (i % 8), 20 + 30 * (i // 8), 70 + 60 * (i % 8), 40 + 30 * (i // 8)) for i in range(24)]
     page = Image.new("RGB", (600, 400), "white")
 
     def fake(mode):
         def read(gray, lang, engine="tess"):
             k = gray.width / 600
+            if abs(gray.width / gray.height - 1.5) > 0.02:
+                return []                                          # kontaktní arch rozhodčího čtení: nic nepřečte
             if engine == "tess":
                 return [(t, x0 * k, y0 * k, x1 * k, y1 * k) for t, x0, y0, x1, y1 in words]
             if mode == "crash":
@@ -110,6 +147,26 @@ def test_text_layer_lands_where_the_word_is(ang, rot):
     hit = pymupdf.open("pdf", doc.tobytes())[0].search_for("Slovo")[0]
     assert abs((hit.x0 + hit.x1) / 2 - tx) < 5 and abs((hit.y0 + hit.y1) / 2 - ty) < 5
     assert "Slovo" in pymupdf.open("pdf", doc.tobytes())[0].get_text()
+
+
+def test_text_layer_keeps_one_font_size_per_line_and_the_word_widths():
+    doc = pymupdf.open()
+    page = doc.new_page(width=500, height=300)
+    words = [W("Hrubý", 20, 50, 70, 62), W("příjem", 75, 51, 135, 64), W("15", 300, 50, 320, 61), W("987", 325, 50, 350, 61),
+             W("Odvody", 20, 80, 80, 92), W("4", 300, 80, 308, 91), W("NADPIS", 20, 120, 200, 146)]
+    res = ocr.PageResult(words, (500, 300), [], 1.0)
+    assert ocr_out.add_layer(page, res) == len(words)
+    spans = [sp for b in pymupdf.open("pdf", doc.tobytes())[0].get_text("dict")["blocks"] for ln in b.get("lines", [])
+             for sp in ln["spans"]]
+    tall = {sp["text"].strip(): round(sp["bbox"][3] - sp["bbox"][1], 1) for sp in spans if sp["text"].strip()}
+    top = {sp["text"].strip(): round(sp["bbox"][1], 1) for sp in spans if sp["text"].strip()}
+    assert tall["Hrubý"] == tall["příjem"] == tall["15"] == tall["987"] == tall["Odvody"] == tall["4"]   # jedna výška textu
+    assert top["Hrubý"] == top["příjem"] == top["15"] == top["987"]                                  # společné účaří řádku
+    assert tall["NADPIS"] > 1.5 * tall["Hrubý"]                                                     # nadpis zůstane větší
+    p2 = pymupdf.open("pdf", doc.tobytes())[0]
+    for w in words:                                                # šířka slova sedí na obraz
+        hit = p2.search_for(w.text)[0]
+        assert abs(hit.x0 - w.x0) < 2 and abs(hit.x1 - w.x1) < 2, w.text
 
 
 def _line(y, items):
@@ -193,9 +250,15 @@ def test_turned_scans_are_straightened_and_searchable(tmp_path, damage):
     page = pymupdf.open(rep["vystupy"]["pdf"])[0]
     hits = page.search_for("10 735,20") or page.search_for("735,20")
     assert hits
-    pix = page.get_pixmap(clip=hits[0], dpi=100, colorspace=pymupdf.csGRAY)
+    pix = page.get_pixmap(clip=hits[0] * page.rotation_matrix, dpi=100, colorspace=pymupdf.csGRAY)   # nález je v neotočených
     assert sum(1 for v in pix.samples if v < 128) > 0.05 * len(pix.samples)   # nález leží na inkoustu
     assert "Zimní údržba chodníku" in page.get_text()
+    if damage != "sklon 11":                                       # v kopii je strana otočená, aby se četla
+        assert rep["otoceno"] == [1]
+        first = [ln for b in page.get_text("dict")["blocks"] for ln in b.get("lines", [])][0]
+        m, (dx, dy) = page.rotation_matrix, first["dir"]           # směr řádku tak, jak je strana zobrazená
+        assert dx * m.a + dy * m.c > 0.99                          # text jde zleva doprava, ne vzhůru nohama
+        assert not docinfo.layer_quality(page)                     # vlastní vrstvu nehlásit jako rozbitou
 
 
 @needs_data
@@ -265,9 +328,18 @@ def test_window_offers_ocr_only_when_it_helps_and_runs_it_in_background(owin, tm
     win.tabs.setCurrentIndex(0)
     assert win.ocr_bar.isVisible()
     dialogs.ask_hook = lambda title, fields: {"scope": "all", "pdf": True, "txt": True, "csv": True, "careful": False}
-    win.cmd.run("tool.ocr")
-    assert win.ocr_job is not None and win.ocr_bar.action.text() == "Zrušit"
-    assert _wait(app, lambda: win.ocr_job is None)
+    from pdfboy.ui import ocr_live
+    got, orig = [], ocr_live.LiveRead.words
+    ocr_live.LiveRead.words = lambda self, boxes: (got.append((self.page, len(boxes))), orig(self, boxes))[1]
+    try:
+        win.cmd.run("tool.ocr")
+        assert win.ocr_job is not None and win.ocr_bar.action.text() == "Zrušit"
+        assert _wait(app, lambda: win.ocr_job is None)
+    finally:
+        ocr_live.LiveRead.words = orig
+    assert got and got[0][0] == 0 and got[0][1] > 20               # čtecí rámeček dostal přečtená slova první strany
+    live = getattr(win.tab().view, "live", None)
+    assert live is None or live.ending                             # po konci dojede a zmizí
     rep = win.ocr_last
     assert os.path.isfile(rep["vystupy"]["pdf"]) and rep["vystupy"]["pdf"].endswith("(ocr).pdf")
     assert "10 735,20" in open(rep["vystupy"]["txt"], encoding="utf-8-sig").read()

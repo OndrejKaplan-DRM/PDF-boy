@@ -278,10 +278,12 @@ def test_safeio(tmp_path):
     assert safeio.unique_path(p).endswith("a (2).pdf")
     assert safeio.copy_name(p).endswith("a (upraveno).pdf")
     bak = safeio.backup(p)
-    assert open(bak, "rb").read() == b"jedna"
+    assert bak.endswith("a (1).pdf") and open(bak, "rb").read() == b"jedna"     # záloha je PDF, ne .bak
+    safeio.atomic_write_bytes(p, b"dva")
+    assert safeio.backup(p).endswith("a (2).pdf")                 # další záloha o číslo výš – chronologicky
     with pytest.raises(ZeroDivisionError):
         safeio.atomic_write(p, lambda tmp: 1 / 0)
-    assert open(p, "rb").read() == b"jedna"                       # nezdařený zápis originál nepoškodí
+    assert open(p, "rb").read() == b"dva"                         # nezdařený zápis originál nepoškodí
     assert safeio.human_size(1536) == "1,50 kB" and safeio.human_size(5 * 1024 ** 2) == "5,00 MB"
 
 

@@ -145,7 +145,7 @@ def save_changes(parent, names: list[str]) -> str:
     one = len(names) == 1
     title = "Uložit změny?"
     text = (f"„{names[0]}“ má neuložené změny." if one else "Neuložené změny mají: " + ", ".join(f"„{n}“" for n in names) + ".") + \
-        "\n\nUložit je před zavřením? Původní verze zůstane jako záloha (.bak)."
+        "\n\nUložit je před zavřením? Původní verze zůstane vedle jako očíslovaná kopie („soubor (1).pdf“)."
     if save_hook is not None:
         return save_hook(title, text)
     if confirm_hook is not None:

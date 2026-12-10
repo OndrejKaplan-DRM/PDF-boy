@@ -175,7 +175,7 @@ def test_overwrite_makes_backup(win, app, pdfs, tmp_path):
     tab.view.goto(3)
     win.cmd.run("page.delete")
     assert ops.save_over(win)
-    assert open(src + ".bak", "rb").read() == before
+    assert open(src[:-4] + " (1).pdf", "rb").read() == before
     assert marks(src) == [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12]
     assert not win.tab().vdoc.dirty
 

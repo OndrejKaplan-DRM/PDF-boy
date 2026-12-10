@@ -150,6 +150,12 @@ def main(argv=None) -> int:
     win.find_next(1)
     shot("4_hledani")
     win.findbar.close_bar()
+    from pdfboy.ui import ops
+    ops.mark_tab(win, 0, shift=True)                       # Ctrl/Shift+klik na záložky: obě označené ke sloučení
+    shot("11_zalozky_oznacene")
+    win.marked_tabs.clear()
+    ops._paint_marks(win)
+    shot_about(app, win, out, args.style)
     from pdfboy.ui import menus
     win.cmd.run("edit.select_all")                        # pravé tlačítko na označeném textu: ikony a volby (D-038)
     m = menus.view_menu(win)
@@ -174,12 +180,70 @@ def main(argv=None) -> int:
             m.grab().save(os.path.join(out, f"{args.style}_{name}.png"))
             m.close()
     try:
+        shot_live(app, win, out, args.style)
+    except Exception:
+        import traceback
+        traceback.print_exc(file=sys.stdout)
+    try:
         shot_convert(app, win, out, args.style, w, h)
     except Exception:                                          # snímky výše zůstanou; příčina do výpisu (nahled/snimky.txt)
         import traceback
         traceback.print_exc(file=sys.stdout)
     win.close()
     return 0
+
+
+def shot_about(app, win, out: str, style: str):
+    """O aplikaci (0.7): bez zvuku, tučný název a verze, údaje v tabulce."""
+    from PySide6.QtWidgets import QMessageBox
+    from pdfboy.ui import dialogs, ops_misc
+    keep_hook, keep_exec, boxes = dialogs.confirm_hook, QMessageBox.exec, []
+    QMessageBox.exec = lambda self: (boxes.append(self), self.show(), 0)[2]
+    dialogs.confirm_hook = None
+    try:
+        ops_misc.about(win)
+    finally:
+        QMessageBox.exec, dialogs.confirm_hook = keep_exec, keep_hook
+    for _ in range(30):
+        app.processEvents()
+    boxes[-1].grab().save(os.path.join(out, f"{style}_10_o_aplikaci.png"))
+    boxes[-1].close()
+    print("snímek: 10_o_aplikaci")
+
+
+def shot_live(app, win, out: str, style: str):
+    """Čtecí rámeček během OCR (ui/ocr_live.py): slova přečtená z vymyšleného skenu, rámeček v polovině stránky."""
+    import time
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ocr_cases
+    from pdfboy.core import ocr
+    from pdfboy.ui.ocr_live import LiveRead
+    kind = next(k for k in ocr_cases.KINDS if k.startswith("zpráva"))
+    src = os.path.join(out, "Zprava sken.pdf")
+    case = ocr_cases.KINDS[kind](ocr_cases.FONTS["patkové"])
+    img, dpi = ocr_cases.d_skew3(case.doc, __import__("numpy").random.default_rng(3))
+    ocr_cases.scan_pdf(img, dpi).save(src)
+    tab = win.open_path(src)
+    tab.view.set_zoom(1.0)
+    page = __import__("pymupdf").open(src)[0]
+    res = ocr.recognize_page(page, careful=True)
+    live = LiveRead(tab.view)
+    live.start_page(0)
+    live.words([[*ocr.word_box(res, w), int(w.uncertain)] for w in res.words])
+    live.t0 = time.monotonic() - 0.45 * live._sweep_time()
+    live.timer.stop()                                      # zastavit v polovině průchodu
+    for _ in range(40):
+        app.processEvents()
+    win.ocr_bar.progress(f"OCR: strana 1 z 1 – přečteno slov: {len(res.words)}, nejistých {sum(w.uncertain for w in res.words)}…")
+    win.ocr_bar.t0 -= 4
+    win.ocr_bar._tick()
+    for _ in range(20):
+        app.processEvents()
+    win.grab().save(os.path.join(out, f"{style}_12_ocr_cteni.png"))
+    print("snímek: 12_ocr_cteni")
+    live.stop()
+    win.ocr_bar.hide()
+    win.close_tab(win.tabs.indexOf(tab), force=True)
 
 
 def shot_convert(app, win, out: str, style: str, w: int, h: int):
