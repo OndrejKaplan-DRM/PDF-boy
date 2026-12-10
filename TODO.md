@@ -64,6 +64,10 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
       čtení s `tessdata_best` jen pro sporná slova (+26 MB, ale jen pár desítek slov na stranu) a změřit; slova bez háčků, která jsou
       ve slovníku Tesseractu i bez háčků („vysledky“).
 - [ ] Ověřit hlasování na Ondřejových skutečných dokumentech (`tests/real_bench.py`, chybí `pravda_RoughScans.zip`).
+- [ ] Skutečné dokumenty 2026-12-10 (soukromé OCR-testdata, jen čísla): převzít jádro OCR-boy 0.5.0 (na 22 fotkách 98,7 % proti
+      našim 79,7 %; pojistky hledání listu, `core/dewarp.py`, sklon); `_pick` otočí sken s průkazem o 180° chybně (výřez ze středu
+      – chtít náskok proti 0° a víc výřezů); `lines_of` slévá řádky pod ochranným tiskem (TP, emise); rukopis a razítka se čtou jako
+      slova (formuláře 50 % znaků); na zprávách 52 chyb jen í/i a označeno jen 40 % chybných slov.
 - [ ] `core/ocr.py` má 598 řádků (mez 600): příští změna = vyčlenit pravidla tvaru slova (`suspicious`, `fix_units`, `plausibility`).
 - [ ] Převod: nadpis z šumu záhlaví stránky („Page [o;]“ jako Nadpis 1 v Ondřejově .docx) – nadpis jen z řádku, který je slovy.
 

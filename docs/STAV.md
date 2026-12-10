@@ -209,11 +209,16 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
    Po schválení sloučit do `main` jako 0.7.0; výtky opravit na větvi a poslat nové snímky.
 2. **Rozhodnutí od Ondřeje** (rychlé volby v odpovědi 2026-12-10): `tessdata_best` (celé, nebo jen pro rozhodčí čtení sporných
    slov); návrh nové ikony aplikace; podpis exe přes SignPath Foundation (žádost podává on).
-3. **Skutečné skeny:** `RoughScans.zip` je v nahraných souborech sešny 2026-12-08 (jen PDF), pravda `pravda_RoughScans.zip` chybí.
+3. **Kalibrace na skutečných dokumentech 2026-12-10** (pravda a výstupy v soukromém `OCR-testdata`, sem jen čísla):
+   22 fotek hustého textu – 0.6.2 znaky 79,70 %, bez narovnání listu 95,53 %; 20 skenů asi 100 DPI (doklady a zprávy) – 76,59 %,
+   z toho tištěné zprávy 95,86 %, doklady s ochranným tiskem a formuláře 50,31 %. tessdata_best na skenech nepomáhá (76,07 %).
+   Sešna OCR-boy má na týchž 22 fotkách 98,7 % (pojistky hledání listu, rovnání prohnutých řádků, sklon) → nejdřív převzít
+   její jádro (čeká na Ondřeje), pak chybné otočení o 180° (`_pick`) a slévání řádků v ochranném tisku (`ocr_layout.lines_of`).
+4. **Skutečné skeny:** `RoughScans.zip` je v nahraných souborech sešny 2026-12-08 (jen PDF), pravda `pravda_RoughScans.zip` chybí.
    S pravdou: `python tests/real_bench.py SLOŽKA --dev` a porovnat 0.6.1 / 0.6.2 (hlasování na skutečných fotkách neověřeno).
-4. OCR dál (`TODO.md` → Kritika 2026-12-10, Skutečné skeny): chyby, které motor dělá pokaždé stejně; oddíly formuláře vedle sebe;
+5. OCR dál (`TODO.md` → Kritika 2026-12-10, Skutečné skeny): chyby, které motor dělá pokaždé stejně; oddíly formuláře vedle sebe;
    laboratorní list na šířku (případ 36, znaky 54,9 %); `core/ocr.py` na hranici 600 řádků – nejdřív vyčlenit pravidla tvaru slova.
-5. Dluhy: velikost sestavení s OpenCV; krok instalace českého OCR do Windows v `build.yml`; smazat sloučené větve `vzhled-0.3`,
+6. Dluhy: velikost sestavení s OpenCV; krok instalace českého OCR do Windows v `build.yml`; smazat sloučené větve `vzhled-0.3`,
    `vzhled-0.4`. Průzkumník (strom složek + náhledy PDF) – `TODO.md`.
 
 Startovní prompt další sešny: „Navazujeme na PDF-boy (repo OndrejKaplan-DRM/PDF-boy). Přečti CLAUDE.md a pokračuj podle docs/STAV.md
