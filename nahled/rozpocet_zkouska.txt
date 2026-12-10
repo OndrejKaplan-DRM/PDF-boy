@@ -1,0 +1,4 @@
+start 1 (zkouška skriptu): 2500 ms
+start 2 (zkouška skriptu): 600 ms
+VAROVÁNÍ: první start po sestavení 2500 ms je nad rozpočtem 2000 ms
+teplý start (nejdelší z dalších) 600 ms: v rozpočtu 1000 ms

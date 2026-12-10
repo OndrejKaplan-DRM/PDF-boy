@@ -1,0 +1,12 @@
+modern 1: start: 501 ms od importu po první stranu
+modern 2: start: 495 ms od importu po první stranu
+modern 3: start: 482 ms od importu po první stranu
+modern 4: start: 481 ms od importu po první stranu
+modern 5: start: 494 ms od importu po první stranu
+modern 6: start: 489 ms od importu po první stranu
+classic 1: start: 500 ms od importu po první stranu
+classic 2: start: 494 ms od importu po první stranu
+classic 3: start: 484 ms od importu po první stranu
+classic 4: start: 482 ms od importu po první stranu
+classic 5: start: 482 ms od importu po první stranu
+classic 6: start: 480 ms od importu po první stranu
