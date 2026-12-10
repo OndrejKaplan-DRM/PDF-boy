@@ -1,0 +1,73 @@
+{
+ "ok": true,
+ "steps": [
+  {
+   "name": "otevření a vykreslení",
+   "ok": true,
+   "note": "dlaždic: 2"
+  },
+  {
+   "name": "hledání",
+   "ok": true,
+   "note": "(5, 0)"
+  },
+  {
+   "name": "organizér",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "uložení kopie",
+   "ok": true,
+   "note": "['003', '005', '006', '007', '008', '001', '002']"
+  },
+  {
+   "name": "originál beze změny",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "zmenšení",
+   "ok": true,
+   "note": "(424577, 22584)"
+  },
+  {
+   "name": "tisková cesta (do PDF)",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "info okno",
+   "ok": true,
+   "note": "[('Formát', 'PDF 1.7'), ('Počet stran', '7')]"
+  },
+  {
+   "name": "OCR na pozadí (sken → prohledávatelná kopie)",
+   "ok": true,
+   "note": "5.5 s; motory ['tess']; semafor ['zelená']; 'Zkouška čtení\\nPříliš žluťoučký kůň úpěl ďábelské ódy. Příliš'"
+  },
+  {
+   "name": "nastavení ve vlastní složce",
+   "ok": true,
+   "note": "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\config"
+  }
+ ],
+ "errors": [],
+ "times_ms": {
+  "okno": 721,
+  "prvni_strana": 79,
+  "tri_skoky": 24
+ },
+ "env": {
+  "python": "3.12.10",
+  "platform": "Windows-2025Server-10.0.26100-SP0",
+  "frozen": true,
+  "pymupdf": "1.28.2",
+  "mupdf": "1.28.2",
+  "dpr": 1.0,
+  "style": "",
+  "font": "Segoe UI 9",
+  "platform_plugin": "windows",
+  "config": "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\config"
+ }
+}

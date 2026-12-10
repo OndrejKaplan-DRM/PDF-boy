@@ -1,0 +1,9 @@
+{"jazyky": ["ces", "eng"], "motory": ["tess"], "vychozi": "ces+eng", "windows": ["en-US"]}
+strana 1: zelená (kontrolní čtení se shodlo, čísla mají běžný tvar)
+Rozpoznáno stran: 1 (zelená 1, žlutá 0, červená 0); přeskočeno 0; motory: tess.
+pdf: out/selftest/sken (ocr) (2).pdf
+txt: out/ocr_sken.txt
+Ke kontrole: 1 míst, z toho čísel 0.
+  str. 1: mmol/l,  (jiné čtení: mmol/1,)
+foto: list narovnán v sestavené aplikaci
+převod: docx 106992 B, xlsx 2709 B

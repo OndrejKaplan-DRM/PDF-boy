@@ -1,0 +1,1 @@
+{"udalost": "konec", "zprava": {"stran": 1, "zdroj": ["ocr"], "tabulek": 1, "odstavcu": 4, "obrazku": 1, "nejistych_slov": 2, "nejistych_bunek": 1, "kontroly": [], "varovani": ["str. 1: OCR: žlutá – čísel ke kontrole: 2, razítka: 1"], "vystupy": {"docx": "out/prevod.docx", "xlsx": "out/prevod.xlsx"}}}

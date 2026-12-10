@@ -1,0 +1,30 @@
+258M	dist/PDFboy
+85848064 ./_internal/cv2/cv2.pyd
+26295808 ./_internal/pymupdf/mupdfcpp64.dll
+20589568 ./_internal/numpy.libs/libscipy_openblas64_-4e39871015dc1470c682dc512497ee22.dll
+13063168 ./_internal/pymupdf/_mupdf.pyd
+10501944 ./_internal/PySide6/Qt6Core.dll
+10275328 ./_internal/cryptography/hazmat/bindings/_rust.pyd
+9795896 ./_internal/PySide6/Qt6Gui.dll
+7893504 ./_internal/PIL/_avif.cp312-win_amd64.pyd
+6945272 ./_internal/python312.dll
+6791751 ./PDFboy-cli.exe
+6786631 ./PDFboy.exe
+6488376 ./_internal/PySide6/Qt6Widgets.dll
+5231472 ./_internal/libcrypto-3.dll
+4910904 ./_internal/PySide6/QtWidgets.pyd
+4113088 ./ocr/tessdata/eng.traineddata
+3940664 ./_internal/PySide6/QtGui.pyd
+3855872 ./_internal/numpy/_core/_multiarray_umath.cp312-win_amd64.pyd
+3795684 ./ocr/tessdata/ces.traineddata
+3518776 ./_internal/PySide6/QtCore.pyd
+2662400 ./_internal/PIL/_imaging.cp312-win_amd64.pyd
+2250752 ./_internal/PIL/_imagingft.cp312-win_amd64.pyd
+1753912 ./_internal/PySide6/Qt6Network.dll
+1361448 ./_internal/ucrtbase.dll
+1333717 ./_internal/base_library.zip
+1140592 ./_internal/unicodedata.pyd
+1083704 ./_internal/PySide6/plugins/platforms/qdirect2d.dll
+1040184 ./_internal/PySide6/QtNetwork.pyd
+zip: 110 MB
+zip sha256: 1cc537c7263d7998eddde37f4f338d80b90d949e24d4cf862ee75621ecbc61a2

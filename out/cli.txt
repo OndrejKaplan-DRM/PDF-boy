@@ -1,0 +1,13 @@
+== Soubor ==
+Cesta: D:\a\PDF-boy\PDF-boy\out\selftest\kopie.pdf
+Velikost: 415 kB (424 577 B)
+Změněn na disku: 2026-12-10 22:36:29
+Vytvořen na disku: 2026-12-10 22:36:29
+Atributy: zápis povolen
+
+== Dokument ==
+Formát: PDF 1.7
+Počet stran: 7
+Rozměry stran: smíšené: 6× 210 × 297 mm (A4 na výšku); 1× 297 × 210 mm (A4 na šířku)
+Textová vrstva: text (prohledávatelný)
+out/slouceno.pdf: 9 stran

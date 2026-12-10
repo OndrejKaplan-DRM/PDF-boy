@@ -1,0 +1,22 @@
+﻿=== Strana 1 – semafor: žlutá (zkontrolujte označená místa, hlavně čísla; čísel ke kontrole: 2, razítka: 1) ===
+Propouštěcí zpráva (nkázka)
+Pacient: Vzorový Jan, ročník 1970. Přijat 12. 3. 2026 pro bolesti na hrudi trvající přibližně čtyři
+hodiny, bez propagace, s nauzeou. Při přijetí oběhově stabilní, TK 138/84 mmHg, tep 76/min,
+saturace 97 EKG: sinusový rytmus, bez čerstvých ložiskových změn. Opakovaně troponin v
+normě.
+Doporučení: pokračovat v zavedené léčbě, kontrola u praktického lékaře do 14 dnů, při obtížích
+dříve. Užívá: lék A 5 mg 1-0-0, lék B 20 mg 0-0-1, lék C 100 mg 1-0-0. Dieta šetřící, dostatek
+tekutin.
+Vyšetření	Výsledek	Jednotka	Referenční mez
+Glukóza	5,4	mmol/l	3,9-5,6
+Kreatinin	88	µmol/l	64-104
+Draslík	4,31	mmol/l	3,5-5,1
+Sodík	141	mmol/l	136-145
+CRP	2,7	mg/l	0-5
+Hemoglobin	147	g/l	135-175
+Leukocyty	6,82	10^9/l	4,0-10,0
+Cholesterol	5,13	mmol/l	2,9-5,0
+Závěr: nekardiální bolest na hrudi, příčina nejspíše vertebrogenní. Zvýrazněné hodnoty
+zkontrolovat. Číslo jednací 2026/004718, pojišťovna 111, telefon 555 123 111.
+[razítko] MUDr Jana Zkušební interni oddělení IČP 12345678
+--- ke kontrole: 10^9/l (jiné čtení: 1099/1) | 111. (jiné čtení: 11.) | MUDr | Jana | Zkušební | interni | oddělení | IČP | 12345678
