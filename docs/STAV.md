@@ -5,8 +5,12 @@ Poslední sešna: **2026-12-10 noc (5. sešna)** – Ondřejova kritika (snímky
 D-044 až D-046) a na větvi `vzhled-0.7` čtecí rámeček během OCR, O aplikaci, záložky a sloučení otevřených dokumentů.
 Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
 
-- **0.6.2** je v `main` (2026-12-10); sestavení a zkouška na Windows po pushi, výsledek ve větvi `ci-results` (`out/stav.txt`).
-- **Vydaná verze je 0.6.1** (`main` `53b9507`, sestavení 48191590081, 2026-12-09 00:18 UTC, Releases → „prubezne“): 144 testů
+- **Vydaná verze je 0.6.2** (`main` `f51372b`, sestavení 48462574610, 2026-12-10 03:32 UTC, Releases → „prubezne“): 151 testů
+  na Windows (295 s), start 799 ms první a 528 ms teplý, samotest OCR zelený, převod docx 106 992 B, xlsx 2 709 B; zip 110 MB,
+  sha256 `748c3be88b343ab9a11ae485e1d4530a218c3757c733580cb7b5089d810636af`. OCR na 120 případech (Windows): znaky 97,6 %,
+  čísla 99,0 %, chybná slova označena 194 z 344 (56 %), ke kontrole 489 slov (3,5 %), tichá čísla 11, semafor 33/84/3.
+- Větev `vzhled-0.7` `920aa1d` (main 0.6.2 + 0.7): snímky z Windows běh 48463446367, větev `ci-nahled`, čeká na schválení.
+- Předchozí 0.6.1 (`main` `53b9507`, sestavení 48191590081, 2026-12-09 00:18 UTC, Releases → „prubezne“): 144 testů
   na Windows (323 s), start 872 ms první a 565 ms teplý, sestavená aplikace narovná fotku a převede sken (docx 107 001 B, xlsx 2 714 B).
 - Předchozí 0.6.0 (`main` `ccd5d4c`, sestavení 48154058421, 2026-12-08 20:50 UTC): 129 testů na Windows (398 s), start 1,04 s
   první a 0,68 s další (v rozpočtu), sestavená aplikace fotku narovná a převede sken (`out/ocr_cli.txt`: „převod: docx 106798 B,
@@ -205,11 +209,17 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
    Po schválení sloučit do `main` jako 0.7.0; výtky opravit na větvi a poslat nové snímky.
 2. **Rozhodnutí od Ondřeje** (rychlé volby v odpovědi 2026-12-10): `tessdata_best` (celé, nebo jen pro rozhodčí čtení sporných
    slov); návrh nové ikony aplikace; podpis exe přes SignPath Foundation (žádost podává on).
-3. **Skutečné skeny:** `RoughScans.zip` je v nahraných souborech sešny 2026-12-08 (jen PDF), pravda `pravda_RoughScans.zip` chybí.
+3. **Kalibrace na skutečných dokumentech 2026-12-10** (pravda a výstupy v soukromém `OCR-testdata`, sem jen čísla):
+   22 fotek hustého textu – 0.6.2 znaky 79,70 %, bez narovnání listu 95,53 %; 20 skenů asi 100 DPI (doklady a zprávy) – 73,71 % na společném
+   PDF (76,59 % na tomtéž s měřítkem o 1 % jiným – na dokladech PDF-boy kolísá), tištěné zprávy 95,18 %, doklady s ochranným tiskem
+   a formuláře 36,53 %. tessdata_best na skenech nepomáhá (76,07 %). Pravdu havárie přepsaly dvě sešny nezávisle (shoda 97,7 %).
+   Sešna OCR-boy má na týchž 22 fotkách 98,7 % (pojistky hledání listu, rovnání prohnutých řádků, sklon) → nejdřív převzít
+   její jádro (čeká na Ondřeje), pak chybné otočení o 180° (`_pick`) a slévání řádků v ochranném tisku (`ocr_layout.lines_of`).
+4. **Skutečné skeny:** `RoughScans.zip` je v nahraných souborech sešny 2026-12-08 (jen PDF), pravda `pravda_RoughScans.zip` chybí.
    S pravdou: `python tests/real_bench.py SLOŽKA --dev` a porovnat 0.6.1 / 0.6.2 (hlasování na skutečných fotkách neověřeno).
-4. OCR dál (`TODO.md` → Kritika 2026-12-10, Skutečné skeny): chyby, které motor dělá pokaždé stejně; oddíly formuláře vedle sebe;
+5. OCR dál (`TODO.md` → Kritika 2026-12-10, Skutečné skeny): chyby, které motor dělá pokaždé stejně; oddíly formuláře vedle sebe;
    laboratorní list na šířku (případ 36, znaky 54,9 %); `core/ocr.py` na hranici 600 řádků – nejdřív vyčlenit pravidla tvaru slova.
-5. Dluhy: velikost sestavení s OpenCV; krok instalace českého OCR do Windows v `build.yml`; smazat sloučené větve `vzhled-0.3`,
+6. Dluhy: velikost sestavení s OpenCV; krok instalace českého OCR do Windows v `build.yml`; smazat sloučené větve `vzhled-0.3`,
    `vzhled-0.4`. Průzkumník (strom složek + náhledy PDF) – `TODO.md`.
 
 Startovní prompt další sešny: „Navazujeme na PDF-boy (repo OndrejKaplan-DRM/PDF-boy). Přečti CLAUDE.md a pokračuj podle docs/STAV.md
