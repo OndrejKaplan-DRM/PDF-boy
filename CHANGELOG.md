@@ -1,6 +1,6 @@
 # Změny
 
-## 0.7.0 – připravuje se (větev `vzhled-0.7`, čeká na schválení vzhledu)
+## 0.7.0 – 2026-12-10 (vzhled schválen Ondřejem, 2a)
 
 Okno „Převod – pracovní kopie“ (D-043): po převodu skenu, fotky nebo PDF se výsledek otevře vedle originálu, jde upravit
 (písmo, zarovnání, řádky tabulek, žlutá místa ke kontrole F3) a uložit do Wordu i Excelu; tabulku jde zkopírovat do Excelu.

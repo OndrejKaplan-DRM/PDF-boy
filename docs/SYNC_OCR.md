@@ -59,3 +59,47 @@ Notářský zápis str. 1 zvlášť: PDF-boy 0.6.0 70,1 %, OCR-boy 95,7 %, vrstv
 - **Průchod rozpoznáváním naživo** (Ondřejův nápad s červenými čtecími rámečky): OCR-boy 0.2.0 ho má v okně (proces hlásí
   události do stdout a `prubeh.jsonl`, okno kreslí rámečky a umí přehrání). PDF-boy má zatím jen záznam `ocr.TRACE`
   a prototyp `tests/ocr_trace.html`; když ho Ondřej bude chtít i v PDF-boy, vzít formát událostí od OCR-boy, ať je jeden.
+
+## 2026-12-10 večer – rozhodnutí 1a a návrh smlouvy
+
+Ondřej („1a“, „Ohledně OCR – to řeší jiné sešny“): **PDF-boy OCR sám nevyvíjí, převezme jádro OCR-boy.** Důvod z měření
+(soukromé OCR-testdata, jen čísla): na 22 fotkách hustého textu PDF-boy 0.6.2 79,7 % znaků, OCR-boy 0.5.0 98,7 %; na 20 skenech
+100 DPI PDF-boy 73,7 % (zprávy 95,2 %, doklady s ochranným tiskem 36,5 %).
+
+Návrh smlouvy (OCR-boy to už předpokládá v D-022: „rychlý se vkládá do dalších aplikací bez Qt, proces `OCRboy-cli … --json`“):
+
+| Kdo | Dělá | Nedělá |
+|---|---|---|
+| OCR-boy | rozpoznání: obraz → model dokumentu (slova s rámečky v bodech stránky, stav jistoty, bloky, tabulky, značky razítek); profil `rychly` pro PDF-boy, `plny` pro sebe; Word a Excel | nezapisuje do PDF |
+| PDF-boy | stránky, kopie s textovou vrstvou z modelu (po řádcích, D-045), hledání, export, okno a průběh | nerozpoznává (jen nouzové OCR MuPDF, když OCR-boy chybí) |
+
+- Volání: `OCRboy-cli prevod SOUBOR --strany … --proces MODEL.json --profil rychly`; průběh po řádcích JSON na stdout (už teď
+  pro okno OCR-boy), PDF-boy z něj kreslí čtecí rámeček (`ui/ocr_live.py`).
+- Verze smlouvy v modelu (`"smlouva": 1`); PDF-boy odmítne neznámou hlavní verzi s hláškou, ne pádem.
+- Hledání OCR-boy: vedlejší složka sady (`..\OCR-boy\OCRboy-cli.exe`), pak cesta z nastavení. Bez OCR-boy PDF-boy nabídne
+  nouzové OCR a řekne, co chybí. Velikost PDF-boy po odebrání OpenCV a vlastního OCR odhadem pod polovinu.
+- Měřítko obou: `OCR-testdata` (`nastroje/cmp.py`, `tests/bench_real.py`), konvence pravdy 4a (nerozlišitelné l/I/1 a 0/O
+  a čísla řádků formulářů se nepočítají).
+
+## 2026-12-10 – „detektivka“ z kalibrace: vazby, které skenu chybí (pro OCR-boy, bez obsahu dokumentů)
+
+Ondřej: OCR je intelektuální sudoku – k pravdě vede frekvence slov, znalost tématu, kontext a souvislosti, v krajním případě
+i kontext z důvěrných dat. Co se na dvou skutečných dokumentech (22 fotek, 20 skenů) ukázalo jako vazby navíc:
+
+1. **Opakování:** šablonové texty (hlavička nemocnice, popisky polí) se opakují na mnoha stranách; přeskenovaná stejná strana
+   je v balíku dvakrát. Hlasovat napříč stranami a mezi skeny téhož – zvlášť u í/i, které při 100 DPI zrak ani OCR nerozliší
+   (na zprávách 52 z 372 chyb).
+2. **Identifikátory s vnitřní stavbou:** rodné číslo (datum + dělitelnost 11) proti datu narození na téže straně; IČO
+   (váhy, mod 11); číslo účtu (mod 11); VIN (17 znaků bez I, O, Q, shodný napříč doklady); kódy MKN-10 (písmeno + číslice,
+   uzavřený seznam); data (platná, pořadí událostí).
+3. **Aritmetika:** součty a rozdíly (dědické řízení: aktiva, pasiva, podíly sedí na haléř); laboratorní vztahy
+   (MCHC = HGB / HCT, INR a poměry). Tichá chybná čísla jsou nejdražší chyba – vazba je umí najít i opravit.
+4. **Znalost tématu:** úřední formulář (technický průkaz, osvědčení o emisích, zápis pojišťovny) má pevné tištěné popisky –
+   poznat druh formuláře a popisky vzít ze šablony, rozpoznávat jen vyplněné hodnoty (na formulářích dnes 36,5 % znaků).
+   Slovník oboru: latinské diagnózy, zkratky zpráv, místní jména (RÚIAN, offline).
+5. **Tiskové překlepy zůstávají:** zprávy mají skutečné překlepy; jazykový model je nesmí „opravit“ potichu – návrh ano,
+   přepis ne (jinak OCR „vyhraje“ proti pravdě).
+6. **Důvěrný kontext (krajní případ):** místní slovník z Ondřejových už ověřených dokumentů (jména, adresy, VIN) jen v jeho
+   počítači, nikdy v repu; vazba „stejná osoba / vozidlo jako v dokumentu X“.
+7. **Co oba nástroje dělají špatně:** otočení stránky podle výřezu ze středu (sken s průkazem otočen o 180° chybně); slévání
+   sousedních řádků pod ochranným tiskem; rukopis a razítka čtená jako slova.

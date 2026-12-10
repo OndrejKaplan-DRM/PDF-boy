@@ -203,12 +203,10 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 
 ## Kde začít příště
 
-1. **Větev `vzhled-0.7`** (D-033, čeká na Ondřejovo schválení snímků z Windows, větev `ci-nahled`): okno „Převod – pracovní kopie“
-   (D-043, snímky `modern_8_prevod.png`, `modern_9_prevod_tabulka.png`), čtecí rámeček během OCR (`modern_12_ocr_cteni.png`,
-   `ui/ocr_live.py`), O aplikaci (`modern_10_o_aplikaci.png`), označené záložky (`modern_11_zalozky_oznacene.png`, `ui/ops_tabs.py`).
-   Po schválení sloučit do `main` jako 0.7.0; výtky opravit na větvi a poslat nové snímky.
-2. **Rozhodnutí od Ondřeje** (rychlé volby v odpovědi 2026-12-10): `tessdata_best` (celé, nebo jen pro rozhodčí čtení sporných
-   slov); návrh nové ikony aplikace; podpis exe přes SignPath Foundation (žádost podává on).
+1. **0.7.0 vydána z větve `vzhled-0.7`** (Ondřej schválil snímky „2a“ 2026-12-10 23:16): okno převodu, čtecí rámeček OCR, O aplikaci,
+   označené záložky a Sloučit otevřené. Výsledek CI číst z `ci-results`; větve `vzhled-0.3`, `vzhled-0.4`, `vzhled-0.7` smazat.
+2. **Rozhodnutí 2026-12-10:** OCR převezme jádro OCR-boy (1a, smlouva v `docs/SYNC_OCR.md`), `tessdata_best` ne (3a). Čeká:
+   návrh nové ikony aplikace; podpis exe přes SignPath Foundation (žádost podává on).
 3. **Kalibrace na skutečných dokumentech 2026-12-10** (pravda a výstupy v soukromém `OCR-testdata`, sem jen čísla):
    22 fotek hustého textu – 0.6.2 znaky 79,70 %, bez narovnání listu 95,53 %; 20 skenů asi 100 DPI (doklady a zprávy) – 73,71 % na společném
    PDF (76,59 % na tomtéž s měřítkem o 1 % jiným – na dokladech PDF-boy kolísá), tištěné zprávy 95,18 %, doklady s ochranným tiskem

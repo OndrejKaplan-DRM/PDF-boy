@@ -56,7 +56,7 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
 - [x] Textová vrstva po řádcích, třídy velikostí písma – 0.6.2 (D-045).
 - [x] Průběh OCR a převodu po krocích s časem; výsledek převodu se otevře ve Wordu a Excelu; očíslované kopie místo .bak;
       otočená strana v kopii po OCR – 0.6.2 (D-046).
-- [ ] Větev `vzhled-0.7` (čeká na snímky a Ondřejovo schválení, D-033): čtecí rámeček během OCR a převodu (`ui/ocr_live.py`),
+- [x] Větev `vzhled-0.7` schválena 2026-12-10 („2a“) a vydána jako 0.7.0 (D-033): čtecí rámeček během OCR a převodu (`ui/ocr_live.py`),
       O aplikaci bez gongu a uspořádané, oddělené záložky, Ctrl/Shift+klik na záložky + „Sloučit otevřené dokumenty“ (Ctrl+Shift+M),
       jasnější titulek dialogu sloučení souborů („Vyber soubory ke sloučení… uložíš je až potom“), okno „Převod – pracovní kopie“.
 - [ ] Hezčí ikona aplikace – Ondřej zmínil v hlasové zprávě; návrh až po schválení 0.7 (otázka v odpovědi 2026-12-10).
