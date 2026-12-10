@@ -9,7 +9,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication
 
 from pdfboy.config import Config
-from pdfboy.ui import dialogs, ops, printing, style, tools_ui
+from pdfboy.ui import dialogs, ops, ops_tabs, printing, style, tools_ui
 from pdfboy.ui.mainwin import MainWindow
 
 
@@ -230,7 +230,7 @@ def test_ctrl_click_marks_tabs_and_merges_open_documents(win, app, pdfs, tmp_pat
     click(1, Qt.KeyboardModifier.ControlModifier)
     assert win.tabs.currentIndex() == 0 and len(win.marked_tabs) == 2   # Ctrl+klik označí i aktuální, nepřepne
     assert win.tabs.tabText(1).startswith("✓ ")
-    tab = ops.merge_open(win)
+    tab = ops_tabs.merge_open(win)
     assert tab is not None and tab.vdoc.page_count == 12 + 4 and tab.organizer()
     assert not win.marked_tabs and not win.tabs.tabText(0).startswith("✓ ")
     out = str(tmp_path / "otevrene.pdf")

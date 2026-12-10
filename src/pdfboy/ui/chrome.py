@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLin
                                QStackedWidget, QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
 from ..core import annots, docinfo, safeio
-from . import annot_ui, chrome_modern, history_ui, menus, ocr_ui, ops, theme, welcome
+from . import annot_ui, chrome_modern, history_ui, menus, ocr_ui, ops, ops_tabs, theme, welcome
 from .doctab import SIDE_THUMB
 from .pagegrid import PageGrid
 from .panels import FindBar, FolderPanel, OutlinePanel, ResultsPanel
@@ -28,11 +28,11 @@ class TabMarks(QObject):
             mods = e.modifiers()
             idx = obj.tabAt(e.position().toPoint())
             if idx >= 0 and mods & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier):
-                ops.mark_tab(self.win, idx, bool(mods & Qt.KeyboardModifier.ShiftModifier))
+                ops_tabs.mark_tab(self.win, idx, bool(mods & Qt.KeyboardModifier.ShiftModifier))
                 return True                                        # označení nepřepíná záložku
             if getattr(self.win, "marked_tabs", None):
                 self.win.marked_tabs = set()
-                ops._paint_marks(self.win)
+                ops_tabs.paint_marks(self.win)
         return False
 
 

@@ -150,11 +150,11 @@ def main(argv=None) -> int:
     win.find_next(1)
     shot("4_hledani")
     win.findbar.close_bar()
-    from pdfboy.ui import ops
-    ops.mark_tab(win, 0, shift=True)                       # Ctrl/Shift+klik na záložky: obě označené ke sloučení
+    from pdfboy.ui import ops_tabs
+    ops_tabs.mark_tab(win, 0, shift=True)                       # Ctrl/Shift+klik na záložky: obě označené ke sloučení
     shot("11_zalozky_oznacene")
     win.marked_tabs.clear()
-    ops._paint_marks(win)
+    ops_tabs.paint_marks(win)
     shot_about(app, win, out, args.style)
     from pdfboy.ui import menus
     win.cmd.run("edit.select_all")                        # pravé tlačítko na označeném textu: ikony a volby (D-038)

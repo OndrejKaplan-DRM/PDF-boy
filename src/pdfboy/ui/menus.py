@@ -5,7 +5,7 @@ import os
 
 from PySide6.QtWidgets import QMenu
 
-from . import convert_ui, glyphs, ocr_ui, ops, ops_misc, printing, tools_ui
+from . import convert_ui, glyphs, ocr_ui, ops, ops_misc, ops_tabs, printing, tools_ui
 
 FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hledat další"),
          ("F4", "view.organizer", "Organizér"), ("F5", "page.insert", "Vložit soubor"),
@@ -53,7 +53,7 @@ def register(win):
 
     c("file.open", "&Otevřít…", win.open_dialog, "Ctrl+O", doc=False, group="Soubor").setIconText("Otevřít")
     c("file.merge", "Sloučit soubory do nového dokumentu…", lambda: ops.merge_new(win), doc=False, group="Soubor")
-    c("file.merge_open", "Sloučit otevřené dokumenty…", lambda: ops.merge_open(win), "Ctrl+Shift+M", doc=False, group="Soubor")
+    c("file.merge_open", "Sloučit otevřené dokumenty…", lambda: ops_tabs.merge_open(win), "Ctrl+Shift+M", doc=False, group="Soubor")
     c("file.save_copy", "Uložit &kopii…", lambda: ops.save_copy(win), ["Ctrl+Shift+S", "F2"], group="Soubor").setIconText("Uložit kopii")
     c("file.save_over", "&Uložit", lambda: ops.save_over(win), "Ctrl+S", group="Soubor")      # přepis až po potvrzení a se zálohou (D-037)
     c("file.export_images", "Strany jako obrázky…", lambda: ops.export_images(win), group="Export")
