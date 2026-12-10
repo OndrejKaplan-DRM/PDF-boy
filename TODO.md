@@ -64,6 +64,10 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
       čtení s `tessdata_best` jen pro sporná slova (+26 MB, ale jen pár desítek slov na stranu) a změřit; slova bez háčků, která jsou
       ve slovníku Tesseractu i bez háčků („vysledky“).
 - [ ] Ověřit hlasování na Ondřejových skutečných dokumentech (`tests/real_bench.py`, chybí `pravda_RoughScans.zip`).
+- [ ] **Sada Boy (Ondřej 2026-12-11, 1a–4a):** (1) OCR přes `OCRboy-cli prevod --proces MODEL.json --profil rychly`, textová vrstva
+      z modelu, nouzové OCR MuPDF bez OpenCV, vlastní OCR zmrazit; (2) složka `Boy\`, `nastroj.json`, nabídka „Otevřít v…“;
+      (3) tlačítko „Odeslat do“ (přidá i odebere zkratky); (4) test rozpočtu kroků ≤ 3 pro 8 běžných úkolů; dál: přetažení
+      víc PDF do okna nabídne Sloučit, kopírování stran mezi záložkami. Návrh: projekt claude.ai `claude/Sada_Boy_spoluprace_2026-12-10.md`.
 - [ ] Skutečné dokumenty 2026-12-10 (soukromé OCR-testdata, jen čísla): převzít jádro OCR-boy 0.5.0 (na 22 fotkách 98,7 % proti
       našim 79,7 %; pojistky hledání listu, `core/dewarp.py`, sklon); `_pick` otočí sken s průkazem o 180° chybně (výřez ze středu
       – chtít náskok proti 0° a víc výřezů); `lines_of` slévá řádky pod ochranným tiskem (TP, emise); rukopis a razítka se čtou jako

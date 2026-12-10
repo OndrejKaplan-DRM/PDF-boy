@@ -209,6 +209,9 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 1. **0.7.0 vydána z větve `vzhled-0.7`** (Ondřej schválil snímky „2a“ 2026-12-10 23:16): okno převodu, čtecí rámeček OCR, O aplikaci,
    označené záložky a Sloučit otevřené. Sloučené větve `vzhled-0.3`, `vzhled-0.4`, `vzhled-0.7` smazat až se souhlasem Ondřeje
    (mazání vzdálených větví sešna sama neprovede).
+   **Schváleno 2026-12-11 00:06 („1a 2a 3a 4a“):** OCR-boy napojit hned v rychlém profilu (podmínka 0,1 % tiché chybovosti
+   z 2026-12-08 padá); sada `Boy\` s `nastroj.json` a nabídkou „Otevřít v…“; „Odeslat do“ tlačítkem v nastavení; test „běžný
+   úkol ≤ 3 kroky“ (sloučit, vyměnit, vložit, otočit, smazat, vytáhnout, přeskládat, uložit).
    **Další krok (1a):** OCR přes OCR-boy podle smlouvy v `docs/SYNC_OCR.md` (adaptér `ui/ocr_ui.py` → `OCRboy-cli prevod --proces
    --profil rychly`, textová vrstva z modelu, nouzové OCR MuPDF bez OpenCV); sada nástrojů: projekt claude.ai
    `claude/Sada_Boy_spoluprace_2026-12-10.md` (role, `nastroj.json`, Odeslat do, rozpočet kroků).
