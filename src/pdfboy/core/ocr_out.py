@@ -3,8 +3,6 @@ obrazem stránky), text, tabulky do CSV a seznam míst ke kontrole. Meze semafor
 na 100 zkušebních případech (docs/OCR_MERENI.md)."""
 from __future__ import annotations
 
-import copy
-
 import csv
 import io
 import os
@@ -18,7 +16,7 @@ RED_UNCERTAIN = 0.15             # nad tolik nejistých slov je stránka červen
 RED_WORDLIKE = 0.60              # pod tolik „slovům podobných“ slov je stránka červená
 YELLOW_UNREAD = 0.015            # nad tolik nepřečtené „textové“ plochy už ne zelená
 RED_UNREAD = 0.30                # nad tolik je stránka červená
-MARK = "OCR (neověřeno)"
+MARK = docinfo.OWN_MARK          # klíčové slovo v kopii po OCR: vrstva je naše (docinfo.own_layer)
 GRADES = {"zelená": "text je spolehlivý ke čtení a hledání; čísla ověřte namátkou",
           "žlutá": "zkontrolujte označená místa, hlavně čísla",
           "červená": "na rozpoznaný text nespoléhejte; důležité údaje opište z obrazu"}
@@ -72,47 +70,82 @@ def _local_affine(res, x: float, y: float) -> tuple:
     return a, b, c, d, o[0] - a * x - c * y, o[1] - b * x - d * y
 
 
+def line_metrics(words: list) -> list[tuple[float, float]]:
+    """Ke každému slovu (velikost písma, účaří) jeho řádku. Slova jednoho řádku mají společné účaří a velikost,
+    velikosti na stránce se sjednotí do několika tříd (rozdíl do 12 % = táž velikost): běžný dokument má málo
+    velikostí písma a výběr textu pak nekolísá slovo od slova (Ondřej 2026-12-10)."""
+    if not words:
+        return []
+    hs = sorted(w.y1 - w.y0 for w in words)
+    med = max(1.0, hs[len(hs) // 2])
+    order = sorted(range(len(words)), key=lambda i: (words[i].y0 + words[i].y1) / 2)
+    lines, cur, mid = [], [], 0.0
+    for i in order:
+        c = (words[i].y0 + words[i].y1) / 2
+        if cur and c - mid > 0.45 * med:
+            lines.append(cur)
+            cur = []
+        cur.append(i)
+        mids = sorted((words[j].y0 + words[j].y1) / 2 for j in cur)
+        mid = mids[len(mids) // 2]
+    lines.append(cur)
+    sizes, bases = [], []
+    for ln in lines:
+        body = [i for i in ln if len(words[i].text.strip(".,;:()")) >= 2] or ln
+        h = sorted(words[i].y1 - words[i].y0 for i in body)
+        b = sorted(words[i].y1 - 0.18 * (words[i].y1 - words[i].y0) for i in body)
+        sizes.append(0.95 * h[len(h) // 2])
+        bases.append(b[len(b) // 2])
+    classes: list[list[float]] = []
+    for v in sorted(sizes):
+        if classes and v <= classes[-1][0] * 1.12:
+            classes[-1].append(v)
+        else:
+            classes.append([v])
+    snap = {}
+    for cl in classes:
+        for v in cl:
+            snap[v] = cl[len(cl) // 2]
+    out: list[tuple[float, float]] = [(0.0, 0.0)] * len(words)
+    for ln, v, base in zip(lines, sizes, bases):
+        for i in ln:
+            out[i] = (snap[v], base)
+    return out
+
+
 def add_layer(page: pymupdf.Page, res, font: pymupdf.Font | None = None) -> int:
-    """Přidá na stránku neviditelný text přesně pod/nad obraz slov. Obraz stránky se nemění. Vrací počet slov."""
+    """Přidá na stránku neviditelný text přesně pod/nad obraz slov. Obraz stránky se nemění. Vrací počet slov.
+    Velikost písma a účaří jsou společné pro řádek (line_metrics), šířku slova dorovná vodorovné měřítko."""
     font = font or pymupdf.Font("helv")
-    if getattr(res, "unwarp", None) is not None:                  # fotka: zobrazení není afinní, každé slovo zvlášť
-        n = 0
-        for w in res.words:
-            one = copy.copy(res)
-            one.words = [w]
-            n += _write(page, one, font, _local_affine(res, (w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2))
-        return n
-    return _write(page, res, font, _affine(res))
-
-
-def _write(page: pymupdf.Page, res, font: pymupdf.Font, aff: tuple) -> int:
-    a, b, c, d, e, f = aff
-    plain = abs(a - 1) < 1e-6 and abs(d - 1) < 1e-6 and abs(b) < 1e-6 and abs(c) < 1e-6
-    tw = pymupdf.TextWriter(page.rect)
+    metrics = line_metrics(res.words)
+    photo = getattr(res, "unwarp", None) is not None              # fotka: zobrazení není afinní, každé slovo vlastní
+    aff = None if photo else _affine(res)
     n = 0
-    for w in res.words:
-        length = font.text_length(w.text, fontsize=1)
+    for w, (size, base) in zip(res.words, metrics):
+        length = font.text_length(w.text, fontsize=size) if size > 0 else 0
         if length <= 0 or w.x1 <= w.x0:
             continue
-        base = w.y1 - 0.18 * (w.y1 - w.y0)
-        pos = (w.x0 + e, base + f) if plain else (w.x0, base)
-        tw.append(pos, w.text, font=font, fontsize=(w.x1 - w.x0) / length)
+        a, b, c, d, e, f = _local_affine(res, (w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2) if photo else aff
+        sx = min(3.0, max(0.3, (w.x1 - w.x0) / length))
+        org = pymupdf.Point(a * w.x0 + c * base + e, b * w.x0 + d * base + f)   # počátek slova na zobrazené stránce
+        tw = pymupdf.TextWriter(page.rect)
+        tw.append(org, w.text, font=font, fontsize=size)
+        tw.write_text(page, render_mode=3, morph=(org, pymupdf.Matrix(a * sx, -b * sx, -c, d, 0, 0)))   # y nahoru
         n += 1
-    if not n:
-        return 0
-    if plain:
-        tw.write_text(page, render_mode=3)
-    else:
-        det = (1 - a) * (1 - d) - c * b                           # pevný bod zobrazení: (I − A)·p = t
-        fix = pymupdf.Point(((1 - d) * e + c * f) / det, (b * e + (1 - a) * f) / det)
-        tw.write_text(page, render_mode=3, morph=(fix, pymupdf.Matrix(a, -b, -c, d, 0, 0)))   # morph počítá s osou y nahoru
     return n
+
+
+def upright_turn(res) -> int:
+    """O kolik čtvrtotáček (90, 180, 270 proti směru hodin) OCR stránku otočilo, aby se dala číst; 0 = neotáčelo."""
+    for t in res.turns:
+        if t[0] in (90.0, 180.0, 270.0):
+            return int(t[0])
+    return 0
 
 
 def word_rect(res, w) -> list[float]:
     """Obdélník slova v souřadnicích zobrazené stránky (pro skok na místo a výřez obrazu)."""
-    pts = [res.to_page(x, y) for x, y in ((w.x0, w.y0), (w.x1, w.y0), (w.x1, w.y1), (w.x0, w.y1))]
-    return [round(v, 1) for v in (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))]
+    return ocr.word_box(res, w)
 
 
 def page_report(index: int, res) -> dict:
@@ -176,6 +209,7 @@ def run(pdf: str, *, pages: list[int] | None = None, out_pdf: str = "", out_txt:
     results, rep = {}, {"soubor": pdf, "stran": doc.page_count, "motory": list(engs), "jazyk": lang or ocr.default_lang(),
                         "strany": [], "vystupy": {}}
     for k, i in enumerate(todo):
+        ocr.phase("strana", strana=i + 1, poradi=k + 1, z=len(todo))
         res = ocr.recognize_page(doc[i], lang=lang, careful=careful, engs=engs)
         results[i] = res
         rep["strany"].append(page_report(i, res))
@@ -184,9 +218,17 @@ def run(pdf: str, *, pages: list[int] | None = None, out_pdf: str = "", out_txt:
     rep["preskoceno"] = doc.page_count - len(todo) if pages is None else len(pages) - len(todo)
     rep["nahrazeno"] = [i + 1 for i in replaced]
     if out_pdf and results:
+        ocr.phase("zapisuji prohledávatelnou kopii")
         font = pymupdf.Font("helv")
+        turned = []
         for i, res in results.items():
             add_layer(doc[i], res, font)
+            docinfo.mark_own(doc[i])
+            q = upright_turn(res)
+            if q:                                                  # v kopii stranu otočit, ať se čte (vrstva se otočí s ní)
+                doc[i].set_rotation((doc[i].rotation + 360 - q) % 360)
+                turned.append(i + 1)
+        rep["otoceno"] = turned
         meta = dict(doc.metadata or {})
         keys = (meta.get("keywords") or "").strip()
         if MARK not in keys:

@@ -77,11 +77,13 @@ def test_recognize_again_replaces_the_broken_layer_in_the_copy(tmp_path):
     layer_sample.make(src, broken=True)
     before = open(src, "rb").read()
     keep = ocr_out.run(src, out_pdf=str(tmp_path / "beze.pdf"), careful=False)          # bez nahrazení: vrstva zůstane
-    assert docinfo.layer_quality(pymupdf.open(keep["vystupy"]["pdf"])[0]) >= 0.5
+    kept = pymupdf.open(keep["vystupy"]["pdf"])[0]
+    assert docinfo.own_layer(kept) and docinfo.layer_quality(kept) is None                # naše stránka: nehlásit
+    assert docinfo.layer_quality(kept, mine=True) >= 0.5
     rep = ocr_out.run(src, out_pdf=str(tmp_path / "znovu.pdf"), careful=False, replace=True)
     out = pymupdf.open(rep["vystupy"]["pdf"])[0]
     text = out.get_text()
-    assert rep["nahrazeno"] == [1] and docinfo.layer_quality(out) < docinfo.BAD_LAYER, text[:300]
+    assert rep["nahrazeno"] == [1] and docinfo.layer_quality(out, mine=True) < docinfo.BAD_LAYER, text[:300]
     assert "společnosti" in text and "Předmětem podnikání" in text
     assert open(src, "rb").read() == before                                              # originál beze změny
 

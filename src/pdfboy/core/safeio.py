@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 
 
@@ -22,11 +23,21 @@ def copy_name(path: str, suffix: str = "upraveno") -> str:
     return unique_path(f"{base} ({suffix}){ext or '.pdf'}")
 
 
+def backup_name(path: str) -> str:
+    """Jméno další zálohy: „soubor (1).pdf“, pak „(2)“ … – číslo o jedno vyšší než nejvyšší existující, takže čísla
+    jdou chronologicky a záloha zůstane PDF, které jde otevřít (Ondřej 2026-12-10: místo „soubor.pdf.bak“)."""
+    folder = os.path.dirname(os.path.abspath(path))
+    base, ext = os.path.splitext(os.path.basename(path))
+    pat = re.compile(re.escape(base) + r" \((\d+)\)" + re.escape(ext) + "$", re.I)
+    top = max([int(m.group(1)) for f in os.listdir(folder) for m in [pat.match(f)] if m] + [0])
+    return os.path.join(folder, f"{base} ({top + 1}){ext}")
+
+
 def backup(path: str) -> str | None:
-    """Zkopíruje existující soubor do „soubor.pdf.bak“ (starší zálohu nepřepíše)."""
+    """Zkopíruje existující soubor do další očíslované kopie (backup_name); starší zálohy nepřepíše."""
     if not os.path.isfile(path):
         return None
-    bak = unique_path(path + ".bak")
+    bak = backup_name(path)
     shutil.copy2(path, bak)
     return bak
 

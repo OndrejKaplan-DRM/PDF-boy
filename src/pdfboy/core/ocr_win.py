@@ -48,12 +48,19 @@ def _engine(lang: str):
     return _cache[first]
 
 
+SIM = os.environ.get("PDFBOY_WIN_SIM", "")   # jen pro měření mimo Windows: místo Windows OCR Tesseract s tímto jazykem
+                                            # („eng“ = slabší druhé čtení bez háčků, jako Windows OCR na fotkách pásek)
+
+
 def available(lang: str = "ces") -> bool:
-    return os.name == "nt" and _engine(lang) is not None
+    return bool(SIM) or os.name == "nt" and _engine(lang) is not None
 
 
 def read(gray, lang: str) -> list[tuple]:
     """Šedý obrázek (Pillow) → [(text, x0, y0, x1, y1)] v bodech obrazu."""
+    if SIM:
+        from . import ocr
+        return ocr._tess(gray, SIM)
     engine = _engine(lang)
     if engine is None:
         return []

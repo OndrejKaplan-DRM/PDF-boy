@@ -7,10 +7,22 @@ import os
 import shutil
 import tempfile
 
-from PySide6.QtCore import QProcess, QProcessEnvironment
+from PySide6.QtCore import QProcess, QProcessEnvironment, QUrl
+from PySide6.QtGui import QDesktopServices
 
 from ..core import safeio
 from . import dialogs, ocr_ui
+
+open_hook = None                   # testy: místo spuštění Wordu/Excelu zavolat tohle (cesta)
+
+
+def open_file(path: str) -> bool:
+    """Otevře výstup aplikací, kterou má systém pro jeho příponu (Word, Excel, LibreOffice). Síť se nepoužívá."""
+    if open_hook is not None:
+        return open_hook(path)
+    if os.environ.get("PDFBOY_NO_OPEN"):
+        return False
+    return QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.abspath(path)))
 
 
 def start(win, options: dict | None = None):
@@ -75,6 +87,8 @@ def _read(win):
         if msg.get("udalost") == "strana":
             how = "text z PDF" if msg.get("zdroj") == "text" else "OCR"
             win.ocr_bar.progress(f"Převod: hotovo {msg['hotovo']} z {msg['z']} stran ({how})…")
+        elif msg.get("udalost") == "faze":
+            win.ocr_bar.progress(ocr_ui.phase_text("Převod do Wordu a Excelu", job, msg))
         elif msg.get("udalost") == "konec":
             job["report"] = msg["zprava"]
 
@@ -113,7 +127,14 @@ def _done(win, code: int):
         dialogs.error(win, "Převod do Wordu a Excelu", "Převod se nepovedl.\n\n" + "\n".join(err[-6:]))
         return
     win.convert_last = rep
-    dialogs.info(win, "Převod do Wordu a Excelu", summary(rep))
+    files = [p for k, p in rep.get("vystupy", {}).items() if k in ("docx", "xlsx") and os.path.exists(p)]
+    opened = [p for p in files if win.cfg.get("convert.open") and open_file(p)]
+    text = summary(rep)
+    if opened:
+        text += "\n\nOtevřeno ve " + " a ".join("Wordu" if p.endswith(".docx") else "Excelu" for p in opened) + \
+            " (vypnout: Nastavení → Po převodu otevřít výsledek)."
+    win.statusBar().showMessage("Převod hotový: " + ", ".join(os.path.basename(p) for p in files), 15000)
+    dialogs.info(win, "Převod do Wordu a Excelu", text)
 
 
 def outputs_exist(rep: dict) -> bool:

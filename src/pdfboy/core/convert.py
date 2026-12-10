@@ -95,6 +95,8 @@ def needs_ocr(page: pymupdf.Page) -> bool:
         return True
     if kind != "text":
         return False
+    if docinfo.own_layer(page):                            # naše vrstva nenese nejistotu slov: číst znovu
+        return docinfo.scan_cover(page) >= 0.7
     q = docinfo.layer_quality(page)
     return bool(docinfo.scanner_layer(page)) or (q is not None and q >= docinfo.REPLACE_FROM)
 
@@ -142,6 +144,7 @@ def convert_page(page: pymupdf.Page, *, lang=None, careful=True, engs=None) -> P
             work = tmp[0]
         res = ocr.recognize_page(work, lang=lang, careful=careful, engs=engs)
         words = [w for w in res.words if w.kind == "text"]
+        ocr.phase("skládám odstavce a tabulky")
         items, warnings = conv_layout.page_blocks(words, res.tables, res.size[0])
         for _y, b in items:                                         # rámečky bloků z rámce OCR (narovnaná fotka) na stránku
             if getattr(b, "box", None):
@@ -170,7 +173,9 @@ def convert(path: str, *, pages: list[int] | None = None, lang=None, careful=Tru
         raise RuntimeError("Soubor je chráněný heslem.")
     scope = list(pages if pages is not None else range(src.page_count))
     doc = Doc(title=os.path.splitext(os.path.basename(path))[0])
+    from . import ocr
     for k, i in enumerate(scope):
+        ocr.phase("strana", strana=i + 1, poradi=k + 1, z=len(scope))
         doc.pages.append(convert_page(src[i], lang=lang, careful=careful, engs=engs))
         if progress:
             progress(k + 1, len(scope), doc.pages[-1])
@@ -215,11 +220,14 @@ def run(path: str, *, out_docx: str = "", out_xlsx: str = "", out_model: str = "
         data["strany_zdroje"] = list(pages) if pages is not None else list(range(len(doc.pages)))
         safeio.atomic_write_bytes(out_model, json.dumps(data, ensure_ascii=False).encode("utf-8"))
         outputs["model"] = out_model
+    from . import ocr
     if out_docx:
+        ocr.phase("zapisuji Word")
         out_docx = safeio.unique_path(out_docx)
         safeio.atomic_write_bytes(out_docx, conv_docx.to_bytes(doc))
         outputs["docx"] = out_docx
     if out_xlsx and doc.tables():
+        ocr.phase("zapisuji Excel")
         out_xlsx = safeio.unique_path(out_xlsx)
         safeio.atomic_write_bytes(out_xlsx, conv_xlsx.to_bytes(doc))
         outputs["xlsx"] = out_xlsx

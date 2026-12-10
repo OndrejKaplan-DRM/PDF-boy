@@ -119,11 +119,12 @@ def scan_cover(page: pymupdf.Page) -> float:
     return cover
 
 
-def layer_quality(page: pymupdf.Page) -> float | None:
+def layer_quality(page: pymupdf.Page, mine: bool = False) -> float | None:
     """Podíl rozbitých řádků v textové vrstvě skenu (0–1). Po řádcích, protože sken bývá rozbitý místy (šikmý okraj,
     zvlněný papír) a průměr přes slova celé stránky by to rozředil. None, když stránka není sken s textovou vrstvou
-    (obrázek přes většinu stránky a aspoň 5 řádků po třech slovech)."""
-    if scan_cover(page) < 0.7:
+    (obrázek přes většinu stránky a aspoň 5 řádků po třech slovech) nebo když vrstvu napsalo OCR této aplikace
+    (`mine=True` ji posoudí i tak – testy)."""
+    if scan_cover(page) < 0.7 or (not mine and own_layer(page)):
         return None
     words = page.get_text("words")
     lines: dict = {}
@@ -133,6 +134,30 @@ def layer_quality(page: pymupdf.Page) -> float | None:
     if len(marks) < 5:                                  # formulář a tabulka: řádky MuPDF jsou kousky buněk → řádky podle polohy
         marks = [m for m in (line_broken(ws) for ws in rows_by_position(words)) if m is not None]
     return sum(marks) / len(marks) if len(marks) >= 5 else None
+
+
+OWN_MARK = "OCR (neověřeno)"      # klíčové slovo, které do kopie po OCR zapisuje core/ocr_out.py (MARK)
+OWN_PIECE = "PDFboy"              # soukromá data aplikace na stránce (PieceInfo, ISO 32000 14.5): stránku četlo naše OCR
+
+
+def mark_own(page: pymupdf.Page) -> None:
+    """Označí stránku, na kterou OCR této aplikace zapsalo textovou vrstvu."""
+    stamp = time.strftime("D:%Y%m%d%H%M%S")
+    page.parent.xref_set_key(page.xref, "PieceInfo", f"<</{OWN_PIECE}<</LastModified({stamp})/Private/OCR>>>>")
+
+
+def own_layer(page: pymupdf.Page) -> bool:
+    """Má stránka textovou vrstvu z vlastního OCR? Tu „rozbitou“ nehlásit: jak je spolehlivá, říká semafor
+    po rozpoznání, a krátká slova výplatní pásky („8 d“, „h“) by odhad rozbité vrstvy zbytečně spustila
+    (sloučeno (ocr).pdf, Ondřej 2026-12-10). Kopie z 0.6.1 značku stránky nemají: tam značka v klíčových slovech
+    a veškerý text stránky v našem písmu (Helvetica z MuPDF)."""
+    doc = page.parent
+    if doc.xref_get_key(page.xref, f"PieceInfo/{OWN_PIECE}")[0] != "null":
+        return True
+    if OWN_MARK not in ((doc.metadata or {}).get("keywords") or ""):
+        return False
+    fonts = {s["font"] for b in page.get_text("dict")["blocks"] for ln in b.get("lines", ()) for s in ln["spans"]}
+    return bool(fonts) and fonts <= {"NimbusSans-Regular", "Helvetica"}
 
 
 def rows_by_position(words) -> list[list[str]]:

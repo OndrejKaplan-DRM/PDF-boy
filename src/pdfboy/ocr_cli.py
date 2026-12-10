@@ -49,8 +49,16 @@ def add_parsers(sub) -> None:
     p.add_argument("--json", action="store_true", help="průběh a výsledek jako řádky JSON (pro okno aplikace)")
 
 
+def _json_phases(a) -> None:
+    """Kroky práce hlásit oknu průběžně (jedna řádka JSON na krok)."""
+    if getattr(a, "json", False):
+        from .core import ocr
+        ocr.PHASE = lambda text, **d: print(json.dumps({"udalost": "faze", "text": text, **d}, ensure_ascii=False), flush=True)
+
+
 def run(a) -> int:
     from .core import ocr, ocr_out
+    _json_phases(a)
     if a.cmd == "prevod":
         return convert_cmd(a)
     if a.cmd == "ocr-stav":
@@ -88,6 +96,7 @@ def run(a) -> int:
 def convert_cmd(a) -> int:
     """Převod do Wordu a Excelu (D-041). Originál se nemění, existující soubor se nepřepíše."""
     from .core import convert
+    _json_phases(a)
     a.heslo = a.heslo or os.environ.get("PDFBOY_HESLO", "")
     src = convert.open_input(a.vstup)
     count = src.page_count if not src.is_encrypted or src.authenticate(a.heslo or "") else 0

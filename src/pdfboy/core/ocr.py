@@ -5,7 +5,6 @@ se označí. Originál se nemění: výsledkem je seznam slov s polohou a příz
 text a tabulky z něj dělá core/ocr_out.py. Modul (a Pillow) se při startu aplikace nenačítá."""
 from __future__ import annotations
 
-import bisect
 import math
 import os
 import re
@@ -17,6 +16,8 @@ from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 from .. import paths
 from . import ocr_img as im
+from . import ocr_lex
+from . import ocr_vote as vote
 from .docinfo import page_kind  # noqa: F401  (stránka: text | sken | smíšená | prázdná)
 
 DPI = 300                        # rozlišení, ve kterém se rozpoznává
@@ -24,19 +25,30 @@ NUM = re.compile(r"\d+(?:[.,/:\-]\d+)*")
 ODD = re.compile(r"[|©®~^`_{}<>\\§¢£¥«»]")
 LINEONLY = re.compile(r"^[\-—–_|=.·:;,'\"]+$")
 MIXED_OK = re.compile(r"^\d+(?:[.,]\d+)?[-/]?[A-Za-zÀ-žµ°%]{1,6}(?:/[A-Za-zµ]{1,4})?$")
+UNIT_1 = set("dhgmlsxtkKLMV%°")   # jednopísmenné jednotky a zkratky za číslem („8d“, „10h“, „5x“); „2026v“ je slité slovo
 WORDLIKE = re.compile(r"^[A-Za-zÀ-ž]{2,}$")
 VOWEL = re.compile(r"[aeiouyáéěíóúůýAEIOUYÁÉĚÍÓÚŮÝ]")
 POWER = re.compile(r"10[°^*%\"'47]?(3|6|9|12)/[l1I|!\]]?")
 KEEP = {"%", "+", "/", "=", "&", "§", "°", "€", "±", "×", "<", ">"}       # samostatné znaky, které nejsou smetí
 PUNCT = ".,;:()[]|\"'„“"
-UNSURE = {"nestabilní", "neshoda", "podezřelé", "opraveno"}
+UNSURE = {"nestabilní", "neshoda", "podezřelé", "opraveno", "mimo slovník", "bez diakritiky"}
+LEX = os.environ.get("PDFBOY_LEX", "ano")    # slovník a trojice písmen z jazykových dat (ocr_lex); „ne“ = vypnuto
 CROSS_LIMIT = float(os.environ.get("PDFBOY_CROSS_LIMIT", "0.30"))   # nad tento podíl neshod se druhému motoru nevěří
 TRACE: list | None = None        # stopa čtení pro názornou ukázku postupu (tests/ocr_trace.py); None = nic se nezapisuje
+
+
+PHASE = None                     # PHASE(text, **data): kroky rozpoznávání pro průběh v okně (CLI --json → událost „faze“)
 
 
 def _trace(kind: str, **data) -> None:
     if TRACE is not None:
         TRACE.append((kind, data))
+
+
+def phase(text: str, **data) -> None:
+    """Ohlásí krok práce (okno ho ukáže v pruhu průběhu hned, ne až po celé straně)."""
+    if PHASE is not None:
+        PHASE(text, **data)
 
 
 def tessdata_dir() -> str | None:
@@ -61,7 +73,7 @@ def default_lang() -> str:
 def engines() -> list[str]:
     """Motory, které jdou použít na tomto počítači: „tess“ (vestavěný), „win“ (OCR z Windows)."""
     out = ["tess"] if languages() else []
-    if os.name == "nt":
+    if os.name == "nt" or os.environ.get("PDFBOY_WIN_SIM"):
         from . import ocr_win
         if ocr_win.available():
             out.append("win")
@@ -185,7 +197,12 @@ def suspicious(tok: str) -> bool:
         return False
     if ODD.search(t) or re.search(r"/1$", t) or re.search(r"[A-Za-zÀ-ž][0-9][A-Za-zÀ-ž]", t):
         return True
+    if len(t) >= 6 and t[0].islower() and any(t[i].isupper() and t[i - 2:i].islower() and t[i + 1].islower()
+                                               for i in range(2, len(t) - 1)):
+        return True                                                # velké písmeno uvnitř slova („verteLrogenni“, ne „MultiSport“)
     has_d, has_a = any(c.isdigit() for c in t), any(c.isalpha() for c in t)
+    if has_d and re.fullmatch(r"\d{3,}[a-zà-ž]", t) and t[-1] not in UNIT_1:
+        return True                                                # rok nebo částka slitá s předložkou („2026v“)
     return has_d and has_a and not MIXED_OK.match(t)
 
 
@@ -209,55 +226,6 @@ def quality(texts: list[str]) -> int:
 
 def _plain(s: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
-
-
-def _iou(a, b) -> float:
-    x0, y0, x1, y1 = max(a[1], b[1]), max(a[2], b[2]), min(a[3], b[3]), min(a[4], b[4])
-    if x1 <= x0 or y1 <= y0:
-        return 0.0
-    inter = (x1 - x0) * (y1 - y0)
-    return inter / ((a[3] - a[1]) * (a[4] - a[2]) + (b[3] - b[1]) * (b[4] - b[2]) - inter)
-
-
-def disagreements(first: list, second: list, k2: float = 1.0) -> dict[int, str]:
-    """Slova prvního čtení, která druhé čtení (jiné měřítko nebo jiný motor) přečetlo jinak nebo vůbec:
-    {index: jak je přečetlo druhé čtení}. Rozdíl jen v okolní interpunkci se nepočítá."""
-    sec = sorted(((t, x0 / k2, y0 / k2, x1 / k2, y1 / k2) for t, x0, y0, x1, y1 in second), key=lambda s: s[2])
-    ys = [s[2] for s in sec]
-    bad = {}
-    for i, w in enumerate(first):
-        hgt = w[4] - w[2]
-        best, best_iou = None, 0.0
-        for s in sec[bisect.bisect_left(ys, w[2] - 2 * hgt - 5):]:
-            if s[2] > w[4] + hgt:
-                break
-            v = _iou(w, s)
-            if v > best_iou:
-                best, best_iou = s, v
-        if best is None or best_iou < 0.35:
-            bad[i] = ""
-        elif best[0].strip(PUNCT) != w[0].strip(PUNCT):
-            bad[i] = best[0]
-    return bad
-
-
-def cross_check(first: list, second: list) -> dict[int, str]:
-    """Porovnání se čtením jiného motoru. Motory dělí slova různě („138/84“ × „138 / 84“), proto se ke každému slovu
-    posbírají všechna slova druhého čtení, jejichž střed leží v jeho obdélníku, a porovnává se text bez mezer a okolní interpunkce."""
-    def key(t: str) -> str:
-        return "".join(t.split()).strip(PUNCT)
-
-    sec = sorted(second, key=lambda s: (s[2] + s[4]) / 2)
-    mids = [(s[2] + s[4]) / 2 for s in sec]
-    bad = {}
-    for i, w in enumerate(first):
-        pad = 0.25 * (w[4] - w[2])
-        lo, hi = bisect.bisect_left(mids, w[2] - pad), bisect.bisect_right(mids, w[4] + pad)
-        inside = sorted((s for s in sec[lo:hi] if w[1] - pad <= (s[1] + s[3]) / 2 <= w[3] + pad), key=lambda s: s[1])
-        got = "".join(s[0] for s in inside)
-        if key(got) != key(w[0]) and not (key(w[0]) and key(w[0]) in key(got) and len(inside) == 1):
-            bad[i] = " ".join(s[0] for s in inside)
-    return bad
 
 
 def _stamp_words(gray: Image.Image, mask: Image.Image, box, lang: str, eng: str, place) -> list:
@@ -318,43 +286,57 @@ def _one(rgb: Image.Image, gray: Image.Image, work_dpi: float, lang: str, carefu
     fillers = _erase_fillers(flat)
     if fillers:
         notes.append(f"pomlčkové výplně vymazány před čtením: {fillers}")
-    raw = _clean(read(flat, lang, engs[0]), vert)
+    phase("čtu text")
+    raw = _tighten(_clean(read(flat, lang, engs[0]), vert), flat)   # rámečky zúžené na pruh inkoustu: podle nich se páruje
     _trace("cteni1", words=list(raw), engine=engs[0], img=flat.copy())
-    bad: dict[int, str] = {}
+    votes: dict[int, tuple] = {}
     flag = "nestabilní"
     if careful and raw:
-        other = None
+        second = None
+        phase("kontrolní čtení" + (" (Windows OCR)" if len(engs) > 1 and engs[1] == "win" else ""))
         if len(engs) > 1:                                          # druhý motor čte nezávisle; když selže, kontroluje se měřítkem
             try:
-                other = _clean(read(flat, lang, engs[1]), vert)
+                second = _clean(read(flat, lang, engs[1]), vert)
             except Exception as e:
                 notes.append(f"druhý motor ({engs[1]}) selhal: {str(e)[:80]}")
-            if not other:
-                other, engs = None, engs[:1]
-        if other is not None:
-            bad, flag = cross_check(raw, other), "neshoda"
-            if len(bad) > CROSS_LIMIT * len(raw):                  # motory se rozcházejí plošně: to není chyba čtení, ale jiný jazyk nebo dělení slov
-                notes.append(f"druhý motor ({engs[1]}) se s prvním rozchází u {len(bad) / len(raw):.0%} slov – nepoužit")
-                other, engs, bad, flag = None, engs[:1], {}, "nestabilní"
-        if other is None:
+            if not second:
+                second, engs = None, engs[:1]
+        if second is not None:
+            off = len(vote.compare(raw, second))
+            if off > CROSS_LIMIT * len(raw):                       # motory se rozcházejí plošně: jiný jazyk nebo dělení slov
+                notes.append(f"druhý motor ({engs[1]}) se s prvním rozchází u {off / len(raw):.0%} slov – nepoužit")
+                second, engs = None, engs[:1]
+            else:
+                flag = "neshoda"
+                _trace("cteni2", words=list(second), engine=engs[1], scale=1.0)
+        if second is None:
             k2 = 0.8
             small = flat.resize((round(flat.width * k2), round(flat.height * k2)), Image.Resampling.LANCZOS)
-            second = _clean(read(small, lang, engs[0]), vert, k2)
-            _trace("cteni2", words=[(t, x0 / k2, y0 / k2, x1 / k2, y1 / k2) for t, x0, y0, x1, y1 in second], scale=k2)
-            bad = disagreements(raw, second, k2)
-        elif other is not None:
-            _trace("cteni2", words=list(other), engine=engs[1], scale=1.0)
-        _trace("neshody", bad=dict(bad))
-    raw = _tighten(raw, flat)                                      # až po porovnání čtení (to páruje původní rámečky)
-    _trace("zuzeno", words=list(raw))
+            second = [(t, x0 / k2, y0 / k2, x1 / k2, y1 / k2)
+                      for t, x0, y0, x1, y1 in _tighten(_clean(read(small, lang, engs[0]), vert, k2), small)]
+            _trace("cteni2", words=list(second), scale=k2)
+        pre = vote.compare(raw, second)
+        phase(f"rozhodčí čtení: {len(pre)} sporných slov a všechna čísla")
+        nums = {i for i, w in enumerate(raw) if NUM.search(w[0])}
+        votes = vote.decide(raw, second, flat, lambda img: read(img, lang, engs[0]), bad=pre, always=nums)
+        _trace("neshody", bad={i: v[2] for i, v in votes.items() if v[0] == "sporné"}, votes=dict(votes))
     pt = 72.0 / work_dpi
     words = []
+    lex = ocr_lex.words(lang, tessdata_dir()) if careful and LEX != "ne" else None
+    main_lex = ocr_lex.words(lang.split("+")[0], tessdata_dir()) if lex else None
     for i, (t, x0, y0, x1, y1) in enumerate(raw):
-        fl, alt = set(), bad.get(i, "")
-        if i in bad:
-            fl.add(flag)
-            if alt and _plain(alt) == _plain(t) and len(alt) == len(t) and sum(a != b for a, b in zip(alt, _plain(alt))) > sum(a != b for a, b in zip(t, _plain(t))):
-                t, alt = alt, t                                    # liší se jen háčky a čárkami: Tesseract je spíš ztrácí, než přidává
+        fl, alt = set(), ""
+        if i in votes:                                             # rozhodlo třetí čtení (ocr_vote, D-044)
+            verdict, new, other = votes[i]
+            if verdict == "ok":
+                t = new
+            elif verdict == "oprava":
+                t, alt = new, other
+                if NUM.search(new):
+                    fl.add("opraveno")                             # číslo opravené většinou čtení: ke kontrole
+            else:
+                fl.add(flag)
+                alt = other
         fixed, unsure = fix_units(t)
         if alt and fix_units(alt)[0].strip(PUNCT) == fixed.strip(PUNCT):
             fl.discard(flag)                                       # po opravě jednotek se obě čtení shodují
@@ -367,6 +349,10 @@ def _one(rgb: Image.Image, gray: Image.Image, work_dpi: float, lang: str, carefu
             fl.add("podezřelé")
         if NUM.search(t):
             fl.add("číslo")
+        if lex and not fl & UNSURE and not NUM.search(t):
+            why, other = ocr_lex.check(t, lex, main_lex)           # čtení se shodla, ale takové slovo čeština nezná
+            fl.update([why] if why else [])
+            alt = other or alt
         words.append(Word(t, x0 * pt, y0 * pt, x1 * pt, y1 * pt, "text", fl, alt))
     res = PageResult(words, (flat.width * pt, flat.height * pt), turns, pt, [], 0, notes, engs if careful else engs[:1])
     res.tables = [{"ys": [y * pt for y in ys], "xs": [x * pt for x in xs]} for ys, xs in grids]
@@ -511,15 +497,31 @@ def recognize_image(rgb: Image.Image, src_dpi: float, *, lang: str | None = None
         res = _one(rgb, gray, work_dpi, lang, careful, engs, 0, a0)
         if not looks_bad(res):
             return res
+        phase("text nedává smysl: zkouším stránku otočit")
         q = _pick(rgb, gray, work_dpi, [(0, a0), (180, a0), (90, a90), (270, a90)], lang, engs[0])
         return res if q == 0 else _one(rgb, gray, work_dpi, lang, careful, engs, q, a0 if q == 180 else a90)
+    phase("stránka leží na boku: hledám, kterým směrem ji otočit")
     q = _pick(rgb, gray, work_dpi, [(90, a90), (270, a90), (0, a0), (180, a0)], lang, engs[0])   # stránka nejspíš leží na boku
     return _one(rgb, gray, work_dpi, lang, careful, engs, q, a0 if q in (0, 180) else a90)
 
 
 def recognize_page(page: pymupdf.Page, *, lang: str | None = None, careful: bool = True, engs: tuple | None = None) -> PageResult:
     """Vykreslí stránku ve 300 DPI (velké formáty méně) a rozpozná ji. Na stránce, která už text má,
-    čte jen to, co je navíc v obrázcích (slova překrývající existující text zahodí)."""
+    čte jen to, co je navíc v obrázcích (slova překrývající existující text zahodí). Přečtená slova ohlásí
+    (událost „slova“: rámečky na zobrazené stránce a nejistota) pro čtecí rámeček v okně."""
+    res = _recognize_page(page, lang=lang, careful=careful, engs=engs)
+    if PHASE is not None:
+        PHASE("slova", boxy=[[*word_box(res, w), int(w.uncertain)] for w in res.words])
+    return res
+
+
+def word_box(res: PageResult, w: Word) -> list[float]:
+    """Obdélník slova v souřadnicích zobrazené stránky (pro skok na místo, výřez obrazu a čtecí rámeček)."""
+    pts = [res.to_page(x, y) for x, y in ((w.x0, w.y0), (w.x1, w.y0), (w.x1, w.y1), (w.x0, w.y1))]
+    return [round(v, 1) for v in (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))]
+
+
+def _recognize_page(page: pymupdf.Page, *, lang, careful, engs) -> PageResult:
     w_in, h_in = page.rect.width / 72, page.rect.height / 72
     dpi = DPI if w_in * h_in * DPI * DPI <= 40e6 else int((40e6 / (w_in * h_in)) ** 0.5)
     have = [pymupdf.Rect(w[:4]) for w in page.get_text("words")]
@@ -561,6 +563,7 @@ def _photo(page: pymupdf.Page, *, lang, careful, engs) -> PageResult | None:
 
         def canvas_to_page(x, y):
             return page.rect.x0 + x * k0, page.rect.y0 + y * k0
+    phase("hledám list na fotce a rovnám ho")
     sheet = ocr_photo.straighten(img)
     if sheet is None:
         if canvas is None:
