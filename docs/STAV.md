@@ -5,8 +5,12 @@ Poslední sešna: **2026-12-10 noc (5. sešna)** – Ondřejova kritika (snímky
 D-044 až D-046) a na větvi `vzhled-0.7` čtecí rámeček během OCR, O aplikaci, záložky a sloučení otevřených dokumentů.
 Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
 
-- **0.6.2** je v `main` (2026-12-10); sestavení a zkouška na Windows po pushi, výsledek ve větvi `ci-results` (`out/stav.txt`).
-- **Vydaná verze je 0.6.1** (`main` `53b9507`, sestavení 48191590081, 2026-12-09 00:18 UTC, Releases → „prubezne“): 144 testů
+- **Vydaná verze je 0.6.2** (`main` `f51372b`, sestavení 48462574610, 2026-12-10 03:32 UTC, Releases → „prubezne“): 151 testů
+  na Windows (295 s), start 799 ms první a 528 ms teplý, samotest OCR zelený, převod docx 106 992 B, xlsx 2 709 B; zip 110 MB,
+  sha256 `748c3be88b343ab9a11ae485e1d4530a218c3757c733580cb7b5089d810636af`. OCR na 120 případech (Windows): znaky 97,6 %,
+  čísla 99,0 %, chybná slova označena 194 z 344 (56 %), ke kontrole 489 slov (3,5 %), tichá čísla 11, semafor 33/84/3.
+- Větev `vzhled-0.7` `920aa1d` (main 0.6.2 + 0.7): snímky z Windows běh 48463446367, větev `ci-nahled`, čeká na schválení.
+- Předchozí 0.6.1 (`main` `53b9507`, sestavení 48191590081, 2026-12-09 00:18 UTC, Releases → „prubezne“): 144 testů
   na Windows (323 s), start 872 ms první a 565 ms teplý, sestavená aplikace narovná fotku a převede sken (docx 107 001 B, xlsx 2 714 B).
 - Předchozí 0.6.0 (`main` `ccd5d4c`, sestavení 48154058421, 2026-12-08 20:50 UTC): 129 testů na Windows (398 s), start 1,04 s
   první a 0,68 s další (v rozpočtu), sestavená aplikace fotku narovná a převede sken (`out/ocr_cli.txt`: „převod: docx 106798 B,
