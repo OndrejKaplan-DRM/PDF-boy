@@ -210,8 +210,9 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 2. **Rozhodnutí od Ondřeje** (rychlé volby v odpovědi 2026-12-10): `tessdata_best` (celé, nebo jen pro rozhodčí čtení sporných
    slov); návrh nové ikony aplikace; podpis exe přes SignPath Foundation (žádost podává on).
 3. **Kalibrace na skutečných dokumentech 2026-12-10** (pravda a výstupy v soukromém `OCR-testdata`, sem jen čísla):
-   22 fotek hustého textu – 0.6.2 znaky 79,70 %, bez narovnání listu 95,53 %; 20 skenů asi 100 DPI (doklady a zprávy) – 76,59 %,
-   z toho tištěné zprávy 95,86 %, doklady s ochranným tiskem a formuláře 50,31 %. tessdata_best na skenech nepomáhá (76,07 %).
+   22 fotek hustého textu – 0.6.2 znaky 79,70 %, bez narovnání listu 95,53 %; 20 skenů asi 100 DPI (doklady a zprávy) – 73,71 % na společném
+   PDF (76,59 % na tomtéž s měřítkem o 1 % jiným – na dokladech PDF-boy kolísá), tištěné zprávy 95,18 %, doklady s ochranným tiskem
+   a formuláře 36,53 %. tessdata_best na skenech nepomáhá (76,07 %). Pravdu havárie přepsaly dvě sešny nezávisle (shoda 97,7 %).
    Sešna OCR-boy má na týchž 22 fotkách 98,7 % (pojistky hledání listu, rovnání prohnutých řádků, sklon) → nejdřív převzít
    její jádro (čeká na Ondřeje), pak chybné otočení o 180° (`_pick`) a slévání řádků v ochranném tisku (`ocr_layout.lines_of`).
 4. **Skutečné skeny:** `RoughScans.zip` je v nahraných souborech sešny 2026-12-08 (jen PDF), pravda `pravda_RoughScans.zip` chybí.
