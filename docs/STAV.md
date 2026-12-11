@@ -207,8 +207,9 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 ## Kde začít příště
 
 1. **0.7.0 vydána z větve `vzhled-0.7`** (Ondřej schválil snímky „2a“ 2026-12-10 23:16): okno převodu, čtecí rámeček OCR, O aplikaci,
-   označené záložky a Sloučit otevřené. Sloučené větve `vzhled-0.3`, `vzhled-0.4`, `vzhled-0.7` smazat až se souhlasem Ondřeje
-   (mazání vzdálených větví sešna sama neprovede).
+   označené záložky a Sloučit otevřené. Sloučené větve `vzhled-0.3`, `vzhled-0.4`, `vzhled-0.7` (celé v `main`) Ondřej
+   2026-12-11 povolil smazat, ale proxy sandboxu mazání odmítá (HTTP 403): smaže je on na GitHubu (Branches, koš).
+   Předávka chatu 2026-12-08 až 12-11: `docs/predavky/2026-12-11.md` (jen při nejasnostech).
    **Schváleno 2026-12-11 00:06 („1a 2a 3a 4a“):** OCR-boy napojit hned v rychlém profilu (podmínka 0,1 % tiché chybovosti
    z 2026-12-08 padá); sada `Boy\` s `nastroj.json` a nabídkou „Otevřít v…“; „Odeslat do“ tlačítkem v nastavení; test „běžný
    úkol ≤ 3 kroky“ (sloučit, vyměnit, vložit, otočit, smazat, vytáhnout, přeskládat, uložit).
@@ -227,8 +228,8 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
    S pravdou: `python tests/real_bench.py SLOŽKA --dev` a porovnat 0.6.1 / 0.6.2 (hlasování na skutečných fotkách neověřeno).
 5. OCR dál (`TODO.md` → Kritika 2026-12-10, Skutečné skeny): chyby, které motor dělá pokaždé stejně; oddíly formuláře vedle sebe;
    laboratorní list na šířku (případ 36, znaky 54,9 %); `core/ocr.py` na hranici 600 řádků – nejdřív vyčlenit pravidla tvaru slova.
-6. Dluhy: velikost sestavení s OpenCV; krok instalace českého OCR do Windows v `build.yml`; smazat sloučené větve `vzhled-0.3`,
-   `vzhled-0.4`. Průzkumník (strom složek + náhledy PDF) – `TODO.md`.
+6. Dluhy: velikost sestavení s OpenCV; krok instalace českého OCR do Windows v `build.yml`; sloučené větve `vzhled-*` smaže Ondřej
+   na GitHubu (viz bod 1). Průzkumník (strom složek + náhledy PDF) – `TODO.md`.
 
 Startovní prompt další sešny: „Navazujeme na PDF-boy (repo OndrejKaplan-DRM/PDF-boy). Přečti CLAUDE.md a pokračuj podle docs/STAV.md
 → Kde začít příště. /sw-standardy“ + co Ondřej viděl na svém stroji.

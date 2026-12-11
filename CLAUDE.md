@@ -21,6 +21,7 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 | Seznam funkcí, operací a use casů | `docs/FUNKCE.md` |
 | Proč je to takhle | `docs/DECISIONS.md`, `.std/journal.jsonl` |
 | Kde je který modul | `docs/MAP.md` (generuje `std.py map`) |
+| Dlouhé předávky sešn (mapa chatu; čti jen při nejasnostech) | `docs/predavky/RRRR-MM-DD.md` |
 | Příkazy, zkratky, nabídky | `src/pdfboy/ui/menus.py` (jediné místo) |
 | Převod do Wordu a Excelu: jak funguje, meze, měření | `docs/PREVOD.md`, `docs/PREVOD_MERENI.md` (generuje `tests/conv_bench.py`) |
 | OCR: jak funguje, meze, jak číst semafor | `docs/OCR.md`; měření na 120 případech `docs/OCR_MERENI.md` (generuje `tests/ocr_bench.py`, `--poskozeni foto` jen fotky) |
@@ -67,6 +68,9 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 
 ## Pasti (ověřené; důkazy v `.std/lessons.md` a deníku)
 
+- Klon sešny bývá mělký: „commity mimo `main`“ ověřuj až po `git fetch --unshallow` (2026-12-11: sloučené větve vypadaly jako 27 a 31
+  commitů napřed). Mazání vzdálených větví proxy sandboxu odmítá (HTTP 403) i se souhlasem – maže Ondřej na GitHubu.
+
 - Převod nastavení (`config.RESETS`) musí vrátit všechny klíče viditelnosti; jediná cesta k funkci nesmí ležet v prvku, který jde
   schovat (`chrome.ensure_reachable`, `tests/test_reach.py`). Snímky z CI startují s čistým nastavením – starý soubor nastavení neukážou.
 - Výchozí místní nabídka `QMainWindow` schová lišty natrvalo přes uložené rozložení → v moderním vzhledu je vypnutá.
@@ -86,4 +90,5 @@ Katalog je psaný pro webové aplikace v JS: s typem `tool` se z 50 standardů t
 ## Na konci
 
 Aktualizuj `docs/STAV.md` (hlavně „Kde začít příště“) a `TODO.md`, `std.py session end "shrnutí"`, deník do STANDARDS, commit, push.
-Předávka = tyto soubory v repu; do projektu na claude.ai stačí krátký startovní prompt, který na ně odkáže.
+Předávka = tyto soubory v repu; do projektu na claude.ai stačí krátký startovní prompt, který na ně odkáže. Dlouhou předávku
+(skill `session-handoff`) ulož i do `docs/predavky/RRRR-MM-DD.md` – bez názvů Ondřejových dokumentů a příloh (repo je veřejné).
