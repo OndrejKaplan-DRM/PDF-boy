@@ -237,7 +237,23 @@ def _make_link_stub(path: str, exe: str, args: str, workdir: str, tip: str, icon
 
 
 def make_link(path: str, exe: str, args: str, workdir: str, tip: str, icon: str = "") -> None:
-    (_make_link_windows if os.name == "nt" else _make_link_stub)(path, exe, args, workdir, tip, icon)
+    """Zástupce vznikne pod dočasným jménem z písmen ASCII a pak se přejmenuje: WScript.Shell převádí jméno souboru
+    přes kódovou stránku Windows a na počítači s jinou než středoevropskou by z „sloučit“ udělal „sloucit“
+    (Windows CI 2026-12-12). Přejmenování už dělá Python v Unicode."""
+    tmp = os.path.join(os.path.dirname(path), f"pdfboy-zastupce-{os.getpid()}.lnk")
+    try:
+        (_make_link_windows if os.name == "nt" else _make_link_stub)(tmp, exe, args, workdir, tip, icon)
+        if not os.path.isfile(tmp):
+            raise SendToError(f"Windows zástupce nevytvořily (složka {os.path.dirname(path)}).")
+        os.replace(tmp, path)
+    except OSError as e:
+        raise SendToError(f"Zástupce se nepodařilo zapsat:\n{path}\n{e}") from e
+    finally:
+        if os.path.isfile(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
 
 
 def install() -> list[str]:
@@ -253,12 +269,15 @@ def install() -> list[str]:
     for name, args, tip in ENTRIES:
         path = os.path.join(f, name + ".lnk")
         make_link(path, exe, quote_args(fixed + args), os.path.dirname(exe), tip, icon)
-        if not os.path.isfile(path):
-            raise SendToError(f"Windows zástupce nevytvořily:\n{path}")
         seen = inspect(path)
         if not seen["sem"]:
-            raise SendToError(f"Zástupce se vytvořil, ale nevede na tento PDF-boy:\n{path}\nvede na: {seen['cil'] or '?'} "
-                              f"{seen['argumenty']}\nmá vést na: {exe} {quote_args(fixed + args)}\n({seen['jak']})")
+            try:                                                   # vadný zástupce v nabídce nenechávat
+                os.remove(path)
+            except OSError:
+                pass
+            raise SendToError(f"Zástupce nevede na tento PDF-boy (cesta k programu má nejspíš znaky, které kódová stránka "
+                              f"Windows neumí):\nvede na: {seen['cil'] or '?'} {seen['argumenty']}\n"
+                              f"má vést na: {exe} {quote_args(fixed + args)}\n({seen['jak']})")
         made.append(path)
     return made
 

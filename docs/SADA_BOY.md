@@ -99,6 +99,9 @@ Sloučený dokument se ukládá až v okně (uživatel může strany přeskláda
 Stejné okno je zase odebere (jen soubory s těmito jmény). Když se složka PDF-boy přesune (jiné písmeno flashky), okno to pozná
 („nevedou na tento program“) a nabídne opravu. Zástupce vyrábí Windows (`WScript.Shell` přes PowerShell v odděleném procesu –
 žádné COM v procesu aplikace, hodnoty se předávají proměnnými prostředí); PDF-boy pak soubor přečte a ověří, že vede na něj.
+Zástupce vzniká pod dočasným jménem z písmen ASCII a pak se přejmenuje: `WScript.Shell` převádí jméno souboru přes kódovou
+stránku Windows a mimo středoevropskou by z „sloučit“ udělal „sloucit“ (zjištěno ve Windows CI). Cesta k programu se znaky,
+které kódová stránka neumí, skončí srozumitelnou chybou s ručním postupem, ne vadným zástupcem.
 Ostatní nástroje mohou postup převzít z `core/sendto.py` (dohoda: každý nástroj spravuje jen své zástupce).
 
 Mez: Průzkumník předá nejvýš asi 32 000 znaků cest; stovky souborů najednou je lepší přetáhnout do okna.

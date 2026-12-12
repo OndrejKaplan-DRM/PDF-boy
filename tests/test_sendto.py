@@ -48,10 +48,11 @@ def test_install_recognise_repair_remove(menu, monkeypatch):
     st = sendto.state()
     assert st["stav"] == "jsou" and st["slozka"] == str(menu) and all(i["existuje"] and i["sem"] for i in st["polozky"])
     exe, fixed = sendto.target()
-    merge, plain = (sendto.read_link(open(m, "rb").read()) for m in made)
+    merge, single = (sendto.read_link(open(m, "rb").read()) for m in made)
     assert sendto._same_path(merge["cil"], exe) and merge["argumenty"].endswith("--sloucit --seradit")   # sloučení řadí podle jména
-    assert all(a in merge["argumenty"] for a in fixed) and "--sloucit" not in plain["argumenty"]
-    assert merge["popis"] == sendto.ENTRIES[0][2] and sendto._same_path(merge["slozka"], os.path.dirname(exe))
+    assert all(a in merge["argumenty"] for a in fixed) and "--sloucit" not in single["argumenty"]
+    assert plain(merge["popis"]) == plain(sendto.ENTRIES[0][2]) and sendto._same_path(merge["slozka"], os.path.dirname(exe))
+    assert not [f for f in os.listdir(menu) if f.startswith("pdfboy-zastupce-")]         # dočasné jméno po sobě nezůstává
     assert sendto.inspect(made[0]) == {"sem": True, "cil": merge["cil"], "argumenty": merge["argumenty"], "jak": "stavba zástupce"}
     # PDF-boy se přesunul (jiná složka, jiné písmeno flashky): zástupci vedou jinam, „Opravit“ je přepíše
     real = sendto.target
@@ -121,6 +122,11 @@ def test_settings_form_shows_the_button_and_keeps_values(menu, win):
     form.deleteLater()
 
 
+def plain(text: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
 @pytest.mark.skipif(os.name != "nt", reason="skutečné zástupce .lnk vyrábí a čte jen Windows")
 def test_windows_makes_real_shortcuts(menu):
     made = sendto.install()
@@ -135,8 +141,10 @@ def test_windows_makes_real_shortcuts(menu):
         out = r.stdout.decode("utf-8", "replace").splitlines()
         assert r.returncode == 0 and len(out) >= 3, r.stderr.decode("utf-8", "replace")
         assert sendto._same_path(out[0], exe), (out, exe)             # Windows smí cestu zapsat jinak (krátká jména, spojení složek)
-        assert out[1] == sendto.quote_args(fixed + args) and out[2] == tip, out
+        assert out[1] == sendto.quote_args(fixed + args), out
+        assert plain(out[2]) == plain(tip), out                        # popisek jde přes kódovou stránku Windows (č → c)
         seen = sendto.read_link(open(path, "rb").read())               # vlastní čtení se shoduje s tím, co vrací Windows
-        assert seen and sendto._same_path(seen["cil"], out[0]) and seen["argumenty"] == out[1] and seen["popis"] == tip, (seen, out)
+        assert seen and sendto._same_path(seen["cil"], out[0]) and seen["argumenty"] == out[1] and seen["popis"] == out[2], (seen, out)
         assert sendto.inspect(path)["sem"], sendto.inspect(path)
+    assert sorted(os.listdir(menu)) == NAMES                           # jména s háčky a pomlčkou přesně, i mimo českou kódovou stránku
     assert sendto.state()["stav"] == "jsou" and sendto.remove() == 2
