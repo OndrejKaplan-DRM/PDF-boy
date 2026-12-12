@@ -48,9 +48,11 @@ def test_install_recognise_repair_remove(menu, monkeypatch):
     st = sendto.state()
     assert st["stav"] == "jsou" and st["slozka"] == str(menu) and all(i["existuje"] and i["sem"] for i in st["polozky"])
     exe, fixed = sendto.target()
-    data = open(made[0], "rb").read().decode("utf-16-le", "ignore")
-    assert exe in data and "--sloucit --seradit" in data and all(a in data for a in fixed)   # sloučení řadí podle jména
-    assert "--sloucit" not in open(made[1], "rb").read().decode("utf-16-le", "ignore")
+    merge, plain = (sendto.read_link(open(m, "rb").read()) for m in made)
+    assert sendto._same_path(merge["cil"], exe) and merge["argumenty"].endswith("--sloucit --seradit")   # sloučení řadí podle jména
+    assert all(a in merge["argumenty"] for a in fixed) and "--sloucit" not in plain["argumenty"]
+    assert merge["popis"] == sendto.ENTRIES[0][2] and sendto._same_path(merge["slozka"], os.path.dirname(exe))
+    assert sendto.inspect(made[0]) == {"sem": True, "cil": merge["cil"], "argumenty": merge["argumenty"], "jak": "stavba zástupce"}
     # PDF-boy se přesunul (jiná složka, jiné písmeno flashky): zástupci vedou jinam, „Opravit“ je přepíše
     real = sendto.target
     monkeypatch.setattr(sendto, "target", lambda: (os.path.join(os.path.dirname(exe), "jinde", os.path.basename(exe)), fixed))
@@ -77,6 +79,8 @@ def test_arguments_survive_spaces_and_quotes():
     assert sendto._contains("x C:\\Boy\\PDFboy\\PDFBOY.EXE y".encode("utf-16-le"), "c:\\boy\\pdfboy\\PDFboy.exe")
     assert sendto._contains(b"\x00" + "C:\\Boy\\PDFboy.exe".encode("utf-16-le"), "C:\\Boy\\PDFboy.exe")   # lichý posun
     assert sendto._contains(b"...C:\\Boy\\PDFboy.exe...", "C:\\Boy\\PDFboy.exe") and not sendto._contains(b"nic", "C:\\Boy")
+    assert sendto.read_link(b"neni zastupce") is None and sendto.read_link(b"L\x00\x00\x00" + bytes(40)) is None
+    assert sendto._same_path("C:/Boy/PDFboy/PDFBOY.EXE", "c:\\boy\\pdfboy\\PDFboy.exe") and not sendto._same_path("", "")
 
 
 def test_button_adds_and_removes_and_says_what_it_does(menu, win):
@@ -130,7 +134,9 @@ def test_windows_makes_real_shortcuts(menu):
                            env=dict(os.environ, PDFBOY_LNK=path), capture_output=True, timeout=120)
         out = r.stdout.decode("utf-8", "replace").splitlines()
         assert r.returncode == 0 and len(out) >= 3, r.stderr.decode("utf-8", "replace")
-        assert os.path.normcase(out[0]) == os.path.normcase(exe)
-        assert out[1] == sendto.quote_args(fixed + args) and out[2] == tip
-        assert sendto.points_here(path)
+        assert sendto._same_path(out[0], exe), (out, exe)             # Windows smí cestu zapsat jinak (krátká jména, spojení složek)
+        assert out[1] == sendto.quote_args(fixed + args) and out[2] == tip, out
+        seen = sendto.read_link(open(path, "rb").read())               # vlastní čtení se shoduje s tím, co vrací Windows
+        assert seen and sendto._same_path(seen["cil"], out[0]) and seen["argumenty"] == out[1] and seen["popis"] == tip, (seen, out)
+        assert sendto.inspect(path)["sem"], sendto.inspect(path)
     assert sendto.state()["stav"] == "jsou" and sendto.remove() == 2

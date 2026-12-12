@@ -349,7 +349,7 @@ def test_contract_is_read_from_the_tail_of_a_big_model(tmp_path):
 def test_locate_prefers_env_then_setting_then_suite(boy, tmp_path, monkeypatch):
     found = ocrboy.locate()
     assert found.cli == boy.cli and found.version == "9.9.9" and found.contract == 1
-    other = boy_cases.fake_ocrboy(str(tmp_path / "Jinde" / "OCRboy"), manifest=False)
+    other = boy_cases.fake_ocrboy(str(tmp_path / "Jinde" / "OCRboy"))
     assert ocrboy.locate(custom=other).cli == other                 # cesta z nastavení: soubor
     assert ocrboy.locate(custom=os.path.dirname(other)).cli == other            # … nebo složka
     assert ocrboy.locate(custom=str(tmp_path / "neni")).cli == boy.cli          # neplatná cesta: zpět k sadě

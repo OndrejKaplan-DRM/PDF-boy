@@ -9,6 +9,8 @@ Modul nepotřebuje Qt a při startu okna se nenačítá."""
 from __future__ import annotations
 
 import os
+import re
+import struct
 import subprocess
 import sys
 
@@ -56,31 +58,115 @@ def link_path(name: str) -> str | None:
 
 
 def _contains(data: bytes, text: str) -> bool:
-    """Je v souboru .lnk tento text? Cesty jsou v něm v UTF-16 (někdy i v kódové stránce); velikost písmen nerozhoduje."""
+    """Je v souboru .lnk tento text? Hledá se přímo v bajtech, bez dekódování souboru (binární okolí řetězců by
+    dekódování UTF-16 rozhodilo o bajt): jako UTF-16 i jako jednobajtové kódování, velikost písmen nerozhoduje."""
     if not text:
         return True
-    low = text.lower()
-    for shift in (0, 1):                                              # řetězec může začínat na lichém bajtu
-        if low in data[shift:].decode("utf-16-le", "ignore").lower():
-            return True
-    for enc in ("mbcs", "cp1250", "utf-8"):
+    for enc in ("utf-16-le", "mbcs", "cp1250", "utf-8"):
+        parts = []
         try:
-            if low.encode(enc) in data.lower():
-                return True
-        except (LookupError, UnicodeError):
+            for ch in text:
+                alts = sorted({v.encode(enc) for v in (ch, ch.lower(), ch.upper())})
+                parts.append(re.escape(alts[0]) if len(alts) == 1 else b"(?:" + b"|".join(re.escape(x) for x in alts) + b")")
+        except (LookupError, UnicodeError):                           # kódování tu není, nebo znak neumí
             continue
+        if re.search(b"".join(parts), data, re.S):
+            return True
     return False
+
+
+# příznaky hlavičky zástupce (MS-SHLLINK, ShellLinkHeader.LinkFlags)
+HAS_IDLIST, HAS_LINKINFO, HAS_NAME, HAS_RELPATH, HAS_WORKDIR, HAS_ARGS, HAS_ICON, IS_UNICODE = (1 << k for k in range(8))
+
+
+def read_link(data: bytes) -> dict | None:
+    """Cíl a argumenty ze souboru .lnk (formát MS-SHLLINK): {"cil", "argumenty", "slozka", "popis"}; None = není to
+    zástupce nebo má jinou stavbu. Jen čtení – zástupce píší Windows."""
+    try:
+        if len(data) < 76 or struct.unpack_from("<I", data, 0)[0] != 0x4C:
+            return None
+        flags = struct.unpack_from("<I", data, 20)[0]
+        pos = 76
+        if flags & HAS_IDLIST:
+            pos += 2 + struct.unpack_from("<H", data, pos)[0]
+        target = ""
+        if flags & HAS_LINKINFO:
+            size, head, _fl, _vol, base, _net, suffix = struct.unpack_from("<7I", data, pos)
+            ubase = usuffix = 0
+            if head >= 0x24:
+                ubase, usuffix = struct.unpack_from("<2I", data, pos + 28)
+
+            def ansi(off):
+                if not off:
+                    return ""
+                raw = data[pos + off:data.index(b"\0", pos + off)]
+                for enc in ("mbcs", "cp1250"):
+                    try:
+                        return raw.decode(enc)
+                    except (LookupError, UnicodeError):
+                        continue
+                return raw.decode("latin-1")
+
+            def wide(off):
+                if not off:
+                    return ""
+                end = pos + off
+                while data[end:end + 2] not in (b"\0\0", b""):
+                    end += 2
+                return data[pos + off:end].decode("utf-16-le", "replace")
+            target = (wide(ubase) + wide(usuffix)) if ubase else (ansi(base) + ansi(suffix))
+            pos += size
+        out = {"cil": target, "argumenty": "", "slozka": "", "popis": ""}
+        for bit, key in ((HAS_NAME, "popis"), (HAS_RELPATH, ""), (HAS_WORKDIR, "slozka"), (HAS_ARGS, "argumenty"), (HAS_ICON, "")):
+            if not flags & bit:
+                continue
+            n = struct.unpack_from("<H", data, pos)[0]
+            pos += 2
+            if flags & IS_UNICODE:
+                text, pos = data[pos:pos + 2 * n].decode("utf-16-le", "replace"), pos + 2 * n
+            else:
+                text, pos = data[pos:pos + n].decode("cp1250", "replace"), pos + n
+            if key:
+                out[key] = text
+        return out
+    except (struct.error, ValueError, IndexError):
+        return None
+
+
+def _same_path(a: str, b: str) -> bool:
+    """Tatáž cesta bez ohledu na velikost písmen a lomítka; existují-li oba soubory, i přes krátká jména (PROGRA~1)."""
+    def norm(p):
+        return os.path.normcase(os.path.normpath(p)).lower().replace("/", "\\")
+    if not a or not b:
+        return False
+    if norm(a) == norm(b):
+        return True
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
+def inspect(path: str) -> dict:
+    """Co je v zástupci a jestli vede na tento PDF-boy: {"sem": bool, "cil", "argumenty", "jak"} (jak = čím se to poznalo)."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read(1 << 20)
+    except OSError as e:
+        return {"sem": False, "cil": "", "argumenty": "", "jak": f"soubor nejde číst: {e}"}
+    exe, fixed = target()
+    link = read_link(data)
+    if link and link["cil"]:
+        ok = _same_path(link["cil"], exe) and all(a.lower() in link["argumenty"].lower() for a in fixed)
+        return {"sem": ok, "cil": link["cil"], "argumenty": link["argumenty"], "jak": "stavba zástupce"}
+    ok = _contains(data, exe) and all(_contains(data, a) for a in fixed)      # neobvyklá stavba: hledat cestu v bajtech
+    return {"sem": ok, "cil": link["cil"] if link else "", "argumenty": link["argumenty"] if link else "",
+            "jak": "hledání v bajtech" + ("" if link else " (hlavička není zástupce)")}
 
 
 def points_here(path: str) -> bool:
     """Vede zástupce na tento PDF-boy (program i pevné argumenty)? Čte se soubor, nic se nespouští."""
-    try:
-        with open(path, "rb") as f:
-            data = f.read(1 << 20)
-    except OSError:
-        return False
-    exe, fixed = target()
-    return _contains(data, exe) and all(_contains(data, a) for a in fixed)
+    return inspect(path)["sem"]
 
 
 def state() -> dict:
@@ -132,9 +218,22 @@ def _make_link_windows(path: str, exe: str, args: str, workdir: str, tip: str, i
 
 
 def _make_link_stub(path: str, exe: str, args: str, workdir: str, tip: str, icon: str) -> None:
-    """Mimo Windows (vývoj a testy se složkou z PDFBOY_SENDTO): soubor se stejnými údaji, který Windows nečtou."""
+    """Mimo Windows (vývoj a testy se složkou z PDFBOY_SENDTO): soubor se stavbou zástupce podle MS-SHLLINK – hlavička,
+    LinkInfo s cestou cíle (i v UTF-16) a řetězce. Stačí pro vlastní čtení; skutečné zástupce píší jen Windows."""
+    def text(value: str) -> bytes:
+        return struct.pack("<H", len(value)) + value.encode("utf-16-le")
+    flags = HAS_LINKINFO | HAS_NAME | HAS_WORKDIR | HAS_ARGS | IS_UNICODE | (HAS_ICON if icon else 0)
+    header = struct.pack("<I16sI", 0x4C, bytes.fromhex("0114020000000000c000000000000046"), flags) + bytes(76 - 24)
+    base_a = exe.encode("cp1250", "replace") + b"\0"
+    base_w = exe.encode("utf-16-le") + b"\0\0"
+    head = 0x24
+    off_a, off_sfx = head, head + len(base_a)
+    off_w = off_sfx + 1
+    off_wsfx = off_w + len(base_w)
+    body = base_a + b"\0" + base_w + b"\0\0"
+    info = struct.pack("<9I", head + len(body), head, 1, 0, off_a, 0, off_sfx, off_w, off_wsfx) + body
     with open(path, "wb") as f:
-        f.write(b"PDFBOY-LNK-NAPODOBENINA\0" + "\0".join([exe, args, workdir, tip, icon]).encode("utf-16-le"))
+        f.write(header + info + text(tip) + text(workdir) + text(args) + (text(icon) if icon else b"") + bytes(4))
 
 
 def make_link(path: str, exe: str, args: str, workdir: str, tip: str, icon: str = "") -> None:
@@ -154,8 +253,12 @@ def install() -> list[str]:
     for name, args, tip in ENTRIES:
         path = os.path.join(f, name + ".lnk")
         make_link(path, exe, quote_args(fixed + args), os.path.dirname(exe), tip, icon)
-        if not os.path.isfile(path) or not points_here(path):
-            raise SendToError(f"Zástupce se vytvořil, ale nevede na tento PDF-boy:\n{path}")
+        if not os.path.isfile(path):
+            raise SendToError(f"Windows zástupce nevytvořily:\n{path}")
+        seen = inspect(path)
+        if not seen["sem"]:
+            raise SendToError(f"Zástupce se vytvořil, ale nevede na tento PDF-boy:\n{path}\nvede na: {seen['cil'] or '?'} "
+                              f"{seen['argumenty']}\nmá vést na: {exe} {quote_args(fixed + args)}\n({seen['jak']})")
         made.append(path)
     return made
 
