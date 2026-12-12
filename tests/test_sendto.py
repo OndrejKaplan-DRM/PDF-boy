@@ -2,6 +2,7 @@
 Mimo Windows se místo skutečného .lnk píše napodobenina se stejnými údaji (složku dává PDFBOY_SENDTO); skutečné
 zástupce vyrábí a zpětně čte až test označený jen pro Windows (běží v CI)."""
 import os
+import shutil
 import subprocess
 
 import pytest
@@ -133,11 +134,13 @@ def test_windows_makes_real_shortcuts(menu):
     exe, fixed = sendto.target()
     ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:PDFBOY_LNK);"
           "[Console]::OutputEncoding=[Text.Encoding]::UTF8;Write-Output $s.TargetPath;Write-Output $s.Arguments;Write-Output $s.Description")
-    for path, (_name, args, tip) in zip(made, sendto.ENTRIES):
+    for k, (path, (_name, args, tip)) in enumerate(zip(made, sendto.ENTRIES)):
         with open(path, "rb") as f:
             assert f.read(4) == b"L\x00\x00\x00"                                          # hlavička zástupce Windows
+        probe = str(menu.parent / f"cteni{k}.lnk")                     # WScript.Shell neotevře jméno s háčky mimo kódovou
+        shutil.copyfile(path, probe)                                   # stránku Windows (vrátí prázdný zástupce): číst kopii
         r = subprocess.run([sendto._powershell(), "-NoProfile", "-NonInteractive", "-Command", ps],
-                           env=dict(os.environ, PDFBOY_LNK=path), capture_output=True, timeout=120)
+                           env=dict(os.environ, PDFBOY_LNK=probe), capture_output=True, timeout=120)
         out = r.stdout.decode("utf-8", "replace").splitlines()
         assert r.returncode == 0 and len(out) >= 3, r.stderr.decode("utf-8", "replace")
         assert sendto._same_path(out[0], exe), (out, exe)             # Windows smí cestu zapsat jinak (krátká jména, spojení složek)
