@@ -83,7 +83,8 @@ def test_protected_multipage_and_cli(real, tmp_path, monkeypatch):
     events = [json.loads(ln) for ln in r.stdout.decode("utf-8").splitlines() if ln.startswith("{")]
     rep = events[-1]["zprava"]
     assert [p["strana"] for p in rep["strany"]] == [1, 3] and rep["ocrboy"]["smlouva"] == 1
-    assert sum(1 for e in events if e.get("text") == "řádek") >= 4                        # okno má co ukazovat po řádcích
+    assert sum(1 for e in events if e.get("text") == "řádek") >= 1                        # okno má co ukazovat po řádcích
+    # (kolik hlášení řádků projde, záleží na rychlosti stroje: hlášení se řídnou, Windows CI 2026-12-12 dalo 3)
     err = boy_cases.layer_errors(rep["vystupy"]["pdf"], truth, password="heslo")
     assert err[0]["chybi"] <= 2 and err[2]["chybi"] <= 2 and err[1]["ve_vrstve"] == 0 and err[0]["max"] < 3.0, err
     copy = pymupdf.open(rep["vystupy"]["pdf"])

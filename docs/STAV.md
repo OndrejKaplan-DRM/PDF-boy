@@ -4,7 +4,13 @@ Poslední sešna: **2026-12-11 až 12-12 (6. sešna)** – sada Boy, rozhodnutí
 „Otevřít v…“ a `nastroj.json`, „Odeslat do“, test „běžný úkol ≤ 3 kroky“ (D-047 až D-054).
 Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
 
-- **Verze 0.8.0** (`main`, sestavení a čísla z Windows: viz „Kde začít příště“ bod 1 – doplňuje se po běhu CI).
+- **Vydaná verze je 0.8.0** (`main` `e96d389`, sestavení 49011318606, 2026-12-12 19:08 UTC, Releases → „prubezne“, zip 110 MB,
+  sha256 `5480b1d51decb542770283f97a834f65ea3c2077cd2fccc67d1f5985383bb3d2`): 268 testů na Windows (652 s), start 985 ms
+  první a 632 ms teplý, zkouška sestavené aplikace 13 kroků (i `nastroj.json` vedle programu, nabídka „Otevřít v…“ a zástupci
+  „Odeslat do“ vytvoření a odebrání sestaveným `PDFboy.exe`), převod docx 106 992 B a xlsx 2 709 B, složka 258 MB.
+  **Sada ve Windows:** vedle sestaveného PDF-boy rozbalený vydaný OCR-boy 0.7.0 se našel přes `nastroj.json`, sken i fotku
+  přečetl („četl: OCR-boy 0.7.0, rychlý profil“) a prošlo 14 z 15 zkoušek se skutečným OCR-boy (patnáctá měla příliš přísný
+  počet hlášení řádků – opraveno v testu). Před tím tři běhy s padlými testy nic nevydaly (zástupci a kódová stránka, viz D-052).
 
 - **Vydaná verze je 0.7.0** (`main` `02a97db`, sestavení 48661824662, 2026-12-10 22:46 UTC, Releases → „prubezne“, zip 115 MB):
   162 testů na Windows (417 s), start 975 ms první a 626 ms teplý, samotest a převod (docx 106 992 B, xlsx 2 709 B) zelené,
@@ -224,9 +230,10 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 
 ## Kde začít příště
 
-1. **0.8.0 (sada Boy, 1a–4a) je v `main`.** Stav sestavení z Windows: `git fetch --depth=1 origin ci-results && git show
-   FETCH_HEAD:out/stav.txt`; nové soubory `out/sada.txt` (vydaný OCR-boy vedle sestaveného PDF-boy: nalezení, čtení skenu
-   a fotky, 15 zkoušek se skutečným OCR-boy) a kroky „sada Boy“ a „Odeslat do“ v `out/selftest/selftest.json`.
+1. **0.8.0 (sada Boy, 1a–4a) je vydaná** (čísla nahoře). Stav sestavení z Windows: `git fetch --depth=1 origin ci-results &&
+   git show FETCH_HEAD:out/stav.txt`; nové soubory `out/sada.txt` (vydaný OCR-boy vedle sestaveného PDF-boy: nalezení, čtení
+   skenu a fotky, zkoušky se skutečným OCR-boy) a kroky „sada Boy“ a „Odeslat do“ v `out/selftest/selftest.json`.
+   Ve skutečném Průzkumníku a se skutečnými okny sourozenců to ještě nikdo nezkoušel – to může jen Ondřej.
    Ondřej má zkusit na svém stroji: rozbalit OCR-boy vedle PDF-boy (`Boy\PDFboy`, `Boy\OCRboy`), Ctrl+Shift+R na skenu,
    Soubor → Otevřít v…, Úpravy → Zástupci v „Odeslat do“.
 2. **Čeká na Ondřeje (volby ze závěrečné zprávy 2026-12-12):**
