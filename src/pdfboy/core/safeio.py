@@ -17,6 +17,13 @@ def unique_path(path: str) -> str:
     return f"{base} ({n}){ext}"
 
 
+def natural_key(path: str) -> list:
+    """Klíč řazení jmen jako v Průzkumníku: „sken 2“ před „sken 10“, bez ohledu na velikost písmen; pak podle složky."""
+    name = os.path.basename(path).lower()
+    parts = [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in re.split(r"(\d+)", name) if p]
+    return parts + [(2, 0, os.path.dirname(path).lower())]
+
+
 def copy_name(path: str, suffix: str = "upraveno") -> str:
     """Návrh jména kopie vedle originálu: „soubor (upraveno).pdf“."""
     base, ext = os.path.splitext(path)

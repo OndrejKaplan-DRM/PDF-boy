@@ -34,6 +34,18 @@ class Form(QDialog):
                 lab.setWordWrap(True)
                 form.addRow(lab)
                 continue
+            if kind == "button":                              # akce mimo hodnoty formuláře (zástupci v „Odeslat do“)
+                btn = QPushButton(f.get("text", ""))
+                btn.clicked.connect(lambda _c=False, ff=f: ff["run"](self))
+                if f.get("tip"):
+                    btn.setToolTip(f["tip"])
+                row = QWidget()
+                h = QHBoxLayout(row)
+                h.setContentsMargins(0, 0, 0, 0)
+                h.addWidget(btn)
+                h.addStretch(1)
+                form.addRow(f.get("label", ""), row)
+                continue
             if kind in ("str", "password"):
                 w = QLineEdit(str(f.get("default", "")))
                 if kind == "password":

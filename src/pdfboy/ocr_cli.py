@@ -26,7 +26,12 @@ def add_parsers(sub) -> None:
     p.add_argument("--rychle", action="store_true", help="jen jedno čtení (bez kontrolního; méně označených nejistot)")
     p.add_argument("--nahradit", action="store_true", help="rozbitou textovou vrstvu skenu nahradit novým rozpoznáním")
     p.add_argument("--jazyk", help="např. ces+eng (výchozí)")
-    p.add_argument("--motory", help="tess, win nebo tess,win (výchozí: vše, co je k dispozici)")
+    p.add_argument("--motory", help="vestavěné OCR: tess, win nebo tess,win (výchozí: vše, co je k dispozici)")
+    p.add_argument("--motor", choices=["auto", "ocrboy", "vlastni"], default=None,
+                   help="kdo čte: auto = OCR-boy, když je vedle PDF-boy (jinak nouzově vestavěné OCR); ocrboy = jen OCR-boy; "
+                        "vlastni = jen vestavěné OCR")
+    p.add_argument("--profil", choices=["rychly", "plny"], default="rychly",
+                   help="profil OCR-boy: rychly (výchozí) nebo plny (asi 2× déle, přesnější)")
     p.add_argument("--heslo")
     p.add_argument("--json", action="store_true", help="průběh a výsledek jako řádky JSON (pro okno aplikace)")
     p = sub.add_parser("ocr-zkouska", help="zkouška OCR na vlastním dokumentu, který text má: kolik by přečetlo správně")
@@ -49,32 +54,67 @@ def add_parsers(sub) -> None:
     p.add_argument("--json", action="store_true", help="průběh a výsledek jako řádky JSON (pro okno aplikace)")
 
 
+def _emit(a):
+    """Funkce, která hlásí kroky práce oknu průběžně (jedna řádka JSON na krok); bez --json nic nehlásí."""
+    if not getattr(a, "json", False):
+        return None
+    return lambda text, **d: print(json.dumps({"udalost": "faze", "text": text, **d}, ensure_ascii=False), flush=True)
+
+
 def _json_phases(a) -> None:
-    """Kroky práce hlásit oknu průběžně (jedna řádka JSON na krok)."""
-    if getattr(a, "json", False):
+    """Kroky vestavěného OCR hlásit oknu (načte core.ocr a s ním Pillow – jen na cestě vestavěného OCR a převodu)."""
+    emit = _emit(a)
+    if emit is not None:
         from .core import ocr
-        ocr.PHASE = lambda text, **d: print(json.dumps({"udalost": "faze", "text": text, **d}, ensure_ascii=False), flush=True)
+        ocr.PHASE = emit
+
+
+def pick_engine(want: str | None):
+    """Kdo bude číst → („ocrboy“, nástroj) nebo („vlastni“, None). auto: OCR-boy, když je vedle PDF-boy (rozhodnutí 1a).
+    Výchozí volbu jde změnit proměnnou PDFBOY_OCR_MOTOR (okno ji nastavuje z nastavení `ocr.engine`)."""
+    from .core import ocrboy
+    want = want or os.environ.get("PDFBOY_OCR_MOTOR") or "auto"
+    if want == "vlastni":
+        return "vlastni", None
+    tool = ocrboy.locate()
+    if tool is None:
+        if want == "ocrboy":
+            raise ocrboy.OcrBoyError("OCR-boy vedle PDF-boy není (rozbal ho do společné složky sady, viz Nápověda → O aplikaci).")
+        return "vlastni", None
+    return "ocrboy", tool
 
 
 def run(a) -> int:
-    from .core import ocr, ocr_out
-    _json_phases(a)
+    if os.environ.get("PDFBOY_OCR_SKUPINA") and hasattr(os, "setpgrp"):
+        try:                                                       # pouští okno: vlastní skupina procesů, ať „Zrušit“ ukončí
+            os.setpgrp()                                           # i OCR-boy, který si tento proces spustí
+        except OSError:
+            pass
     if a.cmd == "prevod":
+        _json_phases(a)
         return convert_cmd(a)
     if a.cmd == "ocr-stav":
         print(json.dumps(status(), ensure_ascii=False))
         return 0
-    if not ocr.languages():
-        print("Chybí jazyková data pro OCR (složka ocr/tessdata vedle aplikace).", file=sys.stderr)
-        return 3
     a.heslo = a.heslo or os.environ.get("PDFBOY_HESLO", "")       # okno předává heslo prostředím, ne příkazovou řádkou
     if a.cmd == "ocr-zkouska":
+        from .core import ocr
+        if not ocr.languages():
+            print("Chybí jazyková data pro OCR (složka ocr/tessdata vedle aplikace).", file=sys.stderr)
+            return 3
         return trial(a)
+    from .core import ocrboy
+    try:
+        engine, tool = pick_engine(a.motor)
+    except ocrboy.OcrBoyError as e:
+        print(str(e), file=sys.stderr)
+        return 3
     doc = pymupdf.open(a.pdf)
     count = doc.page_count if not doc.is_encrypted or doc.authenticate(a.heslo or "") else 0
     doc.close()
     pages = None if a.strany == "vše" else ranges.parse(a.strany, count)
     out_pdf = "" if a.bez_pdf else (a.out_pdf or safeio.copy_name(a.pdf, "ocr"))
+    emit = _emit(a)
 
     def progress(done, total, page):
         if a.json:
@@ -83,9 +123,34 @@ def run(a) -> int:
         else:
             print(f"strana {page['strana']}: {page['semafor']} ({page['proc']})", flush=True)
 
-    rep = ocr_out.run(a.pdf, pages=pages, out_pdf=out_pdf, out_txt=a.text or "", out_csv=a.tabulky or "", lang=a.jazyk,
-                      careful=not a.rychle, replace=a.nahradit, engs=tuple(a.motory.split(",")) if a.motory else None, password=a.heslo or "",
-                      progress=progress)
+    rep, fallback = None, ""
+    if engine == "ocrboy":
+        from .core import ocrboy_out
+        try:
+            rep = ocrboy_out.run(a.pdf, pages=pages, out_pdf=out_pdf, out_txt=a.text or "", out_csv=a.tabulky or "",
+                                 replace=a.nahradit, password=a.heslo or "", progress=progress, profile=a.profil, tool=tool,
+                                 phase=emit)
+        except ocrboy.OcrBoyError as e:
+            if a.motor == "ocrboy":                               # výslovně jen OCR-boy: nenahrazovat potichu
+                print(str(e), file=sys.stderr)
+                return 1
+            fallback = str(e)
+            if emit:
+                emit(f"OCR-boy selhal – čtu nouzově vestavěným OCR ({fallback[:120]})")
+    if rep is None:
+        from .core import ocr, ocr_out
+        if not ocr.languages():
+            print((fallback + "\n" if fallback else "") +
+                  "OCR-boy vedle PDF-boy není a chybí i jazyková data vestavěného OCR (složka ocr/tessdata vedle aplikace).",
+                  file=sys.stderr)
+            return 3
+        if emit:
+            ocr.PHASE = emit
+        rep = ocr_out.run(a.pdf, pages=pages, out_pdf=out_pdf, out_txt=a.text or "", out_csv=a.tabulky or "", lang=a.jazyk,
+                          careful=not a.rychle, replace=a.nahradit, engs=tuple(a.motory.split(",")) if a.motory else None,
+                          password=a.heslo or "", progress=progress)
+        rep["nouzove"] = fallback or ("vyžádáno vestavěné OCR" if a.motor == "vlastni" or os.environ.get("PDFBOY_OCR_MOTOR") == "vlastni"
+                                     else "OCR-boy vedle PDF-boy není")
     if a.json:
         print(json.dumps({"udalost": "konec", "zprava": rep}, ensure_ascii=False), flush=True)
     else:
@@ -96,7 +161,6 @@ def run(a) -> int:
 def convert_cmd(a) -> int:
     """Převod do Wordu a Excelu (D-041). Originál se nemění, existující soubor se nepřepíše."""
     from .core import convert
-    _json_phases(a)
     a.heslo = a.heslo or os.environ.get("PDFBOY_HESLO", "")
     src = convert.open_input(a.vstup)
     count = src.page_count if not src.is_encrypted or src.authenticate(a.heslo or "") else 0
@@ -128,8 +192,20 @@ def convert_cmd(a) -> int:
 
 
 def status() -> dict:
-    from .core import ocr
-    out = {"jazyky": ocr.languages(), "motory": ocr.engines(), "vychozi": ocr.default_lang(), "windows": []}
+    """Co je pro OCR k dispozici: OCR-boy (kde je a jakou má verzi) a nouzové vestavěné OCR (jazyky, motory)."""
+    from .core import ocrboy
+    tool = ocrboy.locate()
+    boy = {"nalezen": tool is not None}
+    if tool is not None:
+        st = ocrboy.status(tool)
+        boy.update(cesta=tool.cli, verze=st.get("verze", ""), tesseract=st.get("tesseract", ""), chyba=st.get("chyba", ""))
+    out = {"ocrboy": boy, "jazyky": [], "motory": [], "vychozi": "", "windows": []}
+    try:
+        from .core import ocr
+    except ImportError as e:                                       # sestavení bez Pillow: vestavěné OCR není
+        out["chyba"] = f"vestavěné OCR není k dispozici: {e}"
+        return out
+    out.update(jazyky=ocr.languages(), motory=ocr.engines(), vychozi=ocr.default_lang())
     if os.name == "nt":
         from .core import ocr_win
         out["windows"] = ocr_win.languages()
@@ -141,8 +217,9 @@ def summary(rep: dict) -> str:
     if not pages:
         return "Žádná strana k rozpoznání (dokument už text má, nebo je prázdný)."
     cnt = Counter(p["semafor"] for p in pages)
+    who = reader(rep)
     out = [f"Rozpoznáno stran: {len(pages)} (zelená {cnt['zelená']}, žlutá {cnt['žlutá']}, červená {cnt['červená']}); "
-           f"přeskočeno {rep.get('preskoceno', 0)}; motory: {', '.join(rep['motory'])}."]
+           f"přeskočeno {rep.get('preskoceno', 0)}; četl: {who}."]
     for kind, val in rep["vystupy"].items():
         out.append(f"{kind}: {val if isinstance(val, str) else str(len(val)) + ' souborů'}")
     check = [(p["strana"], c) for p in pages for c in p["kontrola"]]
@@ -150,6 +227,17 @@ def summary(rep: dict) -> str:
         out.append(f"Ke kontrole: {len(check)} míst, z toho čísel {sum(1 for _s, c in check if c['cislo'])}.")
         out += [f"  str. {s}: {c['text']}" + (f"  (jiné čtení: {c['jinak']})" if c["jinak"] else "") for s, c in check[:40]]
     return "\n".join(out)
+
+
+def reader(rep: dict) -> str:
+    """Kdo četl, jednou větou pro souhrn a okno výsledku: „OCR-boy 0.6.1, rychlý profil“ nebo „vestavěné OCR (nouzově: …)“."""
+    boy = rep.get("ocrboy")
+    if boy:
+        from .core.ocrboy import PROFILES
+        ver = f" {boy['verze']}" if boy.get("verze") else ""
+        return f"OCR-boy{ver}, {PROFILES.get(boy.get('profil'), boy.get('profil'))} profil"
+    why = rep.get("nouzove")
+    return "vestavěné OCR (" + ", ".join(rep.get("motory", [])) + ")" + (f" – nouzově: {why}" if why else "")
 
 
 def _tok(s: str) -> list[str]:

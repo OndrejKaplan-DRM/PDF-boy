@@ -5,7 +5,7 @@ import os
 
 from PySide6.QtWidgets import QMenu
 
-from . import convert_ui, glyphs, ocr_ui, ops, ops_misc, ops_tabs, printing, tools_ui
+from . import convert_ui, glyphs, ocr_ui, ops, ops_misc, ops_tabs, printing, sendto_ui, suite_ui, tools_ui
 
 FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hledat další"),
          ("F4", "view.organizer", "Organizér"), ("F5", "page.insert", "Vložit soubor"),
@@ -15,10 +15,10 @@ FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hl
 MENUS = [
     ("&Soubor", ["file.open", "@recent", "file.merge", "file.merge_open", None, "file.save_over", "file.save_copy", None,
                  ("Exportovat", ["file.export_images", "file.export_text"]), "file.print", "file.print_preview", None,
-                 "file.info", "file.reveal", "file.copy_path", None, "file.close", "file.quit"]),
+                 "file.info", "file.reveal", "file.copy_path", "@open_in", None, "file.close", "file.quit"]),
     ("Ú&pravy", ["edit.undo", "edit.redo", None, "edit.copy", "edit.select_all", "edit.copy_page_image", None,
                  "edit.find", "edit.find_next", "edit.find_prev", "edit.find_folder", None,
-                 "edit.settings", "edit.keys"]),
+                 "edit.settings", "edit.keys", "edit.sendto"]),
     ("&Zobrazení", ["view.zoom_in", "view.zoom_out", "view.actual", "view.fit_page", "view.fit_width", None,
                     "view.facing", ("Barvy čtení", ["view.colors_normal", "view.colors_sepia", "view.colors_dark"]), None,
                     "view.organizer", "view.sidebar", "view.toolbar", "view.fkeys", "view.menubar", "view.fullscreen"]),
@@ -42,7 +42,7 @@ TASKS = [
     ("Text ze skenu (OCR)", ["tool.ocr", "tool.ocr_trial"]),
     ("Heslo a metadata", ["tool.password", "tool.unlock", None, "tool.meta", "tool.meta_clean"]),
     ("Exportovat", ["file.export_images", "file.export_text", "edit.copy_page_image"]),
-    None, "tool.shrink", "tool.compare", None, "tool.palette",
+    None, "tool.shrink", "tool.compare", "file.open_in", None, "tool.palette",
 ]
 
 
@@ -52,7 +52,7 @@ def register(win):
         return lambda: win.tab() and fn(win.tab())
 
     c("file.open", "&Otevřít…", win.open_dialog, "Ctrl+O", doc=False, group="Soubor").setIconText("Otevřít")
-    c("file.merge", "Sloučit soubory do nového dokumentu…", lambda: ops.merge_new(win), doc=False, group="Soubor")
+    c("file.merge", "Sloučit soubory do nového dokumentu…", lambda: ops.merge_new(win), "Ctrl+M", doc=False, group="Soubor")
     c("file.merge_open", "Sloučit otevřené dokumenty…", lambda: ops_tabs.merge_open(win), "Ctrl+Shift+M", doc=False, group="Soubor")
     c("file.save_copy", "Uložit &kopii…", lambda: ops.save_copy(win), ["Ctrl+Shift+S", "F2"], group="Soubor").setIconText("Uložit kopii")
     c("file.save_over", "&Uložit", lambda: ops.save_over(win), "Ctrl+S", group="Soubor")      # přepis až po potvrzení a se zálohou (D-037)
@@ -63,6 +63,7 @@ def register(win):
     c("file.info", "&Vlastnosti a technické info", lambda: ops.show_info(win), ["Alt+Return", "Ctrl+D"], group="Soubor")
     c("file.reveal", "Otevřít umístění souboru", lambda: ops.reveal(win), group="Soubor")
     c("file.copy_path", "Kopírovat cestu k souboru", lambda: ops.copy_path(win), group="Soubor")
+    c("file.open_in", "Otevřít v jiném nástroji sady Boy…", lambda: suite_ui.popup(win), group="Soubor").setIconText("Otevřít v…")
     c("file.close", "&Zavřít záložku", lambda: win.close_tab(), ["Ctrl+W", "Ctrl+F4"], group="Soubor")
     c("file.quit", "&Konec", win.close, "Ctrl+Q", doc=False, group="Soubor")
 
@@ -77,6 +78,7 @@ def register(win):
     c("edit.find_folder", "Hledat ve všech PDF ve složce…", lambda: ops.find_in_folder(win), "Ctrl+Shift+F", doc=False, group="Hledání")
     c("edit.settings", "Nastavení…", lambda: ops_misc.settings(win), doc=False, group="Nastavení")
     c("edit.keys", "Klávesové zkratky…", lambda: ops_misc.edit_keys(win), doc=False, group="Nastavení")
+    c("edit.sendto", "Zástupci v „Odeslat do“ (Průzkumník)…", lambda: sendto_ui.manage(win), doc=False, group="Nastavení")
 
     c("view.zoom_in", "Zvětšit", tabdo(lambda t: t.view.zoom_step(1)), ["Ctrl++", "Ctrl+=", "+"], group="Zobrazení").setIconText("+")
     c("view.zoom_out", "Zmenšit", tabdo(lambda t: t.view.zoom_step(-1)), ["Ctrl+-", "-"], group="Zobrazení").setIconText("−")
@@ -113,7 +115,7 @@ def register(win):
     c("page.duplicate", "Zdvojit strany", lambda: ops.duplicate(win), group="Stránky")
     c("page.reverse", "Obrátit pořadí stran", lambda: ops.reverse(win), group="Stránky")
     c("page.insert", "Vložit soubor (PDF, obrázky)…", lambda: ops.insert_files(win), ["F5", "Ins"], group="Stránky").setIconText("Vložit")
-    c("page.replace", "Vyměnit stranu za stranu z jiného souboru…", lambda: ops.replace_page(win), group="Stránky")
+    c("page.replace", "Vyměnit stranu za stranu z jiného souboru…", lambda: ops.replace_page(win), "Shift+F5", group="Stránky")
     c("page.split", "Rozdělit dokument…", lambda: ops.split(win), "F6", group="Stránky")
 
     c("tool.shrink", "Zmenšit velikost souboru…", lambda: tools_ui.shrink(win), group="Nástroje")
@@ -140,6 +142,9 @@ def _fill(win, menu: QMenu, items):
         elif it == "@recent":
             win.recent_menu = sub = menu.addMenu("Otevřít znovu")
             sub.aboutToShow.connect(lambda m=sub: _fill_recent(win, m))
+        elif it == "@open_in":                                # sourozenci ze sady Boy: skládá se až při rozbalení
+            win.open_in_menu = sub = menu.addMenu("Otevřít v…")
+            sub.aboutToShow.connect(lambda m=sub: suite_ui.fill(win, m))
         elif it == "@tools_more":
             _fill(win, menu, tools_ui.EXTRA_MENU)
         else:

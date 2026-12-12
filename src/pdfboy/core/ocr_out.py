@@ -3,23 +3,15 @@ obrazem stránky), text, tabulky do CSV a seznam míst ke kontrole. Meze semafor
 na 100 zkušebních případech (docs/OCR_MERENI.md)."""
 from __future__ import annotations
 
-import csv
-import io
-import os
-
 import pymupdf
 
-from . import docinfo, ocr, ocr_layout, safeio
+from . import docinfo, ocr, ocr_layout
+from .ocr_common import (GRADES, GREEN_UNCERTAIN, MARK, RED_UNCERTAIN, csv_body, save_copy, strip_text,  # noqa: F401
+                         write_csv, write_text)
 
-GREEN_UNCERTAIN = 0.04           # nejvýš tolik nejistých slov pro zelenou
-RED_UNCERTAIN = 0.15             # nad tolik nejistých slov je stránka červená
 RED_WORDLIKE = 0.60              # pod tolik „slovům podobných“ slov je stránka červená
 YELLOW_UNREAD = 0.015            # nad tolik nepřečtené „textové“ plochy už ne zelená
 RED_UNREAD = 0.30                # nad tolik je stránka červená
-MARK = docinfo.OWN_MARK          # klíčové slovo v kopii po OCR: vrstva je naše (docinfo.own_layer)
-GRADES = {"zelená": "text je spolehlivý ke čtení a hledání; čísla ověřte namátkou",
-          "žlutá": "zkontrolujte označená místa, hlavně čísla",
-          "červená": "na rozpoznaný text nespoléhejte; důležité údaje opište z obrazu"}
 
 
 def grade(res) -> tuple[str, str, dict]:
@@ -175,17 +167,8 @@ def csv_tables(results: dict) -> list[tuple[str, str]]:
     out = []
     for i in sorted(results):
         for k, table in enumerate(ocr_layout.page_tables(results[i]), 1):
-            buf = io.StringIO()
-            csv.writer(buf, delimiter=";", lineterminator="\r\n").writerows(table)
-            out.append((f"strana-{i + 1:03d}-tabulka-{k}.csv", buf.getvalue()))
+            out.append((f"strana-{i + 1:03d}-tabulka-{k}.csv", csv_body(table)))
     return out
-
-
-def strip_text(page: pymupdf.Page):
-    """Odstraní ze stránky textovou vrstvu; obraz skenu, kresby a poznámky zůstanou."""
-    page.add_redact_annot(page.rect)
-    page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
-                          text=pymupdf.PDF_REDACT_TEXT_REMOVE)
 
 
 def run(pdf: str, *, pages: list[int] | None = None, out_pdf: str = "", out_txt: str = "", out_csv: str = "",
@@ -229,26 +212,12 @@ def run(pdf: str, *, pages: list[int] | None = None, out_pdf: str = "", out_txt:
                 doc[i].set_rotation((doc[i].rotation + 360 - q) % 360)
                 turned.append(i + 1)
         rep["otoceno"] = turned
-        meta = dict(doc.metadata or {})
-        keys = (meta.get("keywords") or "").strip()
-        if MARK not in keys:
-            meta["keywords"] = (keys + "; " if keys else "") + MARK
-        doc.set_metadata(meta)
-        out_pdf = safeio.unique_path(out_pdf)
-        safeio.atomic_write(out_pdf, lambda tmp: doc.save(tmp, garbage=3, deflate=True, encryption=pymupdf.PDF_ENCRYPT_NONE if not doc.is_encrypted else pymupdf.PDF_ENCRYPT_KEEP))
-        rep["vystupy"]["pdf"] = out_pdf
+        rep["vystupy"]["pdf"] = save_copy(doc, out_pdf)
     if out_txt and results:
-        out_txt = safeio.unique_path(out_txt)
-        safeio.atomic_write_bytes(out_txt, text_export(results).encode("utf-8-sig"))
-        rep["vystupy"]["txt"] = out_txt
+        rep["vystupy"]["txt"] = write_text(out_txt, text_export(results))
     if out_csv and results:
-        files = csv_tables(results)
+        files = write_csv(out_csv, csv_tables(results))
         if files:
-            os.makedirs(out_csv, exist_ok=True)
-            rep["vystupy"]["csv"] = []
-            for name, body in files:
-                path = safeio.unique_path(os.path.join(out_csv, name))
-                safeio.atomic_write_bytes(path, body.encode("utf-8-sig"))
-                rep["vystupy"]["csv"].append(path)
+            rep["vystupy"]["csv"] = files
     doc.close()
     return rep

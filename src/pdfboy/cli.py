@@ -65,6 +65,9 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("bez-metadat", help="kopie bez metadat")
     p.add_argument("pdf")
     p.add_argument("vystup")
+    p = sub.add_parser("sada", help="sada Boy: kde se hledají ostatní nástroje a co se našlo")
+    p.add_argument("--json", action="store_true", help="strojově čitelný výpis")
+    sub.add_parser("nastroj", help="popis PDF-boy pro ostatní nástroje sady (obsah nastroj.json)")
     from . import ocr_cli
     ocr_cli.add_parsers(sub)
     for stream in (sys.stdout, sys.stderr):          # přesměrovaný výstup na Windows jinak neumí háčky a čárky
@@ -125,6 +128,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{tools.export_text(v, range(v.page_count), a.vystup)} znaků → {a.vystup}")
         elif a.cmd.startswith("ocr") or a.cmd == "prevod":
             return ocr_cli.run(a)
+        elif a.cmd in ("sada", "nastroj"):
+            import json
+            from .core import suite
+            if a.cmd == "nastroj":
+                print(json.dumps(suite.own_manifest(), ensure_ascii=False, indent=1))
+            elif a.json:
+                print(json.dumps(suite.describe(), ensure_ascii=False, indent=1))
+            else:
+                print(suite.report())
         elif a.cmd == "bez-metadat":
             v = VDoc.open(a.pdf)
             tools.clean_meta(v)

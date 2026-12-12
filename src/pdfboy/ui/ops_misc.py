@@ -15,7 +15,8 @@ from .ops import set_colors
 def settings(win):
     labels = {"width": "na šířku", "page": "celá strana", "none": "neměnit", "single": "jedna strana", "facing": "dvě vedle sebe",
               "normal": "běžné", "sepia": "sépie", "dark": "tmavé", "modern": "moderní", "classic": "klasický (XP)",
-              "system": "systémový", "fusion": "Fusion", "fixa": "fixa", "rovné": "rovné"}
+              "system": "systémový", "fusion": "Fusion", "fixa": "fixa", "rovné": "rovné",
+              "auto": "automaticky", "ocrboy": "jen OCR-boy", "vlastni": "jen vestavěné OCR"}
     fields = []
     for key, (default, label, rule) in SCHEMA.items():
         cur = win.cfg.get(key)
@@ -27,11 +28,16 @@ def settings(win):
             fields.append({"key": key, "label": label, "kind": "choice", "default": cur, "choices": [(r, labels.get(r, r)) for r in rule]})
         else:
             fields.append({"key": key, "label": label, "kind": "str", "default": cur})
+    from . import sendto_ui
+    fields.append({"key": "_sendto", "kind": "button", "label": "Průzkumník", "text": "Zástupci v „Odeslat do“…",
+                   "tip": "Přidá nebo odebere PDF-boy v nabídce Průzkumníka „Odeslat do“ (sloučit, otevřít)",
+                   "run": lambda dlg: sendto_ui.manage(win, dlg)})
     ans = dialogs.ask(win, "Nastavení", fields, f"Ukládá se do: {win.cfg.folder}\nVzhled a velikost písma se projeví po novém spuštění.")
     if ans is None:
         return
     for k, v in ans.items():
-        win.cfg.set(k, v, save=False)
+        if k in SCHEMA:                                            # tlačítka a poznámky formuláře hodnotu nemají
+            win.cfg.set(k, v, save=False)
     win.cfg.save()
     win.renderer.cache_bytes = win.cfg.get("view.cache_mb") * 1024 * 1024
     from ..core import vdoc

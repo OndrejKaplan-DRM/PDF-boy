@@ -1,5 +1,27 @@
 # Změny
 
+## 0.8.0 – 2026-12-12 (sada Boy: rozhodnutí 1a–4a z 2026-12-11)
+
+**OCR čte OCR-boy** (1a, D-047 až D-050). Leží-li vedle PDF-boy OCR-boy 0.7.0 nebo novější, „Rozpoznat text ve skenu“ čte přes
+něj: výchozí rychlý profil, volbou důkladný (asi 1,7× déle, vyplatí se u nekvalitních skenů). Textová vrstva kopie vzniká z jeho
+modelu (smlouva 1) a leží na slovech i u šikmého, otočeného a vyfoceného skenu (odchylka středu slova do 1,3 bodu). Výsledek
+říká, kdo četl. Bez OCR-boy nebo při jeho selhání čte dál vestavěné OCR jako nouzové a výsledek to řekne i s důvodem.
+Na skutečných dokumentech (soukromá sada, jen čísla): 22 fotek 79,7 → 98,7 % znaků, 20 skenů 100 DPI 73,7 → 83,0 % (důkladně
+85,4 %). „Zrušit“ i zavření okna ukončí i OCR-boy a po čtení nezůstane v dočasné složce kopie dokumentu.
+Kopie z OCR si drží heslo a omezení chráněného PDF (dřív je tiše ztrácela – oprava platí i pro vestavěné OCR).
+
+**Sada Boy** (2a, D-051): Soubor → **Otevřít v…** nabídne nástroje ze společné složky (OCR-boy, PicsViewer, Paint-Boy); Paint-Boy
+dostane aktuální stranu jako obrázek. `PDFboy.exe --sloucit soubory…` složí soubory do nového dokumentu (i přes běžící okno),
+`PDFboy-cli sada` vypíše, co vedle sebe PDF-boy vidí, sestavení přibalí `nastroj.json`. Popis pro ostatní nástroje: `docs/SADA_BOY.md`.
+
+**Odeslat do** (3a, D-052): Úpravy → Zástupci v „Odeslat do“ (i tlačítko v Nastavení) přidá do nabídky Průzkumníka „PDF-boy –
+sloučit do jednoho PDF“ a „PDF-boy – otevřít“; stejné okno je odebere nebo opraví po přesunu složky. Bez instalace a registru.
+
+**Běžný úkol do tří kroků** (4a, D-053): test počítá kroky osmi běžných úkolů na skutečném okně. Vyměnit stranu má nově
+klávesu Shift+F5 a Sloučit soubory Ctrl+M (dřív jen v nabídce, 4 a 3 kroky).
+
+Testy: 266 (dřív 162) a 15 dalších proti skutečnému OCR-boy; zkouška sestavené aplikace má 13 kroků (dřív 10).
+
 ## 0.7.0 – 2026-12-10 (vzhled schválen Ondřejem, 2a)
 
 Okno „Převod – pracovní kopie“ (D-043): po převodu skenu, fotky nebo PDF se výsledek otevře vedle originálu, jde upravit

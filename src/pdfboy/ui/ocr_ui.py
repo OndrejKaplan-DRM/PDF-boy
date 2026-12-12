@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import sys
 import tempfile
 
@@ -42,6 +43,28 @@ def data_dir() -> str | None:
         if cand and os.path.isdir(cand) and any(f.endswith(".traineddata") for f in os.listdir(cand)):
             return cand
     return None
+
+
+def reader(win) -> tuple[str, object]:
+    """Kdo bude číst → („ocrboy“, nástroj OCR-boy) | („vlastni“, None) | („“, None), když není ani jedno.
+    OCR-boy se hledá ve společné složce sady nebo podle nastavení `ocr.ocrboy_path`; `ocr.engine` volbu vynutí."""
+    from ..core import ocrboy
+    want = win.cfg.get("ocr.engine")
+    tool = None if want == "vlastni" else ocrboy.locate(win.cfg.get("ocr.ocrboy_path"))
+    if tool is not None:
+        return "ocrboy", tool
+    if want == "ocrboy":
+        return "", None
+    return ("vlastni", None) if data_dir() else ("", None)
+
+
+def missing_text(win) -> str:
+    """Věta pro chvíli, kdy není čím číst: kam rozbalit OCR-boy."""
+    from ..core import suite
+    first = ("V nastavení je zvoleno číst jen přes OCR-boy, a ten vedle PDF-boy není." if win.cfg.get("ocr.engine") == "ocrboy"
+             else "Vedle PDF-boy není OCR-boy a chybí i nouzové vestavěné OCR.")
+    return (first + f"\n\nOCR-boy rozbal (OCRboy-win64.zip) do společné složky sady:\n{suite.suite_folder()}\n\n"
+            "Leží-li jinde, zadej cestu v Nastavení → „Cesta k OCR-boy“.")
 
 
 def worker_command(args: list[str]) -> tuple[str, list[str]]:
@@ -146,7 +169,7 @@ def hint(win, why: str) -> bool:
     """Nabídne OCR, pokud má dokument strany bez textu, nebo sken s rozbitou textovou vrstvou.
     why: find | text | select (sken bez textu i rozbitá vrstva) | open | copy (jen rozbitá vrstva). Vrací, zda se nabídka ukázala."""
     tab = win.tab()
-    if not tab or getattr(win, "ocr_job", None) or getattr(tab, "_ocr_dismissed", False) or not data_dir():
+    if not tab or getattr(win, "ocr_job", None) or getattr(tab, "_ocr_dismissed", False) or not reader(win)[0]:
         return False
     n = len(scan_pages(tab)) if why in ("find", "text", "select") else 0
     if not n:
@@ -185,8 +208,9 @@ def start(win, options: dict | None = None, replace: bool = False):
     if getattr(win, "ocr_job", None):
         dialogs.info(win, "OCR", "Rozpoznávání už běží. Počkejte, až skončí, nebo ho zrušte v pruhu dole.")
         return
-    if not data_dir():
-        dialogs.error(win, "OCR", "Chybí jazyková data pro rozpoznávání (složka ocr\\tessdata vedle PDFboy.exe).")
+    who, boy = reader(win)
+    if not who:
+        dialogs.error(win, "OCR", missing_text(win))
         return
     scans = scan_pages(tab)
     mixed = tab._ocr_scan[2]
@@ -201,26 +225,37 @@ def start(win, options: dict | None = None, replace: bool = False):
         scope = [("all", f"strany s rozbitým textem ({len(bad)}{'+' if tab.vdoc.page_count > 40 else ''}) a strany bez textu ({len(scans)})")]
     if cur in scans or cur in mixed:
         scope.append(("page", f"jen aktuální strana ({cur + 1})"))
+    if who == "ocrboy":                                           # čte sourozenec ze sady (rozhodnutí 1a): rychlý profil, plný volbou
+        way = {"key": "profile", "label": "Způsob", "kind": "choice", "default": "rychly",
+               "choices": [("rychly", "rychle (výchozí)"), ("plny", "důkladně – asi 1,7× déle; vyplatí se u nekvalitních skenů")]}   # měření: docs/OCR.md
+        ver = f" {boy.version}" if boy.version else ""
+        lead = f"Čte OCR-boy{ver} ze sady Boy (dva nezávislé motory; kde se neshodnou, označí místo ke kontrole).\n"
+    else:
+        way = {"key": "careful", "label": "Způsob", "kind": "bool", "default": True,
+               "text": "kontrolní čtení – trvá asi dvakrát déle, ale označí místa, kde si program není jistý"}
+        lead = ("OCR-boy vedle PDF-boy není: čte se nouzově vestavěným OCR (u fotek a slabých skenů znatelně méně přesné).\n"
+                if win.cfg.get("ocr.engine") != "vlastni" else "")
     ans = options or dialogs.ask(win, "Rozpoznat text ve skenu (OCR)", [
         {"key": "scope", "label": "Rozsah", "kind": "choice", "default": "all", "choices": scope},
         {"key": "pdf", "label": "Výstupy", "kind": "bool", "default": True, "text": "prohledávatelná kopie PDF (obraz stránek se nemění)"},
         {"key": "txt", "label": "", "kind": "bool", "default": False, "text": "text do souboru .txt"},
         {"key": "csv", "label": "", "kind": "bool", "default": False, "text": "tabulky do souborů .csv (pro Excel)"},
-        {"key": "careful", "label": "Způsob", "kind": "bool", "default": True,
-         "text": "kontrolní čtení – trvá asi dvakrát déle, ale označí místa, kde si program není jistý"}],
-        ("Rozbitý text skenu se v kopii nahradí novým rozpoznáním; obraz stránek zůstane stejný.\n" if replace else "") +
+        way],
+        lead + ("Rozbitý text skenu se v kopii nahradí novým rozpoznáním; obraz stránek zůstane stejný.\n" if replace else "") +
         "Originál zůstane beze změny; výstupy se uloží vedle něj. Rozpoznávání běží na pozadí a jde zrušit.\n"
         "Čísla, data a jména po OCR vždy zkontrolujte podle obrazu – program ukáže, kde hlavně.", ok_text="Rozpoznat")
     if ans is None:
         return
     vdoc = tab.vdoc
-    tmp = None
-    if tab.path and vdoc.is_identity() and not vdoc.dirty:
-        src = tab.path
-    else:                                                          # rozdělaný dokument: rozpoznat aktuální stav
-        tmp = tempfile.mkdtemp(prefix="pdfboy-ocr-")
+    # Pracovní složka běhu: sem si pracovní proces i OCR-boy dávají dočasné soubory (kopie stran bez hesla, obrazy
+    # stran, model). Maže ji okno, až proces skončí – i když skončil zrušením nebo pádem a sám uklidit nestihl.
+    tmp = tempfile.mkdtemp(prefix="pdfboy-ocr-")
+    built = not (tab.path and vdoc.is_identity() and not vdoc.dirty)
+    if built:                                                      # rozdělaný dokument: rozpoznat aktuální stav
         src = os.path.join(tmp, "dokument.pdf")
         vdoc.build().save(src)
+    else:
+        src = tab.path
     folder = os.path.dirname(tab.path) if tab.path else win.cfg.state.get("last_dir", os.path.expanduser("~"))
     base = os.path.join(folder, os.path.splitext(os.path.basename(tab.path))[0] if tab.path else "sloučeno")
     args = ["ocr", src, "--json"]
@@ -229,7 +264,10 @@ def start(win, options: dict | None = None, replace: bool = False):
         args += ["--text", base + " (ocr).txt"]
     if ans.get("csv"):
         args += ["--tabulky", base + " (ocr) tabulky"]
-    if not ans.get("careful", True):
+    args += ["--motor", who]
+    if who == "ocrboy":
+        args += ["--profil", ans.get("profile") or "rychly"]
+    elif not ans.get("careful", True):
         args.append("--rychle")
     if replace:
         args.append("--nahradit")
@@ -237,8 +275,13 @@ def start(win, options: dict | None = None, replace: bool = False):
         args += ["--strany", str(cur + 1)]
     proc = QProcess(win)
     env = QProcessEnvironment.systemEnvironment()
-    if vdoc.main and vdoc.main.password and tmp is None:
+    if vdoc.main and vdoc.main.password and not built:
         env.insert("PDFBOY_HESLO", vdoc.main.password)
+    if who == "ocrboy":
+        env.insert("PDFBOY_OCRBOY", boy.cli)                       # tentýž OCR-boy, který okno našlo (i cesta z nastavení)
+    for key in ("TMPDIR", "TEMP", "TMP"):                          # dočasné soubory potomků do pracovní složky běhu
+        env.insert(key, tmp)
+    env.insert("PDFBOY_OCR_SKUPINA", "1")                          # mimo Windows: vlastní skupina procesů, ať jde zrušit celá
     proc.setProcessEnvironment(env)
     win.ocr_job = {"proc": proc, "tab": tab, "tmp": tmp, "buf": b"", "report": None, "err": b""}
     proc.readyReadStandardOutput.connect(lambda: _read(win))
@@ -280,6 +323,8 @@ def phase_text(what: str, job: dict, msg: dict) -> str:
     elif msg["text"] == "slova":                                   # rámečky přečtených slov (čtecí rámeček v okně)
         job["words"] = msg.get("boxy", [])
         job["phase"] = f"přečteno slov: {len(job['words'])}, nejistých {sum(b[4] for b in job['words'])}"
+    elif msg["text"] == "řádek":                                   # OCR-boy hlásí řádek po řádku, jak je čte
+        job["phase"] = f"čtu řádek {msg.get('cislo', '')}".rstrip()
     else:
         job["phase"] = msg["text"]
     k, n, real = job.get("page", (0, 0, 0))
@@ -296,8 +341,13 @@ def live_event(job: dict, msg: dict) -> None:
                 from .ocr_live import LiveRead
                 job["live"] = LiveRead(job["tab"].view)
             job["live"].start_page(msg["strana"] - 1)
+        elif msg["text"] == "řádek" and job.get("live") is not None:
+            job["live"].add_line(msg.get("boxy", []))
         elif msg["text"] == "slova" and job.get("live") is not None:
-            job["live"].words(msg.get("boxy", []))
+            if msg.get("hotovo"):                                  # OCR-boy: řádky už byly vidět po jednom, zbývá dozvuk
+                job["live"].words(msg.get("boxy", []), swept=True)
+            else:
+                job["live"].words(msg.get("boxy", []))
     except (KeyError, TypeError, AttributeError, RuntimeError):
         pass
 
@@ -308,12 +358,37 @@ def live_end(job: dict, cancelled: bool = False) -> None:
         live.stop() if cancelled else live.finish()
 
 
+def kill_tree(proc: QProcess) -> None:
+    """Ukončí pracovní proces i s potomky (PDFboy-cli → OCRboy-cli). Samotné `kill()` potomky nechává běžet: osiřelý
+    OCR-boy by skončil až při nejbližším hlášení (zavřená roura) a do té doby by četl dál.
+    Windows: `taskkill /T` musí doběhnout, dokud rodič žije (jinak strom nenajde) – proto synchronně, před `kill()`.
+    Jinde: pracovní proces si při startu založí vlastní skupinu (`PDFBOY_OCR_SKUPINA`), ukončí se celá."""
+    pid = int(proc.processId() or 0)
+    if pid and os.name == "nt":
+        QProcess.execute("taskkill", ["/PID", str(pid), "/T", "/F"])
+    elif pid:
+        try:
+            if os.getpgid(pid) == pid:                             # jen když skupinu opravdu založil (jinak by to byla naše)
+                os.killpg(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    proc.kill()
+
+
+def remove_work(folder: str, owner=None, tries: int = 6) -> None:
+    """Smaže pracovní složku běhu. Ve Windows mohou soubory ještě chvíli držet končící procesy: zkouší se znovu
+    (0,5 s, 1 s, 2 s, …), ať po zrušeném čtení nezůstane v dočasné složce kopie dokumentu."""
+    shutil.rmtree(folder, ignore_errors=True)
+    if os.path.isdir(folder) and tries > 0 and owner is not None:
+        QTimer.singleShot(int(500 * 2 ** (6 - tries)), owner, lambda: remove_work(folder, owner, tries - 1))
+
+
 def cancel(win):
     job = getattr(win, "ocr_job", None)
     if job:
         job["cancelled"] = True
         live_end(job, cancelled=True)
-        job["proc"].kill()
+        kill_tree(job["proc"])
 
 
 def _done(win, code: int):
@@ -325,7 +400,7 @@ def _done(win, code: int):
     win.ocr_bar.hide()
     live_end(job, cancelled=bool(job.get("cancelled")) or code != 0)
     if job["tmp"]:
-        shutil.rmtree(job["tmp"], ignore_errors=True)
+        remove_work(job["tmp"], win)
     if job.get("cancelled"):
         win.statusBar().showMessage("OCR zrušeno. Nic se neuložilo.", 6000)
         return
@@ -354,8 +429,12 @@ class ResultDialog(QDialog):
         lay = QVBoxLayout(self)
         pages = rep["strany"]
         cnt = {g: sum(1 for p in pages if p["semafor"] == g) for g in COLORS}
+        from html import escape
+
+        from .. import ocr_cli
         head = QLabel(f"Rozpoznáno stran: <b>{len(pages)}</b> – " + ", ".join(
             f"<span style='color:{COLORS[g]}'><b>{g} {cnt[g]}</b></span>" for g in COLORS if cnt[g]) +
+            f" &nbsp;·&nbsp; četl: {escape(ocr_cli.reader(rep))}" +
             "<br>" + "<br>".join(f"<span style='color:{COLORS[g]}'>●</span> {g}: {MEANING[g]}" for g in COLORS if cnt[g]))
         head.setWordWrap(True)
         lay.addWidget(head)

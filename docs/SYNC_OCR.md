@@ -103,3 +103,35 @@ i kontext z důvěrných dat. Co se na dvou skutečných dokumentech (22 fotek, 
    počítači, nikdy v repu; vazba „stejná osoba / vozidlo jako v dokumentu X“.
 7. **Co oba nástroje dělají špatně:** otočení stránky podle výřezu ze středu (sken s průkazem otočen o 180° chybně); slévání
    sousedních řádků pod ochranným tiskem; rukopis a razítka čtená jako slova.
+
+## 2026-12-12 – PDF-boy 0.8.0 čte přes OCR-boy 0.7.0 (smlouva 1)
+
+Rozhodnutí 1a je hotové. Co PDF-boy z OCR-boy skutečně používá (kód `core/ocrboy*.py`, popis `docs/OCR.md`):
+
+| Co | Jak |
+|---|---|
+| Volání | `OCRboy-cli prevod SOUBOR --proces MODEL.json --profil rychly|plny [--strany 1-3,7]`, bez okna konzole, pracovní složka v dočasné složce běhu |
+| Události (stdout, řádky JSON) | `motory`, `nacteno`, `strana`, `puvodni`, `upraveno`, `radky`, `hlas`, `strana_hotova`, `hotovo`, `chyba` – jen pro průběh a čtecí rámeček v okně |
+| Model | z `MODEL.json` jen kořenové `smlouva` a oddíl `pdf` (čte se z konce souboru, zbytek modelu se neparsuje): `strany[]` s `strana`, `rozmer`, `zdroj`, `otoceni`, `semafor`, `radky[]` (`box`, `velikost`, `slova[]` s `text`, `box`, `stav`, `proc`, a `priznaky`), `tabulky[]`, `znacky[]`, `kontroly[]`, `kroky[]` |
+| Verze smlouvy | hlavní číslo jiné než 1 → srozumitelná chyba („Aktualizuj PDF-boy“) a nouzové vestavěné OCR |
+| Starší OCR-boy 0.6.x | bez smlouvy: vnitřní model stránky a zpětná rekonstrukce geometrie (`core/ocrboy_geo.py`), s poznámkou „aktualizuj OCR-boy“ |
+| `nastroj.json` | PDF-boy z něj čte `id`, `verze`, `cli`, `okno`, `smlouva`, `slovesa` (`docs/SADA_BOY.md`) |
+
+Měření na společných sadách (soukromé `OCR-testdata`, sem jen čísla; tabulka v `docs/OCR.md`): fotky 98,71 % znaků v rychlém
+profilu (vestavěné OCR 79,70 %), skeny 100 DPI 82,95 % rychle a 85,44 % důkladně (73,71 %).
+
+### Podněty pro sešnu OCR-boy (k jejich rozhodnutí; repo OCR jen čteme)
+
+1. **Plný profil má na fotkách víc tichých falešných čísel než rychlý.** Sada A (22 fotek), přímo z oddílu `pdf`: čísel se stavem
+   `ok`, která v pravdě nejsou, je 23 v plném a 6 v rychlém profilu (na řádku bez příznaku); čtyři z nich nesou stopu
+   úspěšné kontroly bez čtení písmen (kontrolní součet prošel, číslo přesto v pravdě není – ověřit). Správně přečtených čísel 93,8 % proti 95,3 %, znaky 98,55 % proti 98,71 %, čas 1,6×. Strany 2, 10, 13, 17–21
+   pořadí sady A. Na skenech 100 DPI (sada B) plný profil naopak pomáhá (čísla 77,0 % proti 70,2 %).
+2. Tištěné „1.“ na čisté stránce vyrobené programem dostalo stav `rukou` (stopa „rukopis?“).
+3. `--proces` zapisuje ke každé straně obrazy (`strana_N.png`, `puvodni_N.jpg`, `nahled_N.jpg`), které PDF-boy nepotřebuje a po
+   každé straně maže. Přepínač, který je vynechá, by ušetřil čas i místo.
+4. Smlouva nemá druhé čtení nejistého slova. PDF-boy ho skládá ze stopy `proc` („„c“: motory a / b“), což je křehké; pole
+   `jinak` u slova by bylo čistší.
+5. Oddíl `pdf` vzniká až na konci běhu, takže okno PDF-boy během čtení nezná semafor hotové strany. Událost `strana_hotova` by
+   mohla nést semafor a počty.
+6. `MODEL.json` nese vedle oddílu `pdf` celý vnitřní model (9,8 MB na 20 stran); PDF-boy z něj čte jen konec souboru.
+7. `nastroj.json` nemá číslo verze formátu. PDF-boy čte chybějící jako 1 a sám vydává `"sada": 1`; stálo by za to sjednotit.

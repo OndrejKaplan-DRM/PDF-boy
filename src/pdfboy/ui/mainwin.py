@@ -399,6 +399,14 @@ class MainWindow(FindMixin, QMainWindow):
             e.ignore()
             return
         self._closing = True
+        job = getattr(self, "ocr_job", None)
+        if job:                                                    # běžící OCR nebo převod: ukončit i s potomky (OCR-boy)
+            from . import ocr_ui
+            job["cancelled"] = True
+            ocr_ui.kill_tree(job["proc"])
+            job["proc"].waitForFinished(3000)
+            if job.get("tmp"):                                     # okno končí: uklidit hned, časovač už by nedoběhl
+                ocr_ui.remove_work(job["tmp"])
         self.save_session()
         for t in self.all_tabs():
             t.dispose()
@@ -409,10 +417,14 @@ class MainWindow(FindMixin, QMainWindow):
             return
         QDesktopServices.openUrl(QUrl(url))
 
-    def handle_message(self, paths: list[str]):
-        """Zpráva od druhé spuštěné instance: otevři soubory tady a vystup do popředí."""
-        for p in paths:
-            self.open_path(p)
+    def handle_message(self, paths: list[str], merge: bool = False):
+        """Zpráva od druhé spuštěné instance: otevři soubory tady (nebo je slouč do nového dokumentu) a vystup do popředí."""
+        if merge and paths:
+            from . import ops
+            ops.merge_new(self, paths)
+        else:
+            for p in paths:
+                self.open_path(p)
         self.setWindowState((self.windowState() & ~Qt.WindowState.WindowMinimized) | Qt.WindowState.WindowActive)
         self.raise_()
         self.activateWindow()

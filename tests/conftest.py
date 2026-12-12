@@ -8,9 +8,56 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("PDFBOY_NO_OPEN", "1")                 # převod v testech nespouští Word ani Excel
+# Testy nesmí samy najít skutečné sourozence sady (OCR-boy vedle repa by změnil, kdo čte): sada je prázdná,
+# dokud si ji test nepostaví (fixture `boy`). Skutečný OCR-boy zkouší jen test_ocrboy_real.py přes PDFBOY_TEST_OCRBOY.
+os.environ.setdefault("PDFBOY_SADA", os.path.join(ROOT, "tests", "_data", "_bez_sady"))
+os.environ.pop("PDFBOY_OCRBOY", None)
+os.environ.pop("PDFBOY_OCR_MOTOR", None)
 
 
 @pytest.fixture(scope="session")
 def pdfs():
     import gen_pdfs
     return gen_pdfs.make_all(os.path.join(ROOT, "tests", "_data"))
+
+
+@pytest.fixture()
+def boy(tmp_path, monkeypatch):
+    """Napodobená sada Boy: složka `Boy/` s OCR-boy (tests/fake_ocrboy.py), kterou PDF-boy najde jako sourozence.
+    Vrací objekt s cestami; `boy.truth(pravda)` nastaví, co má napodobenina „přečíst“, `boy.mode(…)` její chování."""
+    import boy_cases
+    from pdfboy.core import suite
+
+    class Boy:
+        root = str(tmp_path / "Boy")
+        cli = boy_cases.fake_ocrboy(os.path.join(str(tmp_path / "Boy"), "OCRboy"))
+        log = str(tmp_path / "ocrboy-volani.jsonl")
+
+        def truth(self, truth: dict, **kw) -> None:
+            monkeypatch.setenv("FAKE_OCRBOY_PRAVDA", boy_cases.write_truth(str(tmp_path / "pravda.json"), truth, **kw))
+
+        def pages(self, pages: dict) -> None:
+            import json
+            path = str(tmp_path / "pravda.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(pages, f, ensure_ascii=False)
+            monkeypatch.setenv("FAKE_OCRBOY_PRAVDA", path)
+
+        def mode(self, mode: str) -> None:
+            monkeypatch.setenv("FAKE_OCRBOY_REZIM", mode)
+
+        def calls(self) -> list:
+            import json
+            if not os.path.exists(self.log):
+                return []
+            with open(self.log, encoding="utf-8") as f:
+                return [json.loads(ln) for ln in f if ln.strip()]
+
+    b = Boy()
+    monkeypatch.setenv("PDFBOY_SADA", b.root)
+    monkeypatch.setenv("FAKE_OCRBOY_ZAZNAM", b.log)
+    monkeypatch.delenv("FAKE_OCRBOY_REZIM", raising=False)
+    suite.tools(refresh=True)
+    yield b
+    monkeypatch.undo()
+    suite.tools(refresh=True)

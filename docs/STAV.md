@@ -1,9 +1,10 @@
 # Stav a předávka
 
-Poslední sešna: **2026-12-10 noc (5. sešna)** – Ondřejova kritika (snímky, převedený .docx, 16min hlasová zpráva) → **0.6.2**
-(OCR hlasuje místo veta, slovník, textová vrstva po řádcích, průběh po krocích, otevření výsledku převodu, očíslované kopie;
-D-044 až D-046) a na větvi `vzhled-0.7` čtecí rámeček během OCR, O aplikaci, záložky a sloučení otevřených dokumentů.
+Poslední sešna: **2026-12-11 až 12-12 (6. sešna)** – sada Boy, rozhodnutí 1a–4a → **0.8.0**: OCR čte OCR-boy (smlouva 1),
+„Otevřít v…“ a `nastroj.json`, „Odeslat do“, test „běžný úkol ≤ 3 kroky“ (D-047 až D-054).
 Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
+
+- **Verze 0.8.0** (`main`, sestavení a čísla z Windows: viz „Kde začít příště“ bod 1 – doplňuje se po běhu CI).
 
 - **Vydaná verze je 0.7.0** (`main` `02a97db`, sestavení 48661824662, 2026-12-10 22:46 UTC, Releases → „prubezne“, zip 115 MB):
   162 testů na Windows (417 s), start 975 ms první a 626 ms teplý, samotest a převod (docx 106 992 B, xlsx 2 709 B) zelené,
@@ -21,6 +22,23 @@ Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TO
   sha256 `7a980d056ea10677431fd37ede7ce65660968f1f3f6d31d7c66829ab9b8b839d`.
   První běh 48151692632 spadl: testy převodu potřebují `python-docx` a `openpyxl` (jen k ověření souborů), v `requirements-dev.txt` chyběly.
 - OCR na 120 případech (Windows CI): znaky 97,6 %, čísla 98,9 %, řádky tabulek 91,4 %; fotky na stole 93,6 % (bez narovnání 71,7 %).
+
+## Verze 0.8.0 – sada Boy (rozhodnutí 1a–4a, D-047 až D-054)
+
+| Co | Stav | Kde |
+|---|---|---|
+| 1a OCR přes OCR-boy 0.7.0 (smlouva 1), rychlý profil výchozí, plný volbou; nouzově vestavěné OCR | ✔ 33 + 6 testů s napodobeninou, 15 se skutečným OCR-boy | `core/ocrboy*.py`, `docs/OCR.md` |
+| Textová vrstva z modelu OCR-boy na slovech (sklon, otočení, fotka, /Rotate) | ✔ odchylka ≤ 1,32 bodu se skutečným OCR-boy | `core/ocrboy_page.py`, `core/ocrboy_out.py` |
+| Měření na skutečných sadách A a B, oba profily | ✔ tabulka v `docs/OCR.md` | soukromé OCR-testdata (jen čísla) |
+| Zrušení ukončí i OCR-boy, úklid pracovní složky, heslo kopie zůstává | ✔ | `ui/ocr_ui.py`, `core/ocr_common.py` |
+| 2a sada: hledání sourozenců, `nastroj.json`, „Otevřít v…“, `--sloucit`, `PDFboy-cli sada` | ✔ 16 testů | `core/suite.py`, `ui/suite_ui.py`, `docs/SADA_BOY.md` |
+| 3a „Odeslat do“: přidat, opravit, odebrat | ✔ 5 testů; skutečné .lnk až ve Windows CI | `core/sendto.py`, `ui/sendto_ui.py` |
+| 4a rozpočet kroků ≤ 3 pro osm úkolů, oba vzhledy | ✔ 16 testů | `tests/steps.py`, `tests/test_steps.py` |
+| Vestavěné OCR bez OpenCV (příprava menšího sestavení) | ✔ umí běžet; sestavení zatím s OpenCV (D-054, čeká na Ondřeje) | `ocr_common.has_cv`, `packaging/pdfboy.spec` |
+
+Chyby nalezené a opravené cestou (každá má test): vrstva mimo slova na stránkách s /Rotate; kopie z OCR ztrácela heslo a omezení
+(i ve vestavěném OCR do 0.7.0); „Rozpoznat znovu“ by přes OCR-boy četlo starou vrstvu místo obrazu; zaheslovaný sken se předával
+i s heslem; Vyměnit stranu stálo 4 kroky.
 
 ## Verze 0.6.2 – kritika 2026-12-10 (D-044 až D-046)
 
@@ -206,30 +224,26 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 
 ## Kde začít příště
 
-1. **0.7.0 vydána z větve `vzhled-0.7`** (Ondřej schválil snímky „2a“ 2026-12-10 23:16): okno převodu, čtecí rámeček OCR, O aplikaci,
-   označené záložky a Sloučit otevřené. Sloučené větve `vzhled-0.3`, `vzhled-0.4`, `vzhled-0.7` (celé v `main`) Ondřej
-   2026-12-11 povolil smazat, ale proxy sandboxu mazání odmítá (HTTP 403): smaže je on na GitHubu (Branches, koš).
-   Předávka chatu 2026-12-08 až 12-11: `docs/predavky/2026-12-11.md` (jen při nejasnostech).
-   **Schváleno 2026-12-11 00:06 („1a 2a 3a 4a“):** OCR-boy napojit hned v rychlém profilu (podmínka 0,1 % tiché chybovosti
-   z 2026-12-08 padá); sada `Boy\` s `nastroj.json` a nabídkou „Otevřít v…“; „Odeslat do“ tlačítkem v nastavení; test „běžný
-   úkol ≤ 3 kroky“ (sloučit, vyměnit, vložit, otočit, smazat, vytáhnout, přeskládat, uložit).
-   **Další krok (1a):** OCR přes OCR-boy podle smlouvy v `docs/SYNC_OCR.md` (adaptér `ui/ocr_ui.py` → `OCRboy-cli prevod --proces
-   --profil rychly`, textová vrstva z modelu, nouzové OCR MuPDF bez OpenCV); sada nástrojů: projekt claude.ai
-   `claude/Sada_Boy_spoluprace_2026-12-10.md` (role, `nastroj.json`, Odeslat do, rozpočet kroků).
-2. **Rozhodnutí 2026-12-10:** OCR převezme jádro OCR-boy (1a, smlouva v `docs/SYNC_OCR.md`), `tessdata_best` ne (3a). Čeká:
-   návrh nové ikony aplikace; podpis exe přes SignPath Foundation (žádost podává on).
-3. **Kalibrace na skutečných dokumentech 2026-12-10** (pravda a výstupy v soukromém `OCR-testdata`, sem jen čísla):
-   22 fotek hustého textu – 0.6.2 znaky 79,70 %, bez narovnání listu 95,53 %; 20 skenů asi 100 DPI (doklady a zprávy) – 73,71 % na společném
-   PDF (76,59 % na tomtéž s měřítkem o 1 % jiným – na dokladech PDF-boy kolísá), tištěné zprávy 95,18 %, doklady s ochranným tiskem
-   a formuláře 36,53 %. tessdata_best na skenech nepomáhá (76,07 %). Pravdu havárie přepsaly dvě sešny nezávisle (shoda 97,7 %).
-   Sešna OCR-boy má na týchž 22 fotkách 98,7 % (pojistky hledání listu, rovnání prohnutých řádků, sklon) → nejdřív převzít
-   její jádro (čeká na Ondřeje), pak chybné otočení o 180° (`_pick`) a slévání řádků v ochranném tisku (`ocr_layout.lines_of`).
-4. **Skutečné skeny:** `RoughScans.zip` je v nahraných souborech sešny 2026-12-08 (jen PDF), pravda `pravda_RoughScans.zip` chybí.
-   S pravdou: `python tests/real_bench.py SLOŽKA --dev` a porovnat 0.6.1 / 0.6.2 (hlasování na skutečných fotkách neověřeno).
-5. OCR dál (`TODO.md` → Kritika 2026-12-10, Skutečné skeny): chyby, které motor dělá pokaždé stejně; oddíly formuláře vedle sebe;
-   laboratorní list na šířku (případ 36, znaky 54,9 %); `core/ocr.py` na hranici 600 řádků – nejdřív vyčlenit pravidla tvaru slova.
-6. Dluhy: velikost sestavení s OpenCV; krok instalace českého OCR do Windows v `build.yml`; sloučené větve `vzhled-*` smaže Ondřej
-   na GitHubu (viz bod 1). Průzkumník (strom složek + náhledy PDF) – `TODO.md`.
+1. **0.8.0 (sada Boy, 1a–4a) je v `main`.** Stav sestavení z Windows: `git fetch --depth=1 origin ci-results && git show
+   FETCH_HEAD:out/stav.txt`; nové soubory `out/sada.txt` (vydaný OCR-boy vedle sestaveného PDF-boy: nalezení, čtení skenu
+   a fotky, 15 zkoušek se skutečným OCR-boy) a kroky „sada Boy“ a „Odeslat do“ v `out/selftest/selftest.json`.
+   Ondřej má zkusit na svém stroji: rozbalit OCR-boy vedle PDF-boy (`Boy\PDFboy`, `Boy\OCRboy`), Ctrl+Shift+R na skenu,
+   Soubor → Otevřít v…, Úpravy → Zástupci v „Odeslat do“.
+2. **Čeká na Ondřeje (volby ze závěrečné zprávy 2026-12-12):**
+   a) OpenCV a numpy ze sestavení (−110 MB z 258) – jen pokud převod skenů a fotek do Wordu a Excelu převezme OCR-boy
+   (D-054); b) převod skenů: nechat v PDF-boy, nebo u skenu nabídnout „Otevřít v OCR-boy“; c) návrh nové ikony; podpis exe
+   přes SignPath Foundation (žádost podává on); d) sloučené větve `vzhled-0.3`, `vzhled-0.4`, `vzhled-0.7` smaže on na
+   GitHubu (proxy sandboxu mazání odmítá).
+3. **Podněty pro sešnu OCR-boy** (`docs/SYNC_OCR.md` dole, STANDARDS `denik/podnety/pdf-boy.md`): plný profil má na fotkách
+   víc tichých falešných čísel než rychlý (23 proti 6 v modelu); „1.“ jako rukopis; obrazy stran v `--proces`; druhé čtení
+   slova ve smlouvě; semafor v události `strana_hotova`; verze formátu `nastroj.json`.
+4. **Dál v sadě** (`TODO.md` → Sada Boy): přetažení víc PDF do okna nabídne Sloučit; kopírování stran mezi záložkami; PicsViewer
+   a Paint-Boy si přidají `nastroj.json` (jejich sešny, popis `docs/SADA_BOY.md`); „Odeslat do“ pro ostatní nástroje.
+5. Vestavěné OCR je zmrazené (D-047): neladit; kalibrace na skutečných dokumentech a `tests/real_bench.py` už nejsou na řadě.
+   Měření na sadách A a B: soukromé `OCR-testdata` → `MANIFEST.md` a `nastroje/README.md` (PDF-boy 0.8: `cmp.py` počítá i
+   `--- řádky ke kontrole:`).
+6. Dluhy: `ui/ops.py` 557 a `ui/ocr_ui.py` 536 řádků (mez 600); krok instalace českého OCR do Windows v `build.yml`;
+   Průzkumník (strom složek + náhledy PDF) – `TODO.md`.
 
 Startovní prompt další sešny: „Navazujeme na PDF-boy (repo OndrejKaplan-DRM/PDF-boy). Přečti CLAUDE.md a pokračuj podle docs/STAV.md
 → Kde začít příště. /sw-standardy“ + co Ondřej viděl na svém stroji.

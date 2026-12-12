@@ -1,6 +1,6 @@
 # Funkce, operace a use casy
 
-Stav k 2026-12-08 (verze 0.3.0; tabulky níže vznikly pro 0.1.0 a doplňují se). ✔ hotovo a pokryto testem · ◐ hotovo, test jen částečný · ✘ není.
+Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se). ✔ hotovo a pokryto testem · ◐ hotovo, test jen částečný · ✘ není.
 „Kde“ = příkaz v nabídce / zkratka. Všechny příkazy jsou i v paletě (F10).
 
 ## Use casy ze zadání
@@ -108,3 +108,27 @@ Stav k 2026-12-08 (verze 0.3.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 ## Mimo rozsah (schválně)
 
 Plná úprava textu s přetékáním odstavců, PDF → Word se zachováním vzhledu, návrhář formulářů, podepisování certifikátem.
+
+## Sada Boy a běžné úkoly (0.8.0)
+
+| Funkce | Stav | Kde |
+|---|---|---|
+| OCR čte OCR-boy ze společné složky (rychlý profil, důkladný volbou); bez něj nouzově vestavěné OCR; výsledek říká, kdo četl | ✔ `tests/test_ocrboy*.py`; skutečný OCR-boy `test_ocrboy_real.py` | Ctrl+Shift+R |
+| Zrušení OCR ukončí i OCR-boy a v dočasné složce nic nezůstane; kopie z OCR si drží heslo a omezení | ✔ `test_ocrboy_ui.py`, `test_ocrboy.py` | Zrušit, zavření okna |
+| Otevřít dokument v jiném nástroji sady (OCR-boy, PicsViewer); strana jako obrázek do Paint-Boy | ✔ `test_suite_ui.py` | Soubor → Otevřít v… |
+| Sloučení souborů z příkazové řádky a z jiného nástroje i přes běžící okno | ✔ `test_suite_ui.py` | `PDFboy.exe --sloucit [--seradit] soubory…` |
+| Co PDF-boy vedle sebe vidí; vlastní popis pro ostatní nástroje | ✔ `test_suite.py` | `PDFboy-cli sada`, `PDFboy-cli nastroj`, `nastroj.json` |
+| Zástupci v nabídce Průzkumníka „Odeslat do“: přidat, opravit po přesunu, odebrat | ✔ `test_sendto.py` (skutečné .lnk jen ve Windows CI) | Úpravy → Zástupci v „Odeslat do“…, tlačítko v Nastavení |
+
+Rozpočet kroků (D-053, `tests/test_steps.py`, oba vzhledy; krok = příkaz klávesou nebo tlačítkem, okno, gesto):
+
+| Úkol | Kroky | Jak |
+|---|---|---|
+| Sloučit soubory | 2 (z Průzkumníka 1) | Ctrl+M, výběr souborů; nebo Odeslat do → PDF-boy – sloučit |
+| Vyměnit stranu | 2–3 | Shift+F5, výběr souboru, u vícestránkového ještě číslo strany |
+| Vložit soubor | 2–3 | F5, výběr souboru, u obrázku ještě velikost stránky |
+| Otočit | 1 | R |
+| Smazat stranu | 1 | F8 (vrací Ctrl+Z) |
+| Vytáhnout strany | 2 | F7, potvrzení rozsahu a jména |
+| Přeskládat | 2 | F4, přetažení strany |
+| Uložit | 1–2 | Ctrl+S (poprvé s dotazem a zálohou); F2 a jméno kopie |

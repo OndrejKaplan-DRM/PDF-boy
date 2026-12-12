@@ -69,3 +69,30 @@ def test_desk_photo_is_straightened_read_and_layer_lands_on_the_word(tmp_path):
     assert hit, "text vrstvy se nedá najít"
     x0, y0, x1, y1 = ocr_out.word_rect(res, word)
     assert any(abs(r.x0 - x0) < 6 and abs(r.y0 - y0) < 6 for r in hit), (hit, (x0, y0, x1, y1))
+
+
+@needs_data
+def test_without_opencv_the_builtin_ocr_still_reads(tmp_path, monkeypatch):
+    """Sestavení bez OpenCV a numpy (PDFBOY_BEZ_OPENCV): vestavěné nouzové OCR čte sken dál a fotku bere jako sken –
+    list nehledá a nerovná, nespadne a nic z OpenCV nenačte. Přesné čtení fotek dělá OCR-boy (rozhodnutí 1a)."""
+    import subprocess
+    import sys
+    truth, doc = _case("foto na stole", kind="vyúčtování")
+    photo = str(tmp_path / "foto.pdf")
+    doc.save(photo)
+    code = ("import sys, json, pymupdf\n"
+            "from pdfboy.core import ocr\n"
+            "assert not ocr.has_cv()\n"
+            "res = ocr.recognize_page(pymupdf.open(sys.argv[1])[0])\n"
+            "print(json.dumps({'narovnano': res.unwarp is not None, 'poznamky': res.notes, 'slov': len(res.words),\n"
+            "                  'nacteno': sorted(m for m in sys.modules if m in ('cv2', 'numpy'))}))\n")
+    env = dict(os.environ, PDFBOY_BEZ_OPENCV="1", PYTHONPATH=os.path.join(os.path.dirname(__file__), "..", "src"))
+    r = subprocess.run([sys.executable, "-c", code, photo], env=env, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr[-800:]
+    import json
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert out["nacteno"] == [] and not out["narovnano"] and not any("narovnán" in n for n in out["poznamky"])
+    monkeypatch.setenv("PDFBOY_BEZ_OPENCV", "1")
+    assert not ocr.has_cv() and ocr._erase_fillers(None) == 0     # pomlčkové výplně se bez OpenCV nemažou
+    monkeypatch.delenv("PDFBOY_BEZ_OPENCV")
+    assert ocr.has_cv()                                            # vývojové prostředí OpenCV má (requirements.txt)

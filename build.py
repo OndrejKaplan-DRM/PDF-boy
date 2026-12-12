@@ -22,6 +22,9 @@ def main() -> int:
     out = os.path.join(ROOT, "dist", "PDFboy")
     subprocess.check_call([sys.executable, os.path.join(ROOT, "packaging", "get_tessdata.py")])
     shutil.copytree(os.path.join(ROOT, "ocr"), os.path.join(out, "ocr"), dirs_exist_ok=True)   # jazyková data pro OCR
+    sys.path.insert(0, os.path.join(ROOT, "src"))
+    from pdfboy.core import suite
+    suite.write_own_manifest(out)                                  # nastroj.json: podle něj PDF-boy najdou ostatní nástroje sady
     lines = []
     for folder, _dirs, files in os.walk(out):
         for name in sorted(files):

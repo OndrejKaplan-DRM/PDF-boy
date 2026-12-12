@@ -18,10 +18,19 @@ try:
 except Exception:
     WINRT = []
 
+# OpenCV a numpy (nejméně 110 z 258 MB sestavení 0.7.0) potřebuje jen vestavěné OCR pro fotky (D-040). Od 0.8.0 čte OCR-boy;
+# sestavení bez nich: PDFBOY_BEZ_OPENCV=1 python build.py (vestavěné OCR pak fotku čte jako sken, core/ocr.has_cv).
+NO_CV = bool(os.environ.get("PDFBOY_BEZ_OPENCV"))
+if NO_CV:
+    EXCLUDES += ["cv2", "numpy"]
+SUITE = ["pdfboy.core.ocr_common", "pdfboy.core.ocrboy", "pdfboy.core.ocrboy_geo", "pdfboy.core.ocrboy_page",
+         "pdfboy.core.ocrboy_out", "pdfboy.core.suite", "pdfboy.core.sendto", "pdfboy.ui.suite_ui", "pdfboy.ui.sendto_ui"]
+
 a = Analysis([os.path.join(ROOT, "spustit.py")], pathex=[os.path.join(ROOT, "src")], binaries=[],
              datas=[(os.path.join(ROOT, "LICENSE"), "."), (os.path.join(ROOT, "packaging", "CTI-ME.txt"), ".")],
-             hiddenimports=["pdfboy.cli", "pdfboy.selftest", "pdfboy.core.ocr", "pdfboy.core.ocr_out", "pdfboy.core.ocr_win", "pdfboy.core.ocr_photo", "cv2", "numpy",
-                            "pdfboy.core.convert", "pdfboy.core.conv_layout", "pdfboy.core.conv_docx", "pdfboy.core.conv_xlsx", "pdfboy.core.conv_model"] + WINRT, excludes=EXCLUDES, noarchive=False)
+             hiddenimports=["pdfboy.cli", "pdfboy.selftest", "pdfboy.core.ocr", "pdfboy.core.ocr_out", "pdfboy.core.ocr_win", "pdfboy.core.ocr_photo",
+                            "pdfboy.core.convert", "pdfboy.core.conv_layout", "pdfboy.core.conv_docx", "pdfboy.core.conv_xlsx", "pdfboy.core.conv_model"]
+             + ([] if NO_CV else ["cv2", "numpy"]) + SUITE + WINRT, excludes=EXCLUDES, noarchive=False)
 # Co aplikace nepotřebuje: softwarové OpenGL, překladač shaderů a hlavně TLS (aplikace nesmí na síť).
 DROP = ("opengl32sw.dll", "d3dcompiler_47.dll", "libcrypto-3-x64.dll", "libssl-3-x64.dll", "qopensslbackend",
         "qschannelbackend", "qcertonlybackend", "Qt6Pdf", "Qt6Quick", "Qt6Qml", "Qt6VirtualKeyboard",

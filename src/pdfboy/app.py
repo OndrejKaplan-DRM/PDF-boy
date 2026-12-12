@@ -13,16 +13,19 @@ T0 = time.perf_counter()
 
 
 def _server_name() -> str:
-    return "pdfboy-" + hashlib.sha1(getpass.getuser().encode("utf-8", "ignore")).hexdigest()[:12]
+    """Jméno roury jedné instance: jedno na uživatele. PDFBOY_INSTANCE ho odliší (testy, dvě oddělená okna)."""
+    who = getpass.getuser() + os.environ.get("PDFBOY_INSTANCE", "")
+    return "pdfboy-" + hashlib.sha1(who.encode("utf-8", "ignore")).hexdigest()[:12]
 
 
-def _send_to_running(paths: list[str]) -> bool:
+def _send_to_running(paths: list[str], merge: bool = False) -> bool:
+    """Předá soubory už běžícímu oknu: seznam cest = otevřít, {"sloucit": [cesty]} = sloučit do nového dokumentu."""
     from PySide6.QtNetwork import QLocalSocket
     sock = QLocalSocket()
     sock.connectToServer(_server_name())
     if not sock.waitForConnected(250):
         return False
-    sock.write(json.dumps(paths).encode("utf-8"))
+    sock.write(json.dumps({"sloucit": paths} if merge else paths).encode("utf-8"))
     sock.flush()
     sock.waitForBytesWritten(1000)
     sock.disconnectFromServer()
@@ -40,11 +43,13 @@ def _listen(win):
             return
         conn.waitForReadyRead(500)
         try:
-            paths = json.loads(bytes(conn.readAll()).decode("utf-8") or "[]")
+            msg = json.loads(bytes(conn.readAll()).decode("utf-8") or "[]")
         except ValueError:
-            paths = []
+            msg = []
         conn.close()
-        win.handle_message([p for p in paths if isinstance(p, str)])
+        merge = isinstance(msg, dict)
+        paths = msg.get("sloucit") if merge else msg
+        win.handle_message([p for p in paths if isinstance(p, str)] if isinstance(paths, list) else [], merge=merge)
 
     server.newConnection.connect(incoming)
     server.listen(_server_name())
@@ -60,6 +65,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("files", nargs="*", help="soubory k otevření")
     ap.add_argument("--page", type=int, default=None, help="otevřít na straně N")
     ap.add_argument("--new", action="store_true", help="nové okno, i když už aplikace běží")
+    ap.add_argument("--sloucit", action="store_true", help="soubory sloučit do nového dokumentu (pořadí podle argumentů); "
+                                                           "ukládá se až v okně")
+    ap.add_argument("--seradit", action="store_true", help="se --sloucit: soubory seřadit podle jména (1, 2, 10), ne podle argumentů")
     ap.add_argument("--selftest", metavar="SLOŽKA", help="zkouška sama sebe: výsledek a snímky do složky")
     ap.add_argument("--startup-probe", metavar="PDF", help="otevřít soubor, vykreslit první stranu a skončit (měření startu)")
     args = ap.parse_args(argv)
@@ -77,8 +85,12 @@ def main(argv: list[str] | None = None) -> int:
     from .core import vdoc
     vdoc.MEM_LIMIT = cfg.get("files.mem_limit_mb") * 1024 * 1024
     files = [os.path.abspath(f) for f in args.files]
+    merge = bool(args.sloucit and files)
+    if merge and args.seradit:                                     # „Odeslat do“: Průzkumník dává soubory v nahodilém pořadí
+        from .core import safeio
+        files.sort(key=safeio.natural_key)
     single = cfg.get("ui.single_instance") and not args.new and not args.selftest and not args.startup_probe
-    if single and _send_to_running(files):
+    if single and _send_to_running(files, merge):
         return 0
 
     tr = QTranslator(app)
@@ -114,7 +126,9 @@ def main(argv: list[str] | None = None) -> int:
             app.processEvents()
         print(f"start: {(time.perf_counter() - T0) * 1000:.0f} ms od importu po první stranu")
         return 0
-    if files:
+    if merge:
+        win.handle_message(files, merge=True)
+    elif files:
         for k, f in enumerate(files):
             win.open_path(f, (args.page - 1) if args.page and k == 0 else None)
     elif cfg.get("ui.restore_session"):

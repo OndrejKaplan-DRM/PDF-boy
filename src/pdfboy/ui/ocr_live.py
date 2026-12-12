@@ -4,8 +4,10 @@ něco mele, posouvá se… lítá nějaké čtení, kurzor, kde zrovna čteš“
 Proces OCR (PDFboy-cli … --json) hlásí kroky: „strana“ (začíná stránka), text kroku a „slova“ (rámečky přečtených
 slov na zobrazené stránce a jejich nejistota). Podle toho se kreslí:
   čtení      červený paprsek jede přes stránku shora dolů (stránka se právě čte),
-  slova      červený čtecí rámeček přeskakuje po slovech v pořadí čtení; přečtená slova zůstanou podbarvená:
-             jistá zeleně, nejistá žlutě,
+  proud      OCR-boy hlásí řádek po řádku, jak je opravdu čte („řádek“): přečtená slova se hned podbarví
+             a červený čtecí rámeček stojí na řádku, který právě dočetl,
+  slova      vestavěné OCR pošle slova až najednou: červený čtecí rámeček po nich přeskakuje v pořadí čtení;
+             přečtená slova zůstanou podbarvená: jistá zeleně, nejistá žlutě,
   dozvuk     po stránce zůstanou žlutá místa ke kontrole ještě chvíli vidět.
 Je to jen ukázka postupu: vadná událost nic neshodí a na výsledek nemá vliv."""
 from __future__ import annotations
@@ -64,14 +66,26 @@ class LiveRead(QObject):
         except Exception:
             pass
 
-    def words(self, boxes: list) -> None:
+    def add_line(self, boxes: list) -> None:
+        """Právě dočtený řádek (OCR-boy): slova přibudou hned, rámeček skočí na ně."""
+        line = [b for b in boxes if len(b) >= 5]
+        if not line:
+            return
+        if self.mode != "proud":
+            self.boxes, self.mode = [], "proud"
+        self.boxes += line
+        self.last = line
+        self.t0 = time.monotonic()
+
+    def words(self, boxes: list, swept: bool = False) -> None:
+        """Všechna slova stránky. swept = už byla ukázána po řádcích (proud): rovnou dozvuk, žádné druhé čtení."""
         self.boxes = reading_order([b for b in boxes if len(b) >= 5])
-        self.mode, self.t0 = "slova", time.monotonic()
+        self.mode, self.t0 = ("dozvuk" if swept else "slova"), time.monotonic()
 
     def finish(self) -> None:
         """Konec práce: dojet čtecím rámečkem a dozvukem, pak zmizet."""
         self.ending = True
-        if self.mode == "čtení":
+        if self.mode in ("čtení", "proud"):
             self.stop()
 
     def stop(self) -> None:
@@ -107,6 +121,18 @@ class LiveRead(QObject):
             p.fillRect(QRectF(dx, top, w, y - top), g)
             p.setPen(QPen(RED, 2))
             p.drawLine(int(dx), int(y), int(dx + w), int(y))
+        elif self.mode == "proud":
+            for b in self.boxes:
+                p.fillRect(self._rect(b, m, dx, dy), UNSURE if b[4] else SURE)
+            last = getattr(self, "last", None)
+            if last:
+                rs = [self._rect(b, m, dx, dy) for b in last]
+                frame = QRectF(min(r.left() for r in rs), min(r.top() for r in rs), 0, 0)
+                frame.setRight(max(r.right() for r in rs))
+                frame.setBottom(max(r.bottom() for r in rs))
+                p.setPen(QPen(RED, 2))
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawRect(frame.adjusted(-3, -3, 3, 3))
         else:
             n = len(self.boxes)
             upto = n if self.mode == "dozvuk" else min(n, int(t / max(1e-6, self._sweep_time()) * n))

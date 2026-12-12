@@ -64,6 +64,46 @@ def _ocr_step(app, win, out: str, step, shot):
     win.close_tab(win.tabs.indexOf(tab), force=True)
 
 
+def _suite_step(win, out: str, step):
+    """Sada Boy v sestavené aplikaci: popis nástroje leží vedle exe, nabídka „Otevřít v…“ se složí, zástupci
+    „Odeslat do“ jdou vytvořit a odebrat (do zkušební složky, skutečná nabídka Průzkumníka se nemění)."""
+    from . import paths
+    from .core import sendto, suite
+    own = suite.own_manifest()
+    path = os.path.join(paths.app_dir(), "nastroj.json")
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as f:
+            step("sada Boy: nastroj.json vedle programu", json.load(f) == own, path)
+    else:
+        step("sada Boy: nastroj.json vedle programu", not getattr(sys, "frozen", False), "ze zdrojáku se nezapisuje")
+    found = suite.tools(refresh=True)
+    win.open_in_menu.aboutToShow.emit()
+    items = [a.text() for a in win.open_in_menu.actions() if not a.isSeparator()]
+    step("sada Boy: nabídka „Otevřít v…“", len(items) >= 2 and items[-1].startswith("Kde se"),
+         f"sourozenci: {[t.id + ' ' + t.version for t in found]}; položky: {items}")
+    if os.name != "nt":
+        step("„Odeslat do“", sendto.state()["stav"] == "nejde" or bool(os.environ.get("PDFBOY_SENDTO")), "jen Windows")
+        return
+    real = sendto.state()
+    trial = os.path.join(out, "sendto")
+    os.makedirs(trial, exist_ok=True)
+    old = os.environ.get("PDFBOY_SENDTO")
+    os.environ["PDFBOY_SENDTO"] = trial
+    try:
+        made = sendto.install()
+        ok = sendto.state()["stav"] == "jsou" and all(open(m, "rb").read(4) == b"L\x00\x00\x00" for m in made)
+        removed = sendto.remove()
+        step("„Odeslat do“: zástupci vzniknou, vedou sem a jdou odebrat", ok and removed == len(made) and not os.listdir(trial),
+             f"{[os.path.basename(m) for m in made]}; cíl {sendto.target()[0]}; skutečná složka: {real['stav']}")
+    except sendto.SendToError as e:
+        step("„Odeslat do“: zástupci vzniknou, vedou sem a jdou odebrat", False, str(e))
+    finally:
+        if old is None:
+            os.environ.pop("PDFBOY_SENDTO", None)
+        else:
+            os.environ["PDFBOY_SENDTO"] = old
+
+
 def run(app, win, out: str) -> int:
     from .ui import dialogs, ops, printing, tools_ui
     os.makedirs(out, exist_ok=True)
@@ -142,6 +182,7 @@ def run(app, win, out: str) -> int:
         tab.view.set_zoom(2.0)
         settle()
         shot("04_zoom200.png")
+        _suite_step(win, out, step)
         _ocr_step(app, win, out, step, shot)
         win.save_session()
         step("nastavení ve vlastní složce", os.path.isfile(os.path.join(win.cfg.folder, "stav.json")), win.cfg.folder)

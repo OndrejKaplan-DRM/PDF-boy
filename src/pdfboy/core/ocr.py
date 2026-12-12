@@ -17,6 +17,7 @@ from PIL import Image, ImageChops, ImageFilter, ImageOps
 from .. import paths
 from . import ocr_img as im
 from . import ocr_lex
+from .ocr_common import has_cv
 from . import ocr_vote as vote
 from .docinfo import page_kind  # noqa: F401  (stránka: text | sken | smíšená | prázdná)
 
@@ -433,10 +434,9 @@ def _tighten(raw: list[tuple], gray: Image.Image) -> list[tuple]:
 
 def _erase_fillers(gray: Image.Image) -> int:
     """Pomlčkové výplně notářských zápisů a smluv („Za druhé: ------“) pryč, jinak se čtou jako „mmm eeen“."""
-    try:
-        from . import ocr_clean
-    except ImportError:                                            # bez numpy a OpenCV se čte jako dřív
+    if not has_cv():                                               # bez numpy a OpenCV se čte jako dřív
         return 0
+    from . import ocr_clean
     if TRACE is not None:
         _trace("vyplne", runs=ocr_clean.dash_runs(gray))
     return ocr_clean.erase_dash_runs(gray)
@@ -525,7 +525,7 @@ def _recognize_page(page: pymupdf.Page, *, lang, careful, engs) -> PageResult:
     w_in, h_in = page.rect.width / 72, page.rect.height / 72
     dpi = DPI if w_in * h_in * DPI * DPI <= 40e6 else int((40e6 / (w_in * h_in)) ** 0.5)
     have = [pymupdf.Rect(w[:4]) for w in page.get_text("words")]
-    if len(have) < 5:
+    if len(have) < 5 and has_cv():                                 # fotka dokumentu (D-040) potřebuje OpenCV
         photo = _photo(page, lang=lang, careful=careful, engs=engs)
         if photo is not None:
             return photo

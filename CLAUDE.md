@@ -24,6 +24,9 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 | Dlouhé předávky sešn (mapa chatu; čti jen při nejasnostech) | `docs/predavky/RRRR-MM-DD.md` |
 | Příkazy, zkratky, nabídky | `src/pdfboy/ui/menus.py` (jediné místo) |
 | Převod do Wordu a Excelu: jak funguje, meze, měření | `docs/PREVOD.md`, `docs/PREVOD_MERENI.md` (generuje `tests/conv_bench.py`) |
+| Sada Boy: hledání sourozenců, `nastroj.json`, „Otevřít v…“, `--sloucit`, „Odeslat do“ | `docs/SADA_BOY.md` (`core/suite.py`, `core/sendto.py`, `ui/suite_ui.py`, `ui/sendto_ui.py`) |
+| OCR přes OCR-boy: volání, smlouva, co čteme, podněty pro ně | `docs/OCR.md` (nahoře), `docs/SYNC_OCR.md` (dole); kód `core/ocrboy*.py` |
+| Rozpočet „běžný úkol ≤ 3 kroky“ | `tests/steps.py` (počítadlo), `tests/test_steps.py`, tabulka v `docs/FUNKCE.md` |
 | OCR: jak funguje, meze, jak číst semafor | `docs/OCR.md`; měření na 120 případech `docs/OCR_MERENI.md` (generuje `tests/ocr_bench.py`, `--poskozeni foto` jen fotky) |
 | Nastavení a jeho meze | `src/pdfboy/config.py` → `SCHEMA` (jediné místo) |
 | Vzhled: barvy, šablona stylů, ikony, rozložení moderního okna | `ui/theme.py`, `ui/style.py`, `ui/glyphs.py`, `ui/chrome_modern.py` (klasický: `ui/chrome.py`) |
@@ -43,6 +46,11 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 - Nový příkaz = jeden řádek v `menus.register` (+ případně v `MENUS`); nová nastavitelná hodnota = řádek v `SCHEMA`.
 - Repo je veřejné: žádná skutečná PDF, jména ani cesty z Ondřejova počítače. Zkušební PDF vyrábí `tests/gen_pdfs.py`.
 - Aplikace nesmí použít síť.
+- OCR čte OCR-boy (D-047); vestavěné OCR (`core/ocr*.py`) je zmrazené nouzové – neladit, chyby čtení hlásit jako podnět
+  sešně OCR-boy (`docs/SYNC_OCR.md`, repo OCR jen číst). Sourozence v testech hrají napodobeniny `tests/fake_ocrboy.py`
+  a `tests/fake_tool.py`; skutečný OCR-boy: `PDFBOY_TEST_OCRBOY=cesta/OCRboy-cli python -m pytest tests/test_ocrboy_real.py`.
+- Sada (`core/suite.py`) a zástupci (`core/sendto.py`) se při startu okna nenačítají; do profilu uživatele se nezapisuje nic
+  bez výslovného potvrzení.
 - OCR (`core/ocr*.py`), Pillow, numpy a OpenCV (fotky, D-040) se do okna nenačítají: okno pouští `PDFboy-cli ocr --json` jako proces (`ui/ocr_ui.py`). Hlídá to test
   `test_window_start_does_not_load_ocr`. Jazyková data stahuje `python packaging/get_tessdata.py` (při sestavení a před testy), do gitu nepatří.
 - Změna v rozpoznávání → znovu `python tests/ocr_bench.py --out docs/OCR_MERENI.md` (asi 10 minut) a porovnat souhrn; meze semaforu jsou v `core/ocr_out.py`.

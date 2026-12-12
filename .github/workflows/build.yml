@@ -96,6 +96,25 @@ jobs:
           if grep -q '"win"' out/ocr_stav.txt; then
             python -X utf8 tests/ocr_bench.py --engines tess,win --out out/OCR_MERENI_tess_win.md --json out/ocr_tess_win.json 2>/dev/null || true
           fi
+      - name: sada Boy – vydaný OCR-boy vedle sestavené aplikace (nezávazné; výsledek v out/sada.txt)
+        shell: bash
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          set +e
+          mkdir -p sada
+          cp -r dist/PDFboy sada/PDFboy
+          curl -sSL --fail -o ocrboy.zip https://github.com/OndrejKaplan-DRM/OCR/releases/download/prubezne/OCRboy-win64.zip || echo "OCR-boy se nepodařilo stáhnout" | tee out/sada.txt
+          if [ -s ocrboy.zip ]; then
+            7z x -y -osada ocrboy.zip > /dev/null
+            ./sada/PDFboy/PDFboy-cli.exe sada | tee out/sada.txt
+            ./sada/PDFboy/PDFboy-cli.exe ocr-stav | tee -a out/sada.txt
+            ./sada/PDFboy/PDFboy-cli.exe ocr out/selftest/sken.pdf --pdf out/sada_sken.pdf --text out/sada_sken.txt --motor ocrboy 2>&1 | tee -a out/sada.txt
+            ./sada/PDFboy/PDFboy-cli.exe ocr out/foto_stul.pdf --bez-pdf --text out/sada_foto.txt --motor ocrboy 2>&1 | tee -a out/sada.txt
+            PDFBOY_TEST_OCRBOY="$(cygpath -w "$PWD/sada/OCRboy/OCRboy-cli.exe")" python -X utf8 -m pytest tests/test_ocrboy_real.py -q 2>&1 | tail -6 | tee -a out/sada.txt
+          fi
+          rm -rf sada ocrboy.zip out/sada_sken.pdf
+          exit 0
       - name: zip
         shell: pwsh
         run: |

@@ -1,9 +1,67 @@
 # OCR: rozpoznání textu ve skenech
 
-Verze 0.6.2, 2026-12-10 (kontrolní čtení hlasuje, slovník, D-044; textová vrstva po řádcích, D-045). Fotky z mobilu od 0.5.0 (D-040). Čísla v tomto souboru jsou z měření na 120 zkušebních případech (`docs/OCR_MERENI.md`);
-zkušební případy jsou vymyšlené a vyrobené programem, **ne skutečné skeny** – viz Meze.
+**Od 0.8.0 čte OCR-boy** (rozhodnutí 1a, D-047). Leží-li ve společné složce vedle PDF-boy OCR-boy 0.7.0 nebo novější
+(`docs/SADA_BOY.md`), čte přes něj; vestavěné OCR popsané níže zůstává jako nouzové. Kdo četl, říká výsledek („četl: …“).
 
-## Co to dělá
+## Čtení přes OCR-boy (0.8.0)
+
+| Krok | Co se stane |
+|---|---|
+| 1 | Okno pustí pracovní proces `PDFboy-cli ocr … --json` (jako dřív); ten najde OCR-boy (`core/ocrboy.locate`: proměnná `PDFBOY_OCRBOY`, cesta z nastavení, sada) |
+| 2 | Pracovní proces pustí `OCRboy-cli prevod SOUBOR --proces MODEL.json --profil rychly` (v dialogu jde zvolit `plny`), jen pro strany, které text nemají. Zaheslovaný soubor, stránky s rozbitou vrstvou („Rozpoznat znovu“) a stránky s textem i obrázkem dostane OCR-boy jako dočasnou kopii stran bez hesla a bez textu |
+| 3 | Události z výstupu OCR-boy (strana, řádky, přečtená slova) posouvají průběh a čtecí rámeček v okně; rámečky se přepočítávají z obrazu upravené stránky na body stránky PDF (`core/ocrboy_geo.py`) |
+| 4 | Po skončení se z `MODEL.json` čte jen oddíl `pdf` (smlouva 1, OCR repo `docs/SMLOUVA.md`): slova s obaly v bodech stránky, stav slova, řádky, tabulky, značky, kontroly (`core/ocrboy_page.py`) |
+| 5 | Z modelu vzniká neviditelná textová vrstva kopie, text, tabulky do CSV a zpráva (`core/ocrboy_out.py`); stránka, kterou OCR-boy otočil ke čtení, je otočená i v kopii |
+
+Semafor stránky se přebírá od OCR-boy a jen zpřísňuje: červená při méně než 5 slovech, při víc než 15 % nejistých slov nebo
+při víc než 30 % řádků s nesedícím počtem znaků; žlutá při jakémkoli nejistém slově, řádku s příznakem, razítku, rukopisu nebo
+kontrole, která nesedí. Zelená znamená, že OCR-boy nic neoznačil – na skutečných dokumentech je vzácná.
+K místům ke kontrole patří nejistá slova (s druhým čtením, když ho OCR-boy uvádí), slova „možná rukopis“ a celé řádky, kde
+počet znaků nesedí s obrazem; text je vypisuje na konci strany (`--- ke kontrole:` a `--- řádky ke kontrole:`).
+
+**Nouzový režim:** není-li OCR-boy vedle PDF-boy, nebo jeho běh selže (neznámá smlouva, pád, mlčí déle než 5 minut), čte
+vestavěné OCR a výsledek nese důvod („nouzově: …“). V nastavení jde vynutit „jen OCR-boy“ nebo „jen vestavěné OCR“.
+OCR-boy 0.6.x (bez smlouvy) funguje dál přes starší model s poznámkou, že je třeba ho aktualizovat.
+
+**Zrušení a úklid** (D-049): „Zrušit“ i zavření okna ukončí pracovní proces i OCR-boy; pracovní složku běhu (kopie stran,
+obrazy stran, model) maže okno, takže po zrušeném čtení v dočasné složce nic nezůstane.
+
+### Naměřeno na skutečných dokumentech (2026-12-12)
+
+Soukromá sada (obsah ani názvy sem nepatří): A = 22 fotek hustého textu z mobilu, B = 20 skenů asi 100 DPI (zprávy, doklady,
+formuláře). Měřeno skriptem `cmp.py` soukromé sady proti ručně ověřené pravdě, přes PDF-boy 0.8.0 → OCR-boy 0.7.0, 2 jádra.
+
+| Sada | Kdo četl | Znaky | Slova | Čísla správně | Tichá čísla | Chybná slova označena | s na stranu |
+|---|---|---|---|---|---|---|---|
+| A fotky | vestavěné OCR 0.6.2 | 79,70 % | 69,16 % | 829 / 1197 (69,3 %) | 24 | 861 / 1428 (60 %) | – |
+| A fotky | OCR-boy, rychlý | **98,71 %** | 94,80 % | 1141 / 1197 (95,3 %) | **3** | 321 / 390 (82 %) | 11,1 |
+| A fotky | OCR-boy, plný | 98,55 % | 94,47 % | 1123 / 1197 (93,8 %) | 23 | 326 / 418 (78 %) | 18,0 |
+| B skeny | vestavěné OCR 0.6.2 | 73,71 % | 53,99 % | 419 / 648 (64,7 %) | 76 | 1924 / 2567 (75 %) | – |
+| B skeny | OCR-boy, rychlý | 82,95 % | 69,16 % | 455 / 648 (70,2 %) | 58 | 1336 / 1766 (76 %) | 8,7 |
+| B skeny | OCR-boy, plný | **85,44 %** | 71,83 % | 499 / 648 (77,0 %) | **42** | 1230 / 1602 (77 %) | 16,0 |
+
+Co z toho plyne:
+
+- Rychlý profil je správná výchozí volba: na fotkách je stejně přesný jako plný (98,7 %) a 1,6× rychlejší.
+- Plný profil pomáhá u nekvalitních skenů (znaky +2,5 bodu, čísla +6,8 bodu, méně tichých čísel) za 1,8× delší čas.
+- Plný profil má na fotkách víc tichých falešných čísel než rychlý (23 proti 3). Není to chyba měření ani adaptéru:
+  počet nezávislý na pořadí slov dává 22 proti 1 a přímo v modelu OCR-boy je 23 proti 6 čísel se stavem „ok“, která
+  v pravdě nejsou. Podnět pro OCR-boy (`docs/SYNC_OCR.md`).
+- Text PDF-boy neztrácí nic proti vlastnímu měření OCR-boy (plný profil na sadě B: 85,44 % tady, 85,30 % u nich).
+- „Tichá čísla“ u OCR-boy počítají jako označená i všechna slova řádku s příznakem (stejně jako měření OCR-boy);
+  čísla vestavěného OCR 0.6.2 jsou z 2026-12-10.
+
+Poloha textové vrstvy (zkušební skeny vyrobené programem, pravda na bod přesně, `tests/test_ocrboy_real.py`): rovný,
+šikmý (3° a −7°), otočený (90°, 180°, 270°), posunutý a vyfocený sken a čtyři stránky s /Rotate – chybí 0–1 slovo ze 42,
+medián odchylky středu slova 0,25–0,53 bodu, nejvýš 1,32 bodu (řádek má 13 bodů).
+
+## Vestavěné (nouzové) OCR
+
+Verze 0.6.2, 2026-12-10 (kontrolní čtení hlasuje, slovník, D-044; textová vrstva po řádcích, D-045). Fotky z mobilu od 0.5.0 (D-040). Čísla v tomto oddílu jsou z měření na 120 zkušebních případech (`docs/OCR_MERENI.md`);
+zkušební případy jsou vymyšlené a vyrobené programem, **ne skutečné skeny** – viz Meze. Od 0.8.0 se nevyvíjí.
+Bez OpenCV a numpy (sestavení s `PDFBOY_BEZ_OPENCV=1`, D-054) čte dál, jen fotku bere jako sken (list nehledá a nerovná).
+
+### Co to dělá
 
 | Krok | Co se stane |
 |---|---|
@@ -20,7 +78,7 @@ zkušební případy jsou vymyšlené a vyrobené programem, **ne skutečné ske
 | Průběh (0.6.2) | Žlutý pruh hlásí stranu, krok a běžící čas: „OCR: strana 2 z 5 (v dokumentu 4) – rozhodčí čtení: 14 sporných slov a všechna čísla…   ⏱ 12 s“, po straně počet přečtených a nejistých slov. Zrušit jde kdykoli; nic se neuloží. |
 | Výsledek | Okno se semaforem po stranách a seznamem míst ke kontrole: přečtený text, výřez obrazu, jiné čtení, důvod. Čísla jsou nahoře. Dvojklik skočí na místo v dokumentu. |
 
-## Hlasování na fotkách (0.6.2)
+### Hlasování na fotkách (0.6.2)
 
 Měřeno na 30 vymyšlených fotkách (`tests/ocr_bench.py --poskozeni foto`, sandbox se 2 jádry). „Slabý druhý motor“ = druhé
 čtení anglickým Tesseractem, které ztrácí háčky (`PDFBOY_WIN_SIM=eng`) – tak čte OCR z Windows bez českého balíčku.
@@ -38,7 +96,7 @@ Plané poplachy jsou správně přečtená slova označená ke kontrole. Hlasov�
 (72 → 65 %), protože rozhodčí čtení dělá tentýž motor a chybu, kterou dělá pokaždé stejně, přehlasuje. Řádek se slabým motorem je změřený
 ještě s mezí trojic písmen 3 (pak snížena na 1 – „žluťoučký“ už není „mimo slovník“; jen Tesseract to změnilo o jedno slovo).
 
-## Jak číst semafor
+### Jak číst semafor
 
 | Barva | Kdy | Co naměřeno na 100 případech | Co s tím |
 |---|---|---|---|
@@ -50,7 +108,7 @@ Celá sada 120 případů (0.6.2, `docs/OCR_MERENI.md`): z 47 špatně přečten
 **Semafor tedy říká, kam se dívat nejdřív, ne že zbytek je zaručeně správně.** Vynechané číslo (řádek, který se nepřečetl vůbec) označit nejde;
 hlídá ho jen údaj „nepřečtená část stránky“.
 
-## Co vyšlo podle druhu poškození
+### Co vyšlo podle druhu poškození
 
 | Poškození | Znaky % | Čísla % | Řádky tabulek přesně % | Razítko % |
 |---|---|---|---|---|
@@ -67,7 +125,7 @@ hlídá ho jen údaj „nepřečtená část stránky“.
 
 Doba: 3,4 s na stranu s kontrolním čtením (medián, sandbox se 2 jádry), asi polovina bez něj; špatně otočená strana 8–12 s. Na T460 počítej zhruba dvojnásobek.
 
-## Meze (poctivě)
+### Meze (poctivě)
 
 - **Měřeno na vymyšlených dokumentech**: 5 druhů × 2 písma × 10 poškození napodobených programem. Skutečné skeny mají jiná písma, razítka přes text,
   ruční poznámky, přehyby. Skutečné zprávy do veřejného repa nepatří, takže ověření na nich musíš udělat ty: `Nástroje → Vyzkoušet OCR na tomto dokumentu…`
@@ -82,14 +140,14 @@ Doba: 3,4 s na stranu s kontrolním čtením (medián, sandbox se 2 jádry), asi
 - **Desetinná čárka jako tečka** u slitého tisku (kopie kopie) se neoznačí; strana ale bývá červená.
 - Prohledávatelná kopie má text přesně pod obrazem slov, ale s chybami čtení: hledání přesné hodnoty tak může minout. Proto značka „OCR (neověřeno)“.
 
-## Motory
+### Motory
 
 | Motor | Stav | Poznámka |
 |---|---|---|
 | Tesseract vestavěný v MuPDF (`tess`) | hlavní, vždy | potřebuje jen `ocr/tessdata/*.traineddata` (čeština a angličtina, 8 MB, sada „fast“). Jiný jazyk nebo přesnější sadu „best“ stačí do složky přikopírovat. |
 | OCR z Windows (`win`) | volitelný druhý | použije se, jen když má Windows nainstalované rozpoznávání pro češtinu (Nastavení → Čas a jazyk → Jazyk a oblast → čeština → Možnosti → Optické rozpoznávání znaků). Pak čte stranu nezávisle a o neshodách rozhodne rozhodčí čtení (0.6.2). Co je k dispozici, vypíše `PDFboy-cli ocr-stav`. **Stav ověření:** volání z aplikace funguje (test na Windows v CI, anglicky). Česky ověřeno není – do serveru v CI se čeština doinstalovat nepodařila. Pokus, kdy Windows četl česká slova anglickým rozpoznáváním, označil 41 % slov a u čísel odhalil 32 chyb ze 42 (samotný Tesseract s kontrolním čtením 31), tedy bez užitku. Proto pojistka: rozchází-li se motory u více než 30 % slov (ztracené háčky se od 0.6.2 nepočítají), druhý se pro tu stranu zahodí a napíše se to do poznámky. Jestli český motor Windows pomáhá, ukáže `PDFboy-cli ocr-zkouska` (zkusí každý motor zvlášť i oba spolu na tvém dokumentu). |
 
-## Příkazová řádka
+### Příkazová řádka
 
 ```text
 PDFboy-cli ocr sken.pdf                       # kopie „sken (ocr).pdf“ vedle originálu
@@ -99,7 +157,7 @@ PDFboy-cli ocr-zkouska dokument-s-textem.pdf  # kolik by OCR přečetlo správn�
 PDFboy-cli ocr-stav                           # jazyky a motory
 ```
 
-## Stavba
+### Stavba
 
 | Soubor | Co |
 |---|---|
