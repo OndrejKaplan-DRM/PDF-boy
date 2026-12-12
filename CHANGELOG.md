@@ -21,6 +21,7 @@ sloučit do jednoho PDF“ a „PDF-boy – otevřít“; stejné okno je odeber
 klávesu Shift+F5 a Sloučit soubory Ctrl+M (dřív jen v nabídce, 4 a 3 kroky).
 
 Testy: 266 (dřív 162) a 15 dalších proti skutečnému OCR-boy; zkouška sestavené aplikace má 13 kroků (dřív 10).
+Ve Windows (sestavení 49014470246): 268 testů, všech 15 se skutečným OCR-boy 0.7.0 rozbaleným vedle sestavené aplikace.
 
 ## 0.7.0 – 2026-12-10 (vzhled schválen Ondřejem, 2a)
 

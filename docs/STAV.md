@@ -4,13 +4,15 @@ Poslední sešna: **2026-12-11 až 12-12 (6. sešna)** – sada Boy, rozhodnutí
 „Otevřít v…“ a `nastroj.json`, „Odeslat do“, test „běžný úkol ≤ 3 kroky“ (D-047 až D-054).
 Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
 
-- **Vydaná verze je 0.8.0** (`main` `e96d389`, sestavení 49011318606, 2026-12-12 19:08 UTC, Releases → „prubezne“, zip 110 MB,
-  sha256 `5480b1d51decb542770283f97a834f65ea3c2077cd2fccc67d1f5985383bb3d2`): 268 testů na Windows (652 s), start 985 ms
-  první a 632 ms teplý, zkouška sestavené aplikace 13 kroků (i `nastroj.json` vedle programu, nabídka „Otevřít v…“ a zástupci
+- **Vydaná verze je 0.8.0** (`main` `07be50b`, sestavení 49014470246, 2026-12-12 19:38 UTC, Releases → „prubezne“, zip 110 MB,
+  sha256 `3b916f63e55c0a5efea96c515dd1f8c9de1e798070eed86004fe094889e74791`): 268 testů na Windows (616 s), start 998 ms
+  první a 596 ms teplý, zkouška sestavené aplikace 13 kroků (i `nastroj.json` vedle programu, nabídka „Otevřít v…“ a zástupci
   „Odeslat do“ vytvoření a odebrání sestaveným `PDFboy.exe`), převod docx 106 992 B a xlsx 2 709 B, složka 258 MB.
+  Vestavěné (nouzové) OCR na 120 případech beze změny proti 0.7.0: znaky 97,6 %, čísla 99,0 %, tichá čísla 11, semafor 33/84/3.
   **Sada ve Windows:** vedle sestaveného PDF-boy rozbalený vydaný OCR-boy 0.7.0 se našel přes `nastroj.json`, sken i fotku
-  přečetl („četl: OCR-boy 0.7.0, rychlý profil“) a prošlo 14 z 15 zkoušek se skutečným OCR-boy (patnáctá měla příliš přísný
-  počet hlášení řádků – opraveno v testu). Před tím tři běhy s padlými testy nic nevydaly (zástupci a kódová stránka, viz D-052).
+  přečetl („četl: OCR-boy 0.7.0, rychlý profil“) a prošlo všech 15 zkoušek se skutečným OCR-boy (73 s; `out/sada.txt`).
+  Cesta k vydání: tři běhy s padlými testy nic nevydaly (zástupci a kódová stránka Windows, D-052); čtvrtý (49011318606,
+  `e96d389`) vydal, se skutečným OCR-boy prošlo 14 z 15 (test čekal aspoň 4 hlášení řádků, ve Windows přišla 3); pátý je tento.
 
 - **Vydaná verze je 0.7.0** (`main` `02a97db`, sestavení 48661824662, 2026-12-10 22:46 UTC, Releases → „prubezne“, zip 115 MB):
   162 testů na Windows (417 s), start 975 ms první a 626 ms teplý, samotest a převod (docx 106 992 B, xlsx 2 709 B) zelené,
