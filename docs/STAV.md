@@ -5,8 +5,16 @@ oddíl) → **0.9.0**: převod jde opakovat, kontrola nejistých míst se třemi
 (volba 1a), výsledek OCR vede ke kontrole, obrázky se čtou jako skeny (D-055 až D-061).
 Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
 
-- **Verze 0.9.0** (`main`; čísla ze sestavení ve Windows: „Kde začít příště“ bod 1 – doplní se po běhu CI).
-- **Vydaná verze je 0.8.0** (`main` `07be50b`, sestavení 49014470246, 2026-12-12 19:38 UTC, Releases → „prubezne“, zip 110 MB,
+- **Vydaná verze je 0.9.0** (`main` `b17481f`, sestavení 49134359221, 2026-12-13 16:56 UTC, Releases → „prubezne“, zip 110 MB
+  (115 723 194 B), sha256 `8cb63a5519078882689c49c240b27a2bbea21c5f2c1b5fb489523096136a361c`): 291 testů na Windows (602 s),
+  start 903 ms první a 565 ms teplý, zkouška sestavené aplikace 14 kroků (nově převod do Wordu třikrát po sobě s kontrolou
+  a Wordem se značkami; snímky `out/selftest/05_ocr_vysledek.png` a `06_prevod_kontrola.png`), převod v sestavené aplikaci
+  docx 107 756 B a xlsx 2 730 B, složka 258 MB. Vestavěné (nouzové) OCR na 120 případech beze změny (tichá čísla 11,
+  ke kontrole 489 slov = 3,5 %). **Sada ve Windows:** vydaný OCR-boy 0.7.0 vedle sestaveného PDF-boy, všech 22 zkoušek se
+  skutečným OCR-boy (91 s), mezi nimi převod rovného, šikmého, otočeného a vyfoceného skenu do Wordu a Excelu.
+  Cesta k vydání: první běh 49131838189 (`d4cf0dc`) nic nevydal – 1 test z 291 spadl na čtení výstupu podprocesu kódovou
+  stránkou Windows (chyba testu, ne aplikace; `b17481f`).
+- Předchozí 0.8.0 (`main` `07be50b`, sestavení 49014470246, 2026-12-12 19:38 UTC, Releases → „prubezne“, zip 110 MB,
   sha256 `3b916f63e55c0a5efea96c515dd1f8c9de1e798070eed86004fe094889e74791`): 268 testů na Windows (616 s), start 998 ms
   první a 596 ms teplý, zkouška sestavené aplikace 13 kroků (i `nastroj.json` vedle programu, nabídka „Otevřít v…“ a zástupci
   „Odeslat do“ vytvoření a odebrání sestaveným `PDFboy.exe`), převod docx 106 992 B a xlsx 2 709 B, složka 258 MB.
@@ -47,6 +55,18 @@ Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TO
 | Pár velikostí písma v kopii po OCR-boy | ✔ | `core/ocrboy_page.py` → `unify_sizes` |
 | Úklid: pracovní složky převodu, model kontroly, zapomenuté dočasné složky starší 2 dnů | ✔ | `core/safeio.py` → `sweep_temp` |
 | Kontrola před pushem proti soukromým zkušebním dokumentům; zkušební hodnoty v testech a dokumentech jsou vymyšlená sada (D-061) | ✔ repo „čisté“ | `OCR-testdata/nastroje/unik.py` (soukromé repo), pravidlo v `CLAUDE.md` |
+
+Co bylo ověřeno a kde:
+
+| Co | Linux (sandbox) | Windows (GitHub Actions) | Ondřejův T460 |
+|---|---|---|---|
+| Automatické testy | ✔ 289 | ✔ 291 (2 jen Windows), 602 s | — |
+| Převod třikrát po sobě, kontrola nejistého místa, Word se značkami | ✔ testy z hlavního okna a místní zkouška | ✔ krok zkoušky sestavené aplikace, snímek `06_prevod_kontrola.png` | **neověřeno** |
+| Převod přes skutečný OCR-boy 0.7.0: rovný, šikmý, otočený a vyfocený sken | ✔ 22 zkoušek (106–118 s) | ✔ 22 zkoušek s vydaným OCR-boy vedle sestavené aplikace (91 s) | **neověřeno** |
+| Word: zvýraznění, komentáře a legenda; Excel: výplně | ✔ python-docx, openpyxl, LibreOffice | ✔ python-docx a openpyxl v testech | **neověřeno ve skutečném Wordu a Excelu** |
+| Okno výsledku OCR: co se uložilo, otevření kopie, tlačítko ke kontrole | ✔ testy | ✔ testy, snímek `05_ocr_vysledek.png` | **neověřeno** |
+| Obrázek (JPG, PNG) v okně i na příkazové řádce | ✔ | ✔ | **neověřeno** |
+| Rychlost převodu přes OCR-boy | 9–18 s na stranu (2 jádra) | neměřeno | **neověřeno** |
 
 Co se nezměnilo: čtení samo (OCR-boy 0.7.0 i vestavěné OCR), hlavní okno a jeho nabídky (jen žlutý pruh má druhé tlačítko).
 Co je nové na pohled a Ondřej to ještě neviděl: pruh kontroly v pracovní kopii, okno výsledku OCR, druhé tlačítko v pruhu.
@@ -252,9 +272,9 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 
 ## Kde začít příště
 
-1. **0.9.0 je v `main`.** Stav sestavení z Windows: `git fetch --depth=1 origin ci-results && git show FETCH_HEAD:out/stav.txt`;
-   zkouška sestavené aplikace má 14 kroků (nový: převod třikrát po sobě s kontrolou a Wordem se značkami; snímek
-   `out/selftest/06_prevod_kontrola.png`). Sada se skutečným OCR-boy: `out/sada.txt` (22 zkoušek).
+1. **0.9.0 je vydaná** (sestavení 49134359221, čísla nahoře). Stav z Windows: `git fetch --depth=1 origin ci-results &&
+   git show FETCH_HEAD:out/stav.txt`; zkouška sestavené aplikace má 14 kroků, sada se skutečným OCR-boy 22 zkoušek
+   (`out/sada.txt`). Na Ondřejově stroji 0.9.0 ještě neběžela.
 2. **Ondřej má zkusit na svém stroji** (ptát se na to, co vidí): sken → Ctrl+Shift+R → ve výsledku „Zkontrolovat a převést do
    Wordu a Excelu…“ → projít žlutá místa (Ctrl+Enter, Ctrl+J, přepsat) → Uložit Word → ve Wordu barvy a komentáře; totéž
    podruhé a potřetí s jiným souborem; obrázek JPG přetáhnout do okna (žlutý pruh nahoře).
