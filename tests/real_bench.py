@@ -8,7 +8,7 @@ jinak čte výstupy, které tam už jsou: `dN.txt` (text z OCR), `dN (převod).d
 jiného nástroje (`--vystupy SLOŽKA2`, např. OCR-boy), pokud mají stejná jména.
 
 Formát pravdy `.grid` (UTF-8, jeden vizuální řádek dokumentu na řádek):
-  `Hrubá mzda | 11 000 || Sociální zaměstnanec | 781`
+  `Hrubá mzda | 10 500 || Sociální zaměstnanec | 746`
   `||` odděluje skupiny vedle sebe (sloupce formuláře), `|` buňky ve skupině. Skupina se dvěma a více buňkami je dvojice
   popisek → hodnota (první buňka je popisek, ostatní hodnoty v pořadí). Řádek bez `|` je prostý text (odstavec, nadpis).
   Slovo, které je na snímku useknuté nebo nečitelné, do pravdy nepiš.

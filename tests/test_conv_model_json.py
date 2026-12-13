@@ -45,7 +45,7 @@ def test_prevod_writes_model_with_source_and_boxes(tmp_path):
     code = "import sys; from pdfboy.cli import main; sys.exit(main(sys.argv[1:]))"
     env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"))
     r = subprocess.run([sys.executable, "-c", code, "prevod", src, "--model", out, "--bez-docx", "--bez-xlsx"],
-                       capture_output=True, text=True, env=env)
+                       capture_output=True, encoding="utf-8", errors="replace", env=env)
     assert r.returncode == 0, r.stderr
     data = json.load(open(out, encoding="utf-8"))
     assert data["zdroj"].endswith("text.pdf") and data["strany_zdroje"] == [0]

@@ -268,7 +268,7 @@ def test_image_given_straight_to_the_command_line_is_read(pdfs, tmp_path):
     src = copy(pdfs, tmp_path, "png")
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     r = subprocess.run([sys.executable, os.path.join(root, "spustit.py"), "--cli", "ocr", src, "--motor", "vlastni", "--rychle"],
-                       capture_output=True, text=True, timeout=240)
+                       capture_output=True, encoding="utf-8", errors="replace", timeout=240)
     assert r.returncode == 0, r.stderr
     assert "Žádná strana k rozpoznání" not in r.stdout             # 0.8.0: obrázek otevřený jako dokument nebyl „sken“
     out = str(tmp_path / "obrazek (ocr).pdf")

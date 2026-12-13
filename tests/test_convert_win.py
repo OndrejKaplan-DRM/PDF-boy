@@ -168,7 +168,7 @@ def test_window_module_does_not_load_ocr_or_image_libraries():
     code = ("import sys; sys.path.insert(0, 'src'); import pdfboy.ui.convert_win; "
             "bad = [m for m in ('PIL', 'numpy', 'cv2', 'pdfboy.core.ocr', 'pdfboy.core.convert') if m in sys.modules]; "
             "print(bad); sys.exit(1 if bad else 0)")
-    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace")
     assert r.returncode == 0, r.stdout + r.stderr
 
 
@@ -187,7 +187,7 @@ def test_prevod_writes_model_for_window(app, tmp_path):
     code = "import sys; from pdfboy.cli import main; sys.exit(main(sys.argv[1:]))"
     env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"))
     r = subprocess.run([sys.executable, "-c", code, "prevod", src, "--model", out, "--bez-docx", "--bez-xlsx", "--json"],
-                       capture_output=True, text=True, env=env)
+                       capture_output=True, encoding="utf-8", errors="replace", env=env)
     assert r.returncode == 0, r.stderr
     data = json.load(open(out, encoding="utf-8"))
     assert data["zdroj"].endswith("text.pdf") and data["strany_zdroje"] == [0]

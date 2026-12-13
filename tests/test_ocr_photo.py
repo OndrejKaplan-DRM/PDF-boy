@@ -87,7 +87,7 @@ def test_without_opencv_the_builtin_ocr_still_reads(tmp_path, monkeypatch):
             "print(json.dumps({'narovnano': res.unwarp is not None, 'poznamky': res.notes, 'slov': len(res.words),\n"
             "                  'nacteno': sorted(m for m in sys.modules if m in ('cv2', 'numpy'))}))\n")
     env = dict(os.environ, PDFBOY_BEZ_OPENCV="1", PYTHONPATH=os.path.join(os.path.dirname(__file__), "..", "src"))
-    r = subprocess.run([sys.executable, "-c", code, photo], env=env, capture_output=True, text=True, timeout=300)
+    r = subprocess.run([sys.executable, "-c", code, photo], env=env, capture_output=True, encoding="utf-8", errors="replace", timeout=300)
     assert r.returncode == 0, r.stderr[-800:]
     import json
     out = json.loads(r.stdout.strip().splitlines()[-1])

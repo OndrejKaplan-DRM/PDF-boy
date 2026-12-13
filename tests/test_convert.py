@@ -118,14 +118,14 @@ def test_scan_converts_through_ocr_and_command_writes_both_files(tmp_path):
     doc.save(path)
     before = open(path, "rb").read()
     env = dict(os.environ, PYTHONPATH=os.path.join(os.path.dirname(__file__), "..", "src"))
-    run = subprocess.run([sys.executable, "-m", "pdfboy.cli", "prevod", path], env=env, capture_output=True, text=True)
+    run = subprocess.run([sys.executable, "-m", "pdfboy.cli", "prevod", path], env=env, capture_output=True, encoding="utf-8", errors="replace")
     assert run.returncode == 0, run.stderr[-2000:]
     docx_path, xlsx_path = convert.default_outputs(path)
     assert os.path.exists(docx_path) and os.path.exists(xlsx_path) and open(path, "rb").read() == before
     import openpyxl
     ws = openpyxl.load_workbook(xlsx_path).worksheets[0]
     assert ws["B2"].value == 4 and ws["C2"].value == 1250 and ws["D2"].value == 5000
-    run2 = subprocess.run([sys.executable, "-m", "pdfboy.cli", "prevod", path, "--bez-xlsx"], env=env, capture_output=True, text=True)
+    run2 = subprocess.run([sys.executable, "-m", "pdfboy.cli", "prevod", path, "--bez-xlsx"], env=env, capture_output=True, encoding="utf-8", errors="replace")
     assert run2.returncode == 0 and os.path.exists(docx_path[:-5] + " (2).docx")        # existující soubor se nepřepíše
 
 

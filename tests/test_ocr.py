@@ -211,7 +211,7 @@ def test_window_start_does_not_load_ocr():
             "or m.startswith('pdfboy.core.ocr') or m.startswith('winrt')]; "
             "print(bad); sys.exit(1 if bad else 0)")
     env = dict(os.environ, PYTHONPATH=os.path.join(os.path.dirname(__file__), "..", "src"))
-    assert subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True).returncode == 0
+    assert subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, encoding="utf-8", errors="replace").returncode == 0
 
 
 # ---------- se skutečným čtením ----------
