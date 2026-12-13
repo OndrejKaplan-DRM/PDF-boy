@@ -124,3 +124,42 @@ na to, že řádky textu končí znakem ‚enter‘ a ruší spojitý text…“
 „A PDF-boy by měl umět zobrazovat také strom souborů a náhledy všech (s filtrem PDF), podobně jako to máme u PicsVieweru. Tato funkce by
 měla ikonku v hlavním panelu… Byl by to takový ‚Průzkumník‘ – funkci můžeš hodně okopírovat z PicsVieweru… Snaž se ale držet ten čistý
 design, který máš teď.“
+
+## Upřesnění od Ondřeje po zkoušce 0.8.0 (2026-12-12 23:26–23:57, tři hlasové zprávy a volby „1a 2a 3abd 4a“)
+
+Celkově: „smíšené pocity, ale naděje… teď by to chtělo správně dotáhnout“. Volby: 1a převod skenů a fotek přes OCR-boy bez okna,
+2a OpenCV a numpy nechat, dokud to nebude vyzkoušené, 3b dál v sadě ano, 3c vzhled je v pořádku, 3d Průzkumník „určitě ano“,
+4a předávka v repu a navíc do sešny.
+
+Co se líbí: červená čára při rozpoznávání („v tu chvíli já vím, že se něco děje“); okno převodu do Wordu a Excelu („velmi hezký,
+takový simple instrument, takhle přesně se mi to líbí… jak tam potom i máš označení“); text po OCR jde označovat.
+
+Co vytkl (pořadí podle jeho důrazu):
+
+1. **Převod jde jen poprvé** – „to je to hlavní… ono se to okno neotevře vždycky. Mě to nechá v podstatě jenom při prvním spuštění
+   udělat ten export do toho Excelu a Wordu. S druhým souborem už to nejde… měla bys počítat s tím, že ten uživatel tu akci zopakuje
+   několikrát. Vyzkoušej to i opakovaně… jestli se tam ty věci budou hromadit, nebo jestli ho vybídneš, aby ten soubor laskavě uložil,
+   je mi to jedno, ale musíš to mít ošetřené.“
+2. **Výsledek OCR nedává kontrolu** – okno „přečteno, obraz, jiné čtení, proč… není žádná možnost pro uživatele do toho zasáhnout.
+   Já bych si tady doplnil, že tam je desetinná čárka místo tečky, nebo potvrdil nějakou tu variantu“. Chce projít nejistá místa jako
+   při nahrazování ve Wordu: „je to 22 míst k opravení… uživatel si to odkliká, buď ty změny přijme, nepřijme, nebo si to opraví“.
+3. **Tlačítka výsledku OCR matou** – „dám Otevřít kopii s textem, tak to se mi neotevře nic… Zobrazit soubory ve složce: tady není
+   ani žádná notifikace, že sis ty soubory uložila“.
+4. **Konečný výsledek má být Word**, ne PDF s vrstvou – „když v ní jsou chyby, tak to mi je vlastně na prd… finální výsledek by měl
+   být Word se stejným textem, stejným rozložením textu i formátováním“; nejistá místa v něm označená, „měj tam několik různých barev
+   jako značek podle těch nejistot, co už odsouhlasil uživatel“, a „aby bylo možné dotrekovat, jaká úroveň té jistoty to byla předtím“.
+5. **Obrázek s textem** – „dal jsem tam obrázek s vyfoceným textem a ten text to nerozpoznalo, pak jsem dal ten stejný obrázek ve formě
+   PDF a ten text to identifikovalo… abys přemýšlela za něho: hází grafiku, není to grafika s textem? a automaticky spustila to OCR“,
+   s hláškou, že to není PDF, ale že ho načte i tak.
+6. **Vždy ukázat, co se děje** – „aby ten člověk měl vždycky perfektní kontrolu a orientaci, viděl přesně, co se děje a proč… klidně
+   to může trvat déle… i kdyby ten tool trval o 60 procent déle, mně to nevadí, když budu přesně vidět, co dělá“. Řada Boy má být
+   „poměrně blbuvzdorná“.
+7. **Písmo ve výstupu** – „vrací se různé velikosti textu, různé typy fontu. Lidi používají jenom několik málo typů fontu a řádkování
+   (10, 12), tohle předvídej… nechytej se délky slov, koukej, jak vysoké jsou řádky a písmena; kolik znaků se vejde na řádek, to ti
+   napoví o velikosti písma mnohem víc“.
+8. **Převod je schovaný** – „ty to tam máš, akorát to máš schovaný: Nástroje → Převést do Wordu a Excelu… to OCR nebo export možná
+   někam schovej, nebo to s tím sluč“ (export spojeného PDF může zůstat).
+9. Text zkopírovaný z kopie po OCR do Wordu „vypadá úplně rozsypaně… ani správný formát, ani správný text“; něco nejde označit.
+10. Klidně pustit „ten další program z té řady Boy… třeba ve vnořeném okně“.
+
+Nejisté místo přepisu (i s větším modelem): „může se [opravovat?] v tabulce“ u procházení nejistot.

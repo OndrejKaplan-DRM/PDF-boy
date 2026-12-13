@@ -130,3 +130,47 @@ def test_status_reports_real_version(real):
         doc.save(src)
         rep = ocrboy_out.run(src, out_pdf=os.path.join(tmp, "k.pdf"))
         assert rep["strany"] == [] and rep["vystupy"] == {}                               # není co číst: OCR-boy se ani nespustí
+
+
+# ---------- převod do Wordu a Excelu nad čtením skutečného OCR-boy (rozhodnutí 1a z 2026-12-12) ----------
+@pytest.mark.parametrize("variant", ["cisty", "sklon-7", "otoceny90", "otoceny180", "otoceny270", "foto"])
+def test_conversion_reads_through_ocrboy_and_keeps_text_in_order(real, tmp_path, variant):
+    """Rovný, šikmý, otočený i vyfocený sken: odstavce jsou ve směru čtení, rámečky bloků leží na stránce a nejistá
+    slova nesou místo pro výřez. Model i Word vzniknou z jednoho čtení."""
+    import io
+    import zipfile
+
+    from pdfboy.core import conv_model, convert
+    if variant not in boy_cases.VARIANTS:
+        pytest.skip(f"varianta {variant} v sadě není")
+    src = str(tmp_path / "sken.pdf")
+    boy_cases.scan(src, variant)
+    rep = convert.run(src, out_docx=str(tmp_path / "v.docx"), out_model=str(tmp_path / "model.json"), tool=real)
+    assert rep["ocrboy"]["smlouva"] == 1 and "nouzove" not in rep and rep["zdroj"] == ["ocrboy"]
+    with open(rep["vystupy"]["model"], encoding="utf-8") as f:
+        doc = conv_model.from_dict(json.load(f))
+    page = doc.pages[0]
+    text = " ".join(b.text for b in page.blocks if hasattr(b, "runs"))
+    assert "Zkušební stránka pro sadu Boy" in text and "Faktura" in text
+    assert text.index("Zkušební stránka") < text.index("Faktura")                # pořadí čtení i u otočené stránky
+    w, h = page.size
+    for b in page.blocks:
+        if getattr(b, "box", None):
+            x0, y0, x1, y1 = b.box
+            assert -3 <= x0 < x1 <= w + 3 and -3 <= y0 < y1 <= h + 3, (variant, b.box, page.size)
+    for r in (r for b in page.blocks if hasattr(b, "runs") for r in b.runs if r.unsure):
+        assert r.box and 0 <= r.box[0] < r.box[2] <= w + 3 and 0 <= r.box[1] < r.box[3] <= h + 3
+    z = zipfile.ZipFile(io.BytesIO(open(rep["vystupy"]["docx"], "rb").read()))
+    assert "Faktura" in z.read("word/document.xml").decode("utf-8")
+
+
+def test_ocr_run_gives_the_review_model_from_the_same_reading(real, tmp_path):
+    from pdfboy.core import conv_model
+    src = str(tmp_path / "sken.pdf")
+    boy_cases.scan(src, "cisty", pages=2)
+    rep = ocrboy_out.run(src, out_pdf=str(tmp_path / "kopie.pdf"), out_model=str(tmp_path / "model.json"))
+    assert os.path.isfile(rep["vystupy"]["pdf"]) and rep["prevod"]["stran"] == 2
+    with open(rep["vystupy"]["model"], encoding="utf-8") as f:
+        data = json.load(f)
+    assert data["zdroj"] == src and [p.source for p in conv_model.from_dict(data).pages] == ["ocrboy", "ocrboy"]
+    assert 1 <= len(rep["ocrboy"]["velikosti"]) <= 3                               # pár velikostí písma, ne řádek co velikost

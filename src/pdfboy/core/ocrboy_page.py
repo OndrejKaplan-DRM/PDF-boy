@@ -32,6 +32,7 @@ class Word:
     alt: str = ""                                # jak slovo četl druhý motor, když se lišil
     why: list = field(default_factory=list)      # proč je ke kontrole
     hand: bool = False                           # nejspíš rukopis (OCR-boy ho nečte spolehlivě)
+    bold: bool = False                           # tučné písmo (převod do Wordu: nadpisy, záhlaví tabulek)
 
     @property
     def number(self) -> bool:
@@ -74,10 +75,71 @@ class Page:
     checks: list = field(default_factory=list)   # kontroly bez čtení písmen: {"druh", "ok", "text"}
     exact: bool = True                           # False = poloha textu na stránce je jen přibližná
     notes: list = field(default_factory=list)
+    cells: list = field(default_factory=list)    # tabulky s polohou: [{"radku", "sloupcu", "linky", "bunky": [(r, c, rs, cs, box)]}]
+    marks: list = field(default_factory=list)    # razítka a podpisy: [(druh, box)] v bodech stránky
 
     @property
     def words(self) -> list:
         return [w for ln in self.lines for w in ln.words]
+
+
+# ---------- velikosti písma ----------
+STANDARD = (6, 7, 8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 32, 36, 48, 60, 72)
+SIZE_TOL = 0.12                  # řádky, jejichž velikost se liší do 12 %, mají totéž písmo (stejně jako vestavěné OCR, D-045)
+
+
+def unify_sizes(pages: list) -> list[float]:
+    """Velikosti písma řádků celého dokumentu sjednotí do několika tříd a vrátí je (vzestupně).
+
+    Ondřej 2026-12-12: „vrací se různé velikosti textu… lidi používají jenom několik málo typů fontu a řádkování (10, 12),
+    tohle předvídej.“ OCR-boy měří velikost každého řádku zvlášť (10,3 / 10,8 / 9,7…), text zkopírovaný z kopie do Wordu
+    pak měl na každém řádku jinou velikost. Třída = velikosti do 12 % od nejmenší z nich; její hodnota je medián vážený
+    počtem znaků, přitažený k běžné velikosti písma (do 6 %), jinak na půl bodu. Drobná třída těsně vedle velké (šum
+    měření, ne nadpis) splyne s ní."""
+    items = sorted(((ln.size, sum(len(w.text) for w in ln.words) or 1, ln) for p in pages for ln in p.lines if ln.size > 0),
+                   key=lambda t: t[0])
+    if not items:
+        return []
+    classes: list[list] = []
+    for it in items:
+        if classes and it[0] <= classes[-1][0][0] * (1 + SIZE_TOL):
+            classes[-1].append(it)
+        else:
+            classes.append([it])
+
+    def weight(cl) -> int:
+        return sum(n for _s, n, _ln in cl)
+
+    def value(cl) -> float:
+        half, acc = weight(cl) / 2, 0
+        for s_, n, _ln in cl:
+            acc += n
+            if acc >= half:
+                break
+        near = min(STANDARD, key=lambda v: abs(v - s_))
+        return float(near) if abs(near - s_) <= 0.06 * s_ else round(s_ * 2) / 2
+
+    total = weight(items)
+    k = 0
+    while k < len(classes) and len(classes) > 1:                    # šum měření: malá třída hned vedle velké
+        cl, w = classes[k], weight(classes[k])
+        near = [j for j in (k - 1, k + 1) if 0 <= j < len(classes)
+                and weight(classes[j]) >= 10 * w and abs(value(classes[j]) - value(cl)) <= 0.15 * value(classes[j])]
+        if w < 0.03 * total and near:
+            j = max(near, key=lambda j: weight(classes[j]))
+            classes[j] = sorted(classes[j] + cl, key=lambda t: t[0])
+            del classes[k]
+            k = 0
+            continue
+        k += 1
+    out = []
+    for cl in classes:
+        v = value(cl)
+        for _s, _n, ln in cl:
+            ln.size = v
+        if v not in out:
+            out.append(v)
+    return sorted(out)
 
 
 # ---------- společné ----------
@@ -199,11 +261,28 @@ def page_from_contract(index: int, s: dict) -> Page:
             hand = state == "rukou"
             text = str(w["text"])
             words.append(Word(text, q, state in ("nejiste", "rukou"), alt_from_why(text, why),
-                              (["možná rukopis – ověřte z obrazu"] if hand else []) + [x for x in why if x != "rukopis?"], hand))
+                              (["možná rukopis – ověřte z obrazu"] if hand else []) + [x for x in why if x != "rukopis?"], hand,
+                              bool(w.get("tucne"))))
         page.lines.append(Line(words, base, size, [f for f in ln.get("priznaky") or [] if isinstance(f, str)]))
     page.tables = [g for g in (_contract_grid(t) for t in s.get("tabulky") or []) if g]
     page.text = _contract_text(s, page.tables)
+    page.cells = [c for c in (_contract_cells(t) for t in s.get("tabulky") or []) if c]
+    page.marks = [(str(m.get("druh")), tuple(float(v) for v in m["box"])) for m in s.get("znacky") or []
+                  if m.get("druh") in MARK_ROLES and len(m.get("box") or ()) == 4]
     return page
+
+
+def _contract_cells(t: dict) -> dict | None:
+    """Tabulka ze smlouvy i s polohou buněk (pro převod do Wordu a Excelu: mřížka, do které se rozdělí slova)."""
+    try:
+        rows, cols = int(t.get("radku") or 0), int(t.get("sloupcu") or 0)
+        cells = [(int(c["r"]), int(c["c"]), int(c.get("rs") or 1), int(c.get("cs") or 1), tuple(float(v) for v in c["box"]))
+                 for c in t.get("bunky") or [] if len(c.get("box") or ()) == 4]
+    except (KeyError, TypeError, ValueError):
+        return None
+    if rows < 1 or cols < 1 or not cells:
+        return None
+    return {"radku": rows, "sloupcu": cols, "linky": bool(t.get("linky")), "bunky": cells}
 
 
 def _contract_grid(t: dict) -> list[list[str]]:

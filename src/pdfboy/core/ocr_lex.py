@@ -128,7 +128,7 @@ def trigrams(lex: frozenset) -> Counter:
 def garbled(word: str, lex: frozenset, main: frozenset | None = None) -> bool:
     """Vypadá slovo jako zkomolené čtení? Ve slovníku není A obsahuje trojici písmen, kterou čeština (ani angličtina
     ze slovníku) skoro nezná („vcrcjuus“, „přůem“, „Výpo&t“). Odborná slova a jména, která ve slovníku nejsou
-    („nekardiální“, „Habart“), mají běžné trojice, takže se neoznačí: samotné „není ve slovníku“ dávalo
+    („nekardiální“, „Koudelák“), mají běžné trojice, takže se neoznačí: samotné „není ve slovníku“ dávalo
     na lékařských zprávách plané poplachy (měření D-044). Trojice se berou z hlavního jazyka (`main`, čeština):
     s angličtinou navíc by prošlo i „savcicmuy“."""
     w = word.strip(".,;:()[]|\"'„“!?–-")

@@ -24,6 +24,7 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 | Dlouhé předávky sešn (mapa chatu; čti jen při nejasnostech) | `docs/predavky/RRRR-MM-DD.md` |
 | Příkazy, zkratky, nabídky | `src/pdfboy/ui/menus.py` (jediné místo) |
 | Převod do Wordu a Excelu: jak funguje, meze, měření | `docs/PREVOD.md`, `docs/PREVOD_MERENI.md` (generuje `tests/conv_bench.py`) |
+| Kontrola nejistých míst (pruh, tři barvy, značky ve Wordu a Excelu), převod přes OCR-boy, okno výsledku OCR | `docs/PREVOD.md` → Kontrola; `ui/convert_review.py`, `core/conv_boy.py`, `ui/ocr_result.py` |
 | Sada Boy: hledání sourozenců, `nastroj.json`, „Otevřít v…“, `--sloucit`, „Odeslat do“ | `docs/SADA_BOY.md` (`core/suite.py`, `core/sendto.py`, `ui/suite_ui.py`, `ui/sendto_ui.py`) |
 | OCR přes OCR-boy: volání, smlouva, co čteme, podněty pro ně | `docs/OCR.md` (nahoře), `docs/SYNC_OCR.md` (dole); kód `core/ocrboy*.py` |
 | Rozpočet „běžný úkol ≤ 3 kroky“ | `tests/steps.py` (počítadlo), `tests/test_steps.py`, tabulka v `docs/FUNKCE.md` |
@@ -45,6 +46,7 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 - PyMuPDF neumí více vláken: vykreslování jen v hlavním vlákně, po dlaždicích (`ui/render.py`).
 - Nový příkaz = jeden řádek v `menus.register` (+ případně v `MENUS`); nová nastavitelná hodnota = řádek v `SCHEMA`.
 - Repo je veřejné: žádná skutečná PDF, jména ani cesty z Ondřejova počítače. Zkušební PDF vyrábí `tests/gen_pdfs.py`.
+  Ani hodnoty opsané z jeho dokumentů (jména, čísla, data, částky): napodobenina má od první verze vše vymyšlené.
 - Aplikace nesmí použít síť.
 - OCR čte OCR-boy (D-047); vestavěné OCR (`core/ocr*.py`) je zmrazené nouzové – neladit, chyby čtení hlásit jako podnět
   sešně OCR-boy (`docs/SYNC_OCR.md`, repo OCR jen číst). Sourozence v testech hrají napodobeniny `tests/fake_ocrboy.py`
@@ -55,11 +57,16 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
   `test_window_start_does_not_load_ocr`. Jazyková data stahuje `python packaging/get_tessdata.py` (při sestavení a před testy), do gitu nepatří.
 - Změna v rozpoznávání → znovu `python tests/ocr_bench.py --out docs/OCR_MERENI.md` (asi 10 minut) a porovnat souhrn; meze semaforu jsou v `core/ocr_out.py`.
 - Test okna nesmí otevřít skutečný modální dialog (visel by): hooky zruš až po zavření okna.
+- Příkaz, který z hlavního okna spouští práci nebo otevírá okno, má test **opakovaného použití z hlavního okna** (dvakrát až
+  třikrát, s jiným souborem, se zavřením výsledku mezi tím) – 0.8.0: převod šel jen poprvé a jednorázové testy to neviděly.
+  Otevírání okna ve slotu obal a chybu ukaž dialogem (výjimka ve slotu je v okenní aplikaci neviditelná).
 - Změnu vzhledu dělej na větvi `vzhled-…` a nech ji Ondřeje posoudit na snímcích z Windows; do `main` (a tím do vydání) až po schválení.
   Oba vzhledy (moderní výchozí, klasický volbou) staví týž kód a musí projít testy; barvy jen z `ui/theme.py`, ikony jen z `ui/glyphs.py`.
 - Deník piš při události: `std.py log dec|bug|exp|warn|win` hned po rozhodnutí, nalezené příčině nebo skončeném pokusu (i neúspěšném, s čísly
   mezikroků), ne dávkou před commitem.
-- Před commitem: `python -m pytest tests -q` a `std.py check . --ratchet`.
+- Před commitem: `python -m pytest tests -q` a `std.py check . --ratchet`. Před pushem navíc
+  `python3 <OCR-testdata>/nastroje/unik.py .` – musí vyjít „čisté“ (porovná repo se soukromými přepisy: jména, čísla, data,
+  částky; neškodná slova se povolují v `unik_ok.txt` tamtéž). Totéž nad deníkem ve STANDARDS, je také veřejný.
 - Sestavení pro Windows a zkoušku tam dělá CI po pushi do `main`; výsledek čti z větve `ci-results`
   (`git fetch --depth=1 origin ci-results && git show FETCH_HEAD:out/stav.txt`).
 
@@ -71,6 +78,9 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 - Nesnáší podbízení (doporučené nástroje, dlaždice, výzvy, reklamy): přehledy nástrojů jen do záložky nebo panelu, na očích jen urgentní
   a OCR. Chce hustší text než Acrobat (o 50 %, displej T460). Výběr nástrojů Acrobatu: `docs/ZADANI.md` → poslední upřesnění.
 - Nedávat mu technické úkoly (měřítko 125 %, čísla z dialogů, barvy semaforu): údaj ať ukáže aplikace sama; ptát se na to, co vidí.
+- Chce mít kontrolu a orientaci (2026-12-12): vždy vidět, co program právě dělá, co přečetl nejistě a co kam uložil; výsledek,
+  do kterého nejde zasáhnout, je pro něj „na prd“. Raději o 60 % déle a názorně. Konečný výsledek čtení skenu je Word se
+  značkami, ne PDF s vrstvou. Zprávy posílá i hlasem (skill `prepis-hlasove-zpravy`); doslova jsou v `docs/ZADANI.md`.
 - Jeho snímky a skeny obsahují osobní údaje třetích osob: nic z nich do repa, testů ani dokumentů (napodobeniny `tests/gen_pdfs.py`,
   `tests/layer_sample.py`). PicsViewer (`OndrejKaplan-DRM/PicsViewer`) staví jiná sešna: jen číst.
 

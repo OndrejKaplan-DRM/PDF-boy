@@ -22,6 +22,9 @@ MODERN = {
     "work_desk": "#C9CDD3",     # okno převodu: plocha pod pracovní kopií (tmavší než desk, list je jasně ohraničený)
     "work_bar": "#5B6472",      # pruh „PRACOVNÍ KOPIE“ (bílé písmo)
     "unsure": "#FFF59D",        # místo ke kontrole (stejně jako výplň v Excelu, core/conv_xlsx)
+    "confirmed": "#C8E6C9",     # místo, které člověk při kontrole potvrdil (zeleně; stejně ve Wordu a Excelu)
+    "corrected": "#BBDEFB",     # místo, které člověk při kontrole opravil (modře)
+    "focus": "#D9342B",         # rámeček právě kontrolovaného slova na originálu
     "stamp": "#8E44AD",         # rámeček razítka nebo obrázku na originálu
 }
 CLASSIC = {
@@ -29,6 +32,7 @@ CLASSIC = {
     "line": "#ACA899", "hover": "#E4E1D3", "press": "#D6D2C2", "accent": "#316AC5", "accent_soft": "#C1D2EE",
     "marker": "#FFD740", "page_edge": "#404040", "tip": "#FFFFE1",
     "work_desk": "#808080", "work_bar": "#0A246A", "unsure": "#FFF59D", "stamp": "#800080",
+    "confirmed": "#C8E6C9", "corrected": "#BBDEFB", "focus": "#D9342B",
 }
 SETS = {"modern": MODERN, "classic": CLASSIC}
 

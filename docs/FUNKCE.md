@@ -62,7 +62,13 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Kontroly: nesmyslná tabulka → text, víc než 8 tabulek na stránce → upozornění, vybledlá část tabulky se připojí | ✔ |
 | Formulář bez linek (výplatní páska, výpis) jako tabulka popisek → hodnota, oddíly formuláře pod sebou na jednom listu Excelu | ✔ (0.6.1, D-042) |
 | Notářské zápisy a smlouvy: pomlčkové výplně se před čtením smažou | ✔ (0.6.1) |
-| Okno „pracovní kopie“ (originál s rámečky a upravitelný výsledek vedle sebe, písmo, zarovnání, řádky tabulek, kopie tabulky, F3 další ke kontrole, uložení do .docx a .xlsx) | ✔ na větvi `vzhled-0.7` (D-043), čeká na schválení |
+| Okno „pracovní kopie“ (originál s rámečky a upravitelný výsledek vedle sebe, písmo, zarovnání, řádky tabulek, kopie tabulky, F3 další ke kontrole, uložení do .docx a .xlsx) | ✔ (0.7.0, D-043) |
+| Převod jde opakovat: víc pracovních kopií vedle sebe (samostatná okna), stejný dokument podruhé nabídne otevřenou kopii, zavření hlavního okna se zeptá na neuložené | ✔ (0.9.0, D-055) |
+| Kontrola nejistých míst: výřez originálu, přečteno, jiné čtení, důvod; „Je to správně“ (Ctrl+Enter, zeleně), „Použít jiné čtení“ (Ctrl+J) a přepsání (modře), F3 / Shift+F3; počítadlo zbývajících | ✔ (0.9.0, D-056) |
+| Značky stavu ve Wordu (zvýraznění žlutě / zeleně / modře a komentář s původním a jiným čtením) a v Excelu (výplň buňky) | ✔ (0.9.0, D-056) |
+| Skeny a fotky v převodu čte OCR-boy, když je vedle (rychlý nebo důkladný profil), jinak nouzově vestavěné OCR | ✔ (0.9.0, D-057) |
+| Z výsledku OCR rovnou „Zkontrolovat a převést do Wordu a Excelu…“ nad týmž čtením; u skenu a obrázku i tlačítko v žlutém pruhu | ✔ (0.9.0, D-058) |
+| Obrázek (JPG, PNG, TIFF…) otevřený v okně: nabídka čtení hned po otevření, OCR i převod jako u skenu, kopie s textem je PDF vedle obrázku | ✔ (0.9.0, D-059) |
 | Hotový .docx a .xlsx se hned otevře ve Wordu a Excelu (aplikací, která má v systému tyto přípony; lze vypnout); průběh hlásí stranu, krok a čas | ✔ (0.6.2, D-046) |
 | ODT/ODS, sloučené buňky, tvary, ruční písmo | ✘ |
 

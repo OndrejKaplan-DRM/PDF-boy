@@ -104,6 +104,69 @@ def _suite_step(win, out: str, step):
             os.environ["PDFBOY_SENDTO"] = old
 
 
+def _convert_step(app, win, out: str, step, pdf: str):
+    """Převod do Wordu a Excelu tak, jak ho člověk používá: třikrát po sobě, mezi tím okno pracovní kopie zavřít
+    (0.8.0: šlo to jen poprvé). Podruhé sken – nejistá místa, jejich potvrzení a uložení Wordu se značkami."""
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    from .ui import convert_ui, dialogs
+    convert_ui.open_hook = lambda path: False                      # při zkoušce nespouštět Word ani Excel
+    dialogs.path_hook = lambda title, default: os.path.join(out, os.path.basename(default))
+    notes, ok = [], True
+
+    def pump(n=30):
+        for _ in range(n):
+            app.processEvents()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            time.sleep(0.01)
+
+    try:
+        for k, (path, opts) in enumerate(((pdf, {"scope": "page", "window": True}),
+                                          (os.path.join(out, "sken.pdf"), {"scope": "all", "window": True}),
+                                          (pdf, {"scope": "page", "window": True}))):
+            if not os.path.isfile(path):
+                notes.append(f"{k + 1}: chybí {os.path.basename(path)}")
+                ok = False
+                continue
+            win.open_path(path)
+            pump()
+            t0 = time.perf_counter()
+            convert_ui.start(win, opts)
+            while getattr(win, "ocr_job", None) is not None and time.perf_counter() - t0 < 150:
+                app.processEvents()
+                time.sleep(0.02)
+            pump()
+            wins = convert_ui.windows(win)
+            good = len(wins) == 1 and wins[0].isVisible() and bool(wins[0].edit.toPlainText().strip())
+            note = f"{k + 1}: oken {len(wins)}, {round(time.perf_counter() - t0, 1)} s"
+            if good and k == 1:                                    # sken: kontrola nejistých míst a Word se značkami
+                cw = wins[0]
+                before = cw.tally()
+                cw.confirm()
+                pump(5)
+                cw.grab().save(os.path.join(out, "06_prevod_kontrola.png"))
+                made = cw.save_docx()
+                import zipfile
+                names = zipfile.ZipFile(made).namelist() if made and os.path.isfile(made) else []
+                after = cw.tally()
+                marked = sum(before.values())
+                good = bool(made) and "word/document.xml" in names and (not marked or (
+                    "word/comments.xml" in names or after != before))
+                note += f", značky {before} → {after}, Word {os.path.basename(made) if made else 'neuložen'}"
+            ok = ok and good
+            notes.append(note)
+            for w in wins:
+                w.force_close = True
+                w.close()
+            pump()
+        step("převod do Wordu třikrát po sobě (okno se otevře pokaždé, kontrola, Word se značkami)", ok, "; ".join(notes))
+    except Exception as e:
+        step("převod do Wordu třikrát po sobě (okno se otevře pokaždé, kontrola, Word se značkami)", False, f"{type(e).__name__}: {e}")
+    finally:
+        convert_ui.open_hook = None
+        dialogs.path_hook = None
+
+
 def run(app, win, out: str) -> int:
     from .ui import dialogs, ops, printing, tools_ui
     os.makedirs(out, exist_ok=True)
@@ -184,6 +247,7 @@ def run(app, win, out: str) -> int:
         shot("04_zoom200.png")
         _suite_step(win, out, step)
         _ocr_step(app, win, out, step, shot)
+        _convert_step(app, win, out, step, pdf)
         win.save_session()
         step("nastavení ve vlastní složce", os.path.isfile(os.path.join(win.cfg.folder, "stav.json")), win.cfg.folder)
         res["ok"] = not res["errors"]

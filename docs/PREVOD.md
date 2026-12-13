@@ -20,10 +20,30 @@ tabulky a obrázky v řádku textu. Méně hezké, ale upravitelné – a co si 
 | Kontroly | Tabulka s jedním řádkem či sloupcem, z většiny prázdná nebo se dvěma sloupci souvislého textu → text. Víc než 8 tabulek na stránce → upozornění. **Přepočet:** vztah ve sloupcích řádku (a × b = c, a + b = c), platí-li pro většinu řádků, a řádek „Celkem/Součet/K úhradě“ proti součtu sloupce; co nesedí, je žlutě a v souhrnu. |
 | Znaky | NFC (háčky jako jeden znak), bez řídicích a neplatných znaků, bez znaků soukromé oblasti písem, ligatury rozepsané („ﬁ“ → „fi“), měkké a nulové mezery pryč, v číslech nezlomitelná mezera. |
 | Word (.docx) | Styly Nadpis 1/2, Odrážka, Popisek; tabulky s mřížkou, čísla vpravo, první řádek jako záhlaví (opakuje se na další stránce); razítka jako obrázek v řádku s popiskem „razítko (přečteno: …)“; nejisté čtení zvýrazněné žlutě. |
-| Excel (.xlsx) | Každá tabulka na vlastním listu (oddíly jednoho formuláře pod sebou na jednom listu), ukotvené záhlaví. Čísla jako čísla („1 275,50“ → 1275,5 s oddělovači, „15 987 Kč“ s formátem Kč, „3,5 %“ → procento), data jako data. **Jako text** zůstane, co by Excel pokazil: nuly na začátku, účty, rodná čísla, PSČ s mezerou („405 02“), telefony, „Z0001“, „1/2“, měsíc a rok („10.2024“). Pětimístné číslo bez mezery („14718“, OCR spolkne úzkou mezeru tisíců) je číslo. Nejisté buňky žlutě, výsledky přepočtu pod tabulkou. |
+| Excel (.xlsx) | Každá tabulka na vlastním listu (oddíly jednoho formuláře pod sebou na jednom listu), ukotvené záhlaví. Čísla jako čísla („1 275,50“ → 1275,5 s oddělovači, „26 985 Kč“ s formátem Kč, „3,5 %“ → procento), data jako data. **Jako text** zůstane, co by Excel pokazil: nuly na začátku, účty, rodná čísla, PSČ s mezerou („405 02“), telefony, „Z0001“, „1/2“, měsíc a rok („10.2024“). Pětimístné číslo bez mezery („14049“, OCR spolkne úzkou mezeru tisíců) je číslo. Nejisté buňky žlutě, výsledky přepočtu pod tabulkou. |
 
 Z okna: `Nástroje → Převést do Wordu a Excelu…` (Ctrl+Shift+W) nebo `Export ▾`. Běží na pozadí jako proces, výstupy se uloží vedle
 originálu („název (převod).docx/.xlsx“, existující soubor se nepřepíše). Z příkazové řádky: `PDFboy-cli prevod soubor.pdf|.jpg [--docx …] [--xlsx …] [--strany 1-3] [--json] [--model model.json]` (`--model`: model dokumentu jako JSON pro okno pracovní kopie).
+
+## Kontrola nejistých míst a opakování (0.9.0, D-055 až D-058)
+
+Po Ondřejově zkoušce 0.8.0 (2026-12-12): „aby ten člověk měl vždycky perfektní kontrolu a orientaci“.
+
+| Co | Jak |
+|---|---|
+| Kdo čte skeny a fotky | OCR-boy bez okna, když leží vedle PDF-boy (`core/conv_boy.py`; rychlý profil, v dialogu jde zvolit důkladný); jinak nouzově vestavěné OCR. Stránka v pracovní kopii říká „četl OCR-boy“ / „rozpoznáno vestavěným OCR“ / „text z PDF“. |
+| Nejisté místo | Každé nejisté slovo (a nejistá buňka tabulky) je vlastní úsek se značkou: nese jiné čtení (druhý motor), důvod a místo na stránce. Model: `conv_model.Run/Cell` – `unsure`, `state`, `alt`, `why`, `box`, `orig`. |
+| Pruh kontroly | Výřez originálu u slova, „Přečteno“, „jiné čtení“, „Proč“; slovo je na originálu vlevo v červeném rámečku. Po otevření je vybrané první nejisté místo. |
+| Co s místem | **Je to správně** (Ctrl+Enter) → zeleně; **Použít jiné čtení** (Ctrl+J) → modře; **přepsat** v textu → zmodrá samo (vrácení na původní text nebo Zpět vrátí žlutou); **Další** F3, předchozí Shift+F3. „Je to správně“ mimo žluté místo nic nepotvrdí naslepo, jen na další skočí. |
+| Word | Zvýraznění žlutě (nejisté), zeleně (potvrzeno), modře (opraveno); komentář u místa říká, co program přečetl, jiné čtení a důvod; první komentář nese legendu a návod, jak značky smazat. Nad 150 nezkontrolovaných míst mají komentář jen čísla (žlutá zůstává všem). |
+| Excel | Výplň buňky žlutě / zeleně / modře. |
+| Opakování | Každý převod má vlastní okno (samostatné, hlavní okno jde dát před něj); stejný dokument podruhé nabídne otevřenou kopii nebo nový převod; zavření hlavního okna se zeptá na neuložené kopie. Dočasné soubory mizí se zavřením okna. |
+| Z výsledku OCR | Tlačítko „Zkontrolovat a převést do Wordu a Excelu…“ otevře pracovní kopii nad týmž čtením (pracovní proces `ocr --model`), nečte se podruhé. |
+| Obrázky | JPG, PNG, TIFF… jdou převést i z okna (dřív jen z příkazové řádky); okno ukazuje vlevo totéž PDF, které převod četl. |
+
+Meze kontroly: oprava v pracovní kopii se nepropíše zpět do textové vrstvy kopie PDF (ta vzniká při OCR); text vepsaný těsně
+před žluté slovo se za opravu nepočítá (místo zůstane žluté, jde potvrdit); u stránky, která má vlastní text i obrázky
+s textem, je text z obrázků jen v kopii PDF.
 
 ## Meze
 
@@ -55,4 +75,7 @@ a smazat, Kopírovat tabulku (Ctrl+Shift+C, pro vložení do Excelu), Další ke
 | `core/convert.py` | vstup (PDF, obrázek), text z PDF nebo OCR, razítka jako obrázky, `run()` |
 | `ui/convert_ui.py` | příkaz v okně (proces `PDFboy-cli prevod --json --model`, průběh v pruhu, otevře okno pracovní kopie) |
 | `ui/convert_win.py`, `ui/convert_doc.py` | okno pracovní kopie (originál s rámečky, úpravy, uložení); model ↔ QTextDocument |
+| `ui/convert_review.py` | kontrola nejistých míst: pruh s výřezem, stavy a barvy, potvrzení, jiné čtení, přepsání |
+| `core/conv_boy.py` | stránka přečtená OCR-boy → slova v rámci čtení → bloky převodu; čtení přes OCR-boy pro převod |
+| `tests/test_convert_ui.py`, `tests/test_convert_review.py` | převod z hlavního okna opakovaně, přes OCR-boy, z obrázku; kontrola a značky ve Wordu a Excelu |
 | `tests/test_convert.py`, `tests/conv_bench.py` | testy a měření na `tests/ocr_cases.py` (s `--libreoffice` i kontrola, že soubory otevře LibreOffice) |

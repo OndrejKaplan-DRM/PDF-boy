@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import (QBrush, QColor, QFont, QImage, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument,
                            QTextFormat, QTextFrameFormat, QTextImageFormat, QTextLength, QTextTableFormat)
 
-from ..core.conv_model import Cell, Doc, Page, Para, Picture, Run, Table
+from ..core.conv_model import CONFIRMED, FIXED, Cell, Doc, Page, Para, Picture, Run, Table
 from . import theme
 
 KIND = QTextFormat.Property.UserProperty + 1          # druh bloku: "page" (oddělovač strany), "p", "h1", "h2", "li"
@@ -15,9 +15,40 @@ BLOCK = QTextFormat.Property.UserProperty + 2         # pořadí bloku na strán
 PAGE = QTextFormat.Property.UserProperty + 3          # index strany modelu
 GROUP = QTextFormat.Property.UserProperty + 4         # skupina tabulek (oddíly formuláře) → jeden list Excelu
 NOTES = QTextFormat.Property.UserProperty + 5         # poznámky kontroly tabulky (oddělené \n)
+MARK = QTextFormat.Property.UserProperty + 6          # číslo označeného místa → doc.marks[číslo] (jiné čtení, důvod, místo)
+UNSURE = "nejiste"
+
+
 def unsure() -> QColor:
     """Žlutá „ke kontrole“ (theme, stejná jako výplň v Excelu)."""
     return QColor(theme.c["unsure"])
+
+
+def state_color(state: str) -> QColor:
+    """Barva značky: nejisté žlutě, při kontrole potvrzené zeleně, opravené modře (stejně ve Wordu a Excelu)."""
+    return QColor(theme.c[{CONFIRMED: "confirmed", FIXED: "corrected"}.get(state, "unsure")])
+
+
+def state_of(f: QTextCharFormat) -> str:
+    """Stav místa podle barvy pozadí znaku: „nejiste“ | potvrzeno | opraveno | „“ (neoznačené)."""
+    if f.background().style() == Qt.BrushStyle.NoBrush:
+        return ""
+    rgb = f.background().color().rgb()
+    for st in (UNSURE, CONFIRMED, FIXED):
+        if rgb == state_color(st).rgb():
+            return st
+    return ""
+
+
+def mark_format(doc: QTextDocument, f: QTextCharFormat, x, page: int) -> None:
+    """Označené místo (běh textu nebo buňka): barva podle stavu a číslo značky s údaji pro kontrolu."""
+    st = UNSURE if x.unsure else x.state if x.state in (CONFIRMED, FIXED) else ""
+    if not st:
+        return
+    f.setBackground(state_color(st))
+    k = len(doc.marks) + 1
+    doc.marks[k] = {"alt": x.alt, "why": x.why, "box": x.box, "page": page, "orig": x.orig, "text": x.text}
+    f.setProperty(MARK, k)
 SIZES = ["8", "9", "10", "11", "12", "14", "16", "18", "24"]
 
 
@@ -25,6 +56,7 @@ SIZES = ["8", "9", "10", "11", "12", "14", "16", "18", "24"]
 def build_document(model: Doc) -> tuple[QTextDocument, dict]:
     """conv_model.Doc → QTextDocument; vrací i obrázky podle jména (pro zpětný převod)."""
     doc = QTextDocument()
+    doc.marks = {}                                    # číslo značky → údaje pro kontrolu (viz MARK)
     doc.setDefaultFont(QFont("Calibri", 11))
     root = doc.rootFrame().frameFormat()
     root.setPadding(28)
@@ -48,12 +80,13 @@ def build_document(model: Doc) -> tuple[QTextDocument, dict]:
             cur.movePosition(QTextCursor.MoveOperation.End)
             cur.insertBlock(sep, sf)
         first = False
-        label = f"— strana {pi + 1} ({'text z PDF' if page.source == 'text' else 'rozpoznáno OCR'}) —"
+        how = {"text": "text z PDF", "ocrboy": "četl OCR-boy"}.get(page.source, "rozpoznáno vestavěným OCR")
+        label = f"— strana {pi + 1} ({how}) —"
         cur.insertText(label, sf)
         for bi, b in enumerate(page.blocks):
             cur.movePosition(QTextCursor.MoveOperation.End)
             if isinstance(b, Para):
-                _insert_para(cur, b, pi, bi)
+                _insert_para(doc, cur, b, pi, bi)
             elif isinstance(b, Table):
                 _insert_table(doc, cur, b, pi, bi)
             elif isinstance(b, Picture):
@@ -76,7 +109,7 @@ def build_document(model: Doc) -> tuple[QTextDocument, dict]:
     return doc, images
 
 
-def _insert_para(cur: QTextCursor, p: Para, pi: int, bi: int):
+def _insert_para(doc: QTextDocument, cur: QTextCursor, p: Para, pi: int, bi: int):
     bf = QTextBlockFormat()
     bf.setProperty(KIND, p.kind)
     bf.setProperty(PAGE, pi)
@@ -94,8 +127,7 @@ def _insert_para(cur: QTextCursor, p: Para, pi: int, bi: int):
         f.setFontWeight(QFont.Weight.Bold if (r.bold or p.kind in ("h1", "h2")) else QFont.Weight.Normal)
         if p.kind in ("h1", "h2"):
             f.setFontPointSize(16 if p.kind == "h1" else 13)
-        if r.unsure:
-            f.setBackground(unsure())
+        mark_format(doc, f, r, pi)
         cur.insertText(r.text, f)
 
 
@@ -122,15 +154,17 @@ def _insert_table(doc: QTextDocument, cur: QTextCursor, t: Table, pi: int, bi: i
             tc = table.cellAt(r, c).firstCursorPosition()
             f = QTextCharFormat()
             f.setFontWeight(QFont.Weight.Bold if cell.bold else QFont.Weight.Normal)
-            if cell.unsure:
-                f.setBackground(unsure())
+            mark_format(doc, f, cell, pi)
             tc.insertText(cell.text, f)
     cur.movePosition(QTextCursor.MoveOperation.End)
 
 
 # ---------- dokument okna → model ----------
-def _runs(block) -> list[Run]:
+def _runs(block, marks: dict | None = None) -> list[Run]:
+    """Úseky odstavce → běhy textu. Označené místo (značka MARK) je vlastní běh se stavem a údaji kontroly."""
     out: list[Run] = []
+    last = None
+    marks = marks or {}
     it = block.begin()
     while not it.atEnd():
         frag = it.fragment()
@@ -138,13 +172,18 @@ def _runs(block) -> list[Run]:
         if not frag.isValid() or frag.charFormat().isImageFormat():
             continue
         f = frag.charFormat()
-        yellow = f.background().style() != Qt.BrushStyle.NoBrush and f.background().color().rgb() == unsure().rgb()
+        st = state_of(f)
+        k = f.property(MARK) if st else None
         bold = f.fontWeight() >= QFont.Weight.DemiBold
-        text = frag.text().replace(" ", " ")
-        if out and out[-1].unsure == yellow and out[-1].bold == bold:
+        text = frag.text().replace("\u2028", " ")
+        key = (st, k, bold)
+        if out and last == key:
             out[-1].text += text
         else:
-            out.append(Run(text, yellow, bold))
+            m = marks.get(k) or {}
+            out.append(Run(text, st == UNSURE, bold, st if st in (CONFIRMED, FIXED) else "", m.get("alt", ""), m.get("why", ""),
+                           m.get("box"), m.get("orig", "") if st == FIXED else ""))
+        last = key
     return out
 
 
@@ -165,6 +204,7 @@ def export_model(doc: QTextDocument, images: dict, title: str = "") -> Doc:
     """Upravený dokument okna → conv_model.Doc (pro zápis .docx a .xlsx). Oddělovače stran se nepřenášejí."""
     model = Doc(title=title)
     page = Page()
+    marks = getattr(doc, "marks", {})
 
     def flush_page():
         nonlocal page
@@ -186,19 +226,25 @@ def export_model(doc: QTextDocument, images: dict, title: str = "") -> Doc:
                 row = []
                 for c in range(table.columns()):
                     cell = table.cellAt(r, c)
-                    texts, unsure, bold = [], False, True
+                    texts, bold, marked = [], True, []
                     b = cell.firstCursorPosition().block()
                     end = cell.lastCursorPosition().block()
                     while b.isValid():
-                        rs = _runs(b)
+                        rs = _runs(b, marks)
                         texts.append("".join(x.text for x in rs))
-                        unsure = unsure or any(x.unsure for x in rs if x.text.strip())
+                        marked += [x for x in rs if x.marked and x.text.strip()]
                         bold = bold and all(x.bold for x in rs if x.text.strip())
                         if b == end:
                             break
                         b = b.next()
                     text = " ".join(t for t in texts if t.strip()).strip()
-                    row.append(Cell(text, unsure, bold and bool(text)))
+                    out_cell = Cell(text, any(x.unsure for x in marked), bold and bool(text))
+                    if marked:                                     # buňka nese jeden stav: nejisté > opraveno > potvrzeno
+                        lead = next((x for x in marked if x.unsure), None) or \
+                            next((x for x in marked if x.state == FIXED), marked[0])
+                        out_cell.state = "" if out_cell.unsure else lead.state
+                        out_cell.alt, out_cell.why, out_cell.box, out_cell.orig = lead.alt, lead.why, lead.box, lead.orig
+                    row.append(out_cell)
                 rows.append(row)
             notes = [n for n in str(fmt.property(NOTES) or "").split("\n") if n]
             page.blocks.append(Table(rows, False, notes, str(fmt.property(GROUP) or "")))
@@ -211,7 +257,7 @@ def export_model(doc: QTextDocument, images: dict, title: str = "") -> Doc:
             continue
         for pic in _images_in(block, images):
             page.blocks.append(pic)
-        runs = [r for r in _runs(block)]
+        runs = [r for r in _runs(block, marks)]
         if not "".join(r.text for r in runs).strip():
             continue
         al = block.blockFormat().alignment()

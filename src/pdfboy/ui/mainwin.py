@@ -55,6 +55,12 @@ class MainWindow(FindMixin, QMainWindow):
         self._find_timer.timeout.connect(self._find_tick)
         self._restore_window()
         self.update_ui()
+        QTimer.singleShot(5000, self._sweep_temp)                   # až dlouho po startu: úklid zapomenutých dočasných složek
+
+    def _sweep_temp(self):
+        from ..core import safeio
+        if not self._closing:
+            safeio.sweep_temp()
 
     # ---------- záložky dokumentů ----------
     def tab(self) -> DocTab | None:
@@ -398,15 +404,20 @@ class MainWindow(FindMixin, QMainWindow):
         if answer == "cancel":
             e.ignore()
             return
+        from . import convert_ui
+        if not convert_ui.close_all(self):                         # pracovní kopie převodu s neuloženými úpravami
+            e.ignore()
+            return
+        ocr_ui.close_result(self)                                  # okno výsledku OCR (uklidí nepoužitý model kontroly)
         self._closing = True
         job = getattr(self, "ocr_job", None)
         if job:                                                    # běžící OCR nebo převod: ukončit i s potomky (OCR-boy)
-            from . import ocr_ui
             job["cancelled"] = True
             ocr_ui.kill_tree(job["proc"])
             job["proc"].waitForFinished(3000)
-            if job.get("tmp"):                                     # okno končí: uklidit hned, časovač už by nedoběhl
-                ocr_ui.remove_work(job["tmp"])
+            for key in ("tmp", "keep"):                            # okno končí: uklidit hned, časovač už by nedoběhl
+                if job.get(key):
+                    ocr_ui.remove_work(job[key])
         self.save_session()
         for t in self.all_tabs():
             t.dispose()

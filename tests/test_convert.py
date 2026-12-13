@@ -26,8 +26,8 @@ def test_characters_word_and_excel_choke_on_are_cleaned():
 
 
 @pytest.mark.parametrize("text, value, kind", [
-    ("1 275,50", 1275.5, "číslo"), ("15 987 Kč", 15987.0, "číslo"), ("13.956", 13956.0, "číslo"), ("3,5 %", 0.035, "číslo"),
-    ("14.04.2026", 46126, "datum"), ("012345", "012345", "text"), ("2500942669/2010", "2500942669/2010", "text"),
+    ("1 275,50", 1275.5, "číslo"), ("26 985 Kč", 26985.0, "číslo"), ("13.956", 13956.0, "číslo"), ("3,5 %", 0.035, "číslo"),
+    ("14.04.2026", 46126, "datum"), ("012345", "012345", "text"), ("1234567890/0000", "1234567890/0000", "text"),
     ("Z0001", "Z0001", "text"), ("110 00", "110 00", "text"), ("1/2", "1/2", "text"), ("70,00 h", "70,00 h", "text"),
 ])
 def test_excel_gets_numbers_as_numbers_and_keeps_ids_as_text(text, value, kind):
@@ -47,10 +47,10 @@ def test_row_arithmetic_flags_the_one_wrong_row():
 
 
 def test_total_row_is_checked_against_the_column_sum():
-    t = _table([["Srážka", "Částka"], ["Stravování", "534"], ["Parkování", "150"], ["MultiSport", "1 390"], ["Celkem", "2 084"]])
+    t = _table([["Srážka", "Částka"], ["Stravování", "512"], ["Parkování", "140"], ["MultiSport", "1 260"], ["Celkem", "1 922"]])
     notes = conv_layout.check_numbers(t)
-    assert notes and "2 074" in notes[0] and t.rows[4][1].unsure
-    ok = _table([["Srážka", "Částka"], ["Stravování", "534"], ["Parkování", "150"], ["MultiSport", "1 390"], ["Celkem", "2 074"]])
+    assert notes and "1 912" in notes[0] and t.rows[4][1].unsure
+    ok = _table([["Srážka", "Částka"], ["Stravování", "512"], ["Parkování", "140"], ["MultiSport", "1 260"], ["Celkem", "1 912"]])
     assert conv_layout.check_numbers(ok) == []
 
 

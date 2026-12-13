@@ -34,8 +34,8 @@ def demo_pdf(path: str) -> None:
     s.para("Článek II: Vklady a podíly " + "-" * 58, bold=True)
     s.table([["Společník", "Vklad", "Splaceno", "Podíl"], ["Jana Vzorová", "200 000 Kč", "100 %", "základní"],
              ["Petr Ukázka", "50 000 Kč", "50 %", "základní"]], [150, 110, 90, 110], True)
-    s.para("V Zlatých Horách dne 30. 7. 2025. Ověřující osoba: Mgr. Jan Vymyšlený, notář. " + "-" * 20)
-    s.stamp(["NOTÁŘ – VZOR", "Zlaté Hory", "č. 149/2025"], (380, 520), -8)
+    s.para("V Zlatých Horách dne 12. 3. 2031. Ověřující osoba: Mgr. Jan Vymyšlený, notář. " + "-" * 20)
+    s.stamp(["NOTÁŘ – VZOR", "Zlaté Hory", "č. 27/2031"], (380, 520), -8)
     rng = np.random.default_rng(5)                                  # horší sken: 160 DPI, sklon, šum, JPEG → je co kontrolovat
     img = ocr_cases._jpeg(ocr_cases._noise(ocr_cases._rot(ocr_cases._render(s.doc, 160), 2.5), 10, rng), 40)
     ocr_cases.scan_pdf(img, 160).save(path)

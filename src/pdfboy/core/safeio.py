@@ -76,6 +76,33 @@ def atomic_write_bytes(path: str, data: bytes) -> None:
     atomic_write(path, _w)
 
 
+TEMP_PREFIX = "pdfboy-"          # všechny dočasné složky aplikace (pracovní složky OCR a převodu, strany jako obrázek…)
+TEMP_STALE_S = 2 * 24 * 3600
+
+
+def sweep_temp(folder: str | None = None, older_than_s: float = TEMP_STALE_S, now: float | None = None) -> int:
+    """Smaže dočasné složky aplikace starší dvou dnů a vrátí jejich počet. Běžně po sobě každá práce uklidí sama;
+    tohle je záchranná síť pro to, co zbylo po pádu, po vypnutí počítače nebo po obrázku strany předaném jinému nástroji
+    (ten se nesmí smazat hned, nástroj ho má otevřený). Jsou v nich jen odvozená data, nikdy originály."""
+    import tempfile
+    import time
+    folder = folder or tempfile.gettempdir()
+    now = time.time() if now is None else now
+    n = 0
+    try:
+        entries = list(os.scandir(folder))
+    except OSError:
+        return 0
+    for e in entries:
+        try:
+            if e.name.startswith(TEMP_PREFIX) and e.is_dir(follow_symlinks=False) and now - e.stat().st_mtime > older_than_s:
+                shutil.rmtree(e.path, ignore_errors=True)
+                n += not os.path.exists(e.path)
+        except OSError:
+            continue
+    return n
+
+
 def human_size(n: int) -> str:
     """Velikost česky: 1 234 B, 12,3 kB, 4,56 MB."""
     if n < 1024:

@@ -55,6 +55,21 @@ Poloha textové vrstvy (zkušební skeny vyrobené programem, pravda na bod pře
 šikmý (3° a −7°), otočený (90°, 180°, 270°), posunutý a vyfocený sken a čtyři stránky s /Rotate – chybí 0–1 slovo ze 42,
 medián odchylky středu slova 0,25–0,53 bodu, nejvýš 1,32 bodu (řádek má 13 bodů).
 
+### Po zkoušce 0.8.0 (0.9.0, D-058 až D-060)
+
+- **Výsledek OCR** (`ui/ocr_result.py`) říká, které soubory vznikly a v které složce, a že originál je beze změny.
+  „Otevřít kopii s textem“ otevře kopii v nové záložce a v okně to potvrdí (kopie vypadá stejně jako sken – 0.8.0 působilo,
+  že se „neotevřelo nic“). Hlavní tlačítko **„Zkontrolovat a převést do Wordu a Excelu…“** otevře pracovní kopii převodu nad
+  týmž čtením (`PDFboy-cli ocr --model`: z jednoho běhu OCR-boy vznikne kopie PDF i model převodu; nic se nečte podruhé).
+  Potvrzovat a opravovat čtení jde tam (`docs/PREVOD.md` → Kontrola nejistých míst), ne v seznamu výsledku.
+- **Obrázek** (JPG, PNG, TIFF…) se čte jako sken: po otevření se v pruhu nabídne převod do Wordu i OCR; kopie s textem je
+  PDF vedle obrázku („fotka (ocr).pdf“). Příkazová řádka: `PDFboy-cli ocr fotka.jpg`.
+- **Velikost písma** v kopii: řádky OCR-boy se sjednotí do několika tříd na dokument (rozdíl do 12 % = táž velikost,
+  přitažení k běžným velikostem). Platí pro velikost písma zapsanou v PDF; šířku slova dál dorovnává vodorovné měřítko
+  (text leží přesně na slovech), takže čtečka, která velikost počítá i z měřítka, může ukazovat drobné rozdíly.
+- Text zkopírovaný z kopie do Wordu je prostý text po řádcích skenu (bez odstavců a tabulek) a nese chyby čtení;
+  upravitelný text s odstavci, tabulkami a kontrolou dává převod do Wordu a Excelu.
+
 ## Vestavěné (nouzové) OCR
 
 Verze 0.6.2, 2026-12-10 (kontrolní čtení hlasuje, slovník, D-044; textová vrstva po řádcích, D-045). Fotky z mobilu od 0.5.0 (D-040). Čísla v tomto oddílu jsou z měření na 120 zkušebních případech (`docs/OCR_MERENI.md`);
@@ -73,7 +88,7 @@ Bez OpenCV a numpy (sestavení s `PDFBOY_BEZ_OPENCV=1`, D-054) čte dál, jen fo
 | Tabulky | S linkami podle mřížky, bez linek podle společných svislých mezer. Dva sloupce souvislého textu se čtou levý, pak pravý. |
 | Jednotky | Opraví typické záměny: `mmol/1 → mmol/l`, `umol/l → µmol/l`, `1079/1 → 10^9/l` (poslední vždy označí ke kontrole). |
 | Kontrolní čtení (0.6.2) | Každá strana se čte dvakrát (podruhé v měřítku 0,8, nebo druhým motorem). Slova se párují podle těsného obrysu inkoustu; když druhé čtení jen ztratí háčky, za neshodu se to nepočítá. Sporná slova a **všechna čísla** se přečtou potřetí („rozhodčí čtení“: výřezy slov zvětšené na výšku ~60 px pod sebou, sousední slova vybělená) a rozhodne většina: dvě shodná čtení platí, oprava čísla většinou se označí „opraveno“, tři různá čtení = „neshoda“. Dřív stačila jakákoli neshoda a slabé druhé čtení označilo skoro všechno (D-044). |
-| Slovník (0.6.2) | Z jazykových dat Tesseractu (`ces.traineddata`, 290 431 tvarů; nic se nepřibaluje). Slovo, na kterém se čtení shodla, ale čeština ho zná jen s háčky, je „bez diakritiky“ s návrhem („snizeno“ → „sníženo“, „oznaceny“ → „označeny / označený“). Slovo s trojicí písmen, kterou čeština skoro nezná („vcrcjuus“, „Výpo&t“), je „mimo slovník“; odborná slova a jména s běžnými trojicemi („nekardiální“, „Habart“) projdou. Vypnout: proměnná `PDFBOY_LEX=ne`. |
+| Slovník (0.6.2) | Z jazykových dat Tesseractu (`ces.traineddata`, 290 431 tvarů; nic se nepřibaluje). Slovo, na kterém se čtení shodla, ale čeština ho zná jen s háčky, je „bez diakritiky“ s návrhem („snizeno“ → „sníženo“, „oznaceny“ → „označeny / označený“). Slovo s trojicí písmen, kterou čeština skoro nezná („vcrcjuus“, „Výpo&t“), je „mimo slovník“; odborná slova a jména s běžnými trojicemi („nekardiální“, „Koudelák“) projdou. Vypnout: proměnná `PDFBOY_LEX=ne`. |
 | Výstupy | Prohledávatelná kopie `název (ocr).pdf` (obraz stránky se nemění, text je neviditelná vrstva; v klíčových slovech značka „OCR (neověřeno)“, stránka nese značku `PieceInfo/PDFboy`; strana, která ležela vzhůru nohama nebo na boku, je v kopii otočená správně; textová vrstva má na řádku jedno účaří a jednu velikost písma, velikosti stránky jsou sjednocené do tříd – D-045), text `.txt`, tabulky `.csv` (středník, pro Excel). Originál se nikdy nemění, existující soubor se nepřepíše. |
 | Průběh (0.6.2) | Žlutý pruh hlásí stranu, krok a běžící čas: „OCR: strana 2 z 5 (v dokumentu 4) – rozhodčí čtení: 14 sporných slov a všechna čísla…   ⏱ 12 s“, po straně počet přečtených a nejistých slov. Zrušit jde kdykoli; nic se neuloží. |
 | Výsledek | Okno se semaforem po stranách a seznamem míst ke kontrole: přečtený text, výřez obrazu, jiné čtení, důvod. Čísla jsou nahoře. Dvojklik skočí na místo v dokumentu. |

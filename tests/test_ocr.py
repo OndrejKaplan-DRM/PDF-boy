@@ -41,18 +41,18 @@ def test_compare_ignores_punctuation_splitting_and_lost_diacritics():
 def test_referee_decides_by_majority_not_by_veto(monkeypatch):
     from PIL import Image
     from pdfboy.core import ocr_vote as vote
-    first = [("slevy", 10, 10, 60, 30), ("15 987", 100, 10, 150, 30), ("6d", 200, 10, 220, 30), ("Sodík", 300, 10, 350, 30)]
-    second = [("stew", 10, 10, 60, 30), ("15 937", 100, 10, 150, 30), ("Sodik", 301, 11, 349, 29)]
+    first = [("slevy", 10, 10, 60, 30), ("26 985", 100, 10, 150, 30), ("6d", 200, 10, 220, 30), ("Sodík", 300, 10, 350, 30)]
+    second = [("stew", 10, 10, 60, 30), ("26 935", 100, 10, 150, 30), ("Sodik", 301, 11, 349, 29)]
     asked = []
 
     def fake_referee(gray, words, picks, read, others):            # rozhodčí čtení sporných slov
         asked.extend(picks)
-        return dict(zip(picks, ["slevy", "15 937", "8d"]))
+        return dict(zip(picks, ["slevy", "26 935", "8d"]))
     monkeypatch.setattr(vote, "referee", fake_referee)
     res = vote.decide(first, second, Image.new("L", (400, 60), 255), None)
     assert asked == [0, 1, 2]                                      # „Sodik“ jen bez čárky: nespor
     assert res[0] == ("ok", "slevy", "stew")                       # slabší čtení samo nic nezpochybní
-    assert res[1] == ("oprava", "15 937", "15 987")                # druhé a rozhodčí čtení proti prvnímu
+    assert res[1] == ("oprava", "26 935", "26 985")                # druhé a rozhodčí čtení proti prvnímu
     assert res[2][0] == "sporné"                                   # každé čtení jinak
 
 
@@ -67,7 +67,7 @@ def test_referee_sheet_reads_each_disputed_word_alone():
         f = ImageFont.truetype("DejaVuSans.ttf", 30)
     except OSError:
         f = ImageFont.load_default()
-    d.text((20, 20), "Zdravotní odvod 1 370", fill=0, font=f)
+    d.text((20, 20), "Zdravotní odvod 1 245", fill=0, font=f)
     d.text((20, 62), "Příplatek osobní", fill=0, font=f)
     words = [(t, x0, y0, x1, y1) for t, x0, y0, x1, y1 in ocr.read(img, ocr.default_lang())]
     pick = [i for i, w in enumerate(words) if w[0].startswith("Zdrav") or w[0] == "1"]
@@ -153,7 +153,7 @@ def test_text_layer_lands_where_the_word_is(ang, rot):
 def test_text_layer_keeps_one_font_size_per_line_and_the_word_widths():
     doc = pymupdf.open()
     page = doc.new_page(width=500, height=300)
-    words = [W("Hrubý", 20, 50, 70, 62), W("příjem", 75, 51, 135, 64), W("15", 300, 50, 320, 61), W("987", 325, 50, 350, 61),
+    words = [W("Hrubý", 20, 50, 70, 62), W("příjem", 75, 51, 135, 64), W("26", 300, 50, 320, 61), W("985", 325, 50, 350, 61),
              W("Odvody", 20, 80, 80, 92), W("4", 300, 80, 308, 91), W("NADPIS", 20, 120, 200, 146)]
     res = ocr.PageResult(words, (500, 300), [], 1.0)
     assert ocr_out.add_layer(page, res) == len(words)
@@ -161,8 +161,8 @@ def test_text_layer_keeps_one_font_size_per_line_and_the_word_widths():
              for sp in ln["spans"]]
     tall = {sp["text"].strip(): round(sp["bbox"][3] - sp["bbox"][1], 1) for sp in spans if sp["text"].strip()}
     top = {sp["text"].strip(): round(sp["bbox"][1], 1) for sp in spans if sp["text"].strip()}
-    assert tall["Hrubý"] == tall["příjem"] == tall["15"] == tall["987"] == tall["Odvody"] == tall["4"]   # jedna výška textu
-    assert top["Hrubý"] == top["příjem"] == top["15"] == top["987"]                                  # společné účaří řádku
+    assert tall["Hrubý"] == tall["příjem"] == tall["26"] == tall["985"] == tall["Odvody"] == tall["4"]   # jedna výška textu
+    assert top["Hrubý"] == top["příjem"] == top["26"] == top["985"]                                  # společné účaří řádku
     assert tall["NADPIS"] > 1.5 * tall["Hrubý"]                                                     # nadpis zůstane větší
     p2 = pymupdf.open("pdf", doc.tobytes())[0]
     for w in words:                                                # šířka slova sedí na obraz

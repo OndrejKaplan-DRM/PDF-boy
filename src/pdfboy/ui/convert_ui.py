@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import tempfile
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, QUrl
@@ -25,6 +24,28 @@ def open_file(path: str) -> bool:
     return QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.abspath(path)))
 
 
+def windows(win) -> list:
+    """Otevřená okna pracovních kopií. Zavřené okno se samo smaže (WA_DeleteOnClose) a jeho objekt v Pythonu pak
+    nejde ani zeptat, jestli je vidět (0.8.0: druhý převod po zavření prvního okna skončil výjimkou a nic neotevřel)."""
+    import shiboken6
+    alive = [w for w in getattr(win, "convert_windows", []) if shiboken6.isValid(w)]
+    win.convert_windows = alive
+    return alive
+
+
+def close_all(win) -> bool:
+    """Hlavní okno končí: zavřít pracovní kopie (neuložené úpravy se zeptají samy). False = uživatel zavření zrušil."""
+    for w in list(windows(win)):
+        if not w.close():
+            return False
+    win.convert_windows = []
+    return True
+
+
+def _key(tab) -> str:
+    return os.path.normcase(os.path.abspath(tab.path)) if tab.path else f"bez-jmena-{id(tab)}"
+
+
 def start(win, options: dict | None = None):
     tab = win.tab()
     if not tab:
@@ -32,25 +53,47 @@ def start(win, options: dict | None = None):
     if getattr(win, "ocr_job", None):
         dialogs.info(win, "Převod do Wordu a Excelu", "Na pozadí už běží rozpoznávání nebo převod. Počkejte, až skončí.")
         return
+    same = [w for w in windows(win) if getattr(w, "source_key", None) == _key(tab)]
+    if same:                                                       # tento dokument už pracovní kopii má: neztratit ji z očí
+        edited = any(w.doc.isModified() for w in same)
+        again = (options or {}).get("again") or (dialogs.ask(win, "Převést do Wordu a Excelu", [
+            {"key": "again", "label": "Co teď", "kind": "choice", "default": "show",
+             "choices": [("show", "ukázat otevřenou pracovní kopii" + (" (má neuložené úpravy)" if edited else "")),
+                         ("new", "převést znovu do dalšího okna (otevřená kopie zůstane)")]}],
+            "Tento dokument už má otevřenou pracovní kopii převodu.", ok_text="Pokračovat") or {}).get("again")
+        if again != "new":
+            if again == "show":
+                show_window(same[-1])
+            return
     cur = tab.view.current
-    ans = options or dialogs.ask(win, "Převést do Wordu a Excelu", [
+    who, boy = ocr_ui.reader(win)                                  # kdo přečte skeny a fotky (rozhodnutí 1a: OCR-boy, je-li vedle)
+    scans = bool(ocr_ui.scan_pages(tab) or tab._ocr_scan[2] or ocr_ui.bad_layer_pages(tab))
+    fields = [
         {"key": "scope", "label": "Rozsah", "kind": "choice", "default": "all",
          "choices": [("all", f"celý dokument ({tab.vdoc.page_count} str.)"), ("page", f"jen aktuální strana ({cur + 1})")]},
         {"key": "window", "label": "Výsledek", "kind": "bool", "default": True,
-         "text": "otevřít pracovní kopii: originál a výsledek vedle sebe, úpravy, pak Uložit Word / Excel"},
+         "text": "otevřít pracovní kopii: originál a výsledek vedle sebe, kontrola nejistých míst, pak Uložit Word / Excel"},
         {"key": "docx", "label": "Bez okna uložit", "kind": "bool", "default": True, "text": "Word (.docx): odstavce, nadpisy, tabulky, razítka jako obrázky"},
-        {"key": "xlsx", "label": "", "kind": "bool", "default": True, "text": "Excel (.xlsx): tabulky, čísla jako čísla"}],
-        "Výsledek je upravitelný text, ne kopie vzhledu: žádná textová pole, řádky se spojí do odstavců.\n"
-        "Skeny a fotky se nejdřív rozpoznají (OCR). Co si program nebyl jistý, je ve Wordu i Excelu žlutě;\n"
+        {"key": "xlsx", "label": "", "kind": "bool", "default": True, "text": "Excel (.xlsx): tabulky, čísla jako čísla"}]
+    if scans and who == "ocrboy":
+        fields.append({"key": "profile", "label": "Čtení skenů", "kind": "choice", "default": "rychly",
+                       "choices": [("rychly", "rychle (výchozí)"), ("plny", "důkladně – asi 1,7× déle; vyplatí se u nekvalitních skenů")]})
+    reads = ("" if not scans else
+             f"Skeny a fotky čte OCR-boy{' ' + boy.version if boy.version else ''} ze sady Boy.\n" if who == "ocrboy" else
+             "Skeny a fotky se čtou nouzově vestavěným OCR (OCR-boy vedle PDF-boy není; u fotek je znatelně méně přesné).\n"
+             if who == "vlastni" else "Skeny a fotky nebude čím přečíst (chybí OCR-boy i vestavěné OCR): převede se jen text.\n")
+    ans = options or dialogs.ask(win, "Převést do Wordu a Excelu", fields,
+        "Výsledek je upravitelný text, ne kopie vzhledu: žádná textová pole, řádky se spojí do odstavců.\n" + reads +
+        "Co si program nebyl jistý, je žlutě a v pracovní kopii to jde projít, potvrdit nebo opravit;\n"
         "součty a součiny v tabulkách přepočítá a nesedící označí. Originál zůstane beze změny.", ok_text="Převést")
     window = bool(ans and ans.get("window", True))
     if ans is None or not (window or ans.get("docx", True) or ans.get("xlsx", True)):
         return
     vdoc = tab.vdoc
     tmp = tempfile.mkdtemp(prefix="pdfboy-prevod-")                # model pro okno, případně rozdělaný dokument
-    if tab.path and vdoc.is_identity() and not vdoc.dirty:
+    if tab.path and vdoc.is_identity() and not vdoc.dirty and not ocr_ui.is_image(tab):
         src = tab.path
-    else:                                                          # rozdělaný dokument: převést aktuální stav
+    else:                                                          # rozdělaný dokument nebo obrázek: převést aktuální stav
         src = os.path.join(tmp, "dokument.pdf")
         vdoc.build().save(src)
     folder = os.path.dirname(tab.path) if tab.path else win.cfg.state.get("last_dir", os.path.expanduser("~"))
@@ -63,12 +106,24 @@ def start(win, options: dict | None = None):
         args += ["--xlsx", base + " (převod).xlsx"] if ans.get("xlsx", True) else ["--bez-xlsx"]
     if ans.get("scope") == "page":
         args += ["--strany", str(cur + 1)]
+    if who:
+        args += ["--motor", who]
+    if who == "ocrboy":
+        args += ["--profil", ans.get("profile") or "rychly"]
     proc = QProcess(win)
     env = QProcessEnvironment.systemEnvironment()
-    if vdoc.main and vdoc.main.password and tmp is None:
+    work = os.path.join(tmp, "prace")                              # dočasné soubory pracovního procesu a OCR-boy: po běhu pryč
+    os.makedirs(work, exist_ok=True)
+    for key in ("TMPDIR", "TEMP", "TMP"):
+        env.insert(key, work)
+    if who == "ocrboy":
+        env.insert("PDFBOY_OCRBOY", boy.cli)                       # tentýž OCR-boy, který okno našlo (i cesta z nastavení)
+    env.insert("PDFBOY_OCR_SKUPINA", "1")                          # mimo Windows: „Zrušit“ ukončí i OCR-boy
+    if vdoc.main and vdoc.main.password and src == tab.path:      # zamčený originál: heslo pracovnímu procesu (ne do argumentů)
         env.insert("PDFBOY_HESLO", vdoc.main.password)
     proc.setProcessEnvironment(env)
-    win.ocr_job = {"proc": proc, "tab": tab, "tmp": tmp, "buf": b"", "report": None, "err": b"", "kind": "prevod", "base": base}
+    win.ocr_job = {"proc": proc, "tab": tab, "tmp": tmp, "buf": b"", "report": None, "err": b"", "kind": "prevod", "base": base,
+                   "key": _key(tab), "password": vdoc.main.password if vdoc.main and src == tab.path else "", "work": work}
     proc.readyReadStandardOutput.connect(lambda: _read(win))
     proc.readyReadStandardError.connect(lambda: win.ocr_job and win.ocr_job.__setitem__("err", win.ocr_job["err"] + bytes(proc.readAllStandardError())))
     proc.finished.connect(lambda code, _status: _done(win, code))
@@ -124,9 +179,11 @@ def _done(win, code: int):
     win.ocr_bar.hide()
     ocr_ui.live_end(job, cancelled=bool(job.get("cancelled")) or code != 0)
 
-    def cleanup():
-        if job["tmp"]:
-            shutil.rmtree(job["tmp"], ignore_errors=True)
+    def cleanup():                                                 # ve Windows drží končící procesy soubory ještě chvíli:
+        if job["tmp"]:                                             # mazání se zkouší opakovaně (ocr_ui.remove_work)
+            ocr_ui.remove_work(job["tmp"], win)
+    if job.get("work"):                                            # co si pracovní proces a OCR-boy odložili
+        ocr_ui.remove_work(job["work"], win)
     rep = job["report"]
     model_path = (rep or {}).get("vystupy", {}).get("model")
     if job.get("cancelled") or code != 0 or rep is None or not model_path:
@@ -140,7 +197,15 @@ def _done(win, code: int):
         return
     win.convert_last = rep
     if model_path:
-        open_window(win, model_path, job.get("base", "dokument"), rep, cleanup)
+        try:
+            cw = open_window(win, model_path, job.get("base", "dokument"), rep, cleanup, job.get("password") or "")
+        except Exception as e:                                     # ve slotu by výjimka zmizela beze stopy: říct to
+            cleanup()
+            dialogs.error(win, "Převod do Wordu a Excelu", f"Převod doběhl, ale okno pracovní kopie se nepodařilo otevřít.\n\n{e}")
+            return
+        cw.source_key = job.get("key")
+        win.statusBar().showMessage("Převod hotový: otevřena pracovní kopie „" + os.path.basename(job.get("base", "dokument")) +
+                                    "“. Uloží se až tlačítky Uložit Word / Uložit Excel.", 12000)
         return
     files = [p for k, p in rep.get("vystupy", {}).items() if k in ("docx", "xlsx") and os.path.exists(p)]
     opened = [p for p in files if win.cfg.get("convert.open") and open_file(p)]
@@ -152,20 +217,39 @@ def _done(win, code: int):
     dialogs.info(win, "Převod do Wordu a Excelu", text)
 
 
-def open_window(win, model_path: str, base: str, rep: dict | None = None, cleanup=None):
+def open_window(win, model_path: str, base: str, rep: dict | None = None, cleanup=None, password: str = ""):
     """Okno „Převod – pracovní kopie“ nad modelem z procesu převodu (D-042)."""
     from ..core import conv_model
     from .convert_win import ConvertWindow
     with open(model_path, encoding="utf-8") as f:
         data = json.load(f)
-    cw = ConvertWindow(win, conv_model.from_dict(data), data.get("zdroj", ""), data.get("strany_zdroje", []), base, rep, cleanup)
-    win.convert_windows = [w for w in getattr(win, "convert_windows", []) if w.isVisible()] + [cw]
-    cw.show()
+    others = windows(win)
+    cw = ConvertWindow(win, conv_model.from_dict(data), data.get("zdroj", ""), data.get("strany_zdroje", []), base, rep, cleanup,
+                       password)
+    names = [w.windowTitle() for w in others]
+    k = 2
+    while cw.windowTitle() in names:                               # stejný dokument podruhé: „… – faktura (2)“
+        cw.setWindowTitle(f"Převod – pracovní kopie – {os.path.basename(base)} ({k})[*]")
+        k += 1
+    win.convert_windows = others + [cw]
+    if others:                                                     # další okno o kus vedle, ne přesně přes předchozí
+        g = others[-1].geometry()
+        cw.move(g.x() + 28, g.y() + 28)
+    show_window(cw)
     return cw
+
+
+def show_window(cw) -> None:
+    """Okno pracovní kopie do popředí (i když bylo zmenšené na lištu)."""
+    from PySide6.QtCore import Qt
+    cw.setWindowState((cw.windowState() & ~Qt.WindowState.WindowMinimized) | Qt.WindowState.WindowActive)
+    cw.show()
+    cw.raise_()
+    cw.activateWindow()
 
 
 def outputs_exist(rep: dict) -> bool:
     return all(os.path.exists(p) for p in rep.get("vystupy", {}).values())
 
 
-__all__ = ["start", "summary", "safeio"]
+__all__ = ["start", "summary", "safeio", "windows", "close_all", "show_window"]

@@ -14,6 +14,11 @@ from .conv_model import Cell, Para, Run, Table, clean, number
 TOTAL = re.compile(r"^(celkem|součet|suma|total|k úhradě|k výplatě|celkem k úhradě|mezisoučet)\b", re.I)
 BULLET = re.compile(r"^([•▪◦·●■–—*-]|\d{1,2}[.)]|[a-zA-Z][)])$")
 MAX_TABLES = 8                   # víc tabulek na stránce = podezřelé (Ondřej: „30 tabulek na jedné stránce, asi je něco špatně“)
+# příznaky slova z vestavěného OCR → věta pro kontrolu (OCR-boy dává věty sám)
+WHY = {"nestabilní": "dvě čtení se lišila", "neshoda": "dvě čtení se neshodla", "podezřelé": "neobvyklý tvar slova",
+       "opraveno": "program slovo sám opravil", "mimo slovník": "slovo není ve slovníku",
+       "bez diakritiky": "možná chybí háček nebo čárka"}
+SUM_WHY = "přepočet tabulky nesedí"
 
 
 def _unsure(w) -> bool:
@@ -24,20 +29,41 @@ def _bold(w) -> bool:
     return bool(getattr(w, "bold", False))
 
 
+def _why(w) -> str:
+    """Proč je slovo ke kontrole, lidsky: OCR-boy dává věty (`why`), vestavěné OCR příznaky (`flags`)."""
+    why = getattr(w, "why", None)
+    if isinstance(why, str):
+        return why
+    if why:
+        return "; ".join(str(x) for x in why)
+    return "; ".join(WHY.get(f, f) for f in sorted(set(getattr(w, "flags", None) or ()) - {"číslo", "tabulka"}))
+
+
+def _alt(w) -> str:
+    a = clean(getattr(w, "alt", "") or "")
+    return a if a and a != clean(w.text) else ""
+
+
 def _runs(words: list) -> list:
-    """Slova → běhy textu se stejnou nejistotou a tučností, oddělené mezerou."""
+    """Slova → běhy textu oddělené mezerou. Jistá slova se stejnou tučností splynou; každé nejisté slovo je vlastní běh
+    (při kontrole se potvrzuje a opravuje po jednom a nese jiné čtení, důvod a místo na stránce)."""
     out: list[Run] = []
     for w in words:
         t = clean(w.text)
         if not t:
             continue
         u, b = _unsure(w), _bold(w)
-        if out and out[-1].unsure == u and out[-1].bold == b:
-            out[-1].text += " " + t
-        else:
-            if out:
+        sep = " " if out else ""
+        if u:
+            if sep and out[-1].unsure:
+                out.append(Run(" ", False, b))                     # mezera mezi dvěma nejistými slovy k žádnému nepatří
+            elif sep:
                 out[-1].text += " "
-            out.append(Run(t, u, b))
+            out.append(Run(t, True, b, alt=_alt(w), why=_why(w), box=getattr(w, "pbox", None)))
+        elif out and not out[-1].unsure and out[-1].bold == b:
+            out[-1].text += sep + t
+        else:
+            out.append(Run(sep + t, False, b))
     return out
 
 
@@ -139,7 +165,16 @@ def _joined(a, b, text: str):
 # ---------- tabulky ----------
 def _cell(words: list) -> Cell:
     words = [w for ln in L.lines_of(words) for w in ln] if words else []
-    return Cell(clean(" ".join(w.text for w in words)), any(_unsure(w) for w in words), bool(words) and all(_bold(w) for w in words))
+    cell = Cell(clean(" ".join(w.text for w in words)), any(_unsure(w) for w in words), bool(words) and all(_bold(w) for w in words))
+    doubt = [w for w in words if _unsure(w)]
+    if doubt:                                                      # údaje pro kontrolu: jiné čtení celé buňky, důvody, místo
+        if any(_alt(w) for w in doubt):
+            cell.alt = clean(" ".join(_alt(w) or w.text for w in words))
+        cell.why = "; ".join(dict.fromkeys(x for x in (_why(w) for w in doubt) if x))
+        boxes = [w.pbox for w in doubt if getattr(w, "pbox", None)]
+        if boxes:
+            cell.box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+    return cell
 
 
 def _split_cells(line: list, xs: list[float]) -> list[Cell]:
@@ -219,7 +254,7 @@ def check_numbers(t: Table) -> list[str]:
                 if i in ok:
                     continue
                 for j in (a, b, c):
-                    t.rows[i][j].unsure = True
+                    _doubt(t.rows[i][j])
                 want = vals[i][a] * vals[i][b] if op == "×" else vals[i][a] + vals[i][b]
                 notes.append(f"řádek {i + 1}: {t.rows[i][a].text} {op} {t.rows[i][b].text} = {_fmt(want)}, v tabulce {t.rows[i][c].text}")
             break
@@ -234,10 +269,16 @@ def check_numbers(t: Table) -> list[str]:
                 continue
             s = sum(above)
             if abs(s - vals[i][j]) > max(0.011, 0.0005 * abs(s)):
-                t.rows[i][j].unsure = True
+                _doubt(t.rows[i][j])
                 notes.append(f"řádek {i + 1} ({r[0].text or 'celkem'}), sloupec {j + 1}: součet nad ním je {_fmt(s)}, v tabulce {r[j].text}")
     t.notes.extend(notes)
     return notes
+
+
+def _doubt(cell: Cell) -> None:
+    cell.unsure = True
+    if SUM_WHY not in cell.why:
+        cell.why = "; ".join(x for x in (cell.why, SUM_WHY) if x)
 
 
 def _holds(op: str, a: float, b: float, c: float) -> bool:

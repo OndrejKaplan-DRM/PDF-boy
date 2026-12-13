@@ -10,13 +10,10 @@ import signal
 import sys
 import tempfile
 
-import pymupdf
 import time
 
-from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
-from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
-                               QTreeWidget, QTreeWidgetItem, QVBoxLayout)
+from PySide6.QtCore import QProcess, QProcessEnvironment, QTimer
+from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout
 
 from .. import paths
 from ..core import docinfo, safeio
@@ -36,6 +33,11 @@ def scan_pages(tab) -> list[int]:
         kinds = [docinfo.page_kind(tab.vdoc.load(i)) for i in range(tab.vdoc.page_count)]
         tab._ocr_scan = (key, [i for i, k in enumerate(kinds) if k == "sken"], [i for i, k in enumerate(kinds) if k == "smíšená"])
     return tab._ocr_scan[1]
+
+
+def is_image(tab) -> bool:
+    """Záložka je obrázek otevřený jako dokument (ne PDF)."""
+    return bool(tab.path) and not tab.path.lower().endswith(".pdf")
 
 
 def data_dir() -> str | None:
@@ -87,11 +89,15 @@ class HintBar(QFrame):
         self.label = QLabel()
         self.action = QPushButton("Rozpoznat text (OCR)…")
         self.action.clicked.connect(self._act)
+        self.convert = QPushButton("Převést do Wordu a Excelu…")   # u skenu a obrázku rovnou i cesta k upravitelnému textu
+        self.convert.setToolTip("Přečte text, ukáže ho vedle originálu ke kontrole nejistých míst a uloží do Wordu a Excelu")
+        self.convert.clicked.connect(self._convert)
         self.close_btn = QPushButton("×")
         self.close_btn.setFixedWidth(24)
         self.close_btn.setToolTip("Zavřít (u tohoto dokumentu už nenabízet)")
         self.close_btn.clicked.connect(self._dismiss)
         lay.addWidget(self.label, 1)
+        lay.addWidget(self.convert)
         lay.addWidget(self.action)
         lay.addWidget(self.close_btn)
         self.mode = "hint"
@@ -112,6 +118,7 @@ class HintBar(QFrame):
         self.label.setText(text)
         self.label.setWordWrap(True)
         self.action.setText("Rozpoznat znovu (OCR)…" if replace else "Rozpoznat text (OCR)…")
+        self.convert.show()
         self.show()
 
     def progress(self, text: str):
@@ -122,6 +129,7 @@ class HintBar(QFrame):
         self.text = text
         self._tick()
         self.action.setText("Zrušit")
+        self.convert.hide()
         self.show()
 
     def _tick(self):
@@ -140,6 +148,11 @@ class HintBar(QFrame):
         else:
             self.hide()
             start(self.win, replace=getattr(self, "replace", False))
+
+    def _convert(self):
+        from . import convert_ui
+        self.hide()
+        convert_ui.start(self.win)
 
     def _dismiss(self):
         tab = self.win.tab()
@@ -172,6 +185,13 @@ def hint(win, why: str) -> bool:
     if not tab or getattr(win, "ocr_job", None) or getattr(tab, "_ocr_dismissed", False) or not reader(win)[0]:
         return False
     n = len(scan_pages(tab)) if why in ("find", "text", "select") else 0
+    if not n and why == "open" and is_image(tab) and scan_pages(tab):
+        # Obrázek (fotka dokumentu, sken): není to PDF, ale přečíst jde stejně – říct to hned (Ondřej 2026-12-12:
+        # „abys přemýšlela za něho: hází grafiku, není to grafika s textem?“). Jen nabídka v pruhu, nic se nespouští samo.
+        kind = os.path.splitext(tab.path)[1].lstrip(".").upper()
+        win.ocr_bar.offer(f"Tohle je obrázek ({kind}), ne PDF. Je-li na něm text, jde přečíst stejně jako sken: "
+                          "do Wordu a Excelu s kontrolou nejistých míst, nebo jako PDF s textem k hledání a kopírování.")
+        return True
     if not n:
         bad = bad_layer_pages(tab)
         if not bad:
@@ -250,9 +270,12 @@ def start(win, options: dict | None = None, replace: bool = False):
     # Pracovní složka běhu: sem si pracovní proces i OCR-boy dávají dočasné soubory (kopie stran bez hesla, obrazy
     # stran, model). Maže ji okno, až proces skončí – i když skončil zrušením nebo pádem a sám uklidit nestihl.
     tmp = tempfile.mkdtemp(prefix="pdfboy-ocr-")
-    built = not (tab.path and vdoc.is_identity() and not vdoc.dirty)
-    if built:                                                      # rozdělaný dokument: rozpoznat aktuální stav
-        src = os.path.join(tmp, "dokument.pdf")
+    # Složka, která běh přežije: model pro kontrolu a převod do Wordu (a rozdělaný dokument, který pracovní kopie ukazuje
+    # vlevo). Smaže ji okno výsledku, když se kontrola neotevře, jinak pracovní kopie při zavření.
+    keep = tempfile.mkdtemp(prefix="pdfboy-prevod-") if who == "ocrboy" else ""
+    built = not (tab.path and vdoc.is_identity() and not vdoc.dirty) or is_image(tab)
+    if built:                                                      # rozdělaný dokument nebo obrázek: rozpoznat aktuální stav
+        src = os.path.join(keep or tmp, "dokument.pdf")            # (obrázek se tím převede na PDF – kopie s textem je PDF)
         vdoc.build().save(src)
     else:
         src = tab.path
@@ -266,7 +289,7 @@ def start(win, options: dict | None = None, replace: bool = False):
         args += ["--tabulky", base + " (ocr) tabulky"]
     args += ["--motor", who]
     if who == "ocrboy":
-        args += ["--profil", ans.get("profile") or "rychly"]
+        args += ["--profil", ans.get("profile") or "rychly", "--model", os.path.join(keep, "model.json")]
     elif not ans.get("careful", True):
         args.append("--rychle")
     if replace:
@@ -283,7 +306,8 @@ def start(win, options: dict | None = None, replace: bool = False):
         env.insert(key, tmp)
     env.insert("PDFBOY_OCR_SKUPINA", "1")                          # mimo Windows: vlastní skupina procesů, ať jde zrušit celá
     proc.setProcessEnvironment(env)
-    win.ocr_job = {"proc": proc, "tab": tab, "tmp": tmp, "buf": b"", "report": None, "err": b""}
+    win.ocr_job = {"proc": proc, "tab": tab, "tmp": tmp, "buf": b"", "report": None, "err": b"", "keep": keep,
+                   "password": vdoc.main.password if vdoc.main and not built else ""}
     proc.readyReadStandardOutput.connect(lambda: _read(win))
     proc.readyReadStandardError.connect(lambda: win.ocr_job and win.ocr_job.__setitem__("err", win.ocr_job["err"] + bytes(proc.readAllStandardError())))
     proc.finished.connect(lambda code, _status: _done(win, code))
@@ -401,10 +425,14 @@ def _done(win, code: int):
     live_end(job, cancelled=bool(job.get("cancelled")) or code != 0)
     if job["tmp"]:
         remove_work(job["tmp"], win)
+    rep = job["report"]
+    keep = job.get("keep") or ""
+    if keep and (job.get("cancelled") or code != 0 or rep is None or not rep["strany"] or not rep.get("vystupy", {}).get("model")):
+        shutil.rmtree(keep, ignore_errors=True)                    # model pro kontrolu nevznikl nebo ho nikdo neuvidí
+        keep = ""
     if job.get("cancelled"):
         win.statusBar().showMessage("OCR zrušeno. Nic se neuložilo.", 6000)
         return
-    rep = job["report"]
     if code != 0 or rep is None:
         err = job["err"].decode("utf-8", "replace").strip().splitlines()
         dialogs.error(win, "OCR", "Rozpoznávání se nepovedlo.\n\n" + "\n".join(err[-6:]))
@@ -413,95 +441,23 @@ def _done(win, code: int):
     if not rep["strany"]:
         dialogs.info(win, "OCR", "Na vybraných stranách nebylo co rozpoznat.")
         return
-    win.ocr_result = ResultDialog(win, job["tab"], rep)
+    from .ocr_result import ResultDialog
+    old = getattr(win, "ocr_result", None)                         # předchozí výsledek zavřít (uklidí svůj nepoužitý model)
+    if old is not None:
+        close_result(win)
+    win.ocr_result = ResultDialog(win, job["tab"], rep, keep, job.get("password") or "")
     win.ocr_result.show()
+    saved = [os.path.basename(p) for p in ([rep["vystupy"].get("pdf"), rep["vystupy"].get("txt")] + list(rep["vystupy"].get("csv") or [])) if p]
+    win.statusBar().showMessage("OCR hotové. " + ("Uloženo vedle originálu: " + ", ".join(saved) if saved else "Nic se neukládalo."), 15000)
 
 
-class ResultDialog(QDialog):
-    """Výsledek: semafor po stranách a místa ke kontrole s výřezem obrazu. Dvojklik skočí na místo v dokumentu."""
-
-    def __init__(self, win, tab, rep: dict):
-        super().__init__(win)
-        self.win, self.tab, self.rep = win, tab, rep
-        self.setWindowTitle("Výsledek OCR")
-        self.setModal(False)
-        self.resize(760, 560)
-        lay = QVBoxLayout(self)
-        pages = rep["strany"]
-        cnt = {g: sum(1 for p in pages if p["semafor"] == g) for g in COLORS}
-        from html import escape
-
-        from .. import ocr_cli
-        head = QLabel(f"Rozpoznáno stran: <b>{len(pages)}</b> – " + ", ".join(
-            f"<span style='color:{COLORS[g]}'><b>{g} {cnt[g]}</b></span>" for g in COLORS if cnt[g]) +
-            f" &nbsp;·&nbsp; četl: {escape(ocr_cli.reader(rep))}" +
-            "<br>" + "<br>".join(f"<span style='color:{COLORS[g]}'>●</span> {g}: {MEANING[g]}" for g in COLORS if cnt[g]))
-        head.setWordWrap(True)
-        lay.addWidget(head)
-        self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Strana / přečteno", "Obraz", "Jiné čtení", "Proč"])
-        self.tree.setRootIsDecorated(True)
-        self.tree.setIconSize(QPixmap(220, 30).size())
-        self.tree.itemActivated.connect(self._jump)
-        self.tree.itemClicked.connect(self._jump)
-        rows = 0
-        for p in pages:
-            top = QTreeWidgetItem([f"Strana {p['strana']} – {p['semafor']}", "", "", "; ".join([p["proc"], *p["poznamky"]])])
-            top.setForeground(0, QColor(COLORS[p["semafor"]]))
-            top.setData(0, Qt.ItemDataRole.UserRole, (p["strana"] - 1, None))
-            self.tree.addTopLevelItem(top)
-            for c in sorted(p["kontrola"], key=lambda c: not c["cislo"]):       # čísla nahoře
-                if rows >= MAX_ROWS:
-                    break
-                it = QTreeWidgetItem([c["text"], "", c["jinak"], ", ".join(c["proc"]) + (" (číslo)" if c["cislo"] else "")])
-                it.setData(0, Qt.ItemDataRole.UserRole, (p["strana"] - 1, c["rect"]))
-                it.setIcon(1, QIcon(self._crop(p["strana"] - 1, c["rect"])))
-                top.addChild(it)
-                rows += 1
-            top.setExpanded(p["semafor"] != "zelená")
-        for col, width in enumerate((230, 230, 110)):
-            self.tree.setColumnWidth(col, width)
-        lay.addWidget(self.tree, 1)
-        foot = QLabel("Dvojklik na řádek ukáže místo v dokumentu. Nahoře jsou čísla – ta kontrolujte nejdřív. "
-                      "Co program neoznačil, může být i tak špatně; u důležitých údajů se dívejte do obrazu.")
-        foot.setWordWrap(True)
-        lay.addWidget(foot)
-        box = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
-        out = rep.get("vystupy", {})
-        if out.get("pdf"):
-            box.addButton("Otevřít kopii s textem", QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(lambda: win.open_path(out["pdf"]))
-        if out.get("txt") or out.get("csv"):
-            target = out.get("txt") or os.path.dirname(out["csv"][0])
-            box.addButton("Ukázat soubory ve složce", QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(lambda: _reveal(target))
-        box.button(QDialogButtonBox.StandardButton.Close).setText("Zavřít")
-        box.rejected.connect(self.close)
-        lay.addWidget(box)
-
-    def _crop(self, page: int, rect) -> QPixmap:
-        try:
-            r = pymupdf.Rect(rect) + (-14, -4, 14, 4)
-            pix = self.tab.vdoc.load(page).get_pixmap(clip=r, dpi=110, alpha=False)
-            img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888).copy()
-            return QPixmap.fromImage(img).scaled(220, 30, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-        except Exception:
-            return QPixmap()
-
-    def _jump(self, item, _col=0):
-        page, rect = item.data(0, Qt.ItemDataRole.UserRole)
-        idx = self.win.tabs.indexOf(self.tab)
-        if idx < 0:
-            return
-        self.win.tabs.setCurrentIndex(idx)
-        if rect:
-            self.tab.view.show_rect(page, pymupdf.Rect(rect))
-        else:
-            self.tab.view.goto(page)
-
-
-def _reveal(path: str):
-    from PySide6.QtCore import QUrl
-    from PySide6.QtGui import QDesktopServices
-    QDesktopServices.openUrl(QUrl.fromLocalFile(path if os.path.isdir(path) else os.path.dirname(path)))
+def close_result(win) -> None:
+    """Zavře okno výsledku OCR, pokud ještě žije (hlavní okno končí nebo přichází nový výsledek)."""
+    import shiboken6
+    dlg = getattr(win, "ocr_result", None)
+    win.ocr_result = None
+    if dlg is not None and shiboken6.isValid(dlg):
+        dlg.close()
 
 
 def trial(win):

@@ -7,11 +7,23 @@ import unicodedata
 from dataclasses import dataclass, field
 
 
+CONFIRMED, FIXED = "potvrzeno", "opraveno"      # co s nejistým místem udělal člověk při kontrole (Run.state, Cell.state)
+
+
 @dataclass
 class Run:
     text: str
     unsure: bool = False         # nejisté čtení (OCR) nebo nesedící součet → ve Wordu žlutě
     bold: bool = False
+    state: str = ""              # "" | potvrzeno | opraveno: místo bylo nejisté a člověk ho při kontrole potvrdil / opravil
+    alt: str = ""                # jiné čtení téhož místa (druhý motor, druhé čtení), když se lišilo
+    why: str = ""                # proč je ke kontrole (lidsky)
+    box: tuple | None = None     # (x0, y0, x1, y1) místa v bodech původní stránky – výřez obrazu při kontrole
+    orig: str = ""               # co program přečetl, než to člověk opravil
+
+    @property
+    def marked(self) -> bool:
+        return self.unsure or bool(self.state)
 
 
 @dataclass
@@ -31,6 +43,15 @@ class Cell:
     text: str
     unsure: bool = False
     bold: bool = False
+    state: str = ""              # jako Run
+    alt: str = ""
+    why: str = ""
+    box: tuple | None = None
+    orig: str = ""
+
+    @property
+    def marked(self) -> bool:
+        return self.unsure or bool(self.state)
 
 
 @dataclass
@@ -76,16 +97,28 @@ class Doc:
 
 
 # ---------- JSON (proces převodu → okno) ----------
+def _piece(x) -> list:
+    """Běh textu nebo buňka → [text, nejisté, tučně] a jen u označených míst čtvrtý prvek s údaji pro kontrolu."""
+    extra = {k: v for k, v in (("s", x.state), ("a", x.alt), ("w", x.why), ("b", list(x.box) if x.box else None), ("o", x.orig)) if v}
+    return [x.text, x.unsure, x.bold] + ([extra] if extra else [])
+
+
+def _unpiece(cls, item):
+    text, unsure, bold = item[0], bool(item[1]), bool(item[2])
+    e = item[3] if len(item) > 3 and isinstance(item[3], dict) else {}
+    return cls(text, unsure, bold, str(e.get("s") or ""), str(e.get("a") or ""), str(e.get("w") or ""),
+               tuple(e["b"]) if e.get("b") else None, str(e.get("o") or ""))
+
+
 def to_dict(doc: Doc) -> dict:
     import base64
 
     def block(b) -> dict:
         if isinstance(b, Para):
-            return {"t": "p", "kind": b.kind, "align": b.align, "box": b.box,
-                    "runs": [[r.text, r.unsure, r.bold] for r in b.runs]}
+            return {"t": "p", "kind": b.kind, "align": b.align, "box": b.box, "runs": [_piece(r) for r in b.runs]}
         if isinstance(b, Table):
             return {"t": "table", "ruled": b.ruled, "notes": b.notes, "group": b.group, "box": b.box,
-                    "rows": [[[c.text, c.unsure, c.bold] for c in r] for r in b.rows]}
+                    "rows": [[_piece(c) for c in r] for r in b.rows]}
         return {"t": "pic", "png": base64.b64encode(b.png).decode("ascii"), "w": b.width_pt, "h": b.height_pt, "alt": b.alt, "box": b.box}
     return {"schema": 1, "title": doc.title,
             "pages": [{"source": p.source, "warnings": p.warnings, "size": list(p.size), "blocks": [block(b) for b in p.blocks]}
@@ -100,9 +133,9 @@ def from_dict(d: dict) -> Doc:
 
     def block(b):
         if b["t"] == "p":
-            return Para([Run(t, u, bo) for t, u, bo in b["runs"]], b.get("kind", "p"), b.get("align", "left"), box(b.get("box")))
+            return Para([_unpiece(Run, r) for r in b["runs"]], b.get("kind", "p"), b.get("align", "left"), box(b.get("box")))
         if b["t"] == "table":
-            return Table([[Cell(t, u, bo) for t, u, bo in r] for r in b["rows"]], b.get("ruled", True), list(b.get("notes", [])),
+            return Table([[_unpiece(Cell, c) for c in r] for r in b["rows"]], b.get("ruled", True), list(b.get("notes", [])),
                          b.get("group", ""), box(b.get("box")))
         return Picture(base64.b64decode(b["png"]), b["w"], b["h"], b.get("alt", ""), box(b.get("box")))
     return Doc([Page([block(b) for b in p["blocks"]], p.get("source", "ocr"), list(p.get("warnings", [])),
@@ -131,14 +164,14 @@ def clean(s: str) -> str:
 # ---------- čísla ----------
 _NUM = re.compile(r"^[+\-−]?(?:\d{1,3}(?:[  ]\d{3})+|\d+)(?:[,.]\d+)?$")
 # Text, ne číslo: nula na začátku, účet, rodné číslo, PSČ („405 02“ jen s mezerou: bez ní je to častěji částka, které OCR
-# spolklo úzkou mezeru tisíců – „14718“ na výplatní pásce), telefon, měsíc a rok („10.2024“, „5.2025“).
+# spolklo úzkou mezeru tisíců – „14049“ na výplatní pásce), telefon, měsíc a rok („10.2024“, „5.2025“).
 _KEEP_TEXT = re.compile(r"^(0\d+|\d{5,}/\d{4}|\d{6}/\d{3,4}|\d{3} \d{2}|\+?\d{3} ?\d{3} ?\d{3} ?\d{3}|\d{1,2}\.(19|20)\d{2})$")
 DATE = re.compile(r"^(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})$")
 CURRENCY = re.compile(r"\s*(Kč|CZK|EUR|€|\$|USD|%)$")
 
 
 def number(s: str) -> float | None:
-    """„1 275,50“ → 1275.5; „15 987 Kč“ → 15987; „−4“ → −4. Hodnoty, které Excel nemá brát jako číslo (nuly na
+    """„1 275,50“ → 1275.5; „26 985 Kč“ → 26985; „−4“ → −4. Hodnoty, které Excel nemá brát jako číslo (nuly na
     začátku, účty, rodná čísla, PSČ, telefony, „Z0001“), vrací None."""
     t = clean(s).strip()
     t = CURRENCY.sub("", t).strip()

@@ -61,7 +61,7 @@ def is_num(t: str) -> bool:
 
 
 def as_number(s: str):
-    """„11 000“, „11000“, „128,91“, „2 074 Kč“ → float; jinak None."""
+    """„11 000“, „11000“, „131,47“, „1 912 Kč“ → float; jinak None."""
     t = re.sub(r"\s*(Kč|CZK|EUR|€|%)$", "", norm_text(str(s)).strip()).replace(" ", "")
     if re.fullmatch(r"-?\d+(,\d+)?", t):
         return float(t.replace(",", "."))

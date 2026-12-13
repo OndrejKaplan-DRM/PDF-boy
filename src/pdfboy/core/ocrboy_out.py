@@ -213,7 +213,8 @@ def _boxes(words: list) -> list:
 
 # ---------- celý běh ----------
 def run(pdf: str, *, pages: list[int] | None = None, out_pdf: str = "", out_txt: str = "", out_csv: str = "",
-        password: str = "", progress=None, replace: bool = False, profile: str = "rychly", tool=None, phase=None) -> dict:
+        password: str = "", progress=None, replace: bool = False, profile: str = "rychly", tool=None, phase=None,
+        out_model: str = "") -> dict:
     """Rozpozná stránky bez textu (a obrázky na stránkách s textem) přes OCR-boy a zapíše zvolené výstupy.
     Vstupní soubor se neotvírá pro zápis; výstupy se píší atomicky a nikdy nepřepisují existující soubor.
     phase(text, **údaje) hlásí kroky (okno: pruh průběhu a čtecí rámeček). Chyba OCR-boy → ocrboy.OcrBoyError."""
@@ -250,6 +251,9 @@ def run(pdf: str, *, pages: list[int] | None = None, out_pdf: str = "", out_txt:
                 shutil.rmtree(tmp, ignore_errors=True)
     rep["preskoceno"] = doc.page_count - len(todo) if pages is None else len(pages) - len(todo)
     rep["nahrazeno"] = [i + 1 for i in replaced]
+    if out_model and results:                                       # totéž čtení i pro kontrolu a převod do Wordu a Excelu
+        say("skládám odstavce a tabulky pro Word a Excel")
+        rep["vystupy"]["model"], rep["prevod"] = _conv_model(doc, pdf, scope, results, mixed, out_model, pages)
     if out_pdf and results:
         say("zapisuji prohledávatelnou kopii")
         font = pymupdf.Font("helv")
@@ -270,6 +274,25 @@ def run(pdf: str, *, pages: list[int] | None = None, out_pdf: str = "", out_txt:
             rep["vystupy"]["csv"] = files
     doc.close()
     return rep
+
+
+def _conv_model(doc, pdf: str, scope: list[int], results: dict, mixed: set, out_model: str, pages) -> tuple[str, dict]:
+    """Model pro okno „Převod – pracovní kopie“ z právě přečtených stran (bez druhého čtení): strany od OCR-boy přes
+    conv_boy, strany s vlastním textem z textu PDF. Volat před zápisem textové vrstvy do `doc`."""
+    from . import conv_boy, convert
+    from .conv_model import Doc
+    cdoc = Doc(title=os.path.splitext(os.path.basename(pdf))[0])
+    for i in scope:
+        if i in results and i not in mixed:
+            cdoc.pages.append(conv_boy.page_from_boy(doc[i], results[i]))
+        else:
+            page = convert.text_page(doc[i])
+            if i in mixed:
+                page.warnings.append("text přečtený v obrázcích této strany je jen v kopii PDF, ne v převodu")
+            cdoc.pages.append(page)
+    convert._join_split_tables(cdoc)
+    path = convert.write_model(cdoc, pdf, out_model, list(scope) if pages is not None else None)
+    return path, convert.report(cdoc, {})
 
 
 def _read(tool, src: str, numbers: list[int], todo: list[int], seen, doc, mixed: set, profile: str,
@@ -361,6 +384,7 @@ def _read(tool, src: str, numbers: list[int], todo: list[int], seen, doc, mixed:
     missing = [i + 1 for i in todo if i not in results]
     if missing:
         raise ocrboy.OcrBoyError(f"OCR-boy nevrátil strany {missing[:10]}.")
+    rep["ocrboy"]["velikosti"] = bpage.unify_sizes(list(results.values()))     # pár velikostí písma na dokument, ne řádek co velikost
 
 
 def _keep_extra(bp: bpage.Page, page: pymupdf.Page) -> None:

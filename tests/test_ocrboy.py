@@ -416,3 +416,44 @@ def test_cli_strict_ocrboy_fails_loudly_and_auto_falls_back(boy, tmp_path):
     assert any(e.get("text", "").startswith("OCR-boy selhal") for e in events)
     code, out, _err = cli(["ocr", src, "--bez-pdf", "--motor", "vlastni"])
     assert code == 0 and "vestavěné OCR" in out and "nouzově: vyžádáno vestavěné OCR" in out
+
+
+# ---------- velikosti písma (Ondřej 2026-12-12: „vrací se různé velikosti textu… předvídej“) ----------
+def test_line_sizes_fall_into_a_few_classes():
+    from pdfboy.core.ocrboy_page import Line, Page, Word, unify_sizes
+
+    def line(size, text="Zkušební řádek běžného textu dokumentu"):
+        return Line([Word(t, (0, 0, 10, 0, 10, 10, 0, 10)) for t in text.split()], (0, 10, 100, 10), size)
+    body = [line(s) for s in (9.6, 10.2, 10.4, 9.9, 10.7, 10.1, 9.8, 10.3, 10.6, 10.0)]
+    head = [line(15.7, "Nadpis dokumentu"), line(16.3, "Druhý nadpis")]
+    noise = [line(11.4, "x")]                                      # jeden krátký řádek změřený o chlup větší: není to nové písmo
+    small = [line(7.1, "poznámka pod čarou malým písmem k dokumentu a další text"), line(6.8, "druhá poznámka pod čarou malým písmem")]
+    pages = [Page(0, body[:5] + head[:1] + noise), Page(1, body[5:] + head[1:] + small)]
+    assert unify_sizes(pages) == [7.0, 10.0, 16.0]
+    assert {ln.size for ln in body + noise} == {10.0} and {ln.size for ln in head} == {16.0} and {ln.size for ln in small} == {7.0}
+    assert unify_sizes([Page(0, [line(13.1), line(12.9)])]) == [13.0]             # mimo běžné velikosti: na půl bodu
+    assert unify_sizes([Page(0, [])]) == []
+
+
+def test_copy_has_one_font_size_per_kind_of_text(boy, tmp_path):
+    """Kopie po OCR: řádky, které OCR-boy změřil každý trochu jinak, mají v textové vrstvě jednu velikost písma."""
+    import json
+    src = str(tmp_path / "sken.pdf")
+    truth = boy_cases.scan(src, "cisty", pages=2)
+    pages = {tp["otisk"]: boy_cases.contract_page(tp) for tp in truth["strany"]}
+    k = 0
+    for page in pages.values():                                    # každý řádek „změřený“ jinak, v rozmezí ±5 %
+        for ln in page["radky"]:
+            ln["velikost"] = round(ln["velikost"] * (0.95 + 0.02 * (k % 6)), 2)
+            k += 1
+    assert len({ln["velikost"] for p in pages.values() for ln in p["radky"]}) >= 5
+    boy.pages(pages)
+    rep = ocrboy_out.run(src, out_pdf=str(tmp_path / "kopie.pdf"))
+    classes = rep["ocrboy"]["velikosti"]
+    assert 1 <= len(classes) <= 2, classes                         # zkušební stránka má nadpis a text, ne šest velikostí
+    copy = pymupdf.open(rep["vystupy"]["pdf"])
+    import re                                                      # velikost písma zapsaná v PDF (operátor Tf); šířku slova dorovnává
+    sizes = {float(v) for pg in copy for v in re.findall(r" ([\d.]+) Tf", pg.read_contents().decode("latin-1"))}   # měřítko zvlášť
+    assert sizes == set(classes), (sizes, classes)
+    assert all(e["chybi"] == 0 and e["max"] < 2.0 for e in boy_cases.layer_errors(rep["vystupy"]["pdf"], truth))   # a poloha slov sedí dál
+    json.dumps(rep)

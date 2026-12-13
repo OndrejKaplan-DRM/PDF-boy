@@ -101,6 +101,6 @@ def test_layer_from_a_scanner_app_is_always_suspect(tmp_path):
 
 
 def test_form_rows_are_grouped_by_position_when_lines_are_cell_fragments():
-    words = [(10, 100, 40, 110, "Hrubá", 0, 0, 0), (45, 100, 70, 110, "mzda", 0, 1, 0), (200, 101, 230, 111, "11000", 1, 0, 0),
-             (10, 120, 50, 130, "Čistá", 2, 0, 0), (55, 120, 75, 130, "mzda", 2, 1, 0), (200, 119, 230, 129, "9724", 3, 0, 0)]
-    assert docinfo.rows_by_position(words) == [["Hrubá", "mzda", "11000"], ["Čistá", "mzda", "9724"]]
+    words = [(10, 100, 40, 110, "Hrubá", 0, 0, 0), (45, 100, 70, 110, "mzda", 0, 1, 0), (200, 101, 230, 111, "10500", 1, 0, 0),
+             (10, 120, 50, 130, "Čistá", 2, 0, 0), (55, 120, 75, 130, "mzda", 2, 1, 0), (200, 119, 230, 129, "9281", 3, 0, 0)]
+    assert docinfo.rows_by_position(words) == [["Hrubá", "mzda", "10500"], ["Čistá", "mzda", "9281"]]

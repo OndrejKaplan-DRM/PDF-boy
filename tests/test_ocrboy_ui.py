@@ -120,10 +120,23 @@ def test_protected_scan_keeps_password_and_leaves_no_open_copy(boy, owin, tmp_pa
     assert wait(app, lambda: win.ocr_job is None)
     handed = boy.calls()[-1][1]
     assert handed != src and handed.startswith(str(work))                                 # kopie bez hesla ležela v pracovní složce běhu
-    assert wait(app, lambda: os.listdir(work) == [], 10), os.listdir(work)
+    def left():                                                    # co zbylo: jen model pro kontrolu, dokud je výsledek otevřený
+        return [os.path.join(d, f) for d in os.listdir(work) for f in os.listdir(os.path.join(work, d))]
+    assert wait(app, lambda: [os.path.basename(f) for f in left()] == ["model.json"], 10), left()   # žádná kopie bez hesla
     copy = pymupdf.open(win.ocr_last["vystupy"]["pdf"])
     assert copy.needs_pass and copy.authenticate("heslo") and "Zkušební" in copy[0].get_text()
-    win.ocr_result.close()
+    # kontrola nad týmž čtením: pracovní kopie se otevře hned (bez druhého běhu OCR-boy) a zamčený originál ukáže vlevo
+    from pdfboy.ui import convert_ui
+    calls = len(boy.calls())
+    win.ocr_result.review_btn.click()
+    wins = convert_ui.windows(win)
+    assert len(wins) == 1 and len(boy.calls()) == calls and wins[0].orig.pix is not None
+    assert "četl OCR-boy" in wins[0].edit.toPlainText() and "Zkušební" in wins[0].edit.toPlainText()
+    assert win.ocr_result is None or not win.ocr_result.isVisible()                       # výsledek ustoupil kontrole
+    assert os.listdir(work) != []                                                         # model teď drží pracovní kopie
+    wins[0].force_close = True
+    wins[0].close()
+    assert wait(app, lambda: os.listdir(work) == [], 10), os.listdir(work)               # a po jejím zavření je uklizeno
 
 
 def test_cancel_stops_ocrboy_and_cleans_up(boy, owin, tmp_path, monkeypatch):
@@ -211,3 +224,39 @@ def test_ocrboy_path_from_settings(owin, tmp_path):
     assert who == "ocrboy" and tool.cli == other
     win.cfg.set("ocr.engine", "vlastni")
     assert ocr_ui.reader(win)[0] != "ocrboy"                                              # vestavěné OCR jde vynutit
+
+
+def test_result_says_what_was_saved_and_opening_the_copy_is_visible(boy, owin, tmp_path):
+    """Po zkoušce 0.8.0: výsledek musí říct, které soubory vznikly a kde, a „Otevřít kopii s textem“ musí být vidět."""
+    app, win, work = owin
+    src = str(tmp_path / "sken.pdf")
+    boy.truth(boy_cases.scan(src, "cisty"), unsure=("12",))
+    win.open_path(src)
+    dialogs.ask_hook = lambda title, fields: {"scope": "all", "pdf": True, "txt": True, "csv": False, "profile": "rychly"}
+    win.cmd.run("tool.ocr")
+    assert wait(app, lambda: win.ocr_job is None)
+    dlg = win.ocr_result
+    saved = dlg.saved.text()
+    assert "Uloženo" in saved and "sken (ocr).pdf" in saved and "sken (ocr).txt" in saved and str(tmp_path) in saved
+    assert "Originál je beze změny" in saved
+    assert "Uloženo vedle originálu: sken (ocr).pdf, sken (ocr).txt" in win.statusBar().currentMessage()
+    assert dlg.review_btn.isDefault() and "Word" in dlg.review_btn.text()
+    tabs = win.tabs.count()
+    dlg.copy_btn.click()
+    assert win.tabs.count() == tabs + 1 and win.tab().path.endswith("sken (ocr).pdf")     # kopie v nové záložce a aktivní
+    assert "je otevřená v nové záložce" in dlg.saved.text() and not dlg.copy_btn.isEnabled()
+    assert "Otevřena kopie s textem" in win.statusBar().currentMessage()
+    assert dlg.tab is win.tab()                                                           # řádky teď vedou do kopie
+    dlg.close()                                                                           # nepoužitý model kontroly zmizí
+    assert wait(app, lambda: os.listdir(work) == [], 10), os.listdir(work)
+    # druhé OCR téhož dokumentu: nový výsledek nahradí starý a nic nezůstane viset
+    win.tabs.setCurrentIndex(0)
+    dialogs.ask_hook = lambda title, fields: {"scope": "all", "pdf": False, "txt": False, "csv": False, "profile": "rychly"}
+    win.cmd.run("tool.ocr")
+    assert wait(app, lambda: win.ocr_job is None)
+    assert "Nic se neuložilo" in win.ocr_result.saved.text() and win.ocr_result.copy_btn is None
+    win.cmd.run("tool.ocr")                                                               # a potřetí, s otevřeným výsledkem
+    assert wait(app, lambda: win.ocr_job is None)
+    assert len([d for d in os.listdir(work) if d.startswith("pdfboy-prevod-")]) == 1      # starý model uklizen, zůstal jen nový
+    win.ocr_result.close()
+    assert wait(app, lambda: os.listdir(work) == [], 10), os.listdir(work)

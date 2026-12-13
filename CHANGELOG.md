@@ -1,5 +1,34 @@
 # Změny
 
+## 0.9.0 – 2026-12-13 (po Ondřejově zkoušce 0.8.0: tři hlasové zprávy a volby 1a 2a 3abd 4a)
+
+**Opravy.** Převod do Wordu a Excelu šel jen poprvé: po zavření okna pracovní kopie se další už neotevřelo (až do restartu
+aplikace). Teď jde opakovat libovolně, okna pracovních kopií jsou samostatná (hlavní okno jde dát před ně), stejný dokument
+podruhé nabídne otevřenou kopii, a zavření hlavního okna se zeptá na neuložené pracovní kopie (D-055). Převod zamčeného PDF
+z okna dostal heslo. OCR nad obrázkem (JPG, PNG…) otevřeným v okně čte – dřív „nebylo co rozpoznat“ (D-059).
+
+**Kontrola nejistých míst** (D-056). V pracovní kopii je každé nejisté slovo zvlášť: pruh nahoře ukáže výřez originálu, co
+program přečetl, jiné čtení a důvod; slovo je na originálu v červeném rámečku. „Je to správně“ (Ctrl+Enter) ho označí zeleně,
+„Použít jiné čtení“ (Ctrl+J) nebo přepsání modře; F3 a Shift+F3 skáčou po žlutých. Počítadlo říká, kolik zbývá. Ve Wordu jsou
+tatáž místa zvýrazněná (žlutě, zeleně, modře) a komentář u nich říká, co program přečetl a jaké bylo jiné čtení; v Excelu
+mají buňky stejné barvy.
+
+**Převod skenů a fotek čte OCR-boy** (volba 1a, D-057), když leží vedle PDF-boy: bez okna, rychlý profil, volbou důkladný;
+bez něj nouzově vestavěné OCR a okno to řekne. Odstavce a tabulky skládá dál PDF-boy.
+
+**Výsledek OCR** (D-058) říká, které soubory vznikly a kde; „Otevřít kopii s textem“ potvrdí v okně, že kopie je v nové
+záložce; nové hlavní tlačítko „Zkontrolovat a převést do Wordu a Excelu…“ otevře pracovní kopii nad týmž čtením (nečte se
+podruhé). U skenu a u obrázku nabízí žlutý pruh vedle OCR rovnou i „Převést do Wordu a Excelu…“.
+
+**Obrázky** (D-059): po otevření JPG, PNG, TIFF… pruh řekne, že to není PDF a že text jde přečíst; kopie s textem je PDF
+vedle obrázku. **Písmo** (D-060): řádky kopie po OCR-boy mají pár velikostí písma na dokument, ne každý řádek jinou.
+Po startu se uklízejí zapomenuté dočasné složky starší dvou dnů.
+
+Testy: 289 (dřív 266) a 22 proti skutečnému OCR-boy; zkouška sestavené aplikace má 14 kroků (nově převod třikrát po sobě).
+Převod přes skutečný OCR-boy na 9 soukromých dokumentech (55 stran, jen čísla): žádná chyba, 1 145 odstavců, 45 tabulek.
+Zkušební hodnoty v testech a dokumentech jsou jedna vymyšlená sada; před pushem běží kontrola proti soukromým zkušebním
+dokumentům (D-061).
+
 ## 0.8.0 – 2026-12-12 (sada Boy: rozhodnutí 1a–4a z 2026-12-11)
 
 **OCR čte OCR-boy** (1a, D-047 až D-050). Leží-li vedle PDF-boy OCR-boy 0.7.0 nebo novější, „Rozpoznat text ve skenu“ čte přes
@@ -62,7 +91,7 @@ i vyfocené na stole, notářský zápis) s ručně přepsanou pravdou: slova 83
 se před čtením mažou a tmavý text s barevným nádechem ze skenovací aplikace se už nebere jako razítko. Výplatní páska
 a jiné formuláře bez linek jsou ve Wordu i Excelu tabulky (dřív se četly jako dva sloupce textu), oddíly formuláře jsou v Excelu
 pod sebou na jednom listu. Záhlaví a první řádky linkované tabulky, jejichž linky vybledly, patří k tabulce i tehdy,
-když jsou jen dva (vybledlý laboratorní list dřív skončil jako slova po odstavcích). Čísla „14718“ (OCR spolkne úzkou mezeru tisíců) jsou v Excelu čísla, „10.2024“ zůstane text.
+když jsou jen dva (vybledlý laboratorní list dřív skončil jako slova po odstavcích). Čísla „14049“ (OCR spolkne úzkou mezeru tisíců) jsou v Excelu čísla, „10.2024“ zůstane text.
 Měřítko na skutečných dokumentech: `tests/real_bench.py` (dokumenty a pravda zůstávají soukromě mimo repo). Srovnání
 s OCR-boy: `docs/SYNC_OCR.md`.
 

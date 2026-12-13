@@ -410,10 +410,10 @@ def test_form_and_signatures(win, app, pdfs, tmp_path):
     from pdfboy.ui import annot_ui
     tab = win.open_path(copy_of(pdfs, "formular", tmp_path))
     f = {x["name"]: x for x in annots.form_fields(tab.vdoc)}
-    assert annot_ui.fill_form(win, {(0, f["jmeno"]["xref"]): "Božena Němcová"}) == 1
+    assert annot_ui.fill_form(win, {(0, f["jmeno"]["xref"]): "Josef Švejk"}) == 1
     out = str(tmp_path / "vyplneno.pdf")
     assert ops.save_copy(win, out)
-    assert {w.field_name: w.field_value for w in pymupdf.open(out)[0].widgets()}["jmeno"] == "Božena Němcová"
+    assert {w.field_name: w.field_value for w in pymupdf.open(out)[0].widgets()}["jmeno"] == "Josef Švejk"
     if "podepsany" not in pdfs:
         pytest.skip("chybí pyhanko")
     tab = win.open_path(copy_of(pdfs, "podepsany", tmp_path))

@@ -1,6 +1,6 @@
 """Zápis tabulek převedeného dokumentu do .xlsx (Excel, LibreOffice) bez knihoven: zip + XML (D-041, volba 2a).
 
-Každá tabulka na vlastním listu. Čísla jako čísla („1 275,50“ → 1275,5 ve formátu s oddělovači, „15 987 Kč“ → číslo
+Každá tabulka na vlastním listu. Čísla jako čísla („1 275,50“ → 1275,5 ve formátu s oddělovači, „26 985 Kč“ → číslo
 s formátem „Kč“, „3,5 %“ → procento), data jako data (14. 4. 2026). Jako text zůstává všechno, co by Excel pokazil:
 nuly na začátku, účty, rodná čísla, PSČ, telefony, „Z0001“, „1/2“. Nejisté buňky jsou žluté."""
 from __future__ import annotations
@@ -11,7 +11,7 @@ import re
 import zipfile
 from xml.sax.saxutils import escape
 
-from .conv_model import CURRENCY, DATE, Doc, clean, decimals, number
+from .conv_model import CONFIRMED, CURRENCY, DATE, FIXED, Doc, clean, decimals, number
 
 BASE_FMT = {0: 0, 2: 4}          # počet desetinných míst → vestavěný formát (#,##0 = 3, #,##0.00 = 4)
 
@@ -25,12 +25,19 @@ def _col(n: int) -> str:
     return s
 
 
+FILL = {"nejiste": 2, CONFIRMED: 3, FIXED: 4}        # výplň buňky podle stavu kontroly (barvy jako ve Wordu)
+
+
+def mark_of(c) -> str:
+    return "nejiste" if c.unsure else c.state if c.state in (CONFIRMED, FIXED) else ""
+
+
 class _Styles:
     """Kombinace (formát čísla, žlutá, tučně) → index stylu buňky."""
 
     def __init__(self):
         self.fmts: dict[str, int] = {}
-        self.xfs: list[tuple[int, bool, bool]] = [(0, False, False)]
+        self.xfs: list[tuple[int, int, bool]] = [(0, 0, False)]
 
     def fmt_id(self, code: str | None, places: int = 0) -> int:
         if code is None:
@@ -45,22 +52,24 @@ class _Styles:
             self.fmts[code] = 164 + len(self.fmts)
         return self.fmts[code]
 
-    def xf(self, fmt: int, yellow: bool, bold: bool) -> int:
-        key = (fmt, yellow, bold)
+    def xf(self, fmt: int, fill, bold: bool) -> int:
+        """fill: 0 nic | 2 žlutá (nejisté) | 3 zelená (při kontrole potvrzeno) | 4 modrá (při kontrole opraveno)."""
+        key = (fmt, int(fill) * 2 if fill is True else int(fill), bold)
         if key not in self.xfs:
             self.xfs.append(key)
         return self.xfs.index(key)
 
     def xml(self) -> str:
         nf = "".join(f'<numFmt numFmtId="{i}" formatCode="{escape(c, {chr(34): "&quot;"})}"/>' for c, i in self.fmts.items())
-        xfs = "".join(f'<xf numFmtId="{f}" fontId="{1 if b else 0}" fillId="{2 if y else 0}" borderId="0" xfId="0"'
+        xfs = "".join(f'<xf numFmtId="{f}" fontId="{1 if b else 0}" fillId="{y}" borderId="0" xfId="0"'
                       f'{" applyNumberFormat=" + chr(34) + "1" + chr(34) if f else ""}{" applyFill=" + chr(34) + "1" + chr(34) if y else ""}'
                       f'{" applyFont=" + chr(34) + "1" + chr(34) if b else ""}/>' for f, y, b in self.xfs)
         return ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
                 f'<numFmts count="{len(self.fmts)}">{nf}</numFmts>'
                 '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
-                '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
-                '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF59D"/><bgColor indexed="64"/></patternFill></fill></fills>'
+                '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+                + "".join(f'<fill><patternFill patternType="solid"><fgColor rgb="FF{rgb}"/><bgColor indexed="64"/></patternFill></fill>'
+                          for rgb in ("FFF59D", "C8E6C9", "BBDEFB")) + '</fills>'
                 '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
                 '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
                 f'<cellXfs count="{len(self.xfs)}">{xfs}</cellXfs>'
@@ -116,11 +125,11 @@ def to_bytes(doc: Doc) -> bytes:
                     ref = f"{_col(j)}{r}"
                     widths[j] = max(widths[j], min(60, len(c.text) + 2))
                     if kind == "text":
-                        sx = st.xf(st.fmt_id(None), c.unsure, bold)
+                        sx = st.xf(st.fmt_id(None), FILL.get(mark_of(c), 0), bold)
                         cells.append(f'<c r="{ref}" t="inlineStr" s="{sx}"><is><t xml:space="preserve">{escape(val)}</t></is></c>')
                     else:
                         fid = st.fmt_id(*fmt) if isinstance(fmt, tuple) else st.fmt_id(fmt)
-                        sx = st.xf(fid, c.unsure, bold)
+                        sx = st.xf(fid, FILL.get(mark_of(c), 0), bold)
                         cells.append(f'<c r="{ref}" s="{sx}"><v>{repr(float(val)) if kind == "číslo" else int(val)}</v></c>')
                 rows_xml.append(f'<row r="{r}">{"".join(cells)}</row>')
             i0 += len(t.rows)

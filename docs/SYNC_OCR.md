@@ -52,7 +52,7 @@ Notářský zápis str. 1 zvlášť: PDF-boy 0.6.0 70,1 %, OCR-boy 95,7 %, vrstv
   barevných bodů s tmavými tahy (zabarvený text 0,4–1,0, razítko 0,0) + barevnost tmavých bodů proti nádechu stránky; formulář
   na fotce znaky 97,2 → 98,1 %. U nás tomu odpovídá pokles „Razítko %“ u fotek na stole 100 → 92,9 % (`docs/OCR_MERENI.md`).
   → převzít do `ocr_img.color_mask` / hledání razítek a změřit `ocr_bench.py --poskozeni foto` + `real_bench.py`.
-- **Kontrolní součty:** nejistou číslici potvrdí jen souvislá řada čísel ve sloupci (2 128 = 588 + 150 + 1 390); součty 2–3 čísel
+- **Kontrolní součty:** nejistou číslici potvrdí jen souvislá řada čísel ve sloupci (1 998 = 598 + 140 + 1 260); součty 2–3 čísel
   jen jako informace (náhodná shoda ~1 % na částku). U nás `conv_layout.check_numbers` (a × b = c, řádek Celkem) – porovnat.
 - **Datum „20. 4. 2025“:** pravidlo pro desetinnou čárku mazalo i mezeru za tečkou; u tečky rozhoduje mezera v obraze ≥ 0,35 šířky
   znaku. U nás ověřit, zda podobné spojování nemáme (`conv_model.clean`).

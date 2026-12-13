@@ -2,6 +2,36 @@
 
 Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 
+## Po zkoušce 0.8.0 (2026-12-12, tři hlasové zprávy; doslova v `docs/ZADANI.md` → poslední oddíl)
+
+Hotovo v 0.9.0:
+- [x] Převod do Wordu a Excelu jde opakovat (0.8.0 jen poprvé); samostatná okna pracovních kopií; dotaz u stejného dokumentu
+      a při zavření hlavního okna (D-055).
+- [x] Kontrola nejistých míst: výřez originálu, jiné čtení, důvod; potvrdit / použít jiné čtení / přepsat; tři barvy; Word se
+      zvýrazněním a komentáři, Excel s výplní (D-056).
+- [x] Volba 1a: převod skenů a fotek čte OCR-boy, když je vedle (D-057).
+- [x] Výsledek OCR říká, co se uložilo; „Otevřít kopii s textem“ je vidět; tlačítko „Zkontrolovat a převést do Wordu
+      a Excelu…“ nad týmž čtením (D-058).
+- [x] Obrázek s textem: nabídka po otevření, OCR i převod (D-059). Pár velikostí písma v kopii po OCR-boy (D-060).
+- [x] Kontrola před pushem proti soukromým zkušebním dokumentům, zkušební hodnoty jako vymyšlená sada (D-061).
+
+Zbývá (pořadí podle Ondřejových voleb 3b, 3d a hlasových zpráv):
+- [ ] **Volby čekající na Ondřeje** (závěrečná zpráva 2026-12-13): záložky v jednom okně převodu místo oken vedle sebe;
+      sloučit příkaz OCR s převodem (jedno tlačítko „Přečíst sken“); opravy z kontroly zapsat i do textové vrstvy kopie PDF.
+- [ ] **Viditelnost repa a jeho historie:** rozhodnutí Ondřeje (závěrečná zpráva 2026-12-13); do té doby jen `unik.py`
+      před každým pushem.
+- [ ] **3b dál v sadě:** přetažení víc PDF do okna nabídne Sloučit; kopírování stran mezi záložkami (Ctrl+C / Ctrl+V v organizéru).
+- [ ] **3d Průzkumník** („určitě ano“): strom složek + náhledy PDF s filtrem, ikona v levém pruhu; změna vzhledu → větev
+      `vzhled-…` a snímky z Windows k posouzení. Vzor: PicsViewer `ui/panels.py` (jen číst).
+- [ ] 2a: OpenCV a numpy ven ze sestavení (−110 MB), až Ondřej vyzkouší převod přes OCR-boy na svém stroji (D-054).
+- [ ] Průběh čtení v pracovní kopii: „klidně to může trvat déle, když budu přesně vidět, co dělá“ – teď je vidět čtecí rámeček
+      v hlavním okně a pruh s krokem a časem; pracovní kopie se otevře až po dočtení. Zvážit otevřít ji hned a plnit po stranách.
+- [ ] Text vepsaný těsně před žluté slovo se nepočítá jako oprava (místo zůstane žluté); nejistá buňka tabulky je jedno místo
+      (ne slovo po slovu).
+- [ ] Zkopírování textu z kopie po OCR: nabídnout ve stavovém řádku převod do Wordu (prostý text je „rozsypaný“).
+- [ ] Vnořit okno OCR-boy do PDF-boy („třeba ve vnořeném okně“) – neděláme: cizí okno ve Windows spolehlivě vnořit nejde;
+      místo toho čte OCR-boy bez okna a kontrola je v pracovní kopii PDF-boy. Kdyby Ondřej chtěl okno OCR-boy: Soubor → Otevřít v….
+
 ## Podněty od Ondřeje po první zkoušce (2026-12-07, snímky z jeho Windows)
 
 Hotovo ve verzi 0.2.1:

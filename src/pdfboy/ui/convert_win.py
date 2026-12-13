@@ -8,8 +8,8 @@ from __future__ import annotations
 import os
 
 import pymupdf
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import (QAction, QBrush, QColor, QFont, QImage, QKeySequence, QPainter, QPalette, QPen, QPixmap,
+from PySide6.QtCore import QRectF, Qt, QTimer
+from PySide6.QtGui import (QAction, QColor, QFont, QImage, QKeySequence, QPainter, QPalette, QPen, QPixmap,
                            QTextCharFormat, QTextCursor)
 from PySide6.QtWidgets import (QApplication, QComboBox, QFontComboBox, QHBoxLayout, QLabel, QMainWindow, QScrollArea,
                                QSplitter, QTextEdit, QToolBar, QToolButton, QVBoxLayout, QWidget)
@@ -17,7 +17,8 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFontComboBox, QHBoxLayo
 from ..core import conv_docx, conv_xlsx, safeio
 from ..core.conv_model import Doc, Para, Picture, Table
 from . import dialogs, glyphs, theme
-from .convert_doc import BLOCK, PAGE, SIZES, build_document, export_model, unsure
+from .convert_doc import BLOCK, PAGE, SIZES, UNSURE, build_document, export_model
+from .convert_review import CONFIRMED, FIXED, Review, ReviewStrip, chip
 
 class PaperEdit(QTextEdit):
     """Editor s bílým listem na šedé ploše (pracovní kopie, ne hotový dokument)."""
@@ -46,6 +47,7 @@ class Original(QWidget):
         self.scale = 1.0
         self.boxes: list[tuple[int, str, tuple]] = []
         self.current = -1
+        self.focus: tuple | None = None                # právě kontrolované slovo (rámeček na originálu)
         self.setMinimumWidth(240)
 
     def show_page(self, pdf, index: int, boxes: list, width: int):
@@ -85,6 +87,11 @@ class Original(QWidget):
             else:
                 p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(r)                                  # bez popisku: překrýval text nad tabulkou (snímek z Windows)
+        if self.focus:                                     # kontrolované slovo: výrazný rámeček (je vidět, co se právě řeší)
+            x0, y0, x1, y1 = self.focus
+            p.setPen(QPen(QColor(theme.c["focus"]), 2.2))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRect(QRectF(12 + x0 * self.scale - 4, 12 + y0 * self.scale - 4, (x1 - x0) * self.scale + 8, (y1 - y0) * self.scale + 8))
 
     def mousePressEvent(self, e):
         x, y = (e.position().x() - 12) / self.scale, (e.position().y() - 12) / self.scale
@@ -95,24 +102,34 @@ class Original(QWidget):
 
 
 # ---------- okno ----------
-class ConvertWindow(QMainWindow):
+class ConvertWindow(Review, QMainWindow):
     def __init__(self, parent, model: Doc, pdf_path: str, page_map: list[int], base: str, report: dict | None = None,
-                 cleanup=None):
-        super().__init__(parent)
+                 cleanup=None, password: str = ""):
+        # Samostatné okno (bez vlastníka): ve Windows by jinak leželo vždy nad hlavním oknem a nešlo by se k němu vrátit
+        # pro další soubor (Ondřej 2026-12-12). Hlavní okno si pracovní kopie pamatuje a při zavření je zavře samo.
+        super().__init__(None)
+        self.win = parent
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.model, self.base, self.report, self.cleanup = model, base, report or {}, cleanup
         self.page_map = page_map
         self.pdf = pymupdf.open(pdf_path) if pdf_path and os.path.exists(pdf_path) else None
+        if self.pdf is not None and self.pdf.is_encrypted and not (password and self.pdf.authenticate(password)):
+            self.pdf.close()                                        # zamčený originál bez hesla: výsledek ano, obraz vlevo ne
+            self.pdf = None
         self.cur_page = 0
         self.setWindowTitle(f"Převod – pracovní kopie – {os.path.basename(base)}[*]")
         self.resize(1280, 820)
         self._build()
         self.doc, self.images = build_document(model)
         self.edit.setDocument(self.doc)
+        self._init_review()
         self.doc.modificationChanged.connect(lambda m: self.setWindowModified(m))
         self.edit.cursorPositionChanged.connect(self._cursor_moved)
+        self.edit.selectionChanged.connect(self._update_review)
         self._update_counts()
         self._cursor_moved()
+        if self.tally()[UNSURE]:                                   # rovnou ukázat první místo ke kontrole
+            self.next_unsure()
 
     # stavba
     def _build(self):
@@ -154,16 +171,23 @@ class ConvertWindow(QMainWindow):
         self.size_box.textActivated.connect(lambda s: self._merge(size=s))
         bar.addWidget(self.size_box)
         act("bold", "Tučně", self.toggle_bold, "Ctrl+B", None)
-        act("left", "Vlevo", lambda: self.edit.setAlignment(Qt.AlignmentFlag.AlignLeft), "Ctrl+L")
-        act("center", "Na střed", lambda: self.edit.setAlignment(Qt.AlignmentFlag.AlignHCenter), "Ctrl+Shift+E")
-        act("right", "Vpravo", lambda: self.edit.setAlignment(Qt.AlignmentFlag.AlignRight), "Ctrl+R")
+        act("left", "Vlevo", lambda: self._align(Qt.AlignmentFlag.AlignLeft), "Ctrl+L")
+        act("center", "Na střed", lambda: self._align(Qt.AlignmentFlag.AlignHCenter), "Ctrl+Shift+E")
+        act("right", "Vpravo", lambda: self._align(Qt.AlignmentFlag.AlignRight), "Ctrl+R")
         bar.addSeparator()
         act("row_add", "Řádek +", self.row_add, None, "plus", "Přidat řádek tabulky pod kurzor")
         act("row_del", "Řádek −", self.row_del, None, "minus", "Smazat řádek tabulky s kurzorem")
         act("copy_table", "Kopírovat tabulku", self.copy_table, "Ctrl+Shift+C", "copy", "Tabulka s kurzorem do schránky (vložit do Excelu)")
         bar.addSeparator()
-        act("next", "Další ke kontrole", self.next_unsure, "F3", "search", "Přejít na další žluté místo")
-        act("ok", "Je to správně", self.confirm, "Ctrl+Return", None, "Zrušit žlutou u vybraného nebo aktuálního místa")
+        act("next", "Další ke kontrole", lambda: self.next_unsure(), "F3", "search", "Přejít na další žluté místo")
+        act("ok", "Je to správně", self.confirm, "Ctrl+Return", None, "Potvrdit čtení: místo zezelená a zůstane dohledatelné")
+        for key, text, fn, sc in (("prev", "Předchozí ke kontrole", lambda: self.next_unsure(True), "Shift+F3"),
+                                  ("alt", "Použít jiné čtení", self.use_alt, "Ctrl+J")):
+            a = QAction(text, self)                                # jen zkratka; tlačítka jsou v pruhu kontroly
+            a.setShortcut(QKeySequence(sc))
+            a.triggered.connect(fn)
+            self.addAction(a)
+            self.acts[key] = a
 
         central = QWidget()
         lay = QVBoxLayout(central)
@@ -174,6 +198,8 @@ class ConvertWindow(QMainWindow):
         self.banner.setWordWrap(True)
         self.banner.setStyleSheet(f"QLabel#prevodPruh{{background:{theme.c['work_bar']};color:{theme.c['paper']};padding:5px 10px;font-weight:bold}}")
         lay.addWidget(self.banner)
+        self.review = ReviewStrip(self)
+        lay.addWidget(self.review)
         split = QSplitter(Qt.Orientation.Horizontal)
         left = QWidget()
         ll = QVBoxLayout(left)
@@ -206,7 +232,8 @@ class ConvertWindow(QMainWindow):
         rl = QVBoxLayout(right)
         rl.setContentsMargins(0, 0, 0, 0)
         rl.setSpacing(0)
-        head = QLabel("  Výsledek – upravitelný text (tabulky v modrém rámečku, žlutě = ke kontrole)")
+        head = QLabel(f"  Výsledek – upravitelný text (tabulky v modrém rámečku) &nbsp; {chip(UNSURE)} {chip(CONFIRMED)} {chip(FIXED)}")
+        head.setTextFormat(Qt.TextFormat.RichText)
         head.setStyleSheet(f"color:{theme.c['ink2']};padding:4px 6px")
         rl.addWidget(head)
         self.edit = PaperEdit()
@@ -232,28 +259,17 @@ class ConvertWindow(QMainWindow):
     def _update_counts(self):
         tables = sum(1 for p in self.model.pages for b in p.blocks if isinstance(b, Table))
         paras = sum(1 for p in self.model.pages for b in p.blocks if isinstance(b, Para))
-        unsure = self._unsure_count()
+        n = self.tally()
         checks = self.report.get("kontroly") or []
         txt = (f"PRACOVNÍ KOPIE – převod z „{os.path.basename(self.base)}“. Originál se nemění; uloží se jen to, co uložíte "
-               f"tlačítky Uložit Word / Uložit Excel.  Ke kontrole (žlutě): {unsure}")
+               f"tlačítky Uložit Word / Uložit Excel.  Ke kontrole (žlutě): {n[UNSURE]}")
+        if n[CONFIRMED] or n[FIXED]:
+            txt += f" · potvrzeno {n[CONFIRMED]} · opraveno {n[FIXED]}"
         if checks:
             txt += f" · přepočet tabulek nesedí: {len(checks)}"
         self.banner.setText(txt)
-        self.counts.setText(f"stran {len(self.model.pages)} · odstavců {paras} · tabulek {tables} · ke kontrole {unsure}")
-
-    def _unsure_count(self) -> int:
-        n = 0
-        b = self.doc.begin()
-        while b.isValid():
-            it = b.begin()
-            while not it.atEnd():
-                f = it.fragment()
-                it += 1
-                if f.isValid() and f.text().strip() and f.charFormat().background().color().rgb() == unsure().rgb() \
-                        and f.charFormat().background().style() != Qt.BrushStyle.NoBrush:
-                    n += 1
-            b = b.next()
-        return n
+        self.counts.setText(f"stran {len(self.model.pages)} · odstavců {paras} · tabulek {tables} · ke kontrole {n[UNSURE]}")
+        self._update_review()
 
     def _block_of_cursor(self) -> tuple[int, int]:
         cur = self.edit.textCursor()
@@ -282,6 +298,10 @@ class ConvertWindow(QMainWindow):
         self.size_box.blockSignals(True)
         self.size_box.setCurrentText(str(round(f.fontPointSize() or 11)))
         self.size_box.blockSignals(False)
+        self._update_review()
+        if self.orig.focus:                                         # kontrolované slovo na originálu do zorného pole
+            x0, y0, x1, y1 = self.orig.focus
+            self.scroll.ensureVisible(int(12 + (x0 + x1) / 2 * self.orig.scale), int(12 + (y0 + y1) / 2 * self.orig.scale), 60, 90)
 
     def show_page(self, index: int):
         if not self.model.pages:
@@ -337,8 +357,12 @@ class ConvertWindow(QMainWindow):
         cur = self.edit.textCursor()
         if not cur.hasSelection():
             cur.select(QTextCursor.SelectionType.WordUnderCursor)
-        cur.mergeCharFormat(f)
-        self.edit.mergeCurrentCharFormat(f)
+        self._busy = True                                           # změna písma není oprava čtení
+        try:
+            cur.mergeCharFormat(f)
+            self.edit.mergeCurrentCharFormat(f)
+        finally:
+            self._busy = False
 
     def toggle_bold(self):
         f = QTextCharFormat()
@@ -346,7 +370,18 @@ class ConvertWindow(QMainWindow):
         cur = self.edit.textCursor()
         if not cur.hasSelection():
             cur.select(QTextCursor.SelectionType.WordUnderCursor)
-        cur.mergeCharFormat(f)
+        self._busy = True
+        try:
+            cur.mergeCharFormat(f)
+        finally:
+            self._busy = False
+
+    def _align(self, how) -> None:
+        self._busy = True
+        try:
+            self.edit.setAlignment(how)
+        finally:
+            self._busy = False
 
     def row_add(self):
         t = self.edit.textCursor().currentTable()
@@ -385,46 +420,6 @@ class ConvertWindow(QMainWindow):
             QApplication.clipboard().setText(conv_xlsx.tsv(tables[idx]))
             self.statusBar().showMessage(f"Tabulka ({len(tables[idx].rows)} řádků) je ve schránce – v Excelu Ctrl+V.", 5000)
 
-    def next_unsure(self):
-        start = self.edit.textCursor().selectionEnd()
-        b = self.doc.findBlock(start)
-        wrapped = False
-        while True:
-            if not b.isValid():
-                if wrapped:
-                    self.statusBar().showMessage("Žádné žluté místo už nezbývá.", 5000)
-                    return
-                b, wrapped = self.doc.begin(), True
-            it = b.begin()
-            while not it.atEnd():
-                f = it.fragment()
-                it += 1
-                if not f.isValid() or not f.text().strip():
-                    continue
-                cf = f.charFormat()
-                if cf.background().style() != Qt.BrushStyle.NoBrush and cf.background().color().rgb() == unsure().rgb() \
-                        and (f.position() >= start or wrapped):
-                    cur = QTextCursor(self.doc)
-                    cur.setPosition(f.position())
-                    cur.setPosition(f.position() + f.length(), QTextCursor.MoveMode.KeepAnchor)
-                    self.edit.setTextCursor(cur)
-                    self.edit.ensureCursorVisible()
-                    return
-            b = b.next()
-
-    def confirm(self):
-        cur = self.edit.textCursor()
-        if not cur.hasSelection():
-            self.next_unsure()
-            cur = self.edit.textCursor()
-            if not cur.hasSelection():
-                return
-        f = QTextCharFormat()
-        f.setBackground(QBrush(Qt.BrushStyle.NoBrush))
-        cur.mergeCharFormat(f)
-        self._update_counts()
-        self.next_unsure()
-
     # uložení
     def _target(self, ext: str) -> str:
         title = "Uložit do Wordu" if ext == "docx" else "Uložit tabulky do Excelu"
@@ -455,10 +450,21 @@ class ConvertWindow(QMainWindow):
     def _opened(self, path: str) -> None:
         """Po uložení výsledek otevřít ve Wordu nebo Excelu (volba convert.open, D-046) a říct, kde leží."""
         from . import convert_ui
-        cfg = getattr(self.parent(), "cfg", None)
+        cfg = getattr(self.win, "cfg", None)
         app = "ve Wordu" if path.endswith(".docx") else "v Excelu"
         done = bool(cfg and cfg.get("convert.open")) and convert_ui.open_file(path)
         self.statusBar().showMessage((f"Uloženo a otevřeno {app}: " if done else "Uloženo: ") + path, 12000)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not getattr(self, "_fitted", False):                     # originál překreslit na skutečnou šířku levé části
+            self._fitted = True                                     # (při stavbě okna ji ještě nezná a stránka přetékala)
+            QTimer.singleShot(0, self._refit)
+
+    def _refit(self):
+        self.show_page(self.cur_page)
+        self._update_review()
+        self.orig.update()
 
     def closeEvent(self, e):
         if self.doc.isModified() and not getattr(self, "force_close", False):

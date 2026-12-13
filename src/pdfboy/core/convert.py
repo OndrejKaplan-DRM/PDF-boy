@@ -88,9 +88,16 @@ def _merge_close(xs: list[float], tol: float = 3.0) -> list[float]:
     return out
 
 
+PHASE = None                     # PHASE(text, **údaje): kroky převodu pro průběh v okně (nastavuje ocr_cli při --json)
+
+
+def phase(text: str, **data) -> None:
+    if PHASE is not None:
+        PHASE(text, **data)
+
+
 def needs_ocr(page: pymupdf.Page) -> bool:
-    from . import ocr
-    kind = ocr.page_kind(page)
+    kind = docinfo.page_kind(page)
     if kind in ("sken", "smíšená"):
         return True
     if kind != "text":
@@ -142,9 +149,14 @@ def convert_page(page: pymupdf.Page, *, lang=None, careful=True, engs=None) -> P
             tmp.insert_pdf(page.parent, from_page=page.number, to_page=page.number)
             ocr_out.strip_text(tmp[0])
             work = tmp[0]
+        if PHASE is not None:
+            ocr.PHASE = PHASE                                      # kroky vestavěného OCR týmž kanálem
         res = ocr.recognize_page(work, lang=lang, careful=careful, engs=engs)
         words = [w for w in res.words if w.kind == "text"]
-        ocr.phase("skládám odstavce a tabulky")
+        for w in words:                                            # místo slova na stránce (výřez při kontrole nejistých míst)
+            if w.uncertain:
+                w.pbox = tuple(ocr_out.word_rect(res, w))
+        phase("skládám odstavce a tabulky")
         items, warnings = conv_layout.page_blocks(words, res.tables, res.size[0])
         for _y, b in items:                                         # rámečky bloků z rámce OCR (narovnaná fotka) na stránku
             if getattr(b, "box", None):
@@ -159,6 +171,11 @@ def convert_page(page: pymupdf.Page, *, lang=None, careful=True, engs=None) -> P
         out = Page([b for _y, b in items], "ocr", warnings, (page.rect.width, page.rect.height))
         out.unsure = sum(1 for w in words if w.uncertain)
         return out
+    return text_page(page)
+
+
+def text_page(page: pymupdf.Page) -> Page:
+    """Strana s vlastním textem: slova z PDF (bez chyb čtení), tabulky podle mřížky."""
     words = text_words(page)
     items, warnings = conv_layout.page_blocks(words, text_grids(page), page.rect.width)
     out = Page([b for _y, b in items], "text", warnings, (page.rect.width, page.rect.height))
@@ -167,16 +184,36 @@ def convert_page(page: pymupdf.Page, *, lang=None, careful=True, engs=None) -> P
 
 
 def convert(path: str, *, pages: list[int] | None = None, lang=None, careful=True, engs=None, progress=None,
-            password: str = "") -> Doc:
+            password: str = "", tool=None, profile: str = "rychly", info: dict | None = None) -> Doc:
+    """tool: OCR-boy ze sady (suite.Tool) – skeny a fotky pak čte on (rozhodnutí 1a), vestavěné OCR jen když selže.
+    info: sem se zapíše, kdo četl ({"ocrboy": {…}} nebo {"nouzove": důvod})."""
     src = open_input(path)
-    if src.is_encrypted and not src.authenticate(password or ""):
+    locked = bool(src.is_encrypted)                                 # před odemčením (po něm už is_encrypted neplatí)
+    if locked and not src.authenticate(password or ""):
         raise RuntimeError("Soubor je chráněný heslem.")
     scope = list(pages if pages is not None else range(src.page_count))
     doc = Doc(title=os.path.splitext(os.path.basename(path))[0])
-    from . import ocr
+    info = info if info is not None else {}
+    boy: dict = {}
+    todo = [i for i in scope if needs_ocr(src[i])]
+    if todo and tool is not None:
+        from . import conv_boy
+        try:
+            boy, info["ocrboy"] = conv_boy.read(path, src, todo, tool, profile, locked=locked,
+                                                in_memory=path.lower().endswith(IMAGE_EXT), say=phase)
+        except conv_boy.ocrboy.OcrBoyError as e:
+            info["nouzove"] = str(e)
+            phase(f"OCR-boy selhal – čtu nouzově vestavěným OCR ({str(e)[:120]})")
+    elif todo:
+        info["nouzove"] = "OCR-boy vedle PDF-boy není"
     for k, i in enumerate(scope):
-        ocr.phase("strana", strana=i + 1, poradi=k + 1, z=len(scope))
-        doc.pages.append(convert_page(src[i], lang=lang, careful=careful, engs=engs))
+        if i in boy:
+            from . import conv_boy
+            phase("skládám odstavce a tabulky", strana=i + 1)
+            doc.pages.append(conv_boy.page_from_boy(src[i], boy[i]))
+        else:
+            phase("strana", strana=i + 1, poradi=k + 1, z=len(scope))
+            doc.pages.append(convert_page(src[i], lang=lang, careful=careful, engs=engs))
         if progress:
             progress(k + 1, len(scope), doc.pages[-1])
     _join_split_tables(doc)
@@ -206,32 +243,47 @@ def report(doc: Doc, outputs: dict) -> dict:
             "kontroly": [n for t in tables for n in t.notes], "varovani": doc.warnings(), "vystupy": outputs}
 
 
-def run(path: str, *, out_docx: str = "", out_xlsx: str = "", out_model: str = "", pages=None, lang=None, careful=True,
-        engs=None, progress=None, password: str = "") -> dict:
-    """Převede a zapíše výstupy (nikdy nepřepíše existující soubor, originál se nemění). Vrací zprávu pro okno a CLI.
-    out_model: model dokumentu jako JSON pro okno „Převod – pracovní kopie“ (i se stranami zdroje, které převod četl)."""
+def write_model(doc: Doc, path: str, out_model: str, pages=None) -> str:
+    """Model dokumentu jako JSON pro okno „Převod – pracovní kopie“ (i se stranami zdroje, které převod četl)."""
     import json
-    from . import conv_docx, conv_model, conv_xlsx
-    doc = convert(path, pages=pages, lang=lang, careful=careful, engs=engs, progress=progress, password=password)
+    from . import conv_model
+    data = conv_model.to_dict(doc)
+    data["zdroj"] = os.path.abspath(path)
+    if path.lower().endswith(IMAGE_EXT):                           # obrázek: okno ukáže totéž PDF, které převod četl
+        made = os.path.join(os.path.dirname(os.path.abspath(out_model)), "zdroj.pdf")   # (rozměr strany, otočení podle EXIF)
+        src = open_input(path)
+        src.save(made)
+        src.close()
+        data["zdroj"] = made
+    data["strany_zdroje"] = list(pages) if pages is not None else list(range(len(doc.pages)))
+    safeio.atomic_write_bytes(out_model, json.dumps(data, ensure_ascii=False).encode("utf-8"))
+    return out_model
+
+
+def run(path: str, *, out_docx: str = "", out_xlsx: str = "", out_model: str = "", pages=None, lang=None, careful=True,
+        engs=None, progress=None, password: str = "", tool=None, profile: str = "rychly") -> dict:
+    """Převede a zapíše výstupy (nikdy nepřepíše existující soubor, originál se nemění). Vrací zprávu pro okno a CLI.
+    out_model: model dokumentu jako JSON pro okno „Převod – pracovní kopie“."""
+    from . import conv_docx, conv_xlsx
+    info: dict = {}
+    doc = convert(path, pages=pages, lang=lang, careful=careful, engs=engs, progress=progress, password=password,
+                  tool=tool, profile=profile, info=info)
     outputs = {}
     if out_model:
-        data = conv_model.to_dict(doc)
-        data["zdroj"] = os.path.abspath(path)
-        data["strany_zdroje"] = list(pages) if pages is not None else list(range(len(doc.pages)))
-        safeio.atomic_write_bytes(out_model, json.dumps(data, ensure_ascii=False).encode("utf-8"))
-        outputs["model"] = out_model
-    from . import ocr
+        outputs["model"] = write_model(doc, path, out_model, pages)
     if out_docx:
-        ocr.phase("zapisuji Word")
+        phase("zapisuji Word")
         out_docx = safeio.unique_path(out_docx)
         safeio.atomic_write_bytes(out_docx, conv_docx.to_bytes(doc))
         outputs["docx"] = out_docx
     if out_xlsx and doc.tables():
-        ocr.phase("zapisuji Excel")
+        phase("zapisuji Excel")
         out_xlsx = safeio.unique_path(out_xlsx)
         safeio.atomic_write_bytes(out_xlsx, conv_xlsx.to_bytes(doc))
         outputs["xlsx"] = out_xlsx
-    return report(doc, outputs)
+    rep = report(doc, outputs)
+    rep.update(info)
+    return rep
 
 
 def default_outputs(path: str) -> tuple[str, str]:

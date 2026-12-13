@@ -25,7 +25,7 @@ def _page_with_fillers() -> tuple[Image.Image, tuple]:
     img = Image.new("L", (1800, 400), 255)
     d = ImageDraw.Draw(img)
     f = _font(40)
-    for k, text in enumerate(("Za druhé:", "Firma společnosti je: Morabeza s.r.o.", "Článek II: Předmět podnikání")):
+    for k, text in enumerate(("Za druhé:", "Firma společnosti je: Modrá louka s.r.o.", "Článek II: Předmět podnikání")):
         y = 40 + k * 110
         d.text((60, y), text, fill=0, font=f)
         x = 60 + d.textlength(text, font=f) + 30
@@ -50,7 +50,7 @@ def test_character_height_ignores_filler_dashes():
     img, _ = _page_with_fillers()
     plain = Image.new("L", img.size, 255)                          # tentýž text bez výplní (písmo podle systému: DejaVu, Arial)
     d = ImageDraw.Draw(plain)
-    for k, text in enumerate(("Za druhé:", "Firma společnosti je: Morabeza s.r.o.", "Článek II: Předmět podnikání")):
+    for k, text in enumerate(("Za druhé:", "Firma společnosti je: Modrá louka s.r.o.", "Článek II: Předmět podnikání")):
         d.text((60, 40 + k * 110), text, fill=0, font=_font(40))
     ch, want = ocr_clean.char_height(img), ocr_clean.char_height(plain)
     assert ch is not None and want and abs(ch - want) <= 0.1 * want and ch > 12     # čárky 6 px vysoké se nepočítají
@@ -69,12 +69,12 @@ def test_dark_tinted_text_is_not_colored_ink_but_a_stamp_is():
 
 def _payslip_words() -> list:
     """Výplatní páska bez svislých linek: tři skupiny popisek → hodnota vedle sebe, mezery mezi skupinami ~ 1 výška písma."""
-    rows = [("Osobní náklady", "14 718", "Dovolená", "0", "Osobní ohodnocení", "0"),
-            ("Základní mzda", "11 000", "Svátky", "0", "Prémie", "0"),
-            ("Hrubá mzda", "11 000", "Sociální zaměstnanec", "781", "Zdravotní zaměstnanec", "495"),
-            ("", "", "Sociální zaměstnavatel", "2 728", "Zdravotní zaměstnavatel", "990"),
+    rows = [("Osobní náklady", "14 049", "Dovolená", "0", "Osobní ohodnocení", "0"),
+            ("Základní mzda", "10 500", "Svátky", "0", "Prémie", "0"),
+            ("Hrubá mzda", "10 500", "Sociální zaměstnanec", "746", "Zdravotní zaměstnanec", "473"),
+            ("", "", "Sociální zaměstnavatel", "2 604", "Zdravotní zaměstnavatel", "945"),
             ("Sleva na poplatníka", "2 570", "Sleva na invaliditu", "0", "Ostatní slevy", "0"),
-            ("Čistá mzda", "9 724", "Srážky", "0", "Náhrady", "0")]
+            ("Čistá mzda", "9 281", "Srážky", "0", "Náhrady", "0")]
     xs = [(37, 160, 191), (205, 330, 367), (381, 500, 536)]          # popisek od, hodnota do (zarovnaná vpravo)
     out = []
     for r, row in enumerate(rows):
@@ -100,8 +100,8 @@ def test_form_without_lines_becomes_one_table_with_label_value_pairs():
     assert len(tables) == 1
     rows = [[c.text for c in r] for r in tables[0].rows]
     flat = [" | ".join(c for c in r if c) for r in rows]
-    assert "Osobní náklady | 14 718 | Dovolená | 0 | Osobní ohodnocení | 0" in flat
-    assert "Sociální zaměstnavatel | 2 728 | Zdravotní zaměstnavatel | 990" in flat
+    assert "Osobní náklady | 14 049 | Dovolená | 0 | Osobní ohodnocení | 0" in flat
+    assert "Sociální zaměstnavatel | 2 604 | Zdravotní zaměstnavatel | 945" in flat
     assert tables[0].ncols == 6
 
 
@@ -154,7 +154,7 @@ def test_word_box_over_two_rows_goes_to_the_row_with_its_ink():
     assert tarif[2] < 30 and tarif[4] < 50                         # rámeček přes oba řádky → horní řádek (inkoust „Tarif“)
 
 
-@pytest.mark.parametrize("text, value", [("14718", 14718.0), ("11 000", 11000.0), ("10.2024", None), ("5.2025", None),
-                                         ("405 02", None), ("128,91", 128.91)])
+@pytest.mark.parametrize("text, value", [("14049", 14049.0), ("11 000", 11000.0), ("10.2024", None), ("5.2025", None),
+                                         ("405 02", None), ("131,47", 131.47)])
 def test_amount_without_thousands_space_is_a_number_month_year_is_text(text, value):
     assert number(text) == value
