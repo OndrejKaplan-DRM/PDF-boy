@@ -1,0 +1,26 @@
+Nástroje sady Boy (OCR-boy, PicsViewer, Paint-Boy) se neinstalují: stačí je rozbalit do společné složky vedle PDF-boy.
+
+Společná složka: D:\a\PDF-boy\PDF-boy\sada
+Hledá se i v: D:\a\PDF-boy\PDF-boy
+
+• OCR-boy 0.7.0 (nastroj.json): v pořádku
+   D:\a\PDF-boy\PDF-boy\sada\OCRboy
+{"ocrboy": {"nalezen": true, "cesta": "D:\\a\\PDF-boy\\PDF-boy\\sada\\OCRboy\\OCRboy-cli.exe", "verze": "0.7.0", "tesseract": "5.5.4", "chyba": ""}, "jazyky": ["ces", "eng"], "motory": ["tess"], "vychozi": "ces+eng", "windows": ["en-US"]}
+strana 1: přečteno (ke kontrole 2 slov)
+Rozpoznáno stran: 1 (zelená 0, žlutá 1, červená 0); přeskočeno 0; četl: OCR-boy 0.7.0, rychlý profil.
+pdf: out/sada_sken.pdf
+txt: out/sada_sken.txt
+Ke kontrole: 2 míst, z toho čísel 1.
+  str. 1: žlufoučký  (jiné čtení: žlutoučký)
+  str. 1: mmol//1,  (jiné čtení: mmol/1,)
+strana 1: přečteno (ke kontrole 5 slov)
+Rozpoznáno stran: 1 (zelená 0, žlutá 1, červená 0); přeskočeno 0; četl: OCR-boy 0.7.0, rychlý profil.
+txt: out/sada_foto.txt
+Ke kontrole: 5 míst, z toho čísel 4.
+  str. 1: %.
+  str. 1: umol/1  (jiné čtení: µmol/l)
+  str. 1: mmol/1  (jiné čtení: mmol/l)
+  str. 1: 8/4  (jiné čtení: g/l)
+  str. 1: 1099/1  (jiné čtení: 10^9/l)
+......................                                                   [100%]
+22 passed in 108.81s (0:01:48)

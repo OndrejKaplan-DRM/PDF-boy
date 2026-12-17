@@ -1,0 +1,58 @@
+{
+ "recent": [
+  "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\strany B.pdf",
+  "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\strany A.pdf",
+  "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\sken.pdf",
+  "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\zkouška ěščřž.pdf",
+  "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\kopie.pdf"
+ ],
+ "favorites": [],
+ "files": {
+  "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\strany B.pdf": {
+   "page": 0,
+   "fy": -0.0063,
+   "zoom": 1.1307,
+   "fit": "width",
+   "mode": "single"
+  },
+  "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\strany A.pdf": {
+   "page": 0,
+   "fy": -0.0063,
+   "zoom": 1.1307,
+   "fit": "width",
+   "mode": "single"
+  },
+  "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\kopie.pdf": {
+   "page": 3,
+   "fy": 0.0575,
+   "zoom": 2.0,
+   "fit": "none",
+   "mode": "single"
+  },
+  "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\zkouška ěščřž.pdf": {
+   "page": 0,
+   "fy": -0.0063,
+   "zoom": 1.1307,
+   "fit": "width",
+   "mode": "single"
+  },
+  "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\sken.pdf": {
+   "page": 0,
+   "fy": -0.0063,
+   "zoom": 1.1307,
+   "fit": "width",
+   "mode": "single"
+  }
+ },
+ "session": [
+  "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\kopie.pdf",
+  "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\zkouška ěščřž.pdf",
+  "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\sken.pdf"
+ ],
+ "keys": {},
+ "starts": [
+  842
+ ],
+ "geometry": "AdnQywADAAAAAAAIAAAAAAAABAsAAAMLAAAACAAAAB8AAAQLAAADCwAAAAAAAAAABAAAAAAIAAAAHwAABAsAAAML",
+ "dock": "AAAA/wAAAAP9AAAAAQAAAAEAAADEAAAAAPwCAAAAAfsAAAAKAHAAYQBuAGUAbAAAAAAA/////wAAAOgA////AAADngAAAmMAAAAEAAAABAAAAAgAAAAI/AAAAAQAAAAAAAAAAQAAABoAcAByAHUAaABfAG4AYQBzAHQAcgBvAGoAdQMAAAAA/////wAAAAAAAAAAAAAAAQAAAAEAAAAWAHAAcgB1AGgAXwBwAGEAbgBlAGwAdQMAAAAA/////wAAAAAAAAAAAAAAAgAAAAEAAAAQAG4AYQBzAHQAcgBvAGoAZQEAAAAA/////wAAAAAAAAAAAAAAAwAAAAEAAAAKAGYAawBlAHkAcwEAAAAA/////wAAAAAAAAAA"
+}

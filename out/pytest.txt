@@ -1,0 +1,29 @@
+........................................................................ [ 21%]
+........................................................................ [ 43%]
+............................................................ssssssssssss [ 65%]
+ssssssssss.............................................................. [ 86%]
+............................................                             [100%]
+============================== warnings summary ===============================
+tests/test_cli.py::test_cli_info_utf8_and_ops
+  C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\pyhanko\sign\signers\pdf_cms.py:20: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+    from cryptography.hazmat.primitives.asymmetric.dsa import DSAPrivateKey
+
+tests/test_reach.py::test_closing_with_changes_offers_save
+  D:\a\PDF-boy\PDF-boy\src\pdfboy\ui\pagegrid.py:30: RuntimeWarning: libpyside: Failed to disconnect (<bound method PageModel._ready of <pdfboy.ui.pagegrid.PageModel(0x21e8ddf8480) at 0x0000021E8C6555C0>>) from signal "thumbReady(PyObject)".
+    self.r.thumbReady.disconnect(self._ready)
+
+tests/test_reach.py::test_closing_with_changes_offers_save
+  D:\a\PDF-boy\PDF-boy\src\pdfboy\ui\pagegrid.py:30: RuntimeWarning: libpyside: Failed to disconnect (<bound method PageModel._ready of <pdfboy.ui.pagegrid.PageModel(0x21e8ddf8f80) at 0x0000021E8C6BD640>>) from signal "thumbReady(PyObject)".
+    self.r.thumbReady.disconnect(self._ready)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================= slowest 8 durations =============================
+52.18s call     tests/test_convert.py::test_scan_converts_through_ocr_and_command_writes_both_files
+45.92s call     tests/test_ocr.py::test_turned_scans_are_straightened_and_searchable[na boku]
+40.30s call     tests/test_ocr.py::test_turned_scans_are_straightened_and_searchable[vzh\u016fru]
+39.84s call     tests/test_ocr.py::test_turned_scans_are_straightened_and_searchable[sklon 11]
+37.65s call     tests/test_ocr_photo.py::test_without_opencv_the_builtin_ocr_still_reads
+34.41s call     tests/test_ocr.py::test_window_offers_ocr_only_when_it_helps_and_runs_it_in_background
+33.24s call     tests/test_ocr_photo.py::test_desk_photo_is_straightened_read_and_layer_lands_on_the_word
+19.16s call     tests/test_ocr_photo.py::test_placed_photo_is_taken_with_its_rotation_and_the_hidden_corner_is_found
+310 passed, 22 skipped, 3 warnings in 918.52s (0:15:18)

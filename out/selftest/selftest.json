@@ -1,0 +1,103 @@
+{
+ "ok": true,
+ "steps": [
+  {
+   "name": "otevření a vykreslení",
+   "ok": true,
+   "note": "dlaždic: 2"
+  },
+  {
+   "name": "hledání",
+   "ok": true,
+   "note": "(5, 0)"
+  },
+  {
+   "name": "organizér",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "uložení kopie",
+   "ok": true,
+   "note": "['003', '005', '006', '007', '008', '001', '002']"
+  },
+  {
+   "name": "originál beze změny",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "zmenšení",
+   "ok": true,
+   "note": "(424577, 22584)"
+  },
+  {
+   "name": "tisková cesta (do PDF)",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "info okno",
+   "ok": true,
+   "note": "[('Formát', 'PDF 1.7'), ('Počet stran', '7')]"
+  },
+  {
+   "name": "sada Boy: nastroj.json vedle programu",
+   "ok": true,
+   "note": "D:\\a\\PDF-boy\\PDF-boy\\dist\\PDFboy\\nastroj.json"
+  },
+  {
+   "name": "sada Boy: nabídka „Otevřít v…“",
+   "ok": true,
+   "note": "sourozenci: []; položky: ['(vedle PDF-boy není žádný další nástroj sady Boy)', 'Kde se nástroje hledají…']"
+  },
+  {
+   "name": "„Odeslat do“: zástupci vzniknou, vedou sem a jdou odebrat",
+   "ok": true,
+   "note": "['PDF-boy – sloučit do jednoho PDF.lnk', 'PDF-boy – otevřít.lnk']; cíl D:\\a\\PDF-boy\\PDF-boy\\dist\\PDFboy\\PDFboy.exe; skutečná složka: nejsou"
+  },
+  {
+   "name": "OCR na pozadí (sken → prohledávatelná kopie)",
+   "ok": true,
+   "note": "5.5 s; motory ['tess']; semafor ['zelená']; 'Zkouška čtení\\nPříliš žluťoučký kůň úpěl ďábelské ódy. Příliš'"
+  },
+  {
+   "name": "převod do Wordu třikrát po sobě (okno se otevře pokaždé, kontrola, Word se značkami)",
+   "ok": true,
+   "note": "1: oken 1, 0.9 s; 2: oken 1, 5.8 s, značky {'nejiste': 1, 'potvrzeno': 0, 'opraveno': 0} → {'nejiste': 0, 'potvrzeno': 1, 'opraveno': 0}, Word sken (převod).docx; 3: oken 1, 0.8 s"
+  },
+  {
+   "name": "strany do jiného dokumentu přes schránku (Ctrl+C a Ctrl+V, dvakrát)",
+   "ok": true,
+   "note": "['001', '004', '002', '003', '002', '003']; schránka systému nese značku"
+  },
+  {
+   "name": "soubory přetažené do okna → Sloučit do jednoho (pořadí podle jména)",
+   "ok": true,
+   "note": "['001', '002', '003', '004', '001', '002', '003']"
+  },
+  {
+   "name": "nastavení ve vlastní složce",
+   "ok": true,
+   "note": "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\config"
+  }
+ ],
+ "errors": [],
+ "times_ms": {
+  "okno": 741,
+  "prvni_strana": 80,
+  "tri_skoky": 24
+ },
+ "env": {
+  "python": "3.12.10",
+  "platform": "Windows-2025Server-10.0.26100-SP0",
+  "frozen": true,
+  "pymupdf": "1.28.2",
+  "mupdf": "1.28.2",
+  "dpr": 1.0,
+  "style": "",
+  "font": "Segoe UI 9",
+  "platform_plugin": "windows",
+  "config": "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\config"
+ }
+}
