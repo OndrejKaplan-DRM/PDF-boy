@@ -1,11 +1,21 @@
-"""Práce s více záložkami: označení Ctrl/Shift+klikem a sloučení otevřených dokumentů (vzhled 0.7, Ondřej 2026-12-10)."""
+"""Práce s více záložkami: označení Ctrl/Shift+klikem a sloučení otevřených dokumentů (vzhled 0.7, Ondřej 2026-12-10),
+strany mezi dokumenty přes schránku i tažením a více souborů přetažených do okna (volba 3b, 2026-12-17; D-062, D-063)."""
 from __future__ import annotations
 
-import pymupdf
+import os
+import uuid
 
+import pymupdf
+from PySide6.QtCore import QMimeData
+from PySide6.QtGui import QGuiApplication
+
+from ..core import safeio
 from ..core.vdoc import VDoc
 from . import dialogs
-from .ops import _msg
+from .ops import _msg, plural
+
+PAGES_MIME = "application/x-pdfboy-strany"     # ve schránce systému jen značka; strany samy drží okno (win.page_clip)
+DROP_ASK, DROP_MERGE, DROP_OPEN = "zeptat", "sloucit", "zvlast"       # hodnoty nastavení files.drop_many
 
 
 def merge_open(win, tabs: list | None = None):
@@ -81,4 +91,164 @@ def paint_marks(win):
         win.tabs.setTabText(i, ("✓ " if on else "") + name)
 
 
-# ---------- stránkové operace ----------
+# ---------- strany mezi dokumenty: schránka a tažení ----------
+def on_pages(win, tab) -> bool:
+    """Míří Ctrl+C a Ctrl+X na strany, ne na text? V organizéru vždy; při čtení jen z náhledů stran v bočním panelu."""
+    side = win.side_grid
+    return tab.organizer() or (side.model() is tab.side_model and side.hasFocus() and bool(side.selected_rows()))
+
+
+def _pages_bytes(tab, rows: list[int]) -> bytes:
+    """Strany ve stavu, v jakém jsou teď (i s neuloženými poznámkami a otočením), jako samostatné PDF v paměti."""
+    doc = tab.vdoc.build(rows)
+    try:
+        return doc.tobytes(garbage=1, deflate=True)
+    finally:
+        doc.close()
+
+
+def _insert_bytes(vdoc, data: bytes, name: str, at: int, label: str) -> list[int]:
+    from ..core.vdoc import PageRef, Source
+    vdoc.sources.append(Source(name, pymupdf.open("pdf", data), data=data))
+    k = len(vdoc.sources) - 1
+    return vdoc.insert(at, [PageRef(k, i) for i in range(vdoc.sources[k].doc.page_count)], label)
+
+
+def _marked(clip: dict) -> bool:
+    """Nese schránka systému ještě naši značku? Jiné kopírování (i v jiném programu) ji přepíše."""
+    mime = QGuiApplication.clipboard().mimeData()
+    return bool(mime is not None and mime.hasFormat(PAGES_MIME) and bytes(mime.data(PAGES_MIME).data()) == clip["token"])
+
+
+def copy_pages(win, cut: bool = False) -> int:
+    """Označené strany (v organizéru nebo v náhledech; jinak aktuální strana) zkopíruje do schránky, s `cut` je pak
+    vyjme. Zdrojovou záložku jde potom zavřít: strany drží okno, ve schránce systému je jen značka."""
+    tab = win.tab()
+    rows = sorted(tab.target_rows()) if tab else []
+    if not rows:
+        return 0
+    if cut and len(rows) >= tab.vdoc.page_count:
+        _msg(win, "Vyjmout nejde všechny strany, dokument by zůstal prázdný. Zkopíruj je (Ctrl+C) a záložku pak zavři.", 9000)
+        return 0
+    clip = {"data": _pages_bytes(tab, rows), "count": len(rows), "name": tab.vdoc.name,
+            "token": uuid.uuid4().hex.encode(), "solo": False}
+    win.page_clip = None                                           # stará sada pryč dřív, než schránka ohlásí změnu
+    mime = QMimeData()
+    mime.setData(PAGES_MIME, clip["token"])
+    QGuiApplication.clipboard().setMimeData(mime)
+    clip["solo"] = not _marked(clip)                               # schránka systému značku nevzala → strany drží jen okno
+    win.page_clip = clip
+    if not getattr(win, "_clip_watch", False):                     # jiné kopírování strany z paměti uvolní
+        win._clip_watch = True
+        QGuiApplication.clipboard().dataChanged.connect(win.clip_changed)
+    if cut:
+        tab.vdoc.delete(rows)
+        tab.refresh([min(rows[0], tab.vdoc.page_count - 1)])
+        _msg(win, f"Vyjmuto: {plural(len(rows))} (Ctrl+Z vrátí). Vlož je Ctrl+V sem nebo do jiného dokumentu.", 9000)
+    else:
+        _msg(win, f"Zkopírováno: {plural(len(rows))}. Vlož je Ctrl+V – sem, nebo po přepnutí do jiného dokumentu.", 9000)
+    return len(rows)
+
+
+def cut_pages(win) -> int:
+    """Vyjmutí jen tam, kde jsou strany označené: při čtení by Ctrl+X nepozorovaně odebralo stranu, kterou máš před sebou."""
+    tab = win.tab()
+    if tab and not on_pages(win, tab):
+        _msg(win, "Vyjmout strany jde v organizéru stran (F4) nebo v náhledech stran: označ je a stiskni Ctrl+X.", 8000)
+        return 0
+    return copy_pages(win, cut=True)
+
+
+def clip(win) -> dict | None:
+    """Zkopírované strany, dokud je ve schránce systému naše značka; po jiném kopírování je okno pustí z paměti."""
+    c = getattr(win, "page_clip", None)
+    if c and not c["solo"] and not _marked(c):
+        c = win.page_clip = None
+    return c
+
+
+def paste_pages(win) -> list[int]:
+    """Vloží zkopírované strany za označené (nebo za aktuální) stranu; bez otevřeného dokumentu z nich udělá nový."""
+    c = clip(win)
+    if c is None:
+        _msg(win, "Ve schránce nejsou žádné strany. V organizéru (F4) označ strany a zkopíruj je Ctrl+C.", 8000)
+        return []
+    tab = win.tab()
+    if tab is None:
+        v = VDoc()
+        new = _insert_bytes(v, c["data"], c["name"], 0, "Vložení zkopírovaných stran")
+        v._undo.clear()
+        tab = win.add_tab(v)
+        tab.set_organizer(True)
+        win.update_ui()
+        _msg(win, f"Nový dokument ze schránky: {plural(len(new))} z dokumentu {c['name']}. Ulož ho přes Uložit kopii (F2).", 9000)
+        return new
+    rows = tab.target_rows()
+    at = (max(rows) + 1) if rows else tab.vdoc.page_count
+    new = _insert_bytes(tab.vdoc, c["data"], c["name"], at, "Vložení zkopírovaných stran")
+    tab.refresh(new)
+    _msg(win, f"Vloženo: {plural(len(new))} (Ctrl+Z vrátí) z dokumentu {c['name']}.", 8000)
+    return new
+
+
+def drop_pages(win, info: dict, dest: int | None) -> list[int]:
+    """Strany přetažené myší z jiného dokumentu (záložka se při tažení nad ní sama přepne): zkopírují se sem, zdroj
+    zůstane, jak byl. `dest` je místo v mřížce stran, None = puštěno na stránku při čtení (za aktuální stranu)."""
+    tab = win.tab()
+    src = next((t for t in win.all_tabs() if info.get("model") in (id(t.grid_model), id(t.side_model))), None)
+    if tab is None or src is None:
+        return []
+    rows = sorted(r for r in info.get("rows", []) if 0 <= r < src.vdoc.page_count)
+    if not rows:
+        return []
+    if src is tab:                                                 # z náhledů do organizéru téhož dokumentu = přesun
+        if dest is None:
+            return []
+        new = tab.vdoc.move(rows, dest)
+        tab.refresh(new)
+        return new
+    at = dest if dest is not None else min(tab.view.current + 1, tab.vdoc.page_count)
+    new = _insert_bytes(tab.vdoc, _pages_bytes(src, rows), src.vdoc.name, at, "Vložení stran přetažených z jiného dokumentu")
+    tab.refresh(new)
+    _msg(win, f"Zkopírováno sem: {plural(len(new))} (Ctrl+Z vrátí) z dokumentu {src.vdoc.name}; tam zůstaly.", 9000)
+    return new
+
+
+# ---------- soubory přetažené do okna ----------
+def dropped(win, paths: list[str]):
+    """Soubory přetažené do okna. Jeden se otevře; u více souborů, které jdou sloučit (PDF a obrázky), se okno zeptá,
+    nebo udělá, co je v nastavení `files.drop_many`. Sloučení řadí podle jména: Průzkumník je dává v nahodilém pořadí."""
+    from . import ops
+    from ..core.vdoc import IMAGE_EXT
+    files = [p for p in paths if os.path.isfile(p)]
+    if not files:
+        if paths:
+            _msg(win, "Složku sem přetáhnout nejde. Přetáhni soubory z ní (PDF, obrázky), nebo Soubor → Sloučit soubory.", 9000)
+        return None
+    joinable = [p for p in files if os.path.splitext(p)[1].lower().lstrip(".") in IMAGE_EXT | {"pdf"}]
+    rest, tab = files, None
+    if len(joinable) >= 2:
+        pick = {DROP_MERGE: 0, DROP_OPEN: 1}.get(win.cfg.get("files.drop_many"))
+        if pick is None:
+            pick, keep = dialogs.choose(
+                win, f"Přetaženo souborů: {len(joinable)}",
+                "Sloučit je do jednoho nového dokumentu (v pořadí podle jména), nebo otevřít každý zvlášť?\n\n"
+                "Originály se nemění; sloučený dokument uložíš až potom (Uložit kopii, F2).",
+                ["Sloučit do jednoho", "Otevřít každý zvlášť"], check="Příště se neptat (jde změnit v Nastavení)")
+            if pick is None:
+                _msg(win, "Přetažení zrušeno, nic se neotevřelo.", 5000)
+                return None
+            if keep:
+                win.cfg.set("files.drop_many", (DROP_MERGE, DROP_OPEN)[pick])
+        if pick == 0:
+            tab = ops.merge_new(win, sorted(joinable, key=safeio.natural_key))
+            rest = [p for p in files if p not in joinable]
+    bad = []
+    for p in rest:                                                 # jeden vadný soubor nesmí zastavit ostatní
+        try:
+            tab = win.open_path(p) or tab
+        except Exception as ex:
+            bad.append(f"{os.path.basename(p)}: {ex}")
+    if bad:
+        dialogs.error(win, "Některé soubory nejdou otevřít", "\n".join(bad[:8]) + ("\n…" if len(bad) > 8 else ""))
+    return tab

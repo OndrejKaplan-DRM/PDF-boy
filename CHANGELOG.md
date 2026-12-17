@@ -1,5 +1,21 @@
 # Změny
 
+## 0.10.0 – 2026-12-18 (volby Ondřeje 2026-12-17 „1a–8a“: nejdřív 3b)
+
+**Sloučení přetažením** (D-062). Když do okna přetáhneš víc souborů najednou (PDF a obrázky), okno se zeptá: „Sloučit do
+jednoho“ (v pořadí podle jména, vznikne nový neuložený dokument v organizéru), „Otevřít každý zvlášť“, nebo Storno.
+Zaškrtnutí „Příště se neptat“ si volbu zapamatuje; vrátit jde v Nastavení („Když přetáhnu do okna víc souborů najednou“).
+Jeden soubor se otevře jako dřív, soubor puštěný do organizéru se dál vloží do otevřeného dokumentu.
+
+**Strany mezi dokumenty** (D-063). V organizéru (F4) nebo v náhledech stran: Ctrl+C strany zkopíruje, Ctrl+X vyjme, Ctrl+V
+je vloží za označenou stranu v tomtéž nebo v jiném dokumentu; bez otevřeného dokumentu z nich vznikne nový. Zdrojový dokument
+jde mezitím zavřít. Při čtení zůstává Ctrl+C kopírováním textu. Myší: strany táhni nad záložku jiného dokumentu, ta se po
+chvilce přepne, a pusť je do dokumentu – zkopírují se tam a ve zdroji zůstanou. Vložení i vyjmutí vrací Ctrl+Z.
+Příkazy jsou v nabídce Úpravy a pod pravým tlačítkem na straně; nová tlačítka na liště nepřibyla.
+
+Testy: 308 (dřív 289) a 22 proti skutečnému OCR-boy; zkouška sestavené aplikace má 16 kroků (nově strany přes schránku
+systému a sloučení přetažených souborů). Rozpočet kroků: sloučení přetažením 2 kroky, strany do jiného dokumentu tažením 3.
+
 ## 0.9.0 – 2026-12-13 (po Ondřejově zkoušce 0.8.0: tři hlasové zprávy a volby 1a 2a 3abd 4a)
 
 **Opravy.** Převod do Wordu a Excelu šel jen poprvé: po zavření okna pracovní kopie se další už neotevřelo (až do restartu

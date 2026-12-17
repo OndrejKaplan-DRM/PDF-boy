@@ -32,6 +32,7 @@ SCHEMA: dict[str, tuple] = {
     "files.autoreload": (True, "Znovu načíst soubor změněný na disku", None),
     "files.backup": (True, "Při přepisu originálu nechat předchozí verzi jako očíslovanou kopii (soubor (1).pdf)", None),
     "files.recent_max": (30, "Počet pamatovaných souborů", (0, 200)),
+    "files.drop_many": ("zeptat", "Když přetáhnu do okna víc souborů najednou (PDF a obrázky)", ["zeptat", "sloucit", "zvlast"]),
     "convert.open": (True, "Po převodu otevřít výsledek ve Wordu a Excelu (aplikací, která má v systému .docx a .xlsx)", None),
     "ocr.engine": ("auto", "Kdo čte text ve skenech (auto = OCR-boy, když je vedle PDF-boy; jinak nouzově vestavěné OCR)",
                    ["auto", "ocrboy", "vlastni"]),

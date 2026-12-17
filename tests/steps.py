@@ -12,7 +12,7 @@ Počítadlo kroky neodhaduje: cenu příkazu čte ze skutečného okna (zkratky,
 zachytí – odebraná zkratka, schované tlačítko nebo dotaz navíc se proto v testu projeví."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
 from PySide6.QtGui import QDropEvent
 from PySide6.QtWidgets import QFileDialog, QInputDialog
 
@@ -46,10 +46,11 @@ def reach(win, cid: str) -> tuple[int, str]:
 class Steps:
     """Kontext, který počítá kroky jednoho úkolu a odpovídá na okna připravenými odpověďmi."""
 
-    def __init__(self, win, monkeypatch, *, files=None, save=None, form=None, confirm=True, number=None):
+    def __init__(self, win, monkeypatch, *, files=None, save=None, form=None, confirm=True, number=None, choice=0):
         self.win, self.n, self.log = win, 0, []
         self._mp = monkeypatch
-        self._answers = {"files": list(files or []), "save": save, "form": form, "confirm": confirm, "number": number}
+        self._answers = {"files": list(files or []), "save": save, "form": form, "confirm": confirm, "number": number,
+                         "choice": choice}
 
     def _count(self, what: str):
         self.n += 1
@@ -83,16 +84,22 @@ class Steps:
         def confirm(title, _text):
             self._count(f"dotaz: {title}")
             return a["confirm"]
+
+        def choose(title, _text, options):
+            self._count(f"dotaz: {title} → {options[a['choice']]}")
+            return a["choice"], False
         mp.setattr(QFileDialog, "getOpenFileNames", staticmethod(open_many))
         mp.setattr(QFileDialog, "getOpenFileName", staticmethod(open_one))
         mp.setattr(QFileDialog, "getSaveFileName", staticmethod(save_one))
         mp.setattr(QInputDialog, "getInt", staticmethod(get_int))
         mp.setattr(dialogs, "ask_hook", ask)
         mp.setattr(dialogs, "confirm_hook", confirm)
+        mp.setattr(dialogs, "choice_hook", choose)
         return self
 
     def __exit__(self, *_exc):
         self._mp.setattr(dialogs, "ask_hook", None)
+        self._mp.setattr(dialogs, "choice_hook", None)
         self._mp.setattr(dialogs, "confirm_hook", lambda title, text: True)
         return False
 
@@ -117,6 +124,34 @@ class Steps:
                         Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
         self.gesture(f"přetažení strany {row + 1} před stranu {before + 1}", lambda: grid.dropEvent(ev))
         return data                                                # volající nic nedělá; data jen přežijí událost
+
+    def _pump(self):
+        from PySide6.QtWidgets import QApplication
+        for _ in range(20):                                        # puštění se zpracuje až po návratu z události
+            QApplication.instance().processEvents()
+
+    def drop_files(self, paths: list[str]):
+        """Soubory přetažené z Průzkumníka do okna (skutečná událost puštění)."""
+        data = QMimeData()
+        data.setUrls([QUrl.fromLocalFile(p) for p in paths])
+        ev = QDropEvent(QPointF(60, 60), Qt.DropAction.CopyAction, data, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        self.gesture(f"přetažení {len(paths)} souborů do okna", lambda: self.win.dropEvent(ev))
+        self._pump()
+        return data
+
+    def drag_pages_to(self, src_tab, rows: list[int], dst_tab):
+        """Strany tažené z organizéru přes záložku jiného dokumentu (ta se pod kurzorem sama přepne – hlídá
+        tests/test_pages_clip.py) a puštěné na jeho stránku: jedno gesto."""
+        model = src_tab.grid.model()
+        data = model.mimeData([model.index(r) for r in rows])
+        ev = QDropEvent(QPointF(300, 300), Qt.DropAction.MoveAction, data, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+
+        def drag():
+            self.win.tabs.setCurrentWidget(dst_tab)
+            self.win.dropEvent(ev)
+        self.gesture(f"přetažení {len(rows)} stran přes záložku do dokumentu {dst_tab.vdoc.name}", drag)
+        self._pump()
+        return data
 
     def __str__(self):
         return f"{self.n} kroků: " + "; ".join(self.log)

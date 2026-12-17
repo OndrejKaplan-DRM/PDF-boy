@@ -1,11 +1,12 @@
 # Stav a předávka
 
-Poslední sešna: **2026-12-12 až 12-13 (7. sešna)** – po Ondřejově zkoušce 0.8.0 (tři hlasové zprávy, `docs/ZADANI.md` → poslední
-oddíl) → **0.9.0**: převod jde opakovat, kontrola nejistých míst se třemi barvami a značkami ve Wordu, převod skenů přes OCR-boy
-(volba 1a), výsledek OCR vede ke kontrole, obrázky se čtou jako skeny (D-055 až D-061).
+Poslední sešna: **2026-12-17 až 12-18 (8. sešna)** – Ondřejovy volby „1a 2a 3a 4a 5a 6a 7a 8a“ (`docs/ZADANI.md` → poslední
+oddíl, D-064) → **0.10.0**: víc souborů přetažených do okna nabídne Sloučit (D-062), strany mezi dokumenty schránkou i tažením
+přes záložku (D-063).
 Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
 
-- **Vydaná verze je 0.9.0** (`main` `b17481f`, sestavení 49134359221, 2026-12-13 16:56 UTC, Releases → „prubezne“, zip 110 MB
+- **0.10.0 je v `main`; sestavení ve Windows: viz „Kde začít příště“ bod 1** (čísla doplní commit po doběhnutí CI).
+- Předchozí 0.9.0 (`main` `b17481f`, sestavení 49134359221, 2026-12-13 16:56 UTC, Releases → „prubezne“, zip 110 MB
   (115 723 194 B), sha256 `8cb63a5519078882689c49c240b27a2bbea21c5f2c1b5fb489523096136a361c`): 291 testů na Windows (602 s),
   start 903 ms první a 565 ms teplý, zkouška sestavené aplikace 14 kroků (nově převod do Wordu třikrát po sobě s kontrolou
   a Wordem se značkami; snímky `out/selftest/05_ocr_vysledek.png` a `06_prevod_kontrola.png`), převod v sestavené aplikaci
@@ -40,6 +41,19 @@ Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TO
   sha256 `7a980d056ea10677431fd37ede7ce65660968f1f3f6d31d7c66829ab9b8b839d`.
   První běh 48151692632 spadl: testy převodu potřebují `python-docx` a `openpyxl` (jen k ověření souborů), v `requirements-dev.txt` chyběly.
 - OCR na 120 případech (Windows CI): znaky 97,6 %, čísla 98,9 %, řádky tabulek 91,4 %; fotky na stole 93,6 % (bez narovnání 71,7 %).
+
+## Verze 0.10.0 – volba 8a: nejdřív 3b (D-062 až D-064)
+
+| Co | Stav | Kde |
+|---|---|---|
+| Víc souborů přetažených do okna: Sloučit do jednoho (podle jména) / Otevřít každý zvlášť / Storno; „Příště se neptat“ → nastavení `files.drop_many` | ✔ 5 testů (opakovaně, s obrázkem, se špatným souborem, složka) + krok zkoušky sestavené aplikace | `ui/ops_tabs.py` → `dropped`, `ui/dialogs.py` → `choose`, `ui/mainwin.py` → `dropEvent` |
+| Strany přes schránku: Ctrl+C a Ctrl+X v organizéru a v náhledech stran, Ctrl+V za označenou nebo aktuální stranu; bez dokumentu nový; zdroj jde zavřít; jiné kopírování strany zruší a pustí z paměti; schránka, která značku nevezme, nevadí | ✔ 7 testů (i že textová pole si Ctrl+C, Ctrl+X a Ctrl+V nechávají pro sebe) + krok zkoušky sestavené aplikace (schránka systému, dvakrát po sobě) | `ui/ops_tabs.py` → `copy_pages`, `cut_pages`, `paste_pages`, `clip` |
+| Strany tažením: záložka pod taženými stranami se přepne (`QTabBar.changeCurrentOnDrag`), puštěné strany se zkopírují (do mřížky na místo puštění, na stránku za aktuální stranu); z náhledů do organizéru téhož dokumentu přesun; soubor puštěný na pruh záložek se otevře jako dřív | ✔ 3 testy napodobenými událostmi; **skutečné tažení myší ve Windows nikdo nezkusil** | `ui/ops_tabs.py` → `drop_pages`, `ui/pagegrid.py` → `pagesDropped`, `ui/chrome.py` → `TabMarks` |
+| Rozpočet kroků: sloučení přetažením 2 (s „Příště se neptat“ 1); strany do jiného dokumentu tažením 3, schránkou 5 (z organizéru 4) | ✔ `tests/test_steps.py` v obou vzhledech | `tests/steps.py` (počítá i otázku se třemi tlačítky) |
+| Nová tlačítka na liště nepřibyla; příkazy jsou v nabídce Úpravy, pod pravým tlačítkem na straně a na klávesách Ctrl+C, Ctrl+X, Ctrl+V | ✔ dosažitelnost a kolize kláves hlídají `tests/test_reach.py` a `tests/test_steps.py` | `ui/menus.py` |
+
+Místně (Linux, 2026-12-18): 308 testů prošlo (24 přeskočeno: 22 se skutečným OCR-boy bez cesty, 2 jen pro Windows), 22 z 22
+se skutečným OCR-boy 0.7.0 (122 s), zkouška okna ze zdrojáku 16 kroků.
 
 ## Verze 0.9.0 – po zkoušce 0.8.0 (D-055 až D-061)
 
@@ -272,24 +286,28 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 
 ## Kde začít příště
 
-1. **0.9.0 je vydaná** (sestavení 49134359221, čísla nahoře). Stav z Windows: `git fetch --depth=1 origin ci-results &&
-   git show FETCH_HEAD:out/stav.txt`; zkouška sestavené aplikace má 14 kroků, sada se skutečným OCR-boy 22 zkoušek
-   (`out/sada.txt`). Na Ondřejově stroji 0.9.0 ještě neběžela.
-2. **Ondřej má zkusit na svém stroji** (ptát se na to, co vidí): sken → Ctrl+Shift+R → ve výsledku „Zkontrolovat a převést do
-   Wordu a Excelu…“ → projít žlutá místa (Ctrl+Enter, Ctrl+J, přepsat) → Uložit Word → ve Wordu barvy a komentáře; totéž
-   podruhé a potřetí s jiným souborem; obrázek JPG přetáhnout do okna (žlutý pruh nahoře).
-3. **Čeká na Ondřeje (volby ze závěrečné zprávy 2026-12-13):** a) záložky v jednom okně převodu místo oken vedle sebe;
-   b) sloučit příkaz OCR s převodem (jedno tlačítko); c) opravy z kontroly zapsat i do textové vrstvy kopie PDF;
-   d) pořadí dalších kroků: 3b (přetažení víc PDF nabídne Sloučit, kopírování stran mezi záložkami) a 3d Průzkumník
-   (strom složek a náhledy; větev `vzhled-…`, snímky z Windows k posouzení). Starší: OpenCV a numpy ven ze sestavení (2a: až
-   po vyzkoušení převodu přes OCR-boy), nová ikona, podpis exe, smazání větví `vzhled-0.3`, `-0.4`, `-0.7` na GitHubu.
-4. **Podněty pro sešnu OCR-boy** (`docs/SYNC_OCR.md` dole, STANDARDS `denik/podnety/pdf-boy.md`): beze změny z 0.8.0; nově by
+1. **0.10.0 je v `main`.** Stav sestavení ve Windows: `git fetch --depth=1 origin ci-results && git show FETCH_HEAD:out/stav.txt`;
+   zkouška sestavené aplikace má mít 16 kroků – u kroku „strany do jiného dokumentu přes schránku“ si přečti poznámku
+   (`out/selftest/selftest.json`): má říkat „schránka systému nese značku“. Snímek `out/selftest/07_strany_ze_schranky.png`.
+2. **Další krok je 6a: jedno tlačítko „Přečíst sken“** (D-064): přečte přes OCR-boy jednou (pracovní proces už vydává i model
+   převodu, D-058), otevře pracovní kopii s kontrolou a konečný výsledek je Word; kopie PDF s textem jako vedlejší výstup.
+   Mění, co je vidět (lišta, žlutý pruh, okno výsledku OCR) → větev `vzhled-…`, snímky z Windows (`nahled.yml` → `ci-nahled`),
+   do `main` až po Ondřejově schválení. Pak 3d Průzkumník (stejná cesta), 7a později.
+3. **Ondřej má zkusit na svém stroji** (ptát se na to, co vidí; 0.9.0 u něj ještě neběžela): a) přetáhnout dvě PDF najednou
+   do okna → otázka → Sloučit do jednoho; b) F4, označit strany, Ctrl+C, klik na jinou záložku, Ctrl+V; c) strany táhnout
+   myší nad jinou záložku, počkat, až se přepne, a pustit do dokumentu; d) z 0.9.0: sken → Ctrl+Shift+R → „Zkontrolovat
+   a převést do Wordu a Excelu…“ → projít žlutá místa → Uložit Word → barvy a komentáře ve Wordu.
+4. **Viditelnost rep (volby 1a–3a):** OCR, PDF-boy a STANDARDS mají být soukromá, k 2026-12-17 23:36 byla všechna veřejná;
+   přepíná Ondřej (sandbox nastavení repa měnit nesmí). Ověření: `gh api repos/OndrejKaplan-DRM/PDF-boy --jq .private`.
+   Po přepnutí: stažení z Releases chce přihlášení, sestavení ve Windows čerpá minuty Actions. Repo OCR opraví sešna OCR-boy
+   (volba 4a; podrobnosti jen v soukromém `OCR-testdata/UNIK.md`). **Před každým pushem dál `unik.py`** (D-061).
+5. **Podněty pro sešnu OCR-boy** (`docs/SYNC_OCR.md` dole, STANDARDS `denik/podnety/pdf-boy.md`): beze změny z 0.8.0; nově by
    pomohlo `tucne` u slov (převod podle něj pozná nadpisy) a vývoz `.docx` z hotového modelu s opravami – zatím nepotřebujeme.
-5. **Před každým pushem `unik.py`** (D-061, `CLAUDE.md` → Pravidla). Viditelnost repa a jeho historie: čeká na Ondřejovo
-   rozhodnutí ze závěrečné zprávy 2026-12-13 (podrobnosti jen v soukromém `OCR-testdata/UNIK.md`).
 6. Vestavěné OCR je zmrazené (D-047): neladit. Měření na sadách A a B: soukromé `OCR-testdata` → `MANIFEST.md`.
-7. Dluhy: `ui/ops.py` 557 řádků (mez 600); zkouška sestavené aplikace jednou místně spadla na kroku „hledání“ (dvakrát potom
-   prošla – při zátěži stroje; hlídat v CI); krok instalace českého OCR do Windows v `build.yml`.
+7. Starší volby: OpenCV a numpy ven ze sestavení (2a: až po vyzkoušení převodu přes OCR-boy), nová ikona, podpis exe, smazání
+   větví `vzhled-0.3`, `-0.4`, `-0.7` na GitHubu (maže Ondřej).
+8. Dluhy: `ui/ops.py` 561 řádků (mez 600; nové věci dávat do `ops_tabs.py`, `ops_misc.py`); zkouška sestavené aplikace jednou
+   místně spadla na kroku „hledání“ (při zátěži stroje; hlídat v CI); krok instalace českého OCR do Windows v `build.yml`.
 
 Startovní prompt další sešny: „Navazujeme na PDF-boy (repo OndrejKaplan-DRM/PDF-boy). Přečti CLAUDE.md a pokračuj podle docs/STAV.md
 → Kde začít příště. /sw-standardy“ + co Ondřej viděl na svém stroji.

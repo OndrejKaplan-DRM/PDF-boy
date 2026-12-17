@@ -183,6 +183,28 @@ def confirm(parent, title: str, text: str, yes: str = "Ano", no: str = "Ne", dan
     return box.clickedButton() is b_yes
 
 
+choice_hook = None       # testy: funkce (title, text, volby) → (pořadí | None, zaškrtnuto)
+
+
+def choose(parent, title: str, text: str, options: list[str], check: str = "", cancel: str = "Storno") -> tuple[int | None, bool]:
+    """Otázka s pojmenovanými tlačítky a volitelným zaškrtávátkem. Vrací (pořadí zvoleného, nebo None při stornu;
+    zaškrtnuto). Esc a křížek jsou storno. Starší testy s confirm_hook: True = první volba, False = storno."""
+    if choice_hook is not None:
+        return choice_hook(title, text, options)
+    if confirm_hook is not None:
+        return (0 if confirm_hook(title, text) else None), False
+    box = QMessageBox(QMessageBox.Icon.Question, title, text, parent=parent)
+    buttons = [box.addButton(o, QMessageBox.ButtonRole.AcceptRole) for o in options]
+    box.addButton(cancel, QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(buttons[0])
+    tick = QCheckBox(check) if check else None
+    if tick is not None:
+        box.setCheckBox(tick)
+    box.exec()
+    picked = buttons.index(box.clickedButton()) if box.clickedButton() in buttons else None
+    return picked, bool(tick is not None and tick.isChecked())
+
+
 def info(parent, title: str, text: str, rich: bool = False, pixmap=None):
     """Oznámení bez zvuku: ikona „i“ jako obrázek, ne jako typ zprávy (ten ve Windows spustí systémový gong;
     Ondřej 2026-12-10 u O aplikaci). Chyby a varování zvuk mají dál."""

@@ -163,3 +163,22 @@ Co vytkl (pořadí podle jeho důrazu):
 10. Klidně pustit „ten další program z té řady Boy… třeba ve vnořeném okně“.
 
 Nejisté místo přepisu (i s větším modelem): „může se [opravovat?] v tabulce“ u procházení nejistot.
+
+## Volby od Ondřeje (2026-12-17 13:13): „1a 2a 3a 4a 5a 6a 7a 8a / Vyslovne ANO“
+
+Odpověď na osm voleb ze závěrečné zprávy 2026-12-13 (doslova výše v nadpisu). Co která znamená:
+
+| Volba | Otázka | Co vybral |
+|---|---|---|
+| 1a | viditelnost repa OCR | hned soukromé |
+| 2a | viditelnost repa PDF-boy | soukromé (ne nové repo s vyčištěnou historií) |
+| 3a | viditelnost repa STANDARDS | soukromé |
+| 4a | kdo opraví repo OCR | sešna OCR-boy podle soukromého seznamu (ne tato sešna; repo OCR tu zůstává jen ke čtení) |
+| 5a | okna převodu | samostatná okna jako teď (ne záložky v jednom okně) |
+| 6a | jedno tlačítko „Přečíst sken“ (přečte, ukáže kontrolu, uloží Word) | ano |
+| 7a | opravy z kontroly zapsat i do textu kopie PDF | ano, později |
+| 8a | pořadí dalších kroků | nejdřív sloučení přetažením a kopírování stran mezi záložkami (3b), pak Průzkumník (3d) |
+
+„Vyslovne ANO“: výslovný souhlas jsem žádala jen pro varianty 2b a 4b (zápis do repa OCR, nové repo s vyčištěnou historií).
+Vybral 2a a 4a, takže ANO beru jako potvrzení voleb, ne jako pokyn zapisovat do repa OCR. Viditelnost rep přepíná Ondřej
+na GitHubu (Settings → General → Danger Zone → Change visibility): sandbox nastavení repa měnit nesmí.

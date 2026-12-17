@@ -44,7 +44,7 @@ def win(request, tmp_path, monkeypatch):
     dialogs.confirm_hook = lambda title, text: True
     w.close()
     dialogs.confirm_hook = None
-    dialogs.ask_hook = None
+    dialogs.ask_hook = dialogs.choice_hook = None
     style.apply(app, Config(str(tmp_path / "po")))
 
 
@@ -57,6 +57,38 @@ def test_merge_files(win, tmp_path, monkeypatch):
     with steps.Steps(win, monkeypatch) as s:                       # z Průzkumníka: vybrat soubory → Odeslat do → PDF-boy – sloučit
         s.gesture("Odeslat do", lambda: win.handle_message(files, merge=True))
     assert texts(win.tab().vdoc) == ["A1", "A2", "B1"] and s.n == 1, str(s)
+
+
+def test_merge_by_dropping_files(win, tmp_path, monkeypatch):
+    files = [pdf(tmp_path / "b.pdf", ["B1"]), pdf(tmp_path / "a.pdf", ["A1", "A2"])]
+    with steps.Steps(win, monkeypatch) as s:                       # přetáhnout soubory do okna, odpovědět „Sloučit do jednoho“
+        keep = s.drop_files(files)
+    assert texts(win.tab().vdoc) == ["A1", "A2", "B1"] and s.n == 2 <= BUDGET, str(s)
+    win.close_tab()
+    win.cfg.set("files.drop_many", "sloucit", save=False)          # s volbou „Příště se neptat“ už jen přetažení
+    with steps.Steps(win, monkeypatch) as s:
+        keep = s.drop_files(files)
+    assert texts(win.tab().vdoc) == ["A1", "A2", "B1"] and s.n == 1 and keep is not None, str(s)
+
+
+def test_copy_pages_to_another_document(win, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    a = win.open_path(pdf(tmp_path / "a.pdf", ["A1", "A2", "A3"]))
+    b = win.open_path(pdf(tmp_path / "b.pdf", ["B1", "B2"]))
+    win.tabs.setCurrentWidget(a)
+    with steps.Steps(win, monkeypatch) as s:                       # tažením: organizér, označit strany, přetáhnout přes záložku
+        s.command("view.organizer")
+        QApplication.instance().processEvents()
+        s.gesture("výběr dvou stran", lambda: a.grid.select_rows([0, 2]))
+        keep = s.drag_pages_to(a, [0, 2], b)
+    assert texts(b.vdoc) == ["B1", "A1", "A3", "B2"] and texts(a.vdoc) == ["A1", "A2", "A3"] and s.n == 3 <= BUDGET, str(s)
+    win.tabs.setCurrentWidget(a)
+    with steps.Steps(win, monkeypatch) as s:                       # schránkou je to o krok delší (organizér už je otevřený)
+        s.gesture("výběr strany", lambda: a.grid.select_rows([1]))
+        s.command("edit.copy")
+        s.gesture("klik na záložku druhého dokumentu", lambda: win.tabs.setCurrentWidget(b))
+        s.command("edit.paste")
+    assert texts(b.vdoc) == ["B1", "A1", "A2", "A3", "B2"] and s.n == 4 and keep is not None, str(s)   # za stranu, na které b stojí
 
 
 def test_replace_page(win, tmp_path, monkeypatch):

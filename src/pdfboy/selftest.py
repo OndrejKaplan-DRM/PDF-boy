@@ -20,7 +20,7 @@ def _make_pdf(path: str, pages: int = 8):
         html = (f"<h2>Zkušební strana {n}</h2><p>" + "Příliš žluťoučký kůň úpěl ďábelské ódy. " * 25 +
                 f"</p><p>ZNACKA{n:03d}</p>")
         page.insert_htmlbox(pymupdf.Rect(60, 60, 535, 780), html, css="body{font-size:11pt;font-family:sans-serif}")
-    doc.set_toc([[1, "Začátek", 1], [1, "Prostředek", 4], [2, "Podkapitola", 5]])
+    doc.set_toc([row for row in ([1, "Začátek", 1], [1, "Prostředek", 4], [2, "Podkapitola", 5]) if row[2] <= pages])
     doc.save(path)
     doc.close()
 
@@ -167,6 +167,55 @@ def _convert_step(app, win, out: str, step, pdf: str):
         dialogs.path_hook = None
 
 
+def _pages_step(app, win, out: str, step, shot):
+    """Strany mezi dokumenty přes schránku systému a sloučení souborů přetažených do okna (D-062, D-063)."""
+    from .ui import dialogs, ops_tabs
+
+    def marks(tab):
+        d = tab.vdoc.build()
+        try:
+            return [p.get_text().split("ZNACKA")[1][:3] for p in d]
+        finally:
+            d.close()
+
+    try:
+        a, b = os.path.join(out, "strany A.pdf"), os.path.join(out, "strany B.pdf")
+        _make_pdf(a, 4)
+        _make_pdf(b, 3)
+        ta, tb = win.open_path(a), win.open_path(b)
+        for _ in range(2):                                         # dvakrát po sobě, podruhé s jinými stranami
+            win.tabs.setCurrentWidget(ta)
+            ta.set_organizer(True)
+            ta.grid.select_rows([1, 2] if _ == 0 else [3])
+            win.cmd.run("edit.copy")
+            for _i in range(20):
+                app.processEvents()
+            held = ops_tabs.clip(win)
+            win.tabs.setCurrentWidget(tb)
+            tb.set_organizer(True)
+            tb.grid.select_rows([0])
+            win.cmd.run("edit.paste")
+        got = marks(tb)
+        how = "nese značku" if held and not held["solo"] else "značku nevzala, strany drží jen okno"
+        step("strany do jiného dokumentu přes schránku (Ctrl+C a Ctrl+V, dvakrát)", got == ["001", "004", "002", "003", "002", "003"]
+             and marks(ta) == ["001", "002", "003", "004"], f"{got}; schránka systému {how}")
+        t = time.perf_counter()
+        while win.renderer.busy() and time.perf_counter() - t < 4:  # náhledy vložených stran dokreslit před snímkem
+            app.processEvents()
+        shot("07_strany_ze_schranky.png")
+        before = win.tabs.count()
+        dialogs.choice_hook = lambda title, text, options: (options.index("Sloučit do jednoho"), False)
+        merged = win.dropped([b, a])
+        step("soubory přetažené do okna → Sloučit do jednoho (pořadí podle jména)", merged is not None and win.tabs.count() == before + 1
+             and marks(merged) == ["001", "002", "003", "004", "001", "002", "003"] and merged.organizer(), str(merged and marks(merged)))
+        for _ in range(3):                                         # sloučený dokument, B a A zavřít bez ukládání
+            win.cmd.run("file.close")
+    except Exception as e:
+        step("strany mezi dokumenty a sloučení přetažením", False, f"{type(e).__name__}: {e}")
+    finally:
+        dialogs.choice_hook = None
+
+
 def run(app, win, out: str) -> int:
     from .ui import dialogs, ops, printing, tools_ui
     os.makedirs(out, exist_ok=True)
@@ -248,6 +297,7 @@ def run(app, win, out: str) -> int:
         _suite_step(win, out, step)
         _ocr_step(app, win, out, step, shot)
         _convert_step(app, win, out, step, pdf)
+        _pages_step(app, win, out, step, shot)
         win.save_session()
         step("nastavení ve vlastní složce", os.path.isfile(os.path.join(win.cfg.folder, "stav.json")), win.cfg.folder)
         res["ok"] = not res["errors"]

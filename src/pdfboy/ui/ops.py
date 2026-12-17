@@ -395,7 +395,11 @@ def export_text(win):
 # ---------- schránka, info, drobnosti ----------
 def copy(win):
     tab = win.tab()
-    if not tab or tab.organizer():
+    if not tab:
+        return
+    from . import ops_tabs
+    if ops_tabs.on_pages(win, tab):                                # v organizéru a v náhledech se kopírují strany (D-063)
+        ops_tabs.copy_pages(win)
         return
     text = tab.view.selected_text()
     if text:

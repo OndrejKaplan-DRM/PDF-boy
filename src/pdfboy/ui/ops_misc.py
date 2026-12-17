@@ -16,7 +16,8 @@ def settings(win):
     labels = {"width": "na šířku", "page": "celá strana", "none": "neměnit", "single": "jedna strana", "facing": "dvě vedle sebe",
               "normal": "běžné", "sepia": "sépie", "dark": "tmavé", "modern": "moderní", "classic": "klasický (XP)",
               "system": "systémový", "fusion": "Fusion", "fixa": "fixa", "rovné": "rovné",
-              "auto": "automaticky", "ocrboy": "jen OCR-boy", "vlastni": "jen vestavěné OCR"}
+              "auto": "automaticky", "ocrboy": "jen OCR-boy", "vlastni": "jen vestavěné OCR",
+              "zeptat": "zeptat se", "sloucit": "sloučit do jednoho dokumentu", "zvlast": "otevřít každý zvlášť"}
     fields = []
     for key, (default, label, rule) in SCHEMA.items():
         cur = win.cfg.get(key)

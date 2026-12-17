@@ -16,7 +16,7 @@ MENUS = [
     ("&Soubor", ["file.open", "@recent", "file.merge", "file.merge_open", None, "file.save_over", "file.save_copy", None,
                  ("Exportovat", ["file.export_images", "file.export_text"]), "file.print", "file.print_preview", None,
                  "file.info", "file.reveal", "file.copy_path", "@open_in", None, "file.close", "file.quit"]),
-    ("Ú&pravy", ["edit.undo", "edit.redo", None, "edit.copy", "edit.select_all", "edit.copy_page_image", None,
+    ("Ú&pravy", ["edit.undo", "edit.redo", None, "edit.copy", "edit.cut", "edit.paste", "edit.select_all", "edit.copy_page_image", None,
                  "edit.find", "edit.find_next", "edit.find_prev", "edit.find_folder", None,
                  "edit.settings", "edit.keys", "edit.sendto"]),
     ("&Zobrazení", ["view.zoom_in", "view.zoom_out", "view.actual", "view.fit_page", "view.fit_width", None,
@@ -70,6 +70,8 @@ def register(win):
     c("edit.undo", "Zpět", lambda: ops.undo(win, 1), "Ctrl+Z", group="Úpravy")
     c("edit.redo", "Znovu", lambda: ops.undo(win, -1), ["Ctrl+Y", "Ctrl+Shift+Z"], group="Úpravy")
     c("edit.copy", "&Kopírovat", lambda: ops.copy(win), "Ctrl+C", group="Úpravy")
+    c("edit.cut", "Vy&jmout strany", lambda: ops_tabs.cut_pages(win), "Ctrl+X", group="Úpravy")
+    c("edit.paste", "V&ložit zkopírované strany", lambda: ops_tabs.paste_pages(win), "Ctrl+V", doc=False, group="Úpravy")
     c("edit.select_all", "Vybrat vše", lambda: ops.select_all(win), "Ctrl+A", group="Úpravy")
     c("edit.copy_page_image", "Kopírovat stranu jako obrázek", lambda: ops.copy_page_image(win), group="Úpravy")
     c("edit.find", "&Hledat…", win.find_open, "Ctrl+F", group="Hledání").setIconText("Hledat")
@@ -184,6 +186,7 @@ def build_menus(win):
 def page_menu(win) -> QMenu:
     m = QMenu(win)
     _fill(win, m, ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract", "page.duplicate",
+                   None, "edit.copy", "edit.cut", "edit.paste",
                    None, "page.insert", "page.replace", None, "file.export_images", "edit.copy_page_image"])
     return m
 

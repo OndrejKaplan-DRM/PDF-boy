@@ -158,6 +158,7 @@ class PageGrid(QListView):
     currentRowChanged = Signal(int)
     rowsMoved = Signal(list)                   # nové pozice přesunutých stran
     filesDropped = Signal(list, int)           # cesty, pozice vložení
+    pagesDropped = Signal(dict, int)           # strany přetažené z jiné mřížky (jiný dokument): {rows, model}, pozice
     deleteRequested = Signal()
     menuRequested = Signal(object)
 
@@ -279,11 +280,13 @@ class PageGrid(QListView):
         md = e.mimeData()
         if md.hasFormat(MIME):
             info = json.loads(bytes(md.data(MIME)).decode())
+            e.setDropAction(Qt.DropAction.IgnoreAction)         # model měníme sami; zdroj tažení nesmí strany odebrat
+            e.accept()
             if info.get("model") == id(self.model()):
                 self.move_rows(info["rows"], dest)
-                e.setDropAction(Qt.DropAction.IgnoreAction)     # model už jsme změnili sami
-                e.accept()
-                return
+            else:                                               # z jiného dokumentu (přes záložku): zkopírovat sem
+                self.pagesDropped.emit(info, dest)
+            return
         if md.hasUrls():
             paths = [u.toLocalFile() for u in md.urls() if u.isLocalFile()]
             if paths:

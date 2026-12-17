@@ -33,7 +33,7 @@ def win(app, tmp_path, monkeypatch):
     dialogs.confirm_hook = lambda title, text: True      # zavření okna se nesmí ptát (jinak test visí)
     w.close()
     dialogs.confirm_hook = None
-    dialogs.ask_hook = None
+    dialogs.ask_hook = dialogs.choice_hook = None
     w.password_hook = None
 
 

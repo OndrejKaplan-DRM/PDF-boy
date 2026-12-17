@@ -15,12 +15,18 @@ Hotovo v 0.9.0:
 - [x] Obrázek s textem: nabídka po otevření, OCR i převod (D-059). Pár velikostí písma v kopii po OCR-boy (D-060).
 - [x] Kontrola před pushem proti soukromým zkušebním dokumentům, zkušební hodnoty jako vymyšlená sada (D-061).
 
-Zbývá (pořadí podle Ondřejových voleb 3b, 3d a hlasových zpráv):
-- [ ] **Volby čekající na Ondřeje** (závěrečná zpráva 2026-12-13): záložky v jednom okně převodu místo oken vedle sebe;
-      sloučit příkaz OCR s převodem (jedno tlačítko „Přečíst sken“); opravy z kontroly zapsat i do textové vrstvy kopie PDF.
-- [ ] **Viditelnost repa a jeho historie:** rozhodnutí Ondřeje (závěrečná zpráva 2026-12-13); do té doby jen `unik.py`
-      před každým pushem.
-- [ ] **3b dál v sadě:** přetažení víc PDF do okna nabídne Sloučit; kopírování stran mezi záložkami (Ctrl+C / Ctrl+V v organizéru).
+Zbývá (pořadí podle Ondřejových voleb z 2026-12-17 „1a–8a“, `docs/ZADANI.md` → poslední oddíl, D-064):
+- [x] **3b – 0.10.0** (D-062, D-063): víc souborů přetažených do okna nabídne Sloučit; strany mezi dokumenty schránkou
+      (Ctrl+C, Ctrl+X, Ctrl+V) i tažením přes záložku.
+- [ ] **6a: jedno tlačítko „Přečíst sken“** (přečte přes OCR-boy, ukáže kontrolu, uloží Word; kopie PDF s textem jako
+      vedlejší výstup). Mění, co je vidět → větev `vzhled-…`, snímky z Windows, do `main` až po schválení.
+- [ ] **Viditelnost rep (1a–3a):** OCR, PDF-boy a STANDARDS mají být soukromá; přepíná Ondřej na GitHubu (sandbox nastavení
+      repa měnit nesmí). Stav k 2026-12-17 23:36: všechna tři ještě veřejná. Po přepnutí ověřit a zapsat sem; stažení
+      z Releases pak chce přihlášení a sestavení ve Windows čerpá minuty Actions. Do té doby `unik.py` před každým pushem.
+- [ ] **7a (později):** opravy z kontroly zapsat i do textové vrstvy kopie PDF.
+- [ ] 3b, co zbylo: strany přetažené na pruh záložek pustit rovnou na záložku (teď se záložka přepne a pouští se do
+      dokumentu); složka přetažená do okna (teď zpráva; vyřeší Průzkumník 3d); zkopírované strany vložit jinde jako soubor
+      PDF (e-mail, Průzkumník); tlačítka Kopírovat / Vložit strany v organizéru (jen na Ondřejovo přání – nová tlačítka).
 - [ ] **3d Průzkumník** („určitě ano“): strom složek + náhledy PDF s filtrem, ikona v levém pruhu; změna vzhledu → větev
       `vzhled-…` a snímky z Windows k posouzení. Vzor: PicsViewer `ui/panels.py` (jen číst).
 - [ ] 2a: OpenCV a numpy ven ze sestavení (−110 MB), až Ondřej vyzkouší převod přes OCR-boy na svém stroji (D-054).
@@ -97,8 +103,7 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
 - [x] **Sada Boy (Ondřej 2026-12-11, 1a–4a) – hotovo v 0.8.0** (D-047 až D-053): OCR přes OCR-boy, vlastní OCR zmrazené
       jako nouzové; složka `Boy\`, `nastroj.json`, „Otevřít v…“; „Odeslat do“; test rozpočtu kroků ≤ 3 pro 8 běžných úkolů.
 - [ ] **Sada Boy – dál:** OpenCV a numpy ze sestavení (−110 MB; čeká na volbu k převodu skenů, D-054); převod skenů a fotek
-      do Wordu a Excelu přes OCR-boy (nabídnout „Otevřít v OCR-boy“, nebo číst jeho model); přetažení víc PDF do okna nabídne
-      Sloučit; kopírování stran mezi záložkami; upravený obrázek z Paint-Boy zpět do PDF jedním krokem (teď Shift+F5 a výběr);
+      do Wordu a Excelu přes OCR-boy (nabídnout „Otevřít v OCR-boy“, nebo číst jeho model); upravený obrázek z Paint-Boy zpět do PDF jedním krokem (teď Shift+F5 a výběr);
       zdvořilé zrušení OCR (teď se strom procesů ukončuje natvrdo); semafor strany už během čtení (až ho OCR-boy pošle
       v události `strana_hotova`). Popis sady: `docs/SADA_BOY.md`.
 - [ ] Skutečné dokumenty 2026-12-10 (soukromé OCR-testdata, jen čísla): převzít jádro OCR-boy 0.5.0 (na 22 fotkách 98,7 % proti
@@ -160,7 +165,7 @@ Verze 0.3.0 „moderní vzhled“ (D-023 až D-026; lišta F2–F10 skrytá podl
       a černobílých skenech; pořadí textu u fotek dvousloupcových stránek; ruční písmo se nečte vůbec (jen se nahlásí jako nepřečtená plocha);
       nabídka OCR při hledání ve složce, které přeskočilo skeny; oprava rozpoznaného slova přímo v okně výsledku.
 - [ ] Word/Excel → PDF: příkaz v okně (jádro `tools.office_to_pdf` existuje, hledá LibreOffice).
-- [ ] Kopírování stran mezi záložkami (Ctrl+C / Ctrl+V v organizéru).
+- [x] Kopírování stran mezi záložkami (Ctrl+C / Ctrl+V v organizéru) – 0.10.0 (D-063).
 - [ ] Vodoznak, číslování stran, záhlaví a zápatí, ořez stran.
 - [ ] Tisk: brožura a víc stran na list vlastním kódem (teď to umí jen ovladač tiskárny).
 - [ ] Vyplňování formuláře kliknutím přímo na pole ve stránce; přepínače (radio).

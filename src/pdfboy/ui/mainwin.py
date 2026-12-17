@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import os
 import time
 
@@ -11,10 +12,11 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QMainWindow
 
 from .. import APP_NAME
 from ..core.vdoc import NeedsPassword, VDoc, WrongPassword
-from . import chrome, dialogs, history_ui, menus, ocr_ui, ops, theme, welcome
+from . import chrome, dialogs, history_ui, menus, ocr_ui, ops, ops_tabs, theme, welcome
 from .commands import Commands, Palette
 from .doctab import DocTab
 from .find import FindMixin
+from .pagegrid import MIME as PAGES_DRAG
 from .render import Renderer
 
 STATE_VERSION = {False: 0, True: 3}       # verze uloženého rozložení lišt: klasický vzhled, moderní vzhled
@@ -140,6 +142,7 @@ class MainWindow(FindMixin, QMainWindow):
         tab.grid.activatedRow.connect(lambda row, t=tab: (t.set_organizer(False), t.view.goto(row), self.update_ui()))
         tab.grid.rowsMoved.connect(lambda rows, t=tab: t.refresh(rows))
         tab.grid.filesDropped.connect(lambda paths, at: ops.insert_files(self, paths, at))
+        tab.grid.pagesDropped.connect(lambda info, at: self.guarded("Strany se nepodařilo vložit", ops_tabs.drop_pages, self, info, at))
         tab.grid.deleteRequested.connect(lambda: ops.delete_pages(self))
         tab.grid.menuRequested.connect(lambda pos: menus.page_menu(self).exec(pos))
         idx = self.tabs.addTab(tab, tab.title())
@@ -350,14 +353,33 @@ class MainWindow(FindMixin, QMainWindow):
             QTimer.singleShot(0, lambda c=pal.chosen: self.cmd.run(c))
 
     def dragEnterEvent(self, e):
-        if e.mimeData().hasUrls():
+        if e.mimeData().hasUrls() or (e.mimeData().hasFormat(PAGES_DRAG) and self.tab()):
             e.acceptProposedAction()
 
     def dropEvent(self, e):
-        paths = [u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
-        for p in paths:
-            self.open_path(p)
-        e.acceptProposedAction()
+        md = e.mimeData()
+        if md.hasFormat(PAGES_DRAG):                           # strany tažené z jiného dokumentu puštěné na stránku
+            info = json.loads(bytes(md.data(PAGES_DRAG)).decode())
+            e.setDropAction(Qt.DropAction.IgnoreAction)        # zdroj tažení nesmí strany odebrat
+            e.accept()
+            QTimer.singleShot(0, lambda: self.guarded("Strany se nepodařilo vložit", ops_tabs.drop_pages, self, info, None))
+            return
+        paths = [u.toLocalFile() for u in md.urls() if u.isLocalFile()]
+        e.acceptProposedAction()                               # dotaz až po návratu z události: Průzkumník Windows
+        QTimer.singleShot(0, lambda: self.dropped(paths))      # jinak čeká na konec přetažení a nejde ovládat
+
+    def dropped(self, paths):
+        return self.guarded("Přetažené soubory se nepodařilo otevřít", ops_tabs.dropped, self, paths)
+
+    def guarded(self, title: str, fn, *args):
+        """Zavolá obsluhu ze slotu nebo časovače a chybu ukáže dialogem (výjimka ve slotu by nebyla vidět)."""
+        try:
+            return fn(*args)
+        except Exception as ex:
+            dialogs.error(self, title, f"{type(ex).__name__}: {ex}")
+
+    def clip_changed(self):
+        ops_tabs.clip(self)                                    # ve schránce je něco jiného → zkopírované strany z paměti
 
     def _restore_window(self):
         st = self.cfg.state
