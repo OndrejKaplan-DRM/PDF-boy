@@ -311,7 +311,15 @@ def shot_read(app, win, out: str, style: str, w: int, h: int, src: str, model: s
         print("snímek: 14_precist_sken_sipka")
     reading = {"strany": [{"semafor": "žlutá", "kontrola": []}], "ocrboy": {"verze": "0.7.0", "profil": "rychly"},
                "vystupy": {"pdf": src}}
-    cw = convert_ui.open_window(win, model, os.path.splitext(src)[0], rep, reading=reading)
+    import json
+    with open(model, encoding="utf-8") as f:                    # i stránky modelu ať říkají totéž co pruh nahoře
+        data = json.load(f)
+    for page in data.get("doc", data).get("pages", []):
+        page["source"] = "ocrboy"
+    shown = os.path.join(out, "model_ukazka.json")
+    with open(shown, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    cw = convert_ui.open_window(win, shown, os.path.splitext(src)[0], rep, reading=reading)
     cw.force_close = True
     cw.move(0, 0)
     cw.resize(w, h)
