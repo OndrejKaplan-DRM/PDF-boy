@@ -5,6 +5,12 @@ oddíl, D-064) → **0.10.0**: víc souborů přetažených do okna nabídne Slo
 přes záložku (D-063).
 Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
 
+- **Větev `vzhled-0.11` (0.11.0, D-065 – rozhodnutí je zapsané na větvi) čeká na Ondřejovo schválení:** jedno tlačítko
+  „Přečíst sken“ místo OCR a převodu zvlášť – čte hned, po dočtení otevře pracovní kopii s kontrolou, samo se neuloží nic;
+  v pracovní kopii nově „Uložit PDF s textem“. Místně 319 testů a 23 se skutečným OCR-boy 0.7.0, zkouška okna ze zdrojáku
+  17 kroků. Snímky z Windows (běh 50234209477, `f2c6510`): větev `ci-nahled`, `nahled/moderni_125/modern_13_sken_nabidka.png`,
+  `…_14_precist_sken_sipka.png`, `…_15_precist_sken_kopie.png`; Ondřej je dostal v chatu 2026-12-18. Do `main` až po jeho „ano“.
+
 - **Vydaná verze je 0.10.0** (`main` `6181499`, sestavení 50181924928, 2026-12-17 23:53 UTC, Releases → „prubezne“, zip 110 MB
   (115 742 062 B), sha256 `74d0eab3ab7f09eceafde4e21e3660207ce0a3cfafac29583cad2ed1a1092bec`): 310 testů na Windows
   (919 s – pomalejší server než minule, nejpomalejší jsou testy vestavěného OCR), start 990 ms první a 674 ms teplý, zkouška
@@ -296,10 +302,11 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 1. **0.10.0 je vydaná** (sestavení 50181924928, čísla nahoře). Stav z Windows: `git fetch --depth=1 origin ci-results &&
    git show FETCH_HEAD:out/stav.txt`; zkouška sestavené aplikace má 16 kroků, schránka systému ve Windows značku stran nese.
    Na Ondřejově stroji 0.9.0 ani 0.10.0 ještě neběžela.
-2. **Další krok je 6a: jedno tlačítko „Přečíst sken“** (D-064): přečte přes OCR-boy jednou (pracovní proces už vydává i model
-   převodu, D-058), otevře pracovní kopii s kontrolou a konečný výsledek je Word; kopie PDF s textem jako vedlejší výstup.
-   Mění, co je vidět (lišta, žlutý pruh, okno výsledku OCR) → větev `vzhled-…`, snímky z Windows (`nahled.yml` → `ci-nahled`),
-   do `main` až po Ondřejově schválení. Pak 3d Průzkumník (stejná cesta), 7a později.
+2. **6a „Přečíst sken“ je hotové na větvi `vzhled-0.11` a čeká na schválení** (snímky dostal 2026-12-18). Po Ondřejově „ano“:
+   `git checkout main && git merge vzhled-0.11`, místně `python spustit.py --selftest SLOŽKA` (17 kroků), `unik.py`, push →
+   sestavení a vydání 0.11.0. Po „ne“ nebo připomínkách upravit na větvi a poslat nové snímky. Kód: `ui/read_ui.py`, běh čtení
+   `ui/ocr_ui.py` (`read`), okno `ui/convert_win.py` (`save_pdf`, `reading`). Pak 3d Průzkumník (stejnou cestou přes větev
+   `vzhled-…`; staví na týchž souborech lišty a nabídek, proto až po verdiktu k 6a), 7a později.
 3. **Ondřej má zkusit na svém stroji** (ptát se na to, co vidí; 0.9.0 u něj ještě neběžela): a) přetáhnout dvě PDF najednou
    do okna → otázka → Sloučit do jednoho; b) F4, označit strany, Ctrl+C, klik na jinou záložku, Ctrl+V; c) strany táhnout
    myší nad jinou záložku, počkat, až se přepne, a pustit do dokumentu; d) z 0.9.0: sken → Ctrl+Shift+R → „Zkontrolovat
