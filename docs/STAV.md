@@ -5,7 +5,14 @@ oddíl, D-064) → **0.10.0**: víc souborů přetažených do okna nabídne Slo
 přes záložku (D-063).
 Další sešna začíná oddílem **„Kde začít příště“** dole, pak `TODO.md`. Předávky na claude.ai číst netřeba.
 
-- **0.10.0 je v `main`; sestavení ve Windows: viz „Kde začít příště“ bod 1** (čísla doplní commit po doběhnutí CI).
+- **Vydaná verze je 0.10.0** (`main` `6181499`, sestavení 50181924928, 2026-12-17 23:53 UTC, Releases → „prubezne“, zip 110 MB
+  (115 742 062 B), sha256 `74d0eab3ab7f09eceafde4e21e3660207ce0a3cfafac29583cad2ed1a1092bec`): 310 testů na Windows
+  (919 s – pomalejší server než minule, nejpomalejší jsou testy vestavěného OCR), start 990 ms první a 674 ms teplý, zkouška
+  sestavené aplikace 16 kroků (nově strany přes schránku systému – poznámka kroku: „schránka systému nese značku“ – a sloučení
+  přetažených souborů; snímek `out/selftest/07_strany_ze_schranky.png`), převod v sestavené aplikaci docx 107 756 B
+  a xlsx 2 730 B, složka 258 MB. Vestavěné (nouzové) OCR na 120 případech beze změny (tichá čísla 11, ke kontrole 489 slov
+  = 3,5 %). **Sada ve Windows:** vydaný OCR-boy 0.7.0 vedle sestaveného PDF-boy, všech 22 zkoušek se skutečným OCR-boy (109 s).
+  Skutečné tažení myší (strany přes záložku) ve Windows nikdo nezkusil – testy posílají napodobené události.
 - Předchozí 0.9.0 (`main` `b17481f`, sestavení 49134359221, 2026-12-13 16:56 UTC, Releases → „prubezne“, zip 110 MB
   (115 723 194 B), sha256 `8cb63a5519078882689c49c240b27a2bbea21c5f2c1b5fb489523096136a361c`): 291 testů na Windows (602 s),
   start 903 ms první a 565 ms teplý, zkouška sestavené aplikace 14 kroků (nově převod do Wordu třikrát po sobě s kontrolou
@@ -286,9 +293,9 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 
 ## Kde začít příště
 
-1. **0.10.0 je v `main`.** Stav sestavení ve Windows: `git fetch --depth=1 origin ci-results && git show FETCH_HEAD:out/stav.txt`;
-   zkouška sestavené aplikace má mít 16 kroků – u kroku „strany do jiného dokumentu přes schránku“ si přečti poznámku
-   (`out/selftest/selftest.json`): má říkat „schránka systému nese značku“. Snímek `out/selftest/07_strany_ze_schranky.png`.
+1. **0.10.0 je vydaná** (sestavení 50181924928, čísla nahoře). Stav z Windows: `git fetch --depth=1 origin ci-results &&
+   git show FETCH_HEAD:out/stav.txt`; zkouška sestavené aplikace má 16 kroků, schránka systému ve Windows značku stran nese.
+   Na Ondřejově stroji 0.9.0 ani 0.10.0 ještě neběžela.
 2. **Další krok je 6a: jedno tlačítko „Přečíst sken“** (D-064): přečte přes OCR-boy jednou (pracovní proces už vydává i model
    převodu, D-058), otevře pracovní kopii s kontrolou a konečný výsledek je Word; kopie PDF s textem jako vedlejší výstup.
    Mění, co je vidět (lišta, žlutý pruh, okno výsledku OCR) → větev `vzhled-…`, snímky z Windows (`nahled.yml` → `ci-nahled`),
