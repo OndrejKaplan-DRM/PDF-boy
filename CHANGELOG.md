@@ -1,5 +1,21 @@
 # Změny
 
+## 0.11.0 – na větvi `vzhled-0.11`, čeká na Ondřejovo schválení (volba 6a: jedno tlačítko „Přečíst sken“)
+
+**Přečíst sken** (D-065). Na liště, ve žlutém pruhu nad skenem a na Ctrl+Shift+R je jedno tlačítko místo dvou („OCR“
+a „Převést do Wordu a Excelu“). Klikneš a program čte – na nic se předem neptá; žlutý pruh ukazuje stranu, krok, čas
+a odhad, kolik zbývá. Po dočtení se sama otevře pracovní kopie: vlevo originál, vpravo přečtený text, nahoře nejistá místa
+jedno po druhém. **Samo se neuloží nic.** Ukládáš v pracovní kopii: Uložit Word, Uložit Excel a nově Uložit PDF s textem
+(prohledávatelná kopie skenu). Když jsi v kontrole něco opravil, okno při ukládání PDF řekne, že opravy jsou zatím jen
+ve Wordu a Excelu (zápis oprav do PDF je volba 7a, později).
+
+Šipka vedle tlačítka: Přečíst jen tuto stranu, Přečíst důkladně (asi 1,7× déle), OCR s volbami (kopie PDF, text a tabulky
+CSV rovnou do souborů, jako dřív), Převést do Wordu a Excelu (pro dokumenty, které text už mají). U dokumentu s textem
+tlačítko řekne, že číst není co, a nabídne převod. Bez OCR-boy čte nouzově vestavěné OCR (bez kopie PDF).
+
+Testy: 319 (dřív 308) a 23 proti skutečnému OCR-boy; zkouška sestavené aplikace má 17 kroků. Rozpočet kroků:
+sken do Wordu 3 kroky.
+
 ## 0.10.0 – 2026-12-18 (volby Ondřeje 2026-12-17 „1a–8a“: nejdřív 3b)
 
 **Sloučení přetažením** (D-062). Když do okna přetáhneš víc souborů najednou (PDF a obrázky), okno se zeptá: „Sloučit do

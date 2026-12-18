@@ -68,7 +68,7 @@ def test_window_offers_recognize_again_only_for_broken_layer(win, tmp_path):
     win.open_path(str(tmp_path / "rozbity.pdf"))
     QTest.qWait(700)
     assert win.ocr_bar.isVisible() and "rozbitý" in win.ocr_bar.label.text()
-    assert win.ocr_bar.action.text().startswith("Rozpoznat znovu") and win.ocr_bar.replace
+    assert win.ocr_bar.action.text() == "Přečíst sken znovu" and win.ocr_bar.replace
 
 
 @needs_data

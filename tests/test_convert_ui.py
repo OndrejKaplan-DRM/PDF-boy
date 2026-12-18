@@ -233,30 +233,32 @@ def test_image_with_text_is_offered_and_read_like_a_scan(cwin, pdfs, tmp_path):
     assert ocr_ui.hint(win, "open")                                # nabídka hned po otevření (v aplikaci ji pouští časovač)
     bar = win.ocr_bar
     assert bar.isVisible() and "obrázek (JPG), ne PDF" in bar.label.text()
-    assert bar.convert.isVisible() and "Word" in bar.convert.text() and "OCR" in bar.action.text()
-    dialogs.ask_hook = lambda title, fields: {"scope": "all", "pdf": True, "txt": False, "csv": False, "careful": False}
-    bar.action.click()                                             # „Rozpoznat text (OCR)…“
-    assert win.ocr_job is not None and not bar.convert.isVisible() # během práce je v pruhu jen průběh a Zrušit
+    assert bar.action.text() == "Přečíst sken" and not hasattr(bar, "convert")     # jedno tlačítko (volba 6a)
+    dialogs.ask_hook = None                                        # „Přečíst sken“ se předem na nic neptá
+    bar.action.click()
+    assert win.ocr_job is not None and bar.action.text() == "Zrušit"               # během práce je v pruhu průběh a Zrušit
     assert wait(app, lambda: win.ocr_job is None, 240)
+    pump(app)
+    wins = convert_ui.windows(win)
+    assert len(wins) == 1 and not shown, shown
+    assert wins[0].orig.pix is not None and "Zkušební" in wins[0].edit.toPlainText()
+    assert sorted(f for f in os.listdir(tmp_path) if os.path.isfile(tmp_path / f)) == ["fotka.jpg"]   # samo se nic neuložilo
+    wins[0].force_close = True
+    wins[0].close()
+    pump(app)
+    assert wait(app, lambda: os.listdir(work) == [], 15), os.listdir(work)
+    # OCR s volbami (Nástroje → Čtení skenu: další možnosti) dál umí uložit kopii PDF s textem rovnou vedle obrázku
+    dialogs.ask_hook = lambda title, fields: {"scope": "all", "pdf": True, "txt": False, "csv": False, "careful": False}
+    win.cmd.run("tool.ocr")
+    assert win.ocr_job is not None
+    assert wait(app, lambda: win.ocr_job is None, 240)
+    dialogs.ask_hook = None
     out = win.ocr_last["vystupy"]["pdf"]
     assert out == str(tmp_path / "fotka (ocr).pdf") and not shown, shown           # kopie je PDF vedle obrázku
     copy_doc = pymupdf.open(out)
     assert copy_doc.page_count == 1 and len(copy_doc[0].get_text("words")) > 50
     assert os.path.getsize(src) == os.path.getsize(pdfs["jpg"])    # obrázek sám beze změny
     win.ocr_result.close()
-    pump(app)
-    assert ocr_ui.hint(win, "open")
-    dialogs.ask_hook = lambda title, fields: {"scope": "all", "window": True}
-    bar.convert.click()                                            # „Převést do Wordu a Excelu…“ přímo z nabídky
-    assert win.ocr_job is not None
-    assert wait(app, lambda: win.ocr_job is None, 240)
-    pump(app)
-    dialogs.ask_hook = None
-    wins = convert_ui.windows(win)
-    assert len(wins) == 1 and not shown, shown
-    assert wins[0].orig.pix is not None and "Zkušební" in wins[0].edit.toPlainText()
-    wins[0].force_close = True
-    wins[0].close()
     pump(app)
     assert wait(app, lambda: os.listdir(work) == [], 15), os.listdir(work)
 

@@ -174,3 +174,60 @@ def test_ocr_run_gives_the_review_model_from_the_same_reading(real, tmp_path):
         data = json.load(f)
     assert data["zdroj"] == src and [p.source for p in conv_model.from_dict(data).pages] == ["ocrboy", "ocrboy"]
     assert 1 <= len(rep["ocrboy"]["velikosti"]) <= 3                               # pár velikostí písma, ne řádek co velikost
+
+
+def test_one_button_reads_through_the_real_ocrboy_into_the_working_copy(real, tmp_path, monkeypatch):
+    """„Přečíst sken“ (D-065) celou cestou: okno → pracovní proces → skutečný OCR-boy → pracovní kopie → PDF s textem."""
+    from PySide6.QtWidgets import QApplication
+    from pdfboy.config import Config
+    from pdfboy.ui import convert_ui, dialogs, ocr_ui, style
+    from pdfboy.ui.mainwin import MainWindow
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setenv("PDFBOY_CONFIG", str(tmp_path / "cfg"))
+    work = tmp_path / "docasne"
+    work.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(work))
+    src = str(tmp_path / "sken.pdf")
+    truth = boy_cases.scan(src, "sklon3", pages=2)
+    before = open(src, "rb").read()
+    cfg = Config()
+    style.apply(app, cfg)
+    win = MainWindow(cfg)
+    win.show()
+    dialogs.confirm_hook = lambda title, text: True
+    dialogs.ask_hook = lambda title, fields: pytest.fail(f"„Přečíst sken“ se předem neptá: {title}")
+    try:
+        win.open_path(src)
+        assert ocr_ui.reader(win)[0] == "ocrboy"
+        win.cmd.run("tool.read")
+        end = time.time() + 300
+        while win.ocr_job is not None and time.time() < end:
+            app.processEvents()
+            time.sleep(0.02)
+        assert win.ocr_job is None, "čtení nedoběhlo do 5 minut"
+        for _ in range(30):
+            app.processEvents()
+        cw, = convert_ui.windows(win)
+        text = cw.edit.toPlainText()
+        assert "Zkušební stránka pro sadu Boy" in text and "Faktura" in text and len(cw.model.pages) == 2
+        assert "četl OCR-boy" in cw.banner.text() and "Přečteno stran: 2" in win.statusBar().currentMessage()
+        assert [f for f in os.listdir(tmp_path) if os.path.isfile(tmp_path / f)] == ["sken.pdf"]    # samo se nic neuložilo
+        out = str(tmp_path / "ulozeno.pdf")
+        dialogs.path_hook = lambda title, default: out
+        assert cw.save_pdf() == out
+        errs = boy_cases.layer_errors(out, truth)
+        assert all(e["chybi"] <= 2 and e["max"] < 3.0 for e in errs), errs
+        assert open(src, "rb").read() == before
+        cw.force_close = True
+        cw.close()
+        end = time.time() + 15
+        while os.listdir(work) and time.time() < end:
+            app.processEvents()
+            time.sleep(0.05)
+        assert os.listdir(work) == [], os.listdir(work)
+    finally:
+        dialogs.path_hook = None
+        dialogs.ask_hook = None
+        dialogs.confirm_hook = lambda title, text: True
+        win.close()
+        dialogs.confirm_hook = None

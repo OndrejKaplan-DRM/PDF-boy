@@ -75,6 +75,11 @@ def worker_command(args: list[str]) -> tuple[str, list[str]]:
     return sys.executable, [os.path.join(paths.app_dir(), "spustit.py"), "--cli", *args]
 
 
+READ_TEXT = "Přečíst sken"
+READ_TIP = ("Přečte text ze skenu nebo obrázku a ukáže ho vedle originálu ke kontrole nejistých míst.\n"
+            "Uloží se až potom, co řeknete: do Wordu, do Excelu nebo jako PDF s textem. Originál se nemění.")
+
+
 class HintBar(QFrame):
     """Nemodální pruh u lišty hledání (klasický vzhled dole nad ní, moderní nahoře pod ní): nabídka OCR a průběh rozpoznávání. Nikdy nevyskakuje sám od sebe –
     ukáže se, až když uživatel udělá něco, co na skenu nemůže fungovat (hledání, výběr textu, export textu)."""
@@ -87,17 +92,14 @@ class HintBar(QFrame):
         lay = QHBoxLayout(self)
         lay.setContentsMargins(8, 3, 6, 3)
         self.label = QLabel()
-        self.action = QPushButton("Rozpoznat text (OCR)…")
+        self.action = QPushButton(READ_TEXT)                       # jedno tlačítko místo OCR a převodu zvlášť (volba 6a, D-065)
+        self.action.setToolTip(READ_TIP)
         self.action.clicked.connect(self._act)
-        self.convert = QPushButton("Převést do Wordu a Excelu…")   # u skenu a obrázku rovnou i cesta k upravitelnému textu
-        self.convert.setToolTip("Přečte text, ukáže ho vedle originálu ke kontrole nejistých míst a uloží do Wordu a Excelu")
-        self.convert.clicked.connect(self._convert)
         self.close_btn = QPushButton("×")
         self.close_btn.setFixedWidth(24)
         self.close_btn.setToolTip("Zavřít (u tohoto dokumentu už nenabízet)")
         self.close_btn.clicked.connect(self._dismiss)
         lay.addWidget(self.label, 1)
-        lay.addWidget(self.convert)
         lay.addWidget(self.action)
         lay.addWidget(self.close_btn)
         self.mode = "hint"
@@ -117,8 +119,8 @@ class HintBar(QFrame):
         self.replace = replace
         self.label.setText(text)
         self.label.setWordWrap(True)
-        self.action.setText("Rozpoznat znovu (OCR)…" if replace else "Rozpoznat text (OCR)…")
-        self.convert.show()
+        self.action.setText(READ_TEXT + " znovu" if replace else READ_TEXT)   # rozbitou vrstvu nahradí nové čtení
+        self.action.setToolTip(READ_TIP)
         self.show()
 
     def progress(self, text: str):
@@ -129,7 +131,7 @@ class HintBar(QFrame):
         self.text = text
         self._tick()
         self.action.setText("Zrušit")
-        self.convert.hide()
+        self.action.setToolTip("Zastaví čtení. Nic se neuloží.")
         self.show()
 
     def _tick(self):
@@ -146,13 +148,9 @@ class HintBar(QFrame):
         if self.mode == "job":
             cancel(self.win)
         else:
+            from . import read_ui
             self.hide()
-            start(self.win, replace=getattr(self, "replace", False))
-
-    def _convert(self):
-        from . import convert_ui
-        self.hide()
-        convert_ui.start(self.win)
+            read_ui.start(self.win)
 
     def _dismiss(self):
         tab = self.win.tab()
@@ -282,7 +280,11 @@ def start(win, options: dict | None = None, replace: bool = False):
     folder = os.path.dirname(tab.path) if tab.path else win.cfg.state.get("last_dir", os.path.expanduser("~"))
     base = os.path.join(folder, os.path.splitext(os.path.basename(tab.path))[0] if tab.path else "sloučeno")
     args = ["ocr", src, "--json"]
-    args += ["--pdf", safeio.copy_name(base + ".pdf", "ocr")] if ans.get("pdf", True) else ["--bez-pdf"]
+    read = bool(ans.get("read") and keep)                          # „Přečíst sken“: vše jen do pracovní složky, ukládá až
+    if read:                                                       # pracovní kopie (Uložit Word / Excel / PDF s textem)
+        args += ["--pdf", os.path.join(keep, os.path.basename(base) + " (ocr).pdf")]
+    else:
+        args += ["--pdf", safeio.copy_name(base + ".pdf", "ocr")] if ans.get("pdf", True) else ["--bez-pdf"]
     if ans.get("txt"):
         args += ["--text", base + " (ocr).txt"]
     if ans.get("csv"):
@@ -307,12 +309,13 @@ def start(win, options: dict | None = None, replace: bool = False):
     env.insert("PDFBOY_OCR_SKUPINA", "1")                          # mimo Windows: vlastní skupina procesů, ať jde zrušit celá
     proc.setProcessEnvironment(env)
     win.ocr_job = {"proc": proc, "tab": tab, "tmp": tmp, "buf": b"", "report": None, "err": b"", "keep": keep,
-                   "password": vdoc.main.password if vdoc.main and not built else ""}
+                   "password": vdoc.main.password if vdoc.main and not built else "", "read": read, "t0": time.monotonic(),
+                   "what": "Čtu sken" if read else "OCR"}
     proc.readyReadStandardOutput.connect(lambda: _read(win))
     proc.readyReadStandardError.connect(lambda: win.ocr_job and win.ocr_job.__setitem__("err", win.ocr_job["err"] + bytes(proc.readAllStandardError())))
     proc.finished.connect(lambda code, _status: _done(win, code))
     proc.errorOccurred.connect(lambda _e: proc.state() == QProcess.ProcessState.NotRunning and _done(win, -1))
-    win.ocr_bar.progress("OCR: připravuji…")
+    win.ocr_bar.progress(win.ocr_job["what"] + ": připravuji…")
     program, full = worker_command(args)
     proc.start(program, full)
 
@@ -331,9 +334,11 @@ def _read(win):
         if msg.get("udalost") == "strana":
             job["done"] = msg["hotovo"]
             job.setdefault("graded", []).append(f"{msg['strana']}: {msg['semafor']}")
-            win.ocr_bar.progress(f"OCR: hotovo {msg['hotovo']} z {msg['z']} stran (" + ", ".join(job["graded"][-3:]) + ")")
+            job["eta"] = eta_text(job, msg["hotovo"], msg["z"])
+            win.ocr_bar.progress(f"{job.get('what', 'OCR')}: hotovo {msg['hotovo']} z {msg['z']} stran ("
+                                 + ", ".join(job["graded"][-3:]) + ")" + job["eta"])
         elif msg.get("udalost") == "faze":
-            win.ocr_bar.progress(phase_text("OCR", job, msg))
+            win.ocr_bar.progress(phase_text(job.get("what", "OCR"), job, msg))
             live_event(job, msg)
         elif msg.get("udalost") == "konec":
             job["report"] = msg["zprava"]
@@ -353,7 +358,15 @@ def phase_text(what: str, job: dict, msg: dict) -> str:
         job["phase"] = msg["text"]
     k, n, real = job.get("page", (0, 0, 0))
     where = f"strana {k} z {n}" + (f" (v dokumentu {real})" if real != k else "") if n else "připravuji"
-    return f"{what}: {where} – {job.get('phase', '')}…"
+    return f"{what}: {where} – {job.get('phase', '')}…" + job.get("eta", "")
+
+
+def eta_text(job: dict, done: int, total: int) -> str:
+    """Odhad zbývajícího času z dosavadního tempa po stranách: „ · zbývá asi 3 min“ (prázdné, dokud není z čeho)."""
+    if not job.get("t0") or done <= 0 or done >= total:
+        return ""
+    left = (time.monotonic() - job["t0"]) / done * (total - done)
+    return " · zbývá asi " + ("necelá minuta" if left < 55 else f"{round(left / 60) or 1} min")
 
 
 def live_event(job: dict, msg: dict) -> None:
@@ -441,6 +454,9 @@ def _done(win, code: int):
     if not rep["strany"]:
         dialogs.info(win, "OCR", "Na vybraných stranách nebylo co rozpoznat.")
         return
+    if job.get("read"):                                            # „Přečíst sken“: rovnou pracovní kopie s kontrolou
+        from . import read_ui
+        return read_ui.finish(win, job, rep, keep)
     from .ocr_result import ResultDialog
     old = getattr(win, "ocr_result", None)                         # předchozí výsledek zavřít (uklidí svůj nepoužitý model)
     if old is not None:
