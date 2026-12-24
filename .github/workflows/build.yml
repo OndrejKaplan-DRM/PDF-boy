@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p out
-          python -m pip install -r requirements.txt -r requirements-dev.txt 2>&1 | tail -3
+          python -m pip install -r requirements.txt -r tests/requirements.txt 2>&1 | tail -3
           python -m pip list > out/pip-list.txt
       - name: jazyková data pro OCR a zkouška OCR z Windows
         shell: pwsh
@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: ruff check src tests packaging build.py spustit.py
       - name: testy jádra a okna na Windows (bez pomalého OCR)
-        timeout-minutes: 20          # celá sada 2026-12-17: 919 s, z toho třetina vestavěné OCR; meze jednoho testu jsou v pytest.ini
+        timeout-minutes: 20          # celá sada 2026-12-17: 919 s, z toho třetina vestavěné OCR; meze jednoho testu jsou v pyproject.toml
         shell: bash
         run: |
           set -o pipefail

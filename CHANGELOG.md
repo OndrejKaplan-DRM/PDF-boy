@@ -1,6 +1,11 @@
 # Změny
 
-## 0.11.0 – na větvi `vzhled-0.11`, čeká na Ondřejovo schválení (volba 6a: jedno tlačítko „Přečíst sken“)
+## 0.11.1 – 2026-12-24 (učesání kódu, D-066)
+
+Program se chová stejně. Uvnitř: čtení skenu a převod mají jeden společný běh na pozadí, velké moduly a příkazová řádka jsou
+rozdělené, testy mají společné pomocníky a časové meze. Ve složce aplikace je nově `BUILD.json` (verze, commit, čas, otisk exe).
+
+## 0.11.0 – 2026-12-24 (volba 6a: jedno tlačítko „Přečíst sken“)
 
 **Přečíst sken** (D-065). Na liště, ve žlutém pruhu nad skenem a na Ctrl+Shift+R je jedno tlačítko místo dvou („OCR“
 a „Převést do Wordu a Excelu“). Klikneš a program čte – na nic se předem neptá; žlutý pruh ukazuje stranu, krok, čas

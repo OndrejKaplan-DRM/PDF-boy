@@ -28,7 +28,7 @@ Přehled kláves: `F1` v aplikaci nebo `packaging/CTI-ME.txt`. Úplný seznam fu
 ## Vývoj
 
 ```text
-pip install -r requirements.txt -r requirements-dev.txt
+pip install -r requirements.txt -r tests/requirements.txt
 python packaging/get_tessdata.py         # jazyková data pro OCR (8 MB, do složky ocr/tessdata)
 python spustit.py soubor.pdf            # spuštění ze zdrojů
 python -m pytest tests -q                # testy jádra i okna (bez obrazovky)

@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p nahled
-          python -m pip install -r requirements.txt -r requirements-dev.txt 2>&1 | tail -2
+          python -m pip install -r requirements.txt -r tests/requirements.txt 2>&1 | tail -2
       - name: testy okna a vzhledu na Windows
         shell: bash
         run: |

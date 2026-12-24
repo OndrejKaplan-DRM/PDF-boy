@@ -5,7 +5,7 @@ Krátké schválně. Podrobnosti v `docs/`.
 ## Na začátku
 
 1. Přečti `docs/STAV.md` (kde jsme skončili), `TODO.md`, `.std/lessons.md` a Varování v `.std/digest.md`.
-2. `pip install --break-system-packages -r requirements.txt -r requirements-dev.txt` (PyMuPDF **1.28.2**, ne 2.x). Pak `python packaging/get_tessdata.py` (bez dat se testy OCR přeskočí).
+2. `pip install --break-system-packages -r requirements.txt -r tests/requirements.txt` (PyMuPDF **1.28.2**, ne 2.x). Pak `python packaging/get_tessdata.py` (bez dat se testy OCR přeskočí).
 3. `python3 <STANDARDS>/scripts/std.py session start "co dnes" --repo .` – jako první příkaz sešny, ne zpětně (jinak je trvání sešny v deníku nesmysl).
    Když STANDARDS nejde připojit, `std.py` je i v uloženém skillu `sw-standardy` (`scripts/std.py`).
 
@@ -29,7 +29,12 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 | OCR přes OCR-boy: volání, smlouva, co čteme, podněty pro ně | `docs/OCR.md` (nahoře), `docs/SYNC_OCR.md` (dole); kód `core/ocrboy*.py` |
 | Rozpočet „běžný úkol ≤ 3 kroky“ | `tests/steps.py` (počítadlo), `tests/test_steps.py`, tabulka v `docs/FUNKCE.md` |
 | Strany mezi dokumenty (schránka, tažení přes záložku) a víc souborů přetažených do okna | `ui/ops_tabs.py`, `tests/test_pages_clip.py` (D-062, D-063) |
-| „Přečíst sken“: jedno tlačítko → čtení → pracovní kopie → Uložit Word / Excel / PDF s textem | `ui/read_ui.py`, `tests/test_read_ui.py` (D-065); běh čtení `ui/ocr_ui.py`, okno `ui/convert_win.py` |
+| „Přečíst sken“: jedno tlačítko → čtení → pracovní kopie → Uložit Word / Excel / PDF s textem | `ui/read_ui.py`, `tests/test_read_ui.py` (D-065); běh čtení `ui/ocr_ui.py`, okno `ui/convert_win.py` (stavba `ui/convert_build.py`) |
+| Práce na pozadí (spuštění procesu, průběh, zrušení, úklid) pro čtení i převod | `ui/job.py` (jediné místo, D-066) |
+| Operace z okna: uložit a sloučit / strany / zobrazení a hledání / strany mezi dokumenty | `ui/ops.py` / `ops_pages.py` / `ops_view.py` / `ops_tabs.py` |
+| Příkazová řádka | `cli.py` → `VERBS` (OCR a převod `ocr_cli.py`) |
+| Pomocníci testů okna a přípravky `app`, `win`, `owin`, `work` | `tests/uihelp.py`, `tests/conftest.py` (mezi testy se nic neimportuje) |
+| Starší verze a hotové úkoly | `docs/archiv/` (číst jen při dohledávání) |
 | OCR: jak funguje, meze, jak číst semafor | `docs/OCR.md`; měření na 120 případech `docs/OCR_MERENI.md` (generuje `tests/ocr_bench.py`, `--poskozeni foto` jen fotky) |
 | Nastavení a jeho meze | `src/pdfboy/config.py` → `SCHEMA` (jediné místo) |
 | Vzhled: barvy, šablona stylů, ikony, rozložení moderního okna | `ui/theme.py`, `ui/style.py`, `ui/glyphs.py`, `ui/chrome_modern.py` (klasický: `ui/chrome.py`) |
@@ -66,7 +71,7 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
   Oba vzhledy (moderní výchozí, klasický volbou) staví týž kód a musí projít testy; barvy jen z `ui/theme.py`, ikony jen z `ui/glyphs.py`.
 - Deník piš při události: `std.py log dec|bug|exp|warn|win` hned po rozhodnutí, nalezené příčině nebo skončeném pokusu (i neúspěšném, s čísly
   mezikroků), ne dávkou před commitem.
-- Před commitem: `python -m pytest tests -q` a `std.py check . --ratchet`. Před pushem navíc
+- Před commitem: `ruff check src tests packaging build.py spustit.py`, `python -m pytest tests -q` (rychlá část `-m "not slow"`) a `std.py check . --ratchet`. Před pushem navíc
   `python3 <OCR-testdata>/nastroje/unik.py .` – musí vyjít „čisté“ (porovná repo se soukromými přepisy: jména, čísla, data,
   částky; neškodná slova se povolují v `unik_ok.txt` tamtéž). Totéž nad deníkem ve STANDARDS, je také veřejný.
 - Sestavení pro Windows a zkoušku tam dělá CI po pushi do `main`; výsledek čti z větve `ci-results`

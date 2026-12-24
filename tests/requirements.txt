@@ -1,5 +1,5 @@
 pytest>=8
-pytest-timeout>=2.3   # mez na jeden test (pytest.ini)
+pytest-timeout>=2.3   # mez na jeden test (pyproject.toml)
 ruff>=0.6             # kontrola nepoužitých importů a proměnných: ruff check
 pyinstaller>=6.10
 pyhanko>=0.25

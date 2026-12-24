@@ -1,0 +1,13 @@
+# Nastavení nástrojů pro vývoj (balík se z toho nestaví).
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: vestavěné (zmrazené) OCR, desítky sekund na test; rychlá část -m \"not slow\", pomalá -m slow"]
+# Visící test se pozná do 4 minut a vypíše, kde stojí (dřív spadl až celý krok CI po 25 minutách bez stopy).
+timeout = 240
+faulthandler_timeout = 150
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["F"]          # jen skutečné chyby (nepoužité importy a proměnné, neznámá jména); styl se nehlídá
