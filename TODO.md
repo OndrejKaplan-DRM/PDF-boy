@@ -2,6 +2,58 @@
 
 Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 
+## Učesat podle standardů (audit 2026-12-24; Ondřej: „držet kód a jeho design kvalitní“)
+
+`std check`: ✓ S2, 25 z 25 počítaných standardů na 100 %, ráčna bez regresí, základna přijata 2026-12-24. Co nástroj u Pythonu
+neměří, změřeno ručně (`ast`, pyflakes, `grep`). Před každým dělením otisk chování (testy opakovaného použití,
+`tests/steps.py`, zkouška sestavené aplikace, souhrny `conv_bench` a `ocr_bench`), po dělení stejný výsledek. Pořadí podle
+poměru přínos / riziko:
+
+- [ ] U1 **Moduly u meze 600 řádků:** `ui/ops.py` 562 → rozdělit podle témat (soubor, strany, zobrazení);
+      `ui/convert_win.py` 483 (na větvi `vzhled-0.11` 518) → stavbu lišty, pruhu a panelů do vlastního modulu;
+      `ui/ocr_ui.py` 493 (na větvi 508) → viz U2; `core/vdoc.py` 501 hlídat; `core/ocr.py` 598 je zmrazené (D-047): nedělit,
+      jen nic nepřidávat.
+- [ ] U2 **Jeden životní cyklus pracovního procesu:** `ui/ocr_ui.py` a `ui/convert_ui.py` mají každý svůj `QProcess`
+      (spuštění 94 a 85 ř., čtení řádků JSON, průběh a odhad času, zrušení, hlášení chyb; shoda textu jen 0,30 až 0,55,
+      tedy dvě ruční provedení téhož). Společná třída (např. `ui/job.py`); chyba 0.8.0 „jde jen poprvé“ byla právě tady.
+- [ ] U3 **Funkce od 90 řádků:** `cli.py:main` 122 → tabulka sloves; `convert_win.py:_build` 122; `ocr_ui.py:start` 94;
+      `conv_layout.py:page_blocks` 93; `selftest.py:run` 91; `ocrboy_out.py:_read` 90; `tests/shots.py:main` 134.
+      `core/ocr.py:_one` 135 nechat (zmrazené).
+- [ ] U4 **Pomocníci testů na jedno místo** (`tests/conftest.py` nebo `tests/uihelp.py`): `make_win`, `settle`, `pump`
+      a `wait` jsou ve dvou souborech (`wait` s mezí 60 a 90 s), přípravky ve 16 souborech; 33 ze 41 hlášení pyflakes
+      v `tests/` je důsledek importu přípravků z jiného testu. `tests/test_ui.py` 562 a `tests/test_core.py` 486 ř.
+      rozdělit podle oblastí.
+- [ ] U5 **Meze v CI:** sada ve Windows trvá 919 s při mezi kroku 25 min (komentář v `build.yml` říká „obvykle do
+      4 minut“); 8 nejpomalejších testů dá 303 s a všech 8 je vestavěné (zmrazené) OCR → značka `slow` a vlastní krok,
+      mez na jeden test (pytest-timeout) a `faulthandler_timeout` i v `build.yml` (je jen v `nahled.yml`); `[cela-sada]`
+      na větvi vzhledu má mez 12 min, celá sada se do ní nevejde.
+- [ ] U6 **Nepoužité importy:** 4 v `src` (`core/ocr.py:22`, `core/ocr_out.py:9`, `core/convert.py:15` a `:236`);
+      pyflakes přidat mezi kontroly před commitem.
+- [ ] U7 **Dokumenty pro čtenáře s omezeným kontextem:** `docs/STAV.md` má přes 330 řádků a čte se na začátku každé sešny
+      → oddíly verzí 0.3.0 až 0.6.2 do `docs/archiv/`, cíl do 200 řádků; `TODO.md` přes 220 řádků → hotové oddíly ven;
+      `.std/lessons.md` je na stropu 40 řádků → sloučit příbuzné lekce (OCR, testy Qt), nechat rezervu aspoň 5 řádků.
+- [ ] U8 **I5 Integrita distribuce** (0,00, neověřeno): `BUILD.json` (verze, commit, datum, SHA-256) do složky aplikace
+      a SHA-256 zipu do popisu vydání; podnět ke kontrole je ve STANDARDS (`dist/` v repu není).
+- [ ] U9 Klasický vzhled nemá tlačítko „Přečíst sken“ na liště (jen nabídka a žlutý pruh dole) – rozhodnout s Ondřejem.
+
+## Prověřit z minulé práce (stav 2026-12-24)
+
+- [ ] P1 Skutečná myš ve Windows (0.10.0): strany tažené nad jinou záložku a soubory z Průzkumníka na otázku „Sloučit do
+      jednoho / Otevřít každý zvlášť“ – testy posílají jen napodobené události.
+- [ ] P2 0.9.0 a 0.10.0 na Ondřejově stroji vůbec (úkoly a–d v `docs/STAV.md` → Kde začít příště, bod 4).
+- [ ] P3 Větev `vzhled-0.11`: celá sada ve Windows na ní neběžela; po sloučení přečíst `out/pytest.txt`,
+      `out/selftest/selftest.json` (17 kroků) a snímky 07–09 (snímek 07 měl v 0.10.0 prázdné náhledy, čekání 1,5 s je jen
+      na větvi).
+- [ ] P4 „Přečíst sken“ se skutečným OCR-boy ve Windows: ověřeno jen na Linuxu s vývojovým OCR-boy 0.7.0 (11,4 s, 2 místa
+      ke kontrole); ve Windows to změří úloha „sada“ až po sloučení (`tests/test_ocrboy_real.py`, 23 testů).
+- [ ] P5 Odhad zbývajícího času („zbývá asi 3 min“) na dlouhém skenu: ověřen jen výpočet na umělých časech.
+- [ ] P6 „Uložit PDF s textem“ po úpravách v pracovní kopii: text v PDF je čtení před úpravami (do 7a); zeptat se Ondřeje,
+      jestli upozornění stačí.
+- [ ] P7 Word se značkami ve skutečném Wordu (barvy, komentáře): testy ověřují jen stavbu souboru.
+- [ ] P8 Výklad „Vyslovne ANO“ (2026-12-17): vzato jako potvrzení voleb 1a–8a, ne jako pokyn zapisovat do repa OCR.
+- [ ] P9 Start na T460 (CI: 990 ms poprvé, 674 ms podruhé; cíl do 2 s) a písmo o 50 % hustší než Acrobat na jeho displeji.
+- [ ] P10 Viditelnost rep: 2026-12-24 12:40 stále veřejná (PDF-boy, STANDARDS, OCR).
+
 ## Po zkoušce 0.8.0 (2026-12-12, tři hlasové zprávy; doslova v `docs/ZADANI.md` → poslední oddíl)
 
 Hotovo v 0.9.0:

@@ -299,29 +299,51 @@ v sedmi bězích vyšel 1,0 / 1,6 / 8,71 / 5,68 (pomalý server) / 1,07 / 1,05 /
 
 ## Kde začít příště
 
+Stav k 2026-12-24 12:40 (uzavření sešny, která běžela od 2026-12-11): od 2026-12-18 se v repu nic nezměnilo; závěrečný
+commit z 2026-12-24 mění jen dokumenty a deník (`main` 4cd7397 + tento commit, `vzhled-0.11` 9a1d342 + jeho sloučení).
+Poslední běhy CI jsou z 2026-12-18. Dlouhá předávka: `docs/predavky/2026-12-24.md` (číst jen při nejasnostech).
+
+0. **Nejdřív ověř, co se změnilo:** `git fetch`, `git ls-remote origin main vzhled-0.11`, viditelnost rep (bod 6), poslední
+   běh CI. Pak se zeptej Ondřeje na volby, které čekají: verdikt k „Přečíst sken“ (bod 2, od 2026-12-18), co potom
+   (Průzkumník 3d, nebo opravy z kontroly do PDF 7a; od 2026-12-18) a kdy učesat kód (bod 3, nově).
 1. **0.10.0 je vydaná** (sestavení 50181924928, čísla nahoře). Stav z Windows: `git fetch --depth=1 origin ci-results &&
    git show FETCH_HEAD:out/stav.txt`; zkouška sestavené aplikace má 16 kroků, schránka systému ve Windows značku stran nese.
    Na Ondřejově stroji 0.9.0 ani 0.10.0 ještě neběžela.
-2. **6a „Přečíst sken“ je hotové na větvi `vzhled-0.11` a čeká na schválení** (snímky dostal 2026-12-18). Po Ondřejově „ano“:
-   `git checkout main && git merge vzhled-0.11`, místně `python spustit.py --selftest SLOŽKA` (17 kroků), `unik.py`, push →
-   sestavení a vydání 0.11.0. Po „ne“ nebo připomínkách upravit na větvi a poslat nové snímky. Kód: `ui/read_ui.py`, běh čtení
-   `ui/ocr_ui.py` (`read`), okno `ui/convert_win.py` (`save_pdf`, `reading`). Pak 3d Průzkumník (stejnou cestou přes větev
-   `vzhled-…`; staví na týchž souborech lišty a nabídek, proto až po verdiktu k 6a), 7a později.
-3. **Ondřej má zkusit na svém stroji** (ptát se na to, co vidí; 0.9.0 u něj ještě neběžela): a) přetáhnout dvě PDF najednou
+2. **6a „Přečíst sken“ je hotové na větvi `vzhled-0.11` a čeká na schválení** (snímky dostal 2026-12-18; volby: a) sloučit
+   a vydat 0.11.0, b) kopii PDF s textem ukládat rovnou vedle originálu jako dřív, c) před čtením okno s volbami, d) jinak).
+   Po Ondřejově „ano“: `git checkout main && git merge vzhled-0.11`, místně `python spustit.py --selftest SLOŽKA` (17 kroků),
+   `unik.py`, push → sestavení a vydání 0.11.0. Po „ne“ nebo připomínkách upravit na větvi a poslat nové snímky. Kód:
+   `ui/read_ui.py`, běh čtení `ui/ocr_ui.py` (`read`), okno `ui/convert_win.py` (`save_pdf`, `reading`). Celá sada ve Windows
+   na větvi neběžela (jen 32 testů okna a vzhledu; `[cela-sada]` má mez 12 min a sada trvá 919 s): po sloučení přečíst
+   `out/pytest.txt`, `out/selftest/selftest.json` a snímky 07–09. Pak 3d Průzkumník (stejnou cestou přes větev `vzhled-…`;
+   staví na týchž souborech lišty a nabídek, proto až po verdiktu k 6a), 7a později.
+3. **Učesat podle standardů** (Ondřej 2026-12-24: „dodržovat SW STANDARDS a držet kód a jeho design kvalitní a zapisovat
+   zkušenosti do logu“): `std check` je na 100 % (25 z 25, základna přijata 2026-12-24), ale co nástroj u Pythonu neměří,
+   je v `TODO.md` → „Učesat podle standardů“ (U1–U9: moduly u meze 600 řádků, dva životní cykly pracovního procesu, dlouhé
+   funkce, pomocníci testů, meze v CI, délka tohoto souboru). Doporučené pořadí: po verdiktu k 0.11 (aby se dělil už
+   sloučený kód) a před Průzkumníkem (ten přidá stovky řádků do `ui/`). Před každým dělením otisk chování (testy
+   opakovaného použití, `tests/steps.py`, zkouška sestavené aplikace, souhrny `conv_bench` a `ocr_bench`); po dělení
+   musí vyjít stejně. Nejvýš třetina sešny, pokud Ondřej neřekne jinak.
+4. **Ondřej má zkusit na svém stroji** (ptát se na to, co vidí; 0.9.0 u něj ještě neběžela): a) přetáhnout dvě PDF najednou
    do okna → otázka → Sloučit do jednoho; b) F4, označit strany, Ctrl+C, klik na jinou záložku, Ctrl+V; c) strany táhnout
    myší nad jinou záložku, počkat, až se přepne, a pustit do dokumentu; d) z 0.9.0: sken → Ctrl+Shift+R → „Zkontrolovat
    a převést do Wordu a Excelu…“ → projít žlutá místa → Uložit Word → barvy a komentáře ve Wordu.
-4. **Viditelnost rep (volby 1a–3a):** OCR, PDF-boy a STANDARDS mají být soukromá, k 2026-12-17 23:36 byla všechna veřejná;
-   přepíná Ondřej (sandbox nastavení repa měnit nesmí). Ověření: `gh api repos/OndrejKaplan-DRM/PDF-boy --jq .private`.
+5. **Prověřit z minulé práce:** `TODO.md` → „Prověřit z minulé práce“ (P1–P10: co ověřily jen napodobené události,
+   jen Linux nebo jen výpočet).
+6. **Viditelnost rep (volby 1a–3a):** OCR, PDF-boy a STANDARDS mají být soukromá; k 2026-12-24 12:40 jsou všechna stále
+   veřejná. Přepíná Ondřej (sandbox nastavení repa měnit nesmí). Ověření: `gh api repos/OndrejKaplan-DRM/PDF-boy --jq .private`.
    Po přepnutí: stažení z Releases chce přihlášení, sestavení ve Windows čerpá minuty Actions. Repo OCR opraví sešna OCR-boy
    (volba 4a; podrobnosti jen v soukromém `OCR-testdata/UNIK.md`). **Před každým pushem dál `unik.py`** (D-061).
-5. **Podněty pro sešnu OCR-boy** (`docs/SYNC_OCR.md` dole, STANDARDS `denik/podnety/pdf-boy.md`): beze změny z 0.8.0; nově by
+7. **Podněty pro sešnu OCR-boy** (`docs/SYNC_OCR.md` dole, STANDARDS `denik/podnety/pdf-boy.md`): beze změny z 0.8.0; nově by
    pomohlo `tucne` u slov (převod podle něj pozná nadpisy) a vývoz `.docx` z hotového modelu s opravami – zatím nepotřebujeme.
-6. Vestavěné OCR je zmrazené (D-047): neladit. Měření na sadách A a B: soukromé `OCR-testdata` → `MANIFEST.md`.
-7. Starší volby: OpenCV a numpy ven ze sestavení (2a: až po vyzkoušení převodu přes OCR-boy), nová ikona, podpis exe, smazání
+8. Vestavěné OCR je zmrazené (D-047): neladit. Měření na sadách A a B: soukromé `OCR-testdata` → `MANIFEST.md`.
+9. Starší volby: OpenCV a numpy ven ze sestavení (2a: až po vyzkoušení převodu přes OCR-boy), nová ikona, podpis exe, smazání
    větví `vzhled-0.3`, `-0.4`, `-0.7` na GitHubu (maže Ondřej).
-8. Dluhy: `ui/ops.py` 561 řádků (mez 600; nové věci dávat do `ops_tabs.py`, `ops_misc.py`); zkouška sestavené aplikace jednou
-   místně spadla na kroku „hledání“ (při zátěži stroje; hlídat v CI); krok instalace českého OCR do Windows v `build.yml`.
+10. Dluhy: `ui/ops.py` 562 řádků (mez 600; nové věci dávat do `ops_tabs.py`, `ops_misc.py`; dělení viz U1); zkouška sestavené
+    aplikace jednou místně spadla na kroku „hledání“ (při zátěži stroje; hlídat v CI); krok instalace českého OCR do Windows
+    v `build.yml`.
 
-Startovní prompt další sešny: „Navazujeme na PDF-boy (repo OndrejKaplan-DRM/PDF-boy). Přečti CLAUDE.md a pokračuj podle docs/STAV.md
-→ Kde začít příště. /sw-standardy“ + co Ondřej viděl na svém stroji.
+Startovní prompt další sešny: „Navazujeme na PDF-boy (repo OndrejKaplan-DRM/PDF-boy; `main` = 0.10.0, větev `vzhled-0.11` =
+0.11.0 „Přečíst sken“ čeká na můj verdikt). Přečti CLAUDE.md a pokračuj podle docs/STAV.md → Kde začít příště. Připoj
+STANDARDS (deník), OCR-testdata (kontrola úniku před pushem), OCR a PicsViewer (jen číst). Moje volby: 1… 2… 3…
+/sw-standardy“ + co Ondřej viděl na svém stroji.
