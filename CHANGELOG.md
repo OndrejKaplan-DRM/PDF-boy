@@ -1,6 +1,6 @@
 # Změny
 
-## 0.12.0 – na větvi `vzhled-0.12`, čeká na Ondřejovo schválení (volba 3d: Průzkumník)
+## 0.12.0 – 2026-12-24 (volba 3d: Průzkumník)
 
 **Průzkumník** (D-067). Tlačítko na liště vedle Otevřít, Ctrl+Shift+O, „Procházet složky“ na úvodní stránce, nebo složka
 přetažená do okna. Otevře se jako první záložka: vlevo strom složek, vpravo náhledy prvních stran s počtem stran a velikostí,
