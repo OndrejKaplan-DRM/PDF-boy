@@ -190,7 +190,7 @@ def build_toolbar(win):
     tb.setObjectName("nastroje")
     tb.setMovable(False)
     tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-    for cid in ("file.open", "file.save_copy", None):
+    for cid in ("file.open", "file.explorer", "file.save_copy", None):
         tb.addSeparator() if cid is None else tb.addAction(win.cmd[cid])
     for b in history_ui.buttons(win):                         # kroky zpět a znovu hned na ráně, se seznamem kroků
         tb.addWidget(b)

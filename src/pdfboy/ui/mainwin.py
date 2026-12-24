@@ -70,7 +70,9 @@ class MainWindow(FindMixin, QMainWindow):
         return w if isinstance(w, DocTab) else None
 
     def all_tabs(self) -> list[DocTab]:
-        return [self.tabs.widget(i) for i in range(self.tabs.count())]
+        """Záložky s dokumenty (bez Průzkumníka)."""
+        every = (self.tabs.widget(i) for i in range(self.tabs.count()))
+        return [w for w in every if isinstance(w, DocTab)]
 
     def _ask_password(self, path: str, wrong: bool = False) -> str | None:
         text, ok = QInputDialog.getText(self, "Heslo", ("Heslo neplatí. " if wrong else "") +
@@ -158,6 +160,9 @@ class MainWindow(FindMixin, QMainWindow):
         tab = self.tabs.widget(index)
         if tab is None:
             return True
+        if not isinstance(tab, DocTab):                            # Průzkumník: jen zavřít
+            tab.shutdown()
+            return self._drop_tab(index, tab)
         if tab.vdoc.dirty and not force:
             self.tabs.setCurrentWidget(tab)
             answer = dialogs.save_changes(self, [tab.vdoc.name])       # vždy nabídne uložit (D-037)
@@ -166,8 +171,11 @@ class MainWindow(FindMixin, QMainWindow):
         self._remember(tab)
         if tab.path:
             self.watcher.removePath(tab.path)
-        self.tabs.removeTab(index)
         tab.dispose()
+        return self._drop_tab(index, tab)
+
+    def _drop_tab(self, index: int, tab) -> bool:
+        self.tabs.removeTab(index)
         tab.deleteLater()
         if self.tabs.count() == 0:
             self._fill_welcome()
@@ -216,7 +224,8 @@ class MainWindow(FindMixin, QMainWindow):
         tab = self.tab()
         self.cmd.set_doc_state(tab is not None)
         marks = getattr(self, "marked_tabs", set())
-        for i, t in enumerate(self.all_tabs()):
+        for t in self.all_tabs():
+            i = self.tabs.indexOf(t)
             want = ("✓ " if t in marks else "") + t.title()          # ✓ = označená ke sloučení (Ctrl+klik)
             if self.tabs.tabText(i) != want:
                 self.tabs.setTabText(i, want)
@@ -265,6 +274,10 @@ class MainWindow(FindMixin, QMainWindow):
         chrome.sync(self)
 
     # ---------- soubory ----------
+    def show_explorer(self, folder: str = ""):
+        from . import explorer                                     # až při prvním použití: start okna ho neplatí
+        return self.guarded("Průzkumník se nepodařilo otevřít", explorer.show, self, folder)
+
     def open_dialog(self):
         tab = self.tab()
         start = os.path.dirname(tab.path) if tab and tab.path else self.cfg.state.get("last_dir", "")
@@ -365,6 +378,9 @@ class MainWindow(FindMixin, QMainWindow):
             QTimer.singleShot(0, lambda: self.guarded("Strany se nepodařilo vložit", ops_tabs.drop_pages, self, info, None))
             return
         paths = [u.toLocalFile() for u in md.urls() if u.isLocalFile()]
+        if e.source() is not None and self.tab() is None:      # soubory z Průzkumníka puštěné zpátky na něj
+            e.ignore()
+            return
         e.acceptProposedAction()                               # dotaz až po návratu z události: Průzkumník Windows
         QTimer.singleShot(0, lambda: self.dropped(paths))      # jinak čeká na konec přetažení a nejde ovládat
 
@@ -434,6 +450,9 @@ class MainWindow(FindMixin, QMainWindow):
         self._closing = True
         job.close(self)                                            # běžící OCR nebo převod: ukončit i s potomky a uklidit
         self.save_session()
+        for i in range(self.tabs.count()):
+            if not isinstance(self.tabs.widget(i), DocTab):
+                self.tabs.widget(i).shutdown()                     # Průzkumník: ukončit proces náhledů
         for t in self.all_tabs():
             t.dispose()
         e.accept()

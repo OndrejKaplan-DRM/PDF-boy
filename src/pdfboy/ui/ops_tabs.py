@@ -22,7 +22,7 @@ def merge_open(win, tabs: list | None = None):
     """Sloučí otevřené dokumenty (v jejich aktuálním stavu, i neuložené změny) do nového dokumentu. Které: záložky
     označené Ctrl/Shift+klikem, jinak výběr v dialogu (Ondřej 2026-12-10 čekal sloučení přímo ze záložek)."""
     from ..core.vdoc import PageRef, Source
-    every = [win.tabs.widget(i) for i in range(win.tabs.count())]
+    every = win.all_tabs()
     if tabs is None:
         marked = [t for t in every if t in getattr(win, "marked_tabs", set())]
         tabs = marked if len(marked) >= 2 else None
@@ -61,11 +61,14 @@ def merge_open(win, tabs: list | None = None):
 def mark_tab(win, index: int, shift: bool) -> int:
     """Ctrl+klik na záložku: označit/odznačit (s ní i aktuální); Shift+klik: označit rozsah od aktuální. Vrací počet."""
     marks = win.__dict__.setdefault("marked_tabs", set())
-    cur = win.tabs.currentIndex()
+    docs = win.all_tabs()                                          # Průzkumník označit nejde
+    if win.tabs.widget(index) not in docs:
+        return len(marks)
+    cur = win.tabs.currentIndex() if win.tab() else -1
     if shift:
-        lo, hi = sorted((cur, index))
+        lo, hi = sorted((cur if cur >= 0 else index, index))
         marks.clear()
-        marks.update(win.tabs.widget(i) for i in range(lo, hi + 1))
+        marks.update(t for t in docs if lo <= win.tabs.indexOf(t) <= hi)
     else:
         if not marks and cur >= 0:
             marks.add(win.tabs.widget(cur))
@@ -222,8 +225,9 @@ def dropped(win, paths: list[str]):
     from ..core.vdoc import IMAGE_EXT
     files = [p for p in paths if os.path.isfile(p)]
     if not files:
-        if paths:
-            _msg(win, "Složku sem přetáhnout nejde. Přetáhni soubory z ní (PDF, obrázky), nebo Soubor → Sloučit soubory.", 9000)
+        folder = next((p for p in paths if os.path.isdir(p)), None)
+        if folder:                                                 # složka → Průzkumník s náhledy (3d)
+            win.show_explorer(folder)
         return None
     joinable = [p for p in files if os.path.splitext(p)[1].lower().lstrip(".") in IMAGE_EXT | {"pdf"}]
     rest, tab = files, None

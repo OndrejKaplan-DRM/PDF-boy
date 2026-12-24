@@ -14,6 +14,7 @@ a nepoužívá síť. Moderní světlý vzhled s ikonami kreslenými kódem, ř�
 | Oblast | Funkce |
 |---|---|
 | Čtení | souvislé rolování, zoom v místě kurzoru, dvě strany vedle sebe, záložky dokumentů, osnova, historie skoků, sépiový a tmavý režim, pamatuje si stranu a zoom každého souboru, soubor nezamyká a po změně na disku ho načte znovu |
+| Průzkumník (Ctrl+Shift+O) | strom složek a náhledy PDF, filtr jména, sloučení označených souborů |
 | Hledání | v dokumentu při psaní (velikost písmen, celá slova, bez diakritiky), ve všech PDF ve složce |
 | Organizér (F4) | přesun stran tažením, mazání, otáčení, zdvojení, vložení PDF a obrázků (i přetažením z Průzkumníka), výměna strany za sken, krok zpět |
 | Soubory | sloučení, rozdělení (po N, rozsahy, záložky), vytažení stran, zmenšení s náhledem kvality a cílovou velikostí, strany jako obrázky, text do souboru |

@@ -1,5 +1,14 @@
 # Změny
 
+## 0.12.0 – na větvi `vzhled-0.12`, čeká na Ondřejovo schválení (volba 3d: Průzkumník)
+
+**Průzkumník** (D-067). Tlačítko na liště vedle Otevřít, Ctrl+Shift+O, „Procházet složky“ na úvodní stránce, nebo složka
+přetažená do okna. Otevře se jako první záložka: vlevo strom složek, vpravo náhledy prvních stran s počtem stran a velikostí,
+nahoře cesta, místa (Plocha, Dokumenty, Stažené, oblíbené), filtr jména bez háčků, volitelně i obrázky, řazení podle jména nebo
+od nejnovějších. Dvojklik otevře dokument vedle, Backspace jde o složku výš. Označíš víc souborů (Ctrl+klik) a „Sloučit
+označené“ z nich udělá nový dokument; soubory jdou i přetáhnout nad záložku dokumentu a pustit mezi strany. Průzkumník nic na
+disku nemaže ani nepřejmenovává. Náhledy dělá samostatný proces, vadný nebo obří soubor okno nezastaví.
+
 ## 0.11.1 – 2026-12-24 (učesání kódu, D-066)
 
 Program se chová stejně. Uvnitř: čtení skenu a převod mají jeden společný běh na pozadí, velké moduly a příkazová řádka jsou

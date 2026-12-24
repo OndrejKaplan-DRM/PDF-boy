@@ -11,6 +11,11 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
   `09_precist_sken.png`; 07 už má vykreslené náhledy), složka 258 MB. Sada ve Windows: vydaný OCR-boy 0.7.0, 23 zkoušek (73 s).
 - **0.11.1** (učesání, níže): stav sestavení viz větev `ci-results`; „prubezne“ se přepisuje.
 
+## Větev `vzhled-0.12` – Průzkumník (0.12.0, D-067), čeká na Ondřejovo schválení
+
+Hotové a otestované na větvi (`tests/test_explorer.py`, krok zkoušky sestavené aplikace, snímek `16_pruzkumnik` z `ci-nahled`).
+Po „ano“: `git checkout main && git merge vzhled-0.12`, celá sada, `--selftest`, `unik.py`, push → vydání 0.12.0.
+
 ## Verze 0.11.1 – učesání kódu (2026-12-24, D-066)
 
 Chování programu se nemění. U1 až U8 z auditu: společný běh pracovního procesu `ui/job.py` (čtení i převod), `ui/ops.py`
@@ -73,10 +78,8 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-1. **Průzkumník (3d)** – Ondřejova volba 3a z 2026-12-24. Větev `vzhled-…`, snímky z Windows (`nahled.yml` → `ci-nahled`),
-   do `main` až po jeho schválení. Návrh: stránka v okně místo dokumentu, tlačítko na liště, vlevo strom složek, vpravo náhledy
-   PDF s filtrem, výběr víc souborů → Sloučit; složka přetažená do okna ho otevře. `win.tab()` musí vracet None, když je
-   vidět; náhledy dělá pracovní proces, mezipaměť jen v paměti. Vzor: PicsViewer `ui/panels.py`, `ui/browser.py` (jen číst).
+1. **Průzkumník (3d)** – hotový na větvi `vzhled-0.12`, čeká na verdikt ke snímkům z Windows (`nahled.yml` → `ci-nahled`),
+   do `main` až po jeho schválení. Další nápady: velikost dlaždic kolečkem, tažení souborů vyzkoušet skutečnou myší ve Windows.
 2. **Volba k „Přečíst sken“:** vydáno tak, že se samo neuloží nic. Ondřej v jiném chatu týž den chtěl i ukládat kopii PDF
    s textem rovnou vedle originálu, na kartě pak zvolil vydání bez toho. Zeptat se, jestli to chce (nastavení, `read_ui.py`).
 3. U9 (klasický vzhled nemá tlačítko „Přečíst sken“ na liště) a 7a (opravy z kontroly zapsat i do PDF).

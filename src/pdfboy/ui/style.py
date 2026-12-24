@@ -97,6 +97,11 @@ QTreeView::item:selected, QListWidget::item:selected {{ background: {accent_soft
 QListView#pages {{ background: {desk}; }}
 QListView#pages::item {{ color: {ink2}; border-radius: 4px; }}
 QListView#pages::item:selected {{ background: {accent}; color: #FFFFFF; }}
+QListView#soubory {{ background: {desk}; }}
+QTreeView#slozky {{ border-right: 1px solid {line}; }}
+QWidget#pruzkumnik_pata {{ background: {chrome}; border-top: 1px solid {line}; }}
+QWidget#pruzkumnik_pata QLabel {{ color: {ink2}; }}
+QPushButton#hlavni:disabled {{ background: {press}; color: {ink3}; }}
 QWidget#uvod {{ background: {desk}; }}
 QFrame#uvod_list {{ background: {paper}; border: 1px solid {page_edge}; border-bottom: 0; }}
 QFrame#uvod_list QLabel {{ color: {ink2}; }}

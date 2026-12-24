@@ -180,6 +180,11 @@ def main(argv=None) -> int:
             m.grab().save(os.path.join(out, f"{args.style}_{name}.png"))
             m.close()
     try:
+        shot_explorer(app, win, out, args.style)
+    except Exception:
+        import traceback
+        traceback.print_exc(file=sys.stdout)
+    try:
         shot_live(app, win, out, args.style)
     except Exception:
         import traceback
@@ -191,6 +196,50 @@ def main(argv=None) -> int:
         traceback.print_exc(file=sys.stdout)
     win.close()
     return 0
+
+
+def shot_explorer(app, win, out: str, style: str):
+    """Průzkumník (3d): složka s vymyšlenými PDF, dva soubory označené ke sloučení."""
+    import shutil
+    import time
+
+    import pymupdf
+    root = os.path.join(out, "Dokumenty")
+    folder = os.path.join(root, "Domácnost")
+    for sub in ("Domácnost/Záruky", "Domácnost/Faktury 2026", "Auto", "Škola"):
+        os.makedirs(os.path.join(root, *sub.split("/")), exist_ok=True)
+    make_pdf(os.path.join(folder, "Mlha 300 návod.pdf"))
+    for n, (name, color) in enumerate((("Záruka a servis.pdf", (0.14, 0.35, 0.75)), ("Smlouva o dodávce elektřiny 2026.pdf", (0.1, 0.5, 0.3)),
+                                       ("Vyúčtování vody.pdf", (0.1, 0.5, 0.7)), ("Pojištění domácnosti.pdf", (0.6, 0.3, 0.1)),
+                                       ("Plán zahrady A3.pdf", (0.3, 0.5, 0.1)), ("Recepty.pdf", (0.7, 0.2, 0.2)))):
+        d = pymupdf.open()
+        for k in range(n + 1):
+            wide = "A3" in name
+            pg = d.new_page(width=842 if wide else 595, height=595 if wide else 842)
+            pg.draw_rect((0, 0, pg.rect.width, 90), fill=color, color=color)
+            pg.insert_text((50, 60), f"{n + 1}. dokument, strana {k + 1}", fontsize=26, color=(1, 1, 1))
+            for r in range(24):
+                pg.draw_line((50, 140 + r * 18), (pg.rect.width - 60 - (r * 37) % 160, 140 + r * 18), color=(0.6, 0.6, 0.6), width=4)
+        d.save(os.path.join(folder, name))
+        d.close()
+    d = pymupdf.open(os.path.join(folder, "Recepty.pdf"))
+    d.save(os.path.join(folder, "Výpis zaheslovaný.pdf"), encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="x", owner_pw="y")
+    d.close()
+    ex = win.show_explorer(folder)
+    end = time.time() + 40
+    while time.time() < end:
+        app.processEvents()
+        time.sleep(0.01)
+        if time.time() > end - 38 and not ex.thumbs.busy():
+            break
+    ex.select([os.path.join(folder, "Vyúčtování vody.pdf"), os.path.join(folder, "Záruka a servis.pdf")])
+    for _ in range(40):
+        app.processEvents()
+        time.sleep(0.01)
+    win.grab().save(os.path.join(out, f"{style}_16_pruzkumnik.png"))
+    print("snímek: 16_pruzkumnik, náhledů", len(ex.thumbs.last))
+    win.close_tab(win.tabs.indexOf(ex))
+    shutil.rmtree(root)
 
 
 def shot_about(app, win, out: str, style: str):

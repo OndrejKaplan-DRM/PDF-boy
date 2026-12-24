@@ -1,5 +1,6 @@
 """Strany mezi dokumenty (schránka, tažení přes záložku) a více souborů přetažených do okna (volba 3b, D-062 a D-063).
 Každý příkaz se tu pouští opakovaně a s různými dokumenty (pravidlo po 0.8.0)."""
+import os
 import time
 
 import pytest
@@ -316,7 +317,7 @@ def test_drop_setting_skips_the_question(win, app, pdfs, tmp_path, how, tabs, pa
         assert win.tab().vdoc.page_count == pages
 
 
-def test_bad_file_among_dropped_does_not_stop_the_others_and_a_folder_is_explained(win, app, pdfs, tmp_path):
+def test_bad_file_among_dropped_does_not_stop_the_others_and_a_folder_opens_explorer(win, app, pdfs, tmp_path):
     asked = []
     dialogs.choice_hook = lambda title, text, options: asked.append(title) or (0, False)
     note = tmp_path / "poznamka.xyz"
@@ -324,8 +325,11 @@ def test_bad_file_among_dropped_does_not_stop_the_others_and_a_folder_is_explain
     with pytest.raises(RuntimeError, match="poznamka.xyz"):        # chybový dialog v testu vyhazuje výjimku
         ops_tabs.dropped(win, [str(note), copy_of(pdfs, "text", tmp_path, "a.pdf")])
     assert not asked and win.tabs.count() == 1, "jen jeden soubor jde sloučit → neptá se; vadný nezastavil dobrý"
-    drop(win, app, [str(tmp_path)])
-    assert win.tabs.count() == 1 and "Složku sem přetáhnout nejde" in win.statusBar().currentMessage()
+    drop(win, app, [str(tmp_path)])                                # složka se od 0.12 otevře v Průzkumníku (D-067), dokument zůstává
+    from pdfboy.ui import explorer
+    ex = explorer.find(win)
+    assert ex is not None and os.path.normpath(ex.folder) == os.path.normpath(str(tmp_path))
+    assert win.tabs.count() == 2 and len(win.all_tabs()) == 1
 
 
 # ---------- klávesy: textová pole si Ctrl+C, Ctrl+X a Ctrl+V nechávají ----------

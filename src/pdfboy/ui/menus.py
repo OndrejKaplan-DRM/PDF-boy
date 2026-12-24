@@ -16,7 +16,7 @@ FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hl
 READ_MORE = ["tool.read_page", "tool.read_full", None, "tool.ocr", "tool.ocr_trial"]
 
 MENUS = [
-    ("&Soubor", ["file.open", "@recent", "file.merge", "file.merge_open", None, "file.save_over", "file.save_copy", None,
+    ("&Soubor", ["file.open", "file.explorer", "@recent", "file.merge", "file.merge_open", None, "file.save_over", "file.save_copy", None,
                  ("Exportovat", ["file.export_images", "file.export_text"]), "file.print", "file.print_preview", None,
                  "file.info", "file.reveal", "file.copy_path", "@open_in", None, "file.close", "file.quit"]),
     ("Ú&pravy", ["edit.undo", "edit.redo", None, "edit.copy", "edit.cut", "edit.paste", "edit.select_all", "edit.copy_page_image", None,
@@ -56,6 +56,7 @@ def register(win):
         return lambda: win.tab() and fn(win.tab())
 
     c("file.open", "&Otevřít…", win.open_dialog, "Ctrl+O", doc=False, group="Soubor").setIconText("Otevřít")
+    c("file.explorer", "Průzkumník: složky a náhledy PDF", win.show_explorer, "Ctrl+Shift+O", doc=False, group="Soubor").setIconText("Průzkumník")
     c("file.merge", "Sloučit soubory do nového dokumentu…", lambda: ops.merge_new(win), "Ctrl+M", doc=False, group="Soubor")
     c("file.merge_open", "Sloučit otevřené dokumenty…", lambda: ops_tabs.merge_open(win), "Ctrl+Shift+M", doc=False, group="Soubor")
     c("file.save_copy", "Uložit &kopii…", lambda: ops.save_copy(win), ["Ctrl+Shift+S", "F2"], group="Soubor").setIconText("Uložit kopii")

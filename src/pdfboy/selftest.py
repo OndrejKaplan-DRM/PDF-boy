@@ -268,6 +268,39 @@ def _pages_step(app, win, out: str, step, shot):
         dialogs.choice_hook = None
 
 
+def _explorer_step(app, win, out: str, step, shot) -> None:
+    """Průzkumník (0.12): náhledy z pracovního procesu, dvakrát po sobě (zavřít a otevřít), a sloučení označených."""
+    import shutil
+    folder = os.path.join(out, "pruzkumnik ěšč")
+    try:
+        os.makedirs(folder, exist_ok=True)
+        names = [os.path.join(folder, n) for n in ("smlouva 2.pdf", "smlouva 10.pdf")]
+        for p, n in zip(names, (2, 3)):
+            _make_pdf(p, n)
+        got = []
+        for _ in range(2):
+            ex = win.show_explorer(folder)
+            t = time.perf_counter()
+            while time.perf_counter() - t < 30 and len([p for p in names if p in ex.thumbs.last]) < 2:
+                app.processEvents()
+                time.sleep(0.01)
+            got.append([(v.state, v.pages) for v in (ex.thumbs.last.get(p) for p in names) if v] + [round(time.perf_counter() - t, 2)])
+            ex.select(names)
+            shot("10_pruzkumnik.png")
+            if _ == 0:
+                win.close_tab(win.tabs.indexOf(ex))
+        step("Průzkumník: náhledy PDF ze složky, po zavření znovu", all(g[:2] == [("ok", 2), ("ok", 3)] for g in got), str(got))
+        ex.b_merge.click()
+        tab = win.tab()
+        step("Průzkumník: sloučit označené", tab is not None and tab.vdoc.page_count == 5 and tab.organizer())
+        win.close_tab(win.tabs.indexOf(tab), force=True)
+        win.close_tab(win.tabs.indexOf(ex))
+    except Exception as e:
+        step("Průzkumník", False, f"{type(e).__name__}: {e}")
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def run(app, win, out: str) -> int:
     from .ui import dialogs, ops, printing, tools_ui
     os.makedirs(out, exist_ok=True)
@@ -351,6 +384,7 @@ def run(app, win, out: str) -> int:
         _convert_step(app, win, out, step, pdf)
         _read_step(app, win, out, step)
         _pages_step(app, win, out, step, shot)
+        _explorer_step(app, win, out, step, shot)
         win.save_session()
         step("nastavení ve vlastní složce", os.path.isfile(os.path.join(win.cfg.folder, "stav.json")), win.cfg.folder)
         res["ok"] = not res["errors"]

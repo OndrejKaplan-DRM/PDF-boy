@@ -38,6 +38,13 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Barvy čtení: běžné, sépie, tmavé | ◐ – bez testu |
 | Otevře i XPS, EPUB, CBZ a obrázky (převede na PDF v paměti) | ◐ – obrázky testovány, ostatní ne |
 
+## Průzkumník (0.12.0, D-067)
+
+| Funkce | Stav |
+|---|---|
+| Strom složek, náhledy prvních stran PDF (volitelně i obrázků), počet stran a velikost, filtr, řazení, místa a oblíbené | ✔ (`tests/test_explorer.py`) |
+| Otevřít dvojklikem, sloučit označené, přetáhnout soubory do otevřeného dokumentu, složka přetažená do okna | ✔ (skutečné tažení myší ◐) |
+
 ## Organizér a stránkové operace
 
 | Operace | Stav |

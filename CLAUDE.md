@@ -32,6 +32,7 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 | „Přečíst sken“: jedno tlačítko → čtení → pracovní kopie → Uložit Word / Excel / PDF s textem | `ui/read_ui.py`, `tests/test_read_ui.py` (D-065); běh čtení `ui/ocr_ui.py`, okno `ui/convert_win.py` (stavba `ui/convert_build.py`) |
 | Práce na pozadí (spuštění procesu, průběh, zrušení, úklid) pro čtení i převod | `ui/job.py` (jediné místo, D-066) |
 | Operace z okna: uložit a sloučit / strany / zobrazení a hledání / strany mezi dokumenty | `ui/ops.py` / `ops_pages.py` / `ops_view.py` / `ops_tabs.py` |
+| Průzkumník: záložka, strom, dlaždice / obsah složky a fronta náhledů / pracovní proces | `ui/explorer.py` / `ui/explorer_model.py` / `core/thumbs.py` (D-067) |
 | Příkazová řádka | `cli.py` → `VERBS` (OCR a převod `ocr_cli.py`) |
 | Pomocníci testů okna a přípravky `app`, `win`, `owin`, `work` | `tests/uihelp.py`, `tests/conftest.py` (mezi testy se nic neimportuje) |
 | Starší verze a hotové úkoly | `docs/archiv/` (číst jen při dohledávání) |

@@ -109,6 +109,12 @@ def _nastroj(a) -> None:
     print(json.dumps(suite.own_manifest(), ensure_ascii=False, indent=1))
 
 
+def _nahledy(a) -> None:
+    from .core import thumbs
+    sys.stdin.reconfigure(encoding="utf-8")
+    thumbs.serve(sys.stdin, sys.stdout)
+
+
 # ---------- tabulka: sloveso → (funkce, nápověda, argumenty) ----------
 def _arg(*names, **kw):
     return names, kw
@@ -136,6 +142,7 @@ VERBS = {
     "bez-metadat": (_bez_metadat, "kopie bez metadat", [PDF, OUT]),
     "sada": (_sada, "sada Boy: kde se hledají ostatní nástroje a co se našlo",
              [_arg("--json", action="store_true", help="strojově čitelný výpis")]),
+    "nahledy": (_nahledy, "náhledy pro Průzkumník okna (JSON po řádcích ze standardního vstupu)", []),
     "nastroj": (_nastroj, "popis PDF-boy pro ostatní nástroje sady (obsah nastroj.json)", []),
 }
 

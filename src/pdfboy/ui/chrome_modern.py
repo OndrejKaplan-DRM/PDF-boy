@@ -13,7 +13,7 @@ from . import annot_ui, glyphs, history_ui, menus, ocr_ui
 ICON = QSize(20, 20)
 RAIL_ICON = QSize(22, 22)
 # ikony příkazů: v liště, v nabídkách i v místní nabídce (pravé tlačítko)
-BAR_ICONS = {"file.open": "open", "file.save_over": "save", "file.save_copy": "save", "file.print": "print", "file.info": "info",
+BAR_ICONS = {"file.open": "open", "file.explorer": "explorer", "file.save_over": "save", "file.save_copy": "save", "file.print": "print", "file.info": "info",
              "file.export_images": "image", "file.export_text": "export", "file.merge": "page_add", "file.close": "close",
              "edit.undo": "undo", "edit.redo": "redo", "edit.copy": "copy", "edit.select_all": "select", "edit.find": "search",
              "edit.copy_page_image": "image", "edit.settings": "settings", "edit.keys": "settings",
@@ -28,7 +28,7 @@ BAR_ICONS = {"file.open": "open", "file.save_over": "save", "file.save_copy": "s
              "tool.ocr": "ocr", "tool.ocr_trial": "ocr", "tool.convert": "export", "tool.palette": "search", "tool.password": "lock", "tool.unlock": "lock",
              "help.about": "info", "help.keys": "help"}
 # v liště s popiskem (nejčastější příkazy jsou hned vidět, ne jen ikona s nápovědou): příkaz → popisek
-LABELS = {"file.open": "Otevřít", "file.save_over": "Uložit", "file.print": "Tisk", "view.organizer": "Strany", "tool.read": "Přečíst sken"}
+LABELS = {"file.open": "Otevřít", "file.explorer": "Průzkumník", "file.save_over": "Uložit", "file.print": "Tisk", "view.organizer": "Strany", "tool.read": "Přečíst sken"}
 # nástroj (název v annot_ui; None = čtení), ikona, název, nápověda
 TOOLS = [(None, "select", "Výběr a čtení", "Výběr a čtení: označování textu, posun stránky, odkazy (Esc)"),
          ("note", "note", "Komentář", "Komentář: klikni na místo poznámky (N)"),
@@ -110,7 +110,7 @@ def toolbar(win):
     win.menu_btn = _menu_button("menu", "Nabídka: všechny příkazy podle skupin", _main_menu(win), ICON)
     win.menu_btn_act = tb.addWidget(win.menu_btn)       # jen když je řádek nabídek schovaný (chrome.ensure_reachable)
     win.menu_sep_act = tb.addSeparator()
-    for cid in ("file.open", "file.save_over", "file.print"):
+    for cid in ("file.open", "file.explorer", "file.save_over", "file.print"):
         tb.addAction(win.cmd[cid])
         _labelled(tb, win.cmd[cid], LABELS[cid])
     tb.addSeparator()
@@ -177,7 +177,7 @@ def _palette_field(win) -> QPushButton:
     b.setObjectName("prikazy")
     b.setFlat(True)
     b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-    b.setFixedWidth(210)
+    b.setFixedWidth(185)
     b.setToolTip("Napiš kus názvu a Enter: všechny příkazy aplikace na jednom místě (F10)")
     b.setCursor(Qt.CursorShape.IBeamCursor)
     lay = QHBoxLayout(b)
