@@ -91,6 +91,30 @@ def test_copy_pages_to_another_document(win, tmp_path, monkeypatch):
     assert texts(b.vdoc) == ["B1", "A1", "A2", "A3", "B2"] and s.n == 4 and keep is not None, str(s)   # za stranu, na které b stojí
 
 
+def test_scan_to_word(win, boy, tmp_path, monkeypatch):
+    import time
+    import boy_cases
+    from PySide6.QtWidgets import QApplication
+    from pdfboy.ui import convert_ui
+    app = QApplication.instance()
+    src = str(tmp_path / "sken.pdf")
+    boy.truth(boy_cases.scan(src, "cisty"))
+    win.open_path(src)
+    out = str(tmp_path / "sken.docx")
+    with steps.Steps(win, monkeypatch, save=out) as s:
+        s.command("tool.read")                                     # „Přečíst sken“: čte hned, předem se na nic neptá
+        end = time.time() + 90
+        while win.ocr_job is not None and time.time() < end:
+            app.processEvents()
+            time.sleep(0.02)
+        cw, = convert_ui.windows(win)
+        s.gesture("tlačítko Uložit Word v pracovní kopii", cw.acts["docx"].trigger)   # + okno „kam uložit“
+    assert os.path.isfile(out) and s.n == 3 <= BUDGET, str(s)
+    cw.force_close = True
+    cw.close()
+    app.processEvents()
+
+
 def test_replace_page(win, tmp_path, monkeypatch):
     win.open_path(pdf(tmp_path / "doc.pdf", ["jedna", "dva", "tri"]))
     other = pdf(tmp_path / "oprava.pdf", ["nova A", "nova B"])
@@ -169,7 +193,7 @@ def test_save(win, tmp_path, monkeypatch):
 def test_everyday_commands_are_one_action_away(win):
     """Příkazy osmi běžných úkolů jsou na ráně: klávesa nebo tlačítko, ne hledání v nabídkách."""
     for cid in ("file.merge", "page.replace", "page.insert", "page.rot_r", "page.delete", "page.extract", "view.organizer",
-                "file.save_over", "file.save_copy", "file.open", "edit.undo"):
+                "file.save_over", "file.save_copy", "file.open", "edit.undo", "tool.read"):
         assert steps.reach(win, cid)[0] == 1, (cid, steps.reach(win, cid))
     assert steps.reach(win, "tool.compare") == (2, "nabídka") and steps.reach(win, "view.colors_sepia") == (3, "podnabídka")
     seen = {}

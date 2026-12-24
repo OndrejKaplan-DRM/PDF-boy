@@ -29,6 +29,7 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 | OCR přes OCR-boy: volání, smlouva, co čteme, podněty pro ně | `docs/OCR.md` (nahoře), `docs/SYNC_OCR.md` (dole); kód `core/ocrboy*.py` |
 | Rozpočet „běžný úkol ≤ 3 kroky“ | `tests/steps.py` (počítadlo), `tests/test_steps.py`, tabulka v `docs/FUNKCE.md` |
 | Strany mezi dokumenty (schránka, tažení přes záložku) a víc souborů přetažených do okna | `ui/ops_tabs.py`, `tests/test_pages_clip.py` (D-062, D-063) |
+| „Přečíst sken“: jedno tlačítko → čtení → pracovní kopie → Uložit Word / Excel / PDF s textem | `ui/read_ui.py`, `tests/test_read_ui.py` (D-065); běh čtení `ui/ocr_ui.py`, okno `ui/convert_win.py` |
 | OCR: jak funguje, meze, jak číst semafor | `docs/OCR.md`; měření na 120 případech `docs/OCR_MERENI.md` (generuje `tests/ocr_bench.py`, `--poskozeni foto` jen fotky) |
 | Nastavení a jeho meze | `src/pdfboy/config.py` → `SCHEMA` (jediné místo) |
 | Vzhled: barvy, šablona stylů, ikony, rozložení moderního okna | `ui/theme.py`, `ui/style.py`, `ui/glyphs.py`, `ui/chrome_modern.py` (klasický: `ui/chrome.py`) |

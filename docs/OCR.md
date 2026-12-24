@@ -80,7 +80,7 @@ Bez OpenCV a numpy (sestavení s `PDFBOY_BEZ_OPENCV=1`, D-054) čte dál, jen fo
 
 | Krok | Co se stane |
 |---|---|
-| Kdy se nabídne | Nikdy samo po otevření. Žlutý pruh nad lištou hledání se objeví, až když na skenu hledáš (Ctrl+F), kopíruješ (Ctrl+C bez výběru) nebo exportuješ text. Jinak `Nástroje → Rozpoznat text ve skenu (OCR)…`, Ctrl+Shift+R. |
+| Kdy se nabídne | Nikdy samo po otevření. Žlutý pruh nad lištou hledání se objeví, až když na skenu hledáš (Ctrl+F), kopíruješ (Ctrl+C bez výběru) nebo exportuješ text. Jinak `Nástroje → Rozpoznat text ve skenu (OCR)…`, Ctrl+Shift+R. Od 0.11.0 (D-065) má pruh jedno tlačítko **Přečíst sken**: čte hned a po dočtení otevře pracovní kopii s kontrolou; dialog s výstupy níže je pod `Nástroje → Čtení skenu: další možnosti → OCR s volbami…`. |
 | Co se čte | Strany bez textu celé. Na stranách, které text mají, jen to, co je navíc v obrázcích (vložený sken, razítko). Strany jen s textem se přeskočí. |
 | Fotka dokumentu (0.5.0) | Pozná se podle okraje, který není papír (stůl, stín). List se najde jako uzavřený obrys, nebo – když přesahuje záběr – ze čtyř hran (skrytý roh se dopočítá), narovná se perspektiva a rozlišení se odhadne z výšky písma. Fotka vložená do PDF pootočená (Acrobat ji vkládá na šířku otočenou o 90°) se čte z obrázku i s otočením. Textová vrstva kopie sedí na slovech i po narovnání. Skeny touto cestou nejdou. |
 | Úprava obrazu | Vyrovnání světla a barvy papíru (foto mobilem, zažloutlý papír), sklon do ±20°, otočení o 90/180/270°, odstranění zrnění u černobílých kopií, vymazání linek tabulek (jinak se text v tabulce vynechává). |

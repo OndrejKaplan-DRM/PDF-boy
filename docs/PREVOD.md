@@ -22,7 +22,7 @@ tabulky a obrázky v řádku textu. Méně hezké, ale upravitelné – a co si 
 | Word (.docx) | Styly Nadpis 1/2, Odrážka, Popisek; tabulky s mřížkou, čísla vpravo, první řádek jako záhlaví (opakuje se na další stránce); razítka jako obrázek v řádku s popiskem „razítko (přečteno: …)“; nejisté čtení zvýrazněné žlutě. |
 | Excel (.xlsx) | Každá tabulka na vlastním listu (oddíly jednoho formuláře pod sebou na jednom listu), ukotvené záhlaví. Čísla jako čísla („1 275,50“ → 1275,5 s oddělovači, „26 985 Kč“ s formátem Kč, „3,5 %“ → procento), data jako data. **Jako text** zůstane, co by Excel pokazil: nuly na začátku, účty, rodná čísla, PSČ s mezerou („405 02“), telefony, „Z0001“, „1/2“, měsíc a rok („10.2024“). Pětimístné číslo bez mezery („14049“, OCR spolkne úzkou mezeru tisíců) je číslo. Nejisté buňky žlutě, výsledky přepočtu pod tabulkou. |
 
-Z okna: `Nástroje → Převést do Wordu a Excelu…` (Ctrl+Shift+W) nebo `Export ▾`. Běží na pozadí jako proces, výstupy se uloží vedle
+Z okna: u skenu a obrázku tlačítko **Přečíst sken** (Ctrl+Shift+R, D-065: čte hned, pak pracovní kopie); u dokumentu s textem `Nástroje → Převést do Wordu a Excelu…` (Ctrl+Shift+W) nebo `Export ▾`. Běží na pozadí jako proces, výstupy se uloží vedle
 originálu („název (převod).docx/.xlsx“, existující soubor se nepřepíše). Z příkazové řádky: `PDFboy-cli prevod soubor.pdf|.jpg [--docx …] [--xlsx …] [--strany 1-3] [--json] [--model model.json]` (`--model`: model dokumentu jako JSON pro okno pracovní kopie).
 
 ## Kontrola nejistých míst a opakování (0.9.0, D-055 až D-058)

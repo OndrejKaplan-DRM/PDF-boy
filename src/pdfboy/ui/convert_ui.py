@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import time
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, QUrl
 from PySide6.QtGui import QDesktopServices
@@ -46,6 +47,23 @@ def _key(tab) -> str:
     return os.path.normcase(os.path.abspath(tab.path)) if tab.path else f"bez-jmena-{id(tab)}"
 
 
+def ask_same(win, tab, again: str | None = None, title: str = "Převést do Wordu a Excelu") -> bool:
+    """Má tento dokument už otevřenou pracovní kopii? Pak se zeptá: ukázat ji, nebo číst znovu do dalšího okna.
+    Vrací True, když se má pokračovat novým čtením (i když žádná kopie otevřená není)."""
+    same = [w for w in windows(win) if getattr(w, "source_key", None) == _key(tab)]
+    if not same:
+        return True
+    edited = any(w.doc.isModified() for w in same)                 # neztratit otevřenou kopii z očí
+    again = again or (dialogs.ask(win, title, [
+        {"key": "again", "label": "Co teď", "kind": "choice", "default": "show",
+         "choices": [("show", "ukázat otevřenou pracovní kopii" + (" (má neuložené úpravy)" if edited else "")),
+                     ("new", "přečíst a převést znovu do dalšího okna (otevřená kopie zůstane)")]}],
+        "Tento dokument už má otevřenou pracovní kopii.", ok_text="Pokračovat") or {}).get("again")
+    if again == "show":
+        show_window(same[-1])
+    return again == "new"
+
+
 def start(win, options: dict | None = None):
     tab = win.tab()
     if not tab:
@@ -53,18 +71,8 @@ def start(win, options: dict | None = None):
     if getattr(win, "ocr_job", None):
         dialogs.info(win, "Převod do Wordu a Excelu", "Na pozadí už běží rozpoznávání nebo převod. Počkejte, až skončí.")
         return
-    same = [w for w in windows(win) if getattr(w, "source_key", None) == _key(tab)]
-    if same:                                                       # tento dokument už pracovní kopii má: neztratit ji z očí
-        edited = any(w.doc.isModified() for w in same)
-        again = (options or {}).get("again") or (dialogs.ask(win, "Převést do Wordu a Excelu", [
-            {"key": "again", "label": "Co teď", "kind": "choice", "default": "show",
-             "choices": [("show", "ukázat otevřenou pracovní kopii" + (" (má neuložené úpravy)" if edited else "")),
-                         ("new", "převést znovu do dalšího okna (otevřená kopie zůstane)")]}],
-            "Tento dokument už má otevřenou pracovní kopii převodu.", ok_text="Pokračovat") or {}).get("again")
-        if again != "new":
-            if again == "show":
-                show_window(same[-1])
-            return
+    if not ask_same(win, tab, (options or {}).get("again")):
+        return
     cur = tab.view.current
     who, boy = ocr_ui.reader(win)                                  # kdo přečte skeny a fotky (rozhodnutí 1a: OCR-boy, je-li vedle)
     scans = bool(ocr_ui.scan_pages(tab) or tab._ocr_scan[2] or ocr_ui.bad_layer_pages(tab))
@@ -123,7 +131,8 @@ def start(win, options: dict | None = None):
         env.insert("PDFBOY_HESLO", vdoc.main.password)
     proc.setProcessEnvironment(env)
     win.ocr_job = {"proc": proc, "tab": tab, "tmp": tmp, "buf": b"", "report": None, "err": b"", "kind": "prevod", "base": base,
-                   "key": _key(tab), "password": vdoc.main.password if vdoc.main and src == tab.path else "", "work": work}
+                   "key": _key(tab), "password": vdoc.main.password if vdoc.main and src == tab.path else "", "work": work,
+                   "t0": time.monotonic()}
     proc.readyReadStandardOutput.connect(lambda: _read(win))
     proc.readyReadStandardError.connect(lambda: win.ocr_job and win.ocr_job.__setitem__("err", win.ocr_job["err"] + bytes(proc.readAllStandardError())))
     proc.finished.connect(lambda code, _status: _done(win, code))
@@ -146,7 +155,8 @@ def _read(win):
             continue
         if msg.get("udalost") == "strana":
             how = "text z PDF" if msg.get("zdroj") == "text" else "OCR"
-            win.ocr_bar.progress(f"Převod: hotovo {msg['hotovo']} z {msg['z']} stran ({how})…")
+            job["eta"] = ocr_ui.eta_text(job, msg["hotovo"], msg["z"])
+            win.ocr_bar.progress(f"Převod: hotovo {msg['hotovo']} z {msg['z']} stran ({how})…" + job["eta"])
         elif msg.get("udalost") == "faze":
             win.ocr_bar.progress(ocr_ui.phase_text("Převod do Wordu a Excelu", job, msg))
             ocr_ui.live_event(job, msg)
@@ -217,15 +227,17 @@ def _done(win, code: int):
     dialogs.info(win, "Převod do Wordu a Excelu", text)
 
 
-def open_window(win, model_path: str, base: str, rep: dict | None = None, cleanup=None, password: str = ""):
-    """Okno „Převod – pracovní kopie“ nad modelem z procesu převodu (D-042)."""
+def open_window(win, model_path: str, base: str, rep: dict | None = None, cleanup=None, password: str = "",
+                reading: dict | None = None):
+    """Okno „Převod – pracovní kopie“ nad modelem z procesu převodu (D-042). `reading` je zpráva čtení skenu
+    („Přečíst sken“, D-065): kdo četl, semafor stran a kopie PDF s textem, kterou okno umí uložit."""
     from ..core import conv_model
     from .convert_win import ConvertWindow
     with open(model_path, encoding="utf-8") as f:
         data = json.load(f)
     others = windows(win)
     cw = ConvertWindow(win, conv_model.from_dict(data), data.get("zdroj", ""), data.get("strany_zdroje", []), base, rep, cleanup,
-                       password)
+                       password, reading)
     names = [w.windowTitle() for w in others]
     k = 2
     while cw.windowTitle() in names:                               # stejný dokument podruhé: „… – faktura (2)“
@@ -252,4 +264,4 @@ def outputs_exist(rep: dict) -> bool:
     return all(os.path.exists(p) for p in rep.get("vystupy", {}).values())
 
 
-__all__ = ["start", "summary", "safeio", "windows", "close_all", "show_window"]
+__all__ = ["start", "summary", "safeio", "windows", "close_all", "show_window", "ask_same"]

@@ -15,7 +15,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | 6 | Porovnat dvě verze (text + vizuálně) | ◐ | Nástroje → Porovnat (jádro testováno, okno porovnání jen ručně) |
 | 7 | Psací stroj, formulář, obrázek podpisu, zvýraznění, komentář | ✔ | T, Nástroje → Vyplnit formulář, I, H, N |
 | 8 | Ověřit elektronický podpis | ✔ | Nástroje → Ověřit elektronické podpisy |
-| 9 | OCR skenu (česky + anglicky): prohledávatelná kopie, text, tabulky do CSV, semafor spolehlivosti, místa ke kontrole | ✔ | `Nástroje → Rozpoznat text ve skenu (OCR)…` (Ctrl+Shift+R), `PDFboy-cli ocr`; sken s rozbitou textovou vrstvou nebo s vrstvou z mobilní skenovací aplikace se pozná a nabídne „Rozpoznat znovu“ (kopie s novou vrstvou, D-039); fotka z mobilu se narovná (0.5.0, D-040); druhé čtení hlasuje a sporná slova a čísla rozhodne třetí čtení, slovo bez háčků dostane návrh s háčky (0.6.2, D-044); textová vrstva po řádcích (D-045); popis a meze `docs/OCR.md`, měření `docs/OCR_MERENI.md` |
+| 9 | OCR skenu (česky + anglicky): prohledávatelná kopie, text, tabulky do CSV, semafor spolehlivosti, místa ke kontrole | ✔ | tlačítko **Přečíst sken** (Ctrl+Shift+R; přečte, ukáže kontrolu, ukládá až pracovní kopie – D-065), `Nástroje → Čtení skenu: další možnosti → OCR s volbami…`, `PDFboy-cli ocr`; sken s rozbitou textovou vrstvou nebo s vrstvou z mobilní skenovací aplikace se pozná a nabídne „Rozpoznat znovu“ (kopie s novou vrstvou, D-039); fotka z mobilu se narovná (0.5.0, D-040); druhé čtení hlasuje a sporná slova a čísla rozhodne třetí čtení, slovo bez háčků dostane návrh s háčky (0.6.2, D-044); textová vrstva po řádcích (D-045); popis a meze `docs/OCR.md`, měření `docs/OCR_MERENI.md` |
 | 10 | Začernit tak, aby to nešlo obnovit | ✔ | Nástroje → Začernění (ověřuje se po uložení) |
 | 11 | PDF ↔ obrázky, PDF → text; Word/Excel → PDF přes LibreOffice | ◐ | Soubor → Exportovat; F5 vloží obrázky. Word/Excel: funkce v jádře je, příkaz v okně chybí |
 | 12 | Tisk: rozsah, měřítko, oboustranně, víc stran na list | ◐ | Ctrl+P (rozsah a přizpůsobení ano; oboustranně a víc stran na list nechává na ovladači tiskárny) |
@@ -102,7 +102,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Levý pruh nástrojů: výběr, komentář, fixa (tažením, klávesa H), text, obrázek nebo podpis, začernění; „Všechny nástroje“ podle úkolu | ✔ |
 | Pravý pruh panelů: strany, osnova, komentáře, nálezy, složka (klik otevře, druhý klik zavře; F9) | ✔ |
 | Úvodní list se seznamem naposledy otevřených; převod starého nastavení na nový vzhled (jednou) | ✔ |
-| Lišta hledání a nabídka OCR nahoře pod horní lištou (moderní vzhled; klasický je má dole) | ✔ |
+| Lišta hledání a žlutý pruh s nabídkou „Přečíst sken“ nahoře pod horní lištou (moderní vzhled; klasický je má dole) | ✔ |
 | Text z PDF se špatnou mapou znaků (kopírováním „MyËka“ místo „Myčka“) se opraví pro kopírování, hledání i export | ✔ (`core/textfix.py`; Acrobat ani prohlížeč to neumí) |
 | Pravé tlačítko podle situace, s ikonami (od 0.4.0, 17 voleb): s označeným textem kopírovat, zvýraznit (4 barvy), podtrhnout, přeškrtnout, komentář, začernit, hledat; jinak komentář, psaní na stránku, obrázek, strana, zobrazení, uložit, tisk | ✔ |
 | Zvýraznění jako tah fixou (nepravidelné, proměnlivě syté); rovné zvýraznění volbou v nastavení | ✔ |
@@ -116,6 +116,17 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 ## Mimo rozsah (schválně)
 
 Plná úprava textu s přetékáním odstavců, PDF → Word se zachováním vzhledu, návrhář formulářů, podepisování certifikátem.
+
+## Přečíst sken (0.11.0 – větev `vzhled-0.11`, čeká na schválení)
+
+| Funkce | Stav | Kde |
+|---|---|---|
+| Jedno tlačítko „Přečíst sken“: čte hned (bez dialogu), po dočtení otevře pracovní kopii s kontrolou; samo se neuloží nic | ✔ `tests/test_read_ui.py` (třikrát po sobě, zrušení, už otevřená kopie), krok zkoušky sestavené aplikace | lišta, žlutý pruh, Ctrl+Shift+R |
+| Uložit PDF s textem z pracovní kopie (kopie z téhož čtení); po úpravách v kontrole upozorní, že opravy v PDF zatím nejsou | ✔ | okno „Převod – pracovní kopie“, Ctrl+Shift+S |
+| Jen tato strana; důkladné čtení (asi 1,7× déle); OCR s volbami (kopie PDF, text, tabulky CSV rovnou do souborů) | ✔ | šipka u tlačítka, Nástroje → Čtení skenu: další možnosti |
+| Bez OCR-boy čte vestavěné OCR (pracovní kopie bez kopie PDF); dokument s textem dostane nabídku převodu do Wordu a Excelu | ✔ | – |
+| Odhad zbývajícího času ve žlutém pruhu („zbývá asi 3 min“), u čtení i převodu | ✔ | – |
+| Celou cestou se skutečným OCR-boy: okno → pracovní proces → OCR-boy 0.7.0 → pracovní kopie → PDF s textem | ✔ `tests/test_ocrboy_real.py` (místně; ve Windows až po sloučení do `main`) | – |
 
 ## Sada Boy a běžné úkoly (0.8.0, dva úkoly navíc v 0.10.0)
 
@@ -139,6 +150,7 @@ Rozpočet kroků (D-053, `tests/test_steps.py`, oba vzhledy; krok = příkaz kl�
 | Smazat stranu | 1 | F8 (vrací Ctrl+Z) |
 | Vytáhnout strany | 2 | F7, potvrzení rozsahu a jména |
 | Přeskládat | 2 | F4, přetažení strany |
+| Sken do Wordu | 3 | Přečíst sken (Ctrl+Shift+R), po dočtení Uložit Word, jméno souboru |
 | Sloučit soubory přetažením | 2 (s „Příště se neptat“ 1) | přetáhnout soubory do okna, Sloučit do jednoho |
 | Strany do jiného dokumentu | 3 tažením; schránkou 5 (z organizéru 4) | F4, označit strany, přetáhnout přes záložku do dokumentu; nebo Ctrl+C, klik na záložku, Ctrl+V |
 | Uložit | 1–2 | Ctrl+S (poprvé s dotazem a zálohou); F2 a jméno kopie |

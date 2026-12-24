@@ -75,8 +75,11 @@ def test_toolbar_has_labelled_basics_and_export(make_win, app):
     win = make_win()
     app.processEvents()
     texts = {win.toolbar.widgetForAction(win.cmd[c]).text() for c in ("file.open", "file.save_over", "file.print",
-                                                                       "view.organizer", "tool.ocr")}
-    assert texts == {"Otevřít", "Uložit", "Tisk", "Strany", "OCR"}
+                                                                       "view.organizer", "tool.read")}
+    assert texts == {"Otevřít", "Uložit", "Tisk", "Strany", "Přečíst sken"}
+    more = [a.objectName() for a in win.read_btn.menu().actions() if a.objectName()]   # šipka u „Přečíst sken“
+    assert more == ["tool.read_page", "tool.read_full", "tool.ocr", "tool.ocr_trial", "tool.convert"]
+    assert win.cmd.keys_of("tool.read") == "Ctrl+Shift+R" and not win.cmd.keys_of("tool.ocr")
     assert win.undo_btn.text() == "Zpět" and win.redo_btn.text() == "Znovu" and win.export_btn.text() == "Export"
     exported = [a.text().replace("&", "") for a in win.export_btn.menu().actions() if a.text()]
     assert any("obrázky" in t for t in exported) and any("Text" in t for t in exported)

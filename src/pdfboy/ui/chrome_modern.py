@@ -8,7 +8,7 @@ from PySide6.QtGui import QAction, QActionGroup, QIntValidator
 from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QSizePolicy,
                                QTabBar, QToolBar, QToolButton, QWidget)
 
-from . import annot_ui, glyphs, history_ui, menus
+from . import annot_ui, glyphs, history_ui, menus, ocr_ui
 
 ICON = QSize(20, 20)
 RAIL_ICON = QSize(22, 22)
@@ -24,10 +24,11 @@ BAR_ICONS = {"file.open": "open", "file.save_over": "save", "file.save_copy": "s
              "annot.highlight": "marker", "annot.note": "note", "annot.typewriter": "text", "annot.image": "sign",
              "annot.delete": "trash", "annot.comment_sel": "comments", "annot.underline": "underline", "annot.strike": "strike",
              "annot.panel": "comments", "form.fill": "text", "redact.selection": "redact", "redact.area": "redact",
+             "tool.read": "ocr", "tool.read_page": "ocr", "tool.read_full": "ocr",
              "tool.ocr": "ocr", "tool.ocr_trial": "ocr", "tool.convert": "export", "tool.palette": "search", "tool.password": "lock", "tool.unlock": "lock",
              "help.about": "info", "help.keys": "help"}
 # v liště s popiskem (nejčastější příkazy jsou hned vidět, ne jen ikona s nápovědou): příkaz → popisek
-LABELS = {"file.open": "Otevřít", "file.save_over": "Uložit", "file.print": "Tisk", "view.organizer": "Strany", "tool.ocr": "OCR"}
+LABELS = {"file.open": "Otevřít", "file.save_over": "Uložit", "file.print": "Tisk", "view.organizer": "Strany", "tool.read": "Přečíst sken"}
 # nástroj (název v annot_ui; None = čtení), ikona, název, nápověda
 TOOLS = [(None, "select", "Výběr a čtení", "Výběr a čtení: označování textu, posun stránky, odkazy (Esc)"),
          ("note", "note", "Komentář", "Komentář: klikni na místo poznámky (N)"),
@@ -150,9 +151,15 @@ def toolbar(win):
     tb.addWidget(win.zoom_box)
     for cid in ("view.zoom_in", "view.fit_width", "view.fit_page", None):
         tb.addSeparator() if cid is None else tb.addAction(win.cmd[cid])
-    for cid in ("view.organizer", "tool.ocr"):
+    for cid in ("view.organizer", "tool.read"):
         tb.addAction(win.cmd[cid])
         _labelled(tb, win.cmd[cid], LABELS[cid])
+    win.read_btn = tb.widgetForAction(win.cmd["tool.read"])    # klik čte hned celý dokument; šipka: jen tato strana,
+    more = QMenu(win)                                          # důkladně, OCR s volbami, převod dokumentu s textem
+    menus._fill(win, more, [*menus.READ_MORE, None, "tool.convert"])
+    win.read_btn.setMenu(more)
+    win.read_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+    win.cmd["tool.read"].setToolTip(ocr_ui.READ_TIP + "\nŠipka vedle: jen tato strana, důkladné čtení, OCR s volbami. (Ctrl+Shift+R)")
     gap = QWidget()
     gap.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
     tb.addWidget(gap)

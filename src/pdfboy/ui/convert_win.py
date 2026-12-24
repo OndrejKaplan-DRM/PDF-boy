@@ -104,7 +104,7 @@ class Original(QWidget):
 # ---------- okno ----------
 class ConvertWindow(Review, QMainWindow):
     def __init__(self, parent, model: Doc, pdf_path: str, page_map: list[int], base: str, report: dict | None = None,
-                 cleanup=None, password: str = ""):
+                 cleanup=None, password: str = "", reading: dict | None = None):
         # Samostatné okno (bez vlastníka): ve Windows by jinak leželo vždy nad hlavním oknem a nešlo by se k němu vrátit
         # pro další soubor (Ondřej 2026-12-12). Hlavní okno si pracovní kopie pamatuje a při zavření je zavře samo.
         super().__init__(None)
@@ -112,6 +112,9 @@ class ConvertWindow(Review, QMainWindow):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.model, self.base, self.report, self.cleanup = model, base, report or {}, cleanup
         self.page_map = page_map
+        self.reading = reading or {}                               # „Přečíst sken“: zpráva čtení (kdo četl, semafor, kopie PDF)
+        copy = self.reading.get("vystupy", {}).get("pdf") or ""
+        self.pdf_copy = copy if copy and os.path.exists(copy) else ""
         self.pdf = pymupdf.open(pdf_path) if pdf_path and os.path.exists(pdf_path) else None
         if self.pdf is not None and self.pdf.is_encrypted and not (password and self.pdf.authenticate(password)):
             self.pdf.close()                                        # zamčený originál bez hesla: výsledek ano, obraz vlevo ne
@@ -150,8 +153,12 @@ class ConvertWindow(Review, QMainWindow):
             self.acts[key] = a
             return a
 
-        for a in (act("docx", "Uložit Word", self.save_docx, "Ctrl+S", "save", "Uložit do Wordu (.docx)"),
-                  act("xlsx", "Uložit Excel", self.save_xlsx, "Ctrl+E", "export", "Uložit tabulky do Excelu (.xlsx)")):
+        main = [act("docx", "Uložit Word", self.save_docx, "Ctrl+S", "save", "Uložit do Wordu (.docx)"),
+                act("xlsx", "Uložit Excel", self.save_xlsx, "Ctrl+E", "export", "Uložit tabulky do Excelu (.xlsx)")]
+        if self.pdf_copy:                                          # sken přečtený přes „Přečíst sken“: i prohledávatelná kopie
+            main.append(act("pdf", "Uložit PDF s textem", self.save_pdf, "Ctrl+Shift+S", "ocr",
+                            "Uložit kopii skenu, ve které jde text hledat a kopírovat (obraz stránek se nemění)"))
+        for a in main:
             bar.widgetForAction(a).setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)   # hlavní volby i s textem
         bar.addSeparator()
         act("undo", "Zpět", lambda: self.edit.undo(), "Ctrl+Z", "undo")
@@ -261,8 +268,9 @@ class ConvertWindow(Review, QMainWindow):
         paras = sum(1 for p in self.model.pages for b in p.blocks if isinstance(b, Para))
         n = self.tally()
         checks = self.report.get("kontroly") or []
-        txt = (f"PRACOVNÍ KOPIE – převod z „{os.path.basename(self.base)}“. Originál se nemění; uloží se jen to, co uložíte "
-               f"tlačítky Uložit Word / Uložit Excel.  Ke kontrole (žlutě): {n[UNSURE]}")
+        txt = (f"PRACOVNÍ KOPIE – {'čtení skenu' if self.reading else 'převod z'} „{os.path.basename(self.base)}“"
+               f"{self._read_by()}. Originál se nemění; uloží se jen to, co uložíte tlačítky Uložit Word / Uložit Excel"
+               f"{' / Uložit PDF s textem' if self.pdf_copy else ''}.  Ke kontrole (žlutě): {n[UNSURE]}")
         if n[CONFIRMED] or n[FIXED]:
             txt += f" · potvrzeno {n[CONFIRMED]} · opraveno {n[FIXED]}"
         if checks:
@@ -270,6 +278,15 @@ class ConvertWindow(Review, QMainWindow):
         self.banner.setText(txt)
         self.counts.setText(f"stran {len(self.model.pages)} · odstavců {paras} · tabulek {tables} · ke kontrole {n[UNSURE]}")
         self._update_review()
+
+    def _read_by(self) -> str:
+        """Kdo sken četl a jak dopadly strany: „ (četl OCR-boy 0.7.0, rychlý profil; strany: zelená 2, žlutá 1)“."""
+        pages = self.reading.get("strany") or []
+        if not pages:
+            return ""
+        from .. import ocr_cli
+        marks = [f"{g} {k}" for g in ("zelená", "žlutá", "červená") if (k := sum(1 for p in pages if p.get("semafor") == g))]
+        return f" (četl {ocr_cli.reader(self.reading)}" + ("; strany: " + ", ".join(marks) if marks else "") + ")"
 
     def _block_of_cursor(self) -> tuple[int, int]:
         cur = self.edit.textCursor()
@@ -445,6 +462,25 @@ class ConvertWindow(Review, QMainWindow):
             return ""
         safeio.atomic_write_bytes(path, conv_xlsx.to_bytes(model))
         self._opened(path)
+        return path
+
+    def save_pdf(self) -> str:
+        """Prohledávatelná kopie skenu z téhož čtení: obraz stránek beze změny, pod ním text k hledání a kopírování."""
+        if not self.pdf_copy or not os.path.exists(self.pdf_copy):
+            return ""
+        path = dialogs.save_path(self, "Uložit PDF s textem", safeio.copy_name(self.base + ".pdf", "ocr"), "pdf")
+        if not path:
+            return ""
+        with open(self.pdf_copy, "rb") as f:
+            safeio.atomic_write_bytes(path, f.read())
+        cfg = getattr(self.win, "cfg", None)
+        shown = bool(cfg and cfg.get("convert.open")) and self.win.open_path(path) is not None
+        self.statusBar().showMessage(("Uloženo a otevřeno v hlavním okně PDF-boy: " if shown else "Uloženo: ") + path, 12000)
+        n = self.tally()
+        if n[FIXED] or self.doc.isModified():                      # opravy z kontroly v PDF zatím nejsou (volba 7a: později)
+            dialogs.info(self, "PDF s textem je uložené",
+                         f"{path}\n\nPozor: text v tomto PDF je čtení programu před vašimi úpravami. Opravy z kontroly"
+                         + (f" ({n[FIXED]})" if n[FIXED] else "") + " jsou zatím jen ve Wordu a Excelu.")
         return path
 
     def _opened(self, path: str) -> None:

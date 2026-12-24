@@ -73,6 +73,8 @@ Zbývá (pořadí podle Ondřejových voleb z 2026-12-17 „1a–8a“, `docs/ZA
 - [ ] **6a: jedno tlačítko „Přečíst sken“ – hotovo na větvi `vzhled-0.11` (D-065 je na větvi), čeká na Ondřejovo schválení**
       na snímcích z Windows (větev `ci-nahled`, `nahled/moderni_125/modern_13…15`; dostal je 2026-12-18); po „ano“ sloučit
       do `main` → vydání 0.11.0.
+      Zbývá pak: pracovní kopii otevřít hned a plnit po stranách (teď až po dočtení); v klasickém vzhledu tlačítko na liště
+      není (jen nabídka, klávesa a žlutý pruh).
 - [ ] **Viditelnost rep (1a–3a):** OCR, PDF-boy a STANDARDS mají být soukromá; přepíná Ondřej na GitHubu (sandbox nastavení
       repa měnit nesmí). Stav k 2026-12-17 23:36: všechna tři ještě veřejná. Po přepnutí ověřit a zapsat sem; stažení
       z Releases pak chce přihlášení a sestavení ve Windows čerpá minuty Actions. Do té doby `unik.py` před každým pushem.

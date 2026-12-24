@@ -5,12 +5,15 @@ import os
 
 from PySide6.QtWidgets import QMenu
 
-from . import convert_ui, glyphs, ocr_ui, ops, ops_misc, ops_tabs, printing, sendto_ui, suite_ui, tools_ui
+from . import convert_ui, glyphs, ocr_ui, ops, ops_misc, ops_tabs, printing, read_ui, sendto_ui, suite_ui, tools_ui
 
 FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hledat další"),
          ("F4", "view.organizer", "Organizér"), ("F5", "page.insert", "Vložit soubor"),
          ("F6", "page.split", "Rozdělit"), ("F7", "page.extract", "Vytáhnout"),
          ("F8", "page.delete", "Smazat strany"), ("F9", "view.sidebar", "Panel"), ("F10", "tool.palette", "Příkazy")]
+
+# Varianty „Přečíst sken“ (podnabídka v Nástrojích a šipka u tlačítka na liště)
+READ_MORE = ["tool.read_page", "tool.read_full", None, "tool.ocr", "tool.ocr_trial"]
 
 MENUS = [
     ("&Soubor", ["file.open", "@recent", "file.merge", "file.merge_open", None, "file.save_over", "file.save_copy", None,
@@ -27,7 +30,8 @@ MENUS = [
     ("S&tránky", ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract", "page.duplicate",
                   "page.reverse", None, "page.insert", "page.replace", None, "page.split"]),
     ("&Nástroje", ["tool.shrink", None, "tool.meta", "tool.meta_clean", None, "tool.password", "tool.unlock", None,
-                   "tool.compare", None, "tool.ocr", "tool.ocr_trial", "tool.convert", "@tools_more", None, "tool.palette"]),
+                   "tool.compare", None, "tool.read", ("Čtení skenu: další možnosti", READ_MORE), "tool.convert", "@tools_more",
+                   None, "tool.palette"]),
     ("Nápo&věda", ["help.keys", "help.about"]),
 ]
 
@@ -39,7 +43,7 @@ TASKS = [
                                "annot.note", "annot.typewriter", "annot.image", None, "annot.panel"]),
     ("Vyplnit a podepsat", ["form.fill", "annot.typewriter", "annot.image", None, "sig.verify"]),
     ("Začernit citlivé údaje", ["redact.selection", "redact.area"]),
-    ("Text ze skenu (OCR)", ["tool.ocr", "tool.ocr_trial"]),
+    ("Text ze skenu", ["tool.read", "tool.read_page", "tool.read_full", None, "tool.ocr", "tool.ocr_trial", None, "tool.convert"]),
     ("Heslo a metadata", ["tool.password", "tool.unlock", None, "tool.meta", "tool.meta_clean"]),
     ("Exportovat", ["file.export_images", "file.export_text", "edit.copy_page_image"]),
     None, "tool.shrink", "tool.compare", "file.open_in", None, "tool.palette",
@@ -126,7 +130,11 @@ def register(win):
     c("tool.password", "Heslo a oprávnění…", lambda: tools_ui.set_password(win), group="Nástroje")
     c("tool.unlock", "Odstranit heslo a omezení", lambda: tools_ui.remove_password(win), group="Nástroje")
     c("tool.compare", "Porovnat s jiným PDF…", lambda: tools_ui.compare(win), group="Nástroje")
-    c("tool.ocr", "Rozpoznat text ve skenu (OCR)…", lambda: ocr_ui.start(win), "Ctrl+Shift+R", group="Nástroje")
+    # Jedno tlačítko místo OCR a převodu zvlášť (volba 6a, D-065): přečte, ukáže kontrolu, ukládá až pracovní kopie.
+    c("tool.read", "Přečíst sken (OCR)", lambda: read_ui.start(win), "Ctrl+Shift+R", group="Nástroje")   # „OCR“ kvůli hledání v paletě
+    c("tool.read_page", "Přečíst jen tuto stranu skenu", lambda: read_ui.start(win, scope="page"), group="Nástroje")
+    c("tool.read_full", "Přečíst sken důkladně (asi 1,7× déle)", lambda: read_ui.start(win, profile="plny"), group="Nástroje")
+    c("tool.ocr", "OCR s volbami: kopie PDF, text a tabulky do souborů…", lambda: ocr_ui.start(win), group="Nástroje")
     c("tool.ocr_trial", "Vyzkoušet OCR na tomto dokumentu…", lambda: ocr_ui.trial(win), group="Nástroje")
     c("tool.convert", "Převést do Wordu a Excelu…", lambda: convert_ui.start(win), "Ctrl+Shift+W", group="Nástroje")
     c("tool.palette", "Paleta příkazů…", win.show_palette, ["F10", "Ctrl+Shift+P"], doc=False, group="Nástroje").setIconText("Příkazy")

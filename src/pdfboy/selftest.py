@@ -167,6 +167,57 @@ def _convert_step(app, win, out: str, step, pdf: str):
         dialogs.path_hook = None
 
 
+def _read_step(app, win, out: str, step):
+    """„Přečíst sken“ (D-065) tak, jak ho člověk používá: dvakrát po sobě jedním příkazem, bez dotazu předem; pracovní
+    kopie se otevře sama a samo se nic neuloží. Čte OCR-boy, je-li vedle, jinak vestavěné OCR."""
+    from .ui import convert_ui, dialogs, ocr_ui
+    scan = os.path.join(out, "sken.pdf")
+    notes, ok = [], True
+
+    def no_dialog(title, fields):
+        raise RuntimeError(f"ptá se předem: {title}")
+
+    try:
+        before = sorted(os.listdir(out))
+        for k in range(2):
+            tab = win.open_path(scan)
+            ocr_ui.hint(win, "find")
+            if k == 0:
+                app.processEvents()
+                win.grab().save(os.path.join(out, "08_sken_nabidka.png"))
+            dialogs.ask_hook = no_dialog if k == 0 else (lambda title, fields: {"again": "new"})
+            t0 = time.perf_counter()
+            win.cmd.run("tool.read")
+            started = getattr(win, "ocr_job", None) is not None
+            while getattr(win, "ocr_job", None) is not None and time.perf_counter() - t0 < 150:
+                app.processEvents()
+                time.sleep(0.02)
+            for _ in range(30):
+                app.processEvents()
+            wins = convert_ui.windows(win)
+            cw = wins[-1] if len(wins) == k + 1 else None
+            text = cw.edit.toPlainText() if cw else ""
+            good = started and cw is not None and "žluťoučký" in text and "2026/004718" in text
+            ok = ok and good
+            notes.append(f"{k + 1}: {round(time.perf_counter() - t0, 1)} s, " +
+                         (f"kopie {'s PDF' if cw.pdf_copy else 'bez PDF'}, ke kontrole {cw.tally().get('nejiste')}" if cw else "okno se neotevřelo"))
+            if cw is not None and k == 0:
+                cw.grab().save(os.path.join(out, "09_precist_sken.png"))
+            win.close_tab(win.tabs.indexOf(tab), force=True)
+        for w in convert_ui.windows(win):
+            w.force_close = True
+            w.close()
+        for _ in range(30):
+            app.processEvents()
+        same = sorted(os.listdir(out)) == sorted(before + ["08_sken_nabidka.png", "09_precist_sken.png"])
+        step("Přečíst sken jedním příkazem dvakrát po sobě (pracovní kopie se otevře, samo se nic neuloží)", ok and same,
+             "; ".join(notes) + ("" if same else f"; přibylo: {sorted(set(os.listdir(out)) - set(before))}"))
+    except Exception as e:
+        step("Přečíst sken jedním příkazem", False, f"{type(e).__name__}: {e}")
+    finally:
+        dialogs.ask_hook = None
+
+
 def _pages_step(app, win, out: str, step, shot):
     """Strany mezi dokumenty přes schránku systému a sloučení souborů přetažených do okna (D-062, D-063)."""
     from .ui import dialogs, ops_tabs
@@ -200,8 +251,9 @@ def _pages_step(app, win, out: str, step, shot):
         step("strany do jiného dokumentu přes schránku (Ctrl+C a Ctrl+V, dvakrát)", got == ["001", "004", "002", "003", "002", "003"]
              and marks(ta) == ["001", "002", "003", "004"], f"{got}; schránka systému {how}")
         t = time.perf_counter()
-        while win.renderer.busy() and time.perf_counter() - t < 4:  # náhledy vložených stran dokreslit před snímkem
-            app.processEvents()
+        while time.perf_counter() - t < 1.5:                       # náhledy vložených stran dokreslit před snímkem
+            app.processEvents()                                    # (kreslí se až po zobrazení; busy() je do té doby False)
+            time.sleep(0.01)
         shot("07_strany_ze_schranky.png")
         before = win.tabs.count()
         dialogs.choice_hook = lambda title, text, options: (options.index("Sloučit do jednoho"), False)
@@ -297,6 +349,7 @@ def run(app, win, out: str) -> int:
         _suite_step(win, out, step)
         _ocr_step(app, win, out, step, shot)
         _convert_step(app, win, out, step, pdf)
+        _read_step(app, win, out, step)
         _pages_step(app, win, out, step, shot)
         win.save_session()
         step("nastavení ve vlastní složce", os.path.isfile(os.path.join(win.cfg.folder, "stav.json")), win.cfg.folder)

@@ -278,6 +278,57 @@ def shot_convert(app, win, out: str, style: str, w: int, h: int):
     cw.grab().save(os.path.join(out, f"{style}_9_prevod_tabulka.png"))
     print("snímek: 9_prevod_tabulka")
     cw.close()
+    shot_read(app, win, out, style, w, h, src, model, rep)
+
+
+def shot_read(app, win, out: str, style: str, w: int, h: int, src: str, model: str, rep: dict):
+    """„Přečíst sken“ (volba 6a, D-065): žlutý pruh s jedním tlačítkem nad skenem, šipka u tlačítka na liště a pracovní
+    kopie po čtení s „Uložit PDF s textem“. OCR-boy v CI není, proto okno dostane zprávu čtení, jakou by vydal
+    (kdo četl, semafor strany, kopie PDF) – skutečné čtení zkouší tests/test_read_ui.py a test_ocrboy_real.py."""
+    from PySide6.QtCore import QPoint
+    from pdfboy.ui import convert_ui, ocr_ui
+
+    def pump(n=60):
+        for _ in range(n):
+            app.processEvents()
+
+    win.open_path(src)
+    pump()
+    for _ in range(400):
+        app.processEvents()
+        if not win.renderer.busy():
+            break
+    ocr_ui.hint(win, "find")
+    pump(20)
+    win.grab().save(os.path.join(out, f"{style}_13_sken_nabidka.png"))
+    print("snímek: 13_sken_nabidka")
+    btn = getattr(win, "read_btn", None)
+    if btn is not None and btn.menu() is not None:              # co je pod šipkou u „Přečíst sken“
+        btn.menu().popup(btn.mapToGlobal(QPoint(0, btn.height())))
+        pump(30)
+        btn.menu().grab().save(os.path.join(out, f"{style}_14_precist_sken_sipka.png"))
+        btn.menu().close()
+        print("snímek: 14_precist_sken_sipka")
+    reading = {"strany": [{"semafor": "žlutá", "kontrola": []}], "ocrboy": {"verze": "0.7.0", "profil": "rychly"},
+               "vystupy": {"pdf": src}}
+    import json
+    with open(model, encoding="utf-8") as f:                    # i stránky modelu ať říkají totéž co pruh nahoře
+        data = json.load(f)
+    for page in data.get("doc", data).get("pages", []):
+        page["source"] = "ocrboy"
+    shown = os.path.join(out, "model_ukazka.json")
+    with open(shown, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    cw = convert_ui.open_window(win, shown, os.path.splitext(src)[0], rep, reading=reading)
+    cw.force_close = True
+    cw.move(0, 0)
+    cw.resize(w, h)
+    pump(50)
+    cw.next_unsure()
+    pump(20)
+    cw.grab().save(os.path.join(out, f"{style}_15_precist_sken_kopie.png"))
+    print("snímek: 15_precist_sken_kopie")
+    cw.close()
 
 
 if __name__ == "__main__":
