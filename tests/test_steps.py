@@ -7,9 +7,7 @@ import pymupdf
 import pytest
 import steps
 
-from pdfboy.config import Config
-from pdfboy.ui import dialogs, style
-from pdfboy.ui.mainwin import MainWindow
+import uihelp
 
 BUDGET = 3
 
@@ -29,23 +27,10 @@ def texts(vdoc):
 
 @pytest.fixture(params=["modern", "classic"])
 def win(request, tmp_path, monkeypatch):
-    from PySide6.QtWidgets import QApplication
-    app = QApplication.instance() or QApplication([])
-    monkeypatch.setenv("PDFBOY_CONFIG", str(tmp_path / "cfg"))
-    cfg = Config()
-    cfg.set("ui.style", request.param, save=False)                 # rozpočet platí v obou vzhledech
-    style.apply(app, cfg)
-    w = MainWindow(cfg)
-    w.resize(1200, 800)
-    w.show()
-    app.processEvents()
-    dialogs.confirm_hook = lambda title, text: True
-    yield w
-    dialogs.confirm_hook = lambda title, text: True
-    w.close()
-    dialogs.confirm_hook = None
-    dialogs.ask_hook = dialogs.choice_hook = None
-    style.apply(app, Config(str(tmp_path / "po")))
+    with uihelp.window(monkeypatch, tmp_path, size=(1200, 800), ui_style=request.param) as w:      # rozpočet platí v obou vzhledech
+        uihelp.qapp().processEvents()
+        yield w
+    uihelp.default_look(tmp_path)
 
 
 def test_merge_files(win, tmp_path, monkeypatch):

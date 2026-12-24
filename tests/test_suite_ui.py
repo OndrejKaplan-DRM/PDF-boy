@@ -13,10 +13,8 @@ import pytest
 from PySide6.QtGui import QAction
 
 from pdfboy import app as app_module
-from pdfboy.config import Config
 from pdfboy.core import suite
-from pdfboy.ui import dialogs, menus, style, suite_ui
-from pdfboy.ui.mainwin import MainWindow
+from pdfboy.ui import dialogs, menus, suite_ui
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPUSTIT = os.path.join(os.path.dirname(HERE), "spustit.py")
@@ -45,23 +43,6 @@ def sada(tmp_path, monkeypatch):
     yield root
     monkeypatch.undo()
     suite.tools(refresh=True)
-
-
-@pytest.fixture()
-def win(tmp_path, monkeypatch):
-    from PySide6.QtWidgets import QApplication
-    app = QApplication.instance() or QApplication([])
-    monkeypatch.setenv("PDFBOY_CONFIG", str(tmp_path / "cfg"))
-    cfg = Config()
-    style.apply(app, cfg)
-    w = MainWindow(cfg)
-    w.resize(1100, 760)
-    w.show()
-    dialogs.confirm_hook = lambda title, text: True
-    yield w
-    dialogs.confirm_hook = lambda title, text: True
-    w.close()
-    dialogs.confirm_hook = None
 
 
 def launched(tmp_path, n=1, seconds=20):

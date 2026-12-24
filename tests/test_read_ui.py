@@ -7,22 +7,16 @@ import shutil
 import time
 
 import boy_cases
-import pymupdf
 import pytest
 
 from pdfboy.core import ocr
 from pdfboy.ui import convert_ui, dialogs, job as jobs, ocr_ui
 
-from test_ocrboy_ui import owin, wait  # noqa: F401  (owin je fixture)
+from uihelp import pump, wait
 
 
 def no_dialog(title, fields):
     raise AssertionError(f"„Přečíst sken“ se předem na nic neptá, a přece se ptá: {title}")
-
-
-def pump(app, n=30):
-    for _ in range(n):
-        app.processEvents()
 
 
 def read(app, win, cid="tool.read", seconds=90):

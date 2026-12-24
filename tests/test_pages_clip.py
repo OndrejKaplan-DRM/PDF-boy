@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication
 
 from pdfboy.ui import dialogs, ops, ops_tabs
 
-from test_ui import app, copy_of, marks, win  # noqa: F401  (app a win jsou fixtures)
+from uihelp import copy_of, marks, pump
 
 LEFT, NOMOD = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
 MOVE, COPY = Qt.DropAction.MoveAction, Qt.DropAction.CopyAction
@@ -24,11 +24,6 @@ def vmarks(tab):
         out.append(int(t.split("UNIKAT")[1][:4]) if "UNIKAT" in t else None)
     doc.close()
     return out
-
-
-def pump(app, n=20):
-    for _ in range(n):
-        app.processEvents()
 
 
 # ---------- schránka ----------

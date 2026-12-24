@@ -61,3 +61,37 @@ def boy(tmp_path, monkeypatch):
     yield b
     monkeypatch.undo()
     suite.tools(refresh=True)
+
+
+# ---------- okno (pomocníci v uihelp.py) ----------
+@pytest.fixture(scope="session")
+def app():
+    import uihelp
+    return uihelp.qapp()
+
+
+@pytest.fixture()
+def win(app, tmp_path, monkeypatch):
+    """Hlavní okno s čistým nastavením; dotazy se samy potvrzují a po testu se okno zavře."""
+    import uihelp
+    with uihelp.window(monkeypatch, tmp_path, size=(1200, 800)) as w:
+        yield w
+        w.password_hook = None
+
+
+@pytest.fixture()
+def work(tmp_path, monkeypatch):
+    """Dočasná složka jen pro tento test: je vidět, co v ní zbylo."""
+    import tempfile
+    folder = tmp_path / "docasne"
+    folder.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(folder))
+    return folder
+
+
+@pytest.fixture()
+def owin(app, work, win):
+    """Okno pro práce na pozadí: (aplikace, okno, dočasná složka)."""
+    import uihelp
+    yield app, win, work
+    uihelp.pump(app, delete=True)

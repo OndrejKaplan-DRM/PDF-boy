@@ -1,6 +1,5 @@
 """Testy okna bez obrazovky (QT_QPA_PLATFORM=offscreen): skutečné příkazy nad skutečným oknem."""
 import os
-import shutil
 import time
 
 import pymupdf
@@ -9,54 +8,9 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication
 
 from pdfboy.config import Config
-from pdfboy.ui import dialogs, ops, ops_pages, ops_tabs, ops_view, printing, style, tools_ui
+from pdfboy.ui import dialogs, ops, ops_pages, ops_tabs, ops_view, printing, tools_ui
 from pdfboy.ui.mainwin import MainWindow
-
-
-@pytest.fixture(scope="session")
-def app():
-    a = QApplication.instance() or QApplication([])
-    return a
-
-
-@pytest.fixture()
-def win(app, tmp_path, monkeypatch):
-    monkeypatch.setenv("PDFBOY_CONFIG", str(tmp_path / "cfg"))
-    cfg = Config()
-    style.apply(app, cfg)
-    w = MainWindow(cfg)
-    w.resize(1200, 800)
-    w.show()
-    dialogs.confirm_hook = lambda title, text: True
-    dialogs.ask_hook = None
-    yield w
-    dialogs.confirm_hook = lambda title, text: True      # zavření okna se nesmí ptát (jinak test visí)
-    w.close()
-    dialogs.confirm_hook = None
-    dialogs.ask_hook = dialogs.choice_hook = None
-    w.password_hook = None
-
-
-def settle(win, app, limit=600):
-    for _ in range(limit):
-        app.processEvents()
-        if not win.renderer.busy() and not win._find_timer.isActive():
-            break
-    app.processEvents()
-
-
-def copy_of(pdfs, key, tmp_path, name=None):
-    dst = str(tmp_path / (name or os.path.basename(pdfs[key])))
-    shutil.copy(pdfs[key], dst)
-    return dst
-
-
-def marks(path):
-    out = []
-    for p in pymupdf.open(path):
-        t = p.get_text()
-        out.append(int(t.split("UNIKAT")[1][:4]) if "UNIKAT" in t else None)
-    return out
+from uihelp import copy_of, marks, settle
 
 
 def test_open_render_navigate(win, app, pdfs, tmp_path):
@@ -535,7 +489,7 @@ def test_feedback_round_recent_list_tabs_context_menu_undo_buttons(win, app, pdf
     win.tabs.setCurrentIndex(0)
     titles = [a.text().replace('&', '') for a in menus.view_menu(win).actions() if a.text()]
     assert any("Komentář" in t for t in titles) and not any("Zvýraznit vybraný" in t for t in titles)
-    words = tab.view.words(0)
+    tab.view.words(0)
     tab.view.sel = ((0, 2), (0, 9))
     titles = [a.text().replace('&', '') for a in menus.view_menu(win).actions() if a.text()]
     assert titles[0].startswith("Kopírovat") and any("Zvýraznit vybraný" in t for t in titles) and any("Komentář k označenému" in t for t in titles)

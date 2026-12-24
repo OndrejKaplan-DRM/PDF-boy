@@ -4,7 +4,6 @@ import os
 import sys
 
 import numpy as np
-import pymupdf
 import pytest
 
 from pdfboy.core import ocr, ocr_out, ocr_photo

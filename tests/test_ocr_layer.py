@@ -6,14 +6,12 @@ import sys
 
 import pymupdf
 import pytest
-from PySide6.QtWidgets import QApplication
 
 sys.path.insert(0, os.path.dirname(__file__))
 import layer_sample  # noqa: E402
 
-from pdfboy.config import Config  # noqa: E402
 from pdfboy.core import docinfo, ocr, ocr_out  # noqa: E402
-from pdfboy.ui import dialogs, ocr_ui, style  # noqa: E402
+from pdfboy.ui import ocr_ui  # noqa: E402
 
 needs_data = pytest.mark.skipif(not ocr.languages(), reason="chybí ocr/tessdata (python packaging/get_tessdata.py)")
 
@@ -40,21 +38,6 @@ def test_clean_and_broken_layers_are_told_apart(tmp_path):
 ])
 def test_line_rule(line, broken):
     assert docinfo.line_broken(line.split()) is broken
-
-
-@pytest.fixture()
-def win(tmp_path, monkeypatch):
-    app = QApplication.instance() or QApplication([])
-    monkeypatch.setenv("PDFBOY_CONFIG", str(tmp_path / "cfg"))
-    cfg = Config()
-    style.apply(app, cfg)
-    from pdfboy.ui.mainwin import MainWindow
-    w = MainWindow(cfg)
-    w.show()
-    yield w
-    dialogs.confirm_hook = lambda title, text: True
-    w.close()
-    dialogs.confirm_hook = None
 
 
 @pytest.mark.skipif(not ocr_ui.data_dir(), reason="chybí ocr/tessdata")

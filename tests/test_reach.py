@@ -7,17 +7,11 @@ import shutil
 
 import pymupdf
 import pytest
-from PySide6.QtWidgets import QApplication
 
-from pdfboy.config import VERSION, Config
+from pdfboy.config import VERSION
 from pdfboy.core import annots
-from pdfboy.ui import chrome, dialogs, menus, style
-from pdfboy.ui.mainwin import MainWindow
-
-
-@pytest.fixture(scope="module")
-def app():
-    return QApplication.instance() or QApplication([])
+from pdfboy.ui import chrome, dialogs, menus
+import uihelp
 
 
 @pytest.fixture()
@@ -25,25 +19,12 @@ def make_win(app, tmp_path, monkeypatch):
     made = []
 
     def make(folder=None, **settings):
-        folder = folder or tmp_path / f"cfg{len(made)}"
-        monkeypatch.setenv("PDFBOY_CONFIG", str(folder))
-        cfg = Config()
-        for k, v in settings.items():
-            cfg.set(k.replace("_", ".", 1), v, save=False)
-        style.apply(app, cfg)
-        w = MainWindow(cfg)
-        w.resize(1366, 768)
-        w.show()
-        made.append(w)
-        return w
+        made.append(uihelp.open_window(monkeypatch, folder or tmp_path / f"cfg{len(made)}", size=(1366, 768), confirm=False, **settings))
+        return made[-1]
 
     yield make
-    dialogs.save_hook = None
-    dialogs.confirm_hook = lambda title, text: True      # zavření okna se nesmí ptát (jinak test visí)
-    for w in made:
-        w.close()
-    dialogs.confirm_hook = None
-    style.apply(app, Config(str(tmp_path / "po")))
+    uihelp.close(*made)
+    uihelp.default_look(tmp_path)
 
 
 def test_settings_from_030_with_everything_hidden_show_bar_menus_and_fkeys(make_win, app, tmp_path):

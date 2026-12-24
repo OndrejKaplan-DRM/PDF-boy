@@ -7,18 +7,11 @@ import subprocess
 import sys
 
 import pymupdf
-import pytest
 
-from pdfboy.core import conv_model, convert
+from pdfboy.core import conv_model
 from pdfboy.core.conv_model import Cell, Doc, Page, Para, Picture, Run, Table
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-
-@pytest.fixture(scope="module")
-def app():
-    from PySide6.QtWidgets import QApplication
-    return QApplication.instance() or QApplication([])
 
 
 def _png() -> bytes:

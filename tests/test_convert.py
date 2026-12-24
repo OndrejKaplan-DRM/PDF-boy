@@ -6,11 +6,10 @@ import subprocess
 import sys
 import zipfile
 
-import pymupdf
 import pytest
 
 from pdfboy.core import conv_docx, conv_layout, conv_xlsx, convert, ocr
-from pdfboy.core.conv_model import Cell, Doc, Page, Para, Run, Table, clean, number
+from pdfboy.core.conv_model import Cell, Doc, Page, Para, Run, Table, clean
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 needs_data = pytest.mark.skipif(not ocr.languages(), reason="chybí ocr/tessdata (python packaging/get_tessdata.py)")

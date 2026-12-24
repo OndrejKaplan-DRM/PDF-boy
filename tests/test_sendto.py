@@ -7,10 +7,8 @@ import subprocess
 
 import pytest
 
-from pdfboy.config import Config
 from pdfboy.core import sendto
-from pdfboy.ui import dialogs, sendto_ui, style
-from pdfboy.ui.mainwin import MainWindow
+from pdfboy.ui import dialogs, sendto_ui
 
 NAMES = ["PDF-boy – otevřít.lnk", "PDF-boy – sloučit do jednoho PDF.lnk"]
 
@@ -21,23 +19,6 @@ def menu(tmp_path, monkeypatch):
     folder.mkdir()
     monkeypatch.setenv("PDFBOY_SENDTO", str(folder))
     return folder
-
-
-@pytest.fixture()
-def win(tmp_path, monkeypatch):
-    from PySide6.QtWidgets import QApplication
-    app = QApplication.instance() or QApplication([])
-    monkeypatch.setenv("PDFBOY_CONFIG", str(tmp_path / "cfg"))
-    cfg = Config()
-    style.apply(app, cfg)
-    w = MainWindow(cfg)
-    w.show()
-    dialogs.confirm_hook = lambda title, text: True
-    yield w
-    dialogs.confirm_hook = lambda title, text: True
-    w.close()
-    dialogs.confirm_hook = None
-    dialogs.ask_hook = None
 
 
 def test_install_recognise_repair_remove(menu, monkeypatch):

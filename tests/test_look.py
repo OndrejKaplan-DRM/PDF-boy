@@ -7,17 +7,13 @@ import pytest
 from PySide6.QtCore import QPoint, QSize, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
 
 from pdfboy.config import VERSION, Config
 from pdfboy.core import annots
-from pdfboy.ui import annot_ui, chrome_modern, dialogs, glyphs, menus, style, theme
+from pdfboy.ui import annot_ui, chrome_modern, glyphs, menus, theme
 from pdfboy.ui.mainwin import MainWindow
-
-
-@pytest.fixture(scope="module")
-def app():
-    return QApplication.instance() or QApplication([])
+import uihelp
+from uihelp import settle
 
 
 @pytest.fixture()
@@ -25,35 +21,15 @@ def make_win(app, tmp_path, monkeypatch):
     made = []
 
     def make(look: str | None = None, **settings):
-        monkeypatch.setenv("PDFBOY_CONFIG", str(tmp_path / f"cfg{len(made)}"))
-        cfg = Config()
         if look:
-            cfg.set("ui.style", look, save=False)
-        for k, v in settings.items():
-            cfg.set(k.replace("_", ".", 1), v, save=False)
-        style.apply(app, cfg)
-        w = MainWindow(cfg)
-        w.resize(1200, 800)
-        w.show()
-        dialogs.confirm_hook = lambda title, text: True
-        made.append(w)
-        return w
+            settings["ui_style"] = look
+        made.append(uihelp.open_window(monkeypatch, tmp_path / f"cfg{len(made)}", size=(1200, 800), **settings))
+        return made[-1]
 
     yield make
-    dialogs.confirm_hook = lambda title, text: True      # zavření okna se nesmí ptát (jinak test visí)
-    for w in made:
-        w.close()
-    dialogs.confirm_hook = None
+    uihelp.close(*made)
     annot_ui.text_hook = None
-    style.apply(app, Config(str(tmp_path / "po")))        # další testy začínají ve výchozím vzhledu
-
-
-def settle(win, app, limit=600):
-    for _ in range(limit):
-        app.processEvents()
-        if not win.renderer.busy() and not win._find_timer.isActive():
-            break
-    app.processEvents()
+    uihelp.default_look(tmp_path)
 
 
 def test_modern_is_default_and_classic_still_works(make_win, app, pdfs, tmp_path):

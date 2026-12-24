@@ -5,7 +5,6 @@ import json
 import os
 import subprocess
 import tempfile
-import time
 
 import boy_cases
 import pymupdf
@@ -14,35 +13,7 @@ import pytest
 from pdfboy.config import Config
 from pdfboy.ui import dialogs, ocr_live, ocr_ui, style
 from pdfboy.ui.mainwin import MainWindow
-
-
-@pytest.fixture()
-def owin(tmp_path, monkeypatch):
-    from PySide6.QtWidgets import QApplication
-    app = QApplication.instance() or QApplication([])
-    monkeypatch.setenv("PDFBOY_CONFIG", str(tmp_path / "cfg"))
-    work = tmp_path / "docasne"                                    # dočasná složka jen pro tento test: je vidět, co zbylo
-    work.mkdir()
-    monkeypatch.setattr(tempfile, "tempdir", str(work))
-    cfg = Config()
-    style.apply(app, cfg)
-    w = MainWindow(cfg)
-    w.resize(1100, 760)
-    w.show()
-    dialogs.confirm_hook = lambda title, text: True
-    yield app, w, work
-    dialogs.confirm_hook = lambda title, text: True
-    w.close()
-    dialogs.confirm_hook = None
-    dialogs.ask_hook = None
-
-
-def wait(app, cond, seconds=60):
-    end = time.time() + seconds
-    while time.time() < end and not cond():
-        app.processEvents()
-        time.sleep(0.02)
-    return cond()
+from uihelp import wait
 
 
 def alive(pid: int) -> bool:

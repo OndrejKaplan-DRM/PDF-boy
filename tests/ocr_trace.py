@@ -71,7 +71,7 @@ def collect(pdf: str, page_no: int) -> dict:
         out["stages"].append({"id": name, "title": title, "src": _img(img, s), "w": round(img.width * s), "h": round(img.height * s)})
         return s
 
-    s0 = stage("vstup", "Sken, jak přišel", ev["vstup"]["img"], ev["vstup"]["img"].width)
+    stage("vstup", "Sken, jak přišel", ev["vstup"]["img"], ev["vstup"]["img"].width)
     stage("svetlo", "Vyrovnané světlo a barva papíru", ev["svetlo"]["img"], ev["svetlo"]["img"].width)
     rz = ev["razitka"]
     sr = W / rz["img"].width

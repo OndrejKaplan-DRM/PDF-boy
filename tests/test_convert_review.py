@@ -6,17 +6,11 @@ import re
 import zipfile
 
 import pymupdf
-import pytest
 from PySide6.QtGui import QTextCursor
 
 from pdfboy.core import conv_docx, conv_layout, conv_model, conv_xlsx
 from pdfboy.core.conv_model import CONFIRMED, FIXED, Cell, Doc, Page, Para, Run, Table
-
-
-@pytest.fixture(scope="module")
-def app():
-    from PySide6.QtWidgets import QApplication
-    return QApplication.instance() or QApplication([])
+from uihelp import pump
 
 
 def _model() -> Doc:
@@ -47,11 +41,6 @@ def _win(app, tmp_path):
     w.show()
     app.processEvents()
     return w
-
-
-def _pump(app, n=5):
-    for _ in range(n):
-        app.processEvents()
 
 
 def _export(w) -> Doc:
@@ -94,7 +83,7 @@ def test_confirm_use_other_reading_and_typing_give_three_states(app, tmp_path):
         cur.setPosition(pos + 1, QTextCursor.MoveMode.KeepAnchor)
         w.edit.setTextCursor(cur)
         w.edit.insertPlainText("ť")
-        _pump(app)
+        pump(app)
         assert w.tally() == {UNSURE: 1, CONFIRMED: 1, FIXED: 2}, w.tally()
         out = _export(w)
         runs = {r.text.strip(): r for r in out.pages[0].blocks[0].runs if r.marked}
@@ -118,14 +107,14 @@ def test_typing_back_the_original_and_undo_return_the_place_to_unsure(app, tmp_p
         cur.setPosition(a + 2, QTextCursor.MoveMode.KeepAnchor)   # „.“ v 1.275,50
         w.edit.setTextCursor(cur)
         w.edit.insertPlainText(" ")
-        _pump(app)
+        pump(app)
         assert w.tally()[FIXED] == 1
         w.edit.undo()                                              # jedno Zpět vrátí text i barvu
-        _pump(app)
+        pump(app)
         assert w.tally() == {UNSURE: 4, CONFIRMED: 0, FIXED: 0}, w.tally()
         assert "1.275,50" in w.edit.toPlainText()
         w.toggle_bold()                                            # změna písma není oprava čtení
-        _pump(app)
+        pump(app)
         assert w.tally()[FIXED] == 0
     finally:
         w.close()
@@ -138,7 +127,7 @@ def test_confirm_without_a_place_in_view_first_shows_it(app, tmp_path):
         cur = w.edit.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.Start)
         w.edit.setTextCursor(cur)                                  # kurzor mimo označené místo
-        _pump(app)
+        pump(app)
         assert not w.review.ok_btn.isEnabled() and "zbývá" in w.review.read.text()
         w.confirm()                                                # nic nepotvrdí naslepo: jen skočí na místo
         assert w.tally()[CONFIRMED] == 0 and w.edit.textCursor().selectedText() == "1.275,50"

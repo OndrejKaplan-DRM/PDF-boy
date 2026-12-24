@@ -9,6 +9,7 @@ import pymupdf
 import pytest
 
 from pdfboy.core import docinfo, ocr, ocr_layout, ocr_out
+from uihelp import wait
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 needs_data = pytest.mark.skipif(not ocr.languages(), reason="chybí ocr/tessdata (python packaging/get_tessdata.py)")
@@ -283,39 +284,13 @@ def test_pages_with_text_are_left_alone_and_images_on_them_are_read(tmp_path):
 
 # ---------- okno ----------
 @pytest.fixture()
-def owin(tmp_path, monkeypatch):
-    from PySide6.QtWidgets import QApplication
-
-    from pdfboy.config import Config
-    from pdfboy.ui import dialogs, style
-    from pdfboy.ui.mainwin import MainWindow
-    app = QApplication.instance() or QApplication([])
-    monkeypatch.setenv("PDFBOY_CONFIG", str(tmp_path / "cfg"))
-    cfg = Config()
-    style.apply(app, cfg)
-    w = MainWindow(cfg)
-    w.resize(1100, 760)
-    w.show()
-    dialogs.confirm_hook = lambda title, text: True
-    yield app, w
-    dialogs.confirm_hook = lambda title, text: True
-    w.close()
-    dialogs.confirm_hook = None
-    dialogs.ask_hook = None
-
-
-def _wait(app, cond, seconds=150):
-    import time
-    end = time.time() + seconds
-    while time.time() < end and not cond():
-        app.processEvents()
-        time.sleep(0.02)
-    return cond()
+def owin(app, win):
+    return app, win
 
 
 @needs_data
 def test_window_offers_ocr_only_when_it_helps_and_runs_it_in_background(owin, tmp_path, pdfs):
-    from pdfboy.ui import dialogs, ocr_ui
+    from pdfboy.ui import dialogs
     app, win = owin
     truth, doc = _case("vyúčtování", "sklon 3")
     scan = str(tmp_path / "sken.pdf")
@@ -337,7 +312,7 @@ def test_window_offers_ocr_only_when_it_helps_and_runs_it_in_background(owin, tm
     try:
         win.cmd.run("tool.ocr")
         assert win.ocr_job is not None and win.ocr_bar.action.text() == "Zrušit"
-        assert _wait(app, lambda: win.ocr_job is None)
+        assert wait(app, lambda: win.ocr_job is None)
     finally:
         ocr_live.LiveRead.words = orig
     assert got and got[0][0] == 0 and got[0][1] > 20               # čtecí rámeček dostal přečtená slova první strany
@@ -354,5 +329,5 @@ def test_window_offers_ocr_only_when_it_helps_and_runs_it_in_background(owin, tm
     assert win.ocr_job is not None
     from pdfboy.ui import job
     job.cancel(win)
-    assert _wait(app, lambda: win.ocr_job is None, 20)
+    assert wait(app, lambda: win.ocr_job is None, 20)
     assert len([f for f in os.listdir(tmp_path) if f.endswith(".pdf")]) == 2      # zrušení nic neuložilo
