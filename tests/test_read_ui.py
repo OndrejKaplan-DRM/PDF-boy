@@ -11,7 +11,7 @@ import pymupdf
 import pytest
 
 from pdfboy.core import ocr
-from pdfboy.ui import convert_ui, dialogs, ocr_ui
+from pdfboy.ui import convert_ui, dialogs, job as jobs, ocr_ui
 
 from test_ocrboy_ui import owin, wait  # noqa: F401  (owin je fixture)
 
@@ -229,8 +229,8 @@ def test_without_ocrboy_the_builtin_ocr_reads_into_the_working_copy(owin, tmp_pa
 
 def test_remaining_time_is_estimated_from_pages_done():
     job = {"t0": time.monotonic() - 40}
-    assert ocr_ui.eta_text(job, 2, 10) == " · zbývá asi 3 min"     # 20 s na stranu, zbývá 8 stran
-    assert ocr_ui.eta_text(job, 2, 4) == " · zbývá asi necelá minuta"
-    assert ocr_ui.eta_text(job, 0, 10) == "" and ocr_ui.eta_text(job, 10, 10) == "" and ocr_ui.eta_text({}, 1, 2) == ""
-    assert ocr_ui.phase_text("Čtu sken", {"eta": " · zbývá asi 2 min"}, {"text": "strana", "poradi": 2, "z": 5, "strana": 2}) \
+    assert jobs.eta_text(job, 2, 10) == " · zbývá asi 3 min"     # 20 s na stranu, zbývá 8 stran
+    assert jobs.eta_text(job, 2, 4) == " · zbývá asi necelá minuta"
+    assert jobs.eta_text(job, 0, 10) == "" and jobs.eta_text(job, 10, 10) == "" and jobs.eta_text({}, 1, 2) == ""
+    assert jobs.phase_text("Čtu sken", {"eta": " · zbývá asi 2 min"}, {"text": "strana", "poradi": 2, "z": 5, "strana": 2}) \
         == "Čtu sken: strana 2 z 5 – začínám… · zbývá asi 2 min"

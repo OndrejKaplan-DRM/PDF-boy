@@ -5,13 +5,12 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-import time
 
-from PySide6.QtCore import QProcess, QProcessEnvironment, QUrl
+from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
 from ..core import safeio
-from . import dialogs, ocr_ui
+from . import dialogs, job as jobs, ocr_ui
 
 open_hook = None                   # testy: místo spuštění Wordu/Excelu zavolat tohle (cesta)
 
@@ -64,18 +63,9 @@ def ask_same(win, tab, again: str | None = None, title: str = "Převést do Word
     return again == "new"
 
 
-def start(win, options: dict | None = None):
-    tab = win.tab()
-    if not tab:
-        return
-    if getattr(win, "ocr_job", None):
-        dialogs.info(win, "Převod do Wordu a Excelu", "Na pozadí už běží rozpoznávání nebo převod. Počkejte, až skončí.")
-        return
-    if not ask_same(win, tab, (options or {}).get("again")):
-        return
+def _ask(win, tab, who: str, boy, scans: bool) -> dict | None:
+    """Dialog převodu: rozsah, pracovní kopie nebo rovnou soubory, způsob čtení skenů. None = storno."""
     cur = tab.view.current
-    who, boy = ocr_ui.reader(win)                                  # kdo přečte skeny a fotky (rozhodnutí 1a: OCR-boy, je-li vedle)
-    scans = bool(ocr_ui.scan_pages(tab) or tab._ocr_scan[2] or ocr_ui.bad_layer_pages(tab))
     fields = [
         {"key": "scope", "label": "Rozsah", "kind": "choice", "default": "all",
          "choices": [("all", f"celý dokument ({tab.vdoc.page_count} str.)"), ("page", f"jen aktuální strana ({cur + 1})")]},
@@ -90,10 +80,24 @@ def start(win, options: dict | None = None):
              f"Skeny a fotky čte OCR-boy{' ' + boy.version if boy.version else ''} ze sady Boy.\n" if who == "ocrboy" else
              "Skeny a fotky se čtou nouzově vestavěným OCR (OCR-boy vedle PDF-boy není; u fotek je znatelně méně přesné).\n"
              if who == "vlastni" else "Skeny a fotky nebude čím přečíst (chybí OCR-boy i vestavěné OCR): převede se jen text.\n")
-    ans = options or dialogs.ask(win, "Převést do Wordu a Excelu", fields,
+    return dialogs.ask(win, "Převést do Wordu a Excelu", fields,
         "Výsledek je upravitelný text, ne kopie vzhledu: žádná textová pole, řádky se spojí do odstavců.\n" + reads +
         "Co si program nebyl jistý, je žlutě a v pracovní kopii to jde projít, potvrdit nebo opravit;\n"
         "součty a součiny v tabulkách přepočítá a nesedící označí. Originál zůstane beze změny.", ok_text="Převést")
+
+
+def start(win, options: dict | None = None):
+    tab = win.tab()
+    if not tab:
+        return
+    if jobs.running(win):
+        dialogs.info(win, "Převod do Wordu a Excelu", "Na pozadí už běží rozpoznávání nebo převod. Počkejte, až skončí.")
+        return
+    if not ask_same(win, tab, (options or {}).get("again")):
+        return
+    who, boy = ocr_ui.reader(win)                                  # kdo přečte skeny a fotky (rozhodnutí 1a: OCR-boy, je-li vedle)
+    scans = bool(ocr_ui.scan_pages(tab) or tab._ocr_scan[2] or ocr_ui.bad_layer_pages(tab))
+    ans = options or _ask(win, tab, who, boy, scans)
     window = bool(ans and ans.get("window", True))
     if ans is None or not (window or ans.get("docx", True) or ans.get("xlsx", True)):
         return
@@ -113,55 +117,21 @@ def start(win, options: dict | None = None):
         args += ["--docx", base + " (převod).docx"] if ans.get("docx", True) else ["--bez-docx"]
         args += ["--xlsx", base + " (převod).xlsx"] if ans.get("xlsx", True) else ["--bez-xlsx"]
     if ans.get("scope") == "page":
-        args += ["--strany", str(cur + 1)]
+        args += ["--strany", str(tab.view.current + 1)]
     if who:
         args += ["--motor", who]
     if who == "ocrboy":
         args += ["--profil", ans.get("profile") or "rychly"]
-    proc = QProcess(win)
-    env = QProcessEnvironment.systemEnvironment()
     work = os.path.join(tmp, "prace")                              # dočasné soubory pracovního procesu a OCR-boy: po běhu pryč
     os.makedirs(work, exist_ok=True)
-    for key in ("TMPDIR", "TEMP", "TMP"):
-        env.insert(key, work)
-    if who == "ocrboy":
-        env.insert("PDFBOY_OCRBOY", boy.cli)                       # tentýž OCR-boy, který okno našlo (i cesta z nastavení)
-    env.insert("PDFBOY_OCR_SKUPINA", "1")                          # mimo Windows: „Zrušit“ ukončí i OCR-boy
-    if vdoc.main and vdoc.main.password and src == tab.path:      # zamčený originál: heslo pracovnímu procesu (ne do argumentů)
-        env.insert("PDFBOY_HESLO", vdoc.main.password)
-    proc.setProcessEnvironment(env)
-    win.ocr_job = {"proc": proc, "tab": tab, "tmp": tmp, "buf": b"", "report": None, "err": b"", "kind": "prevod", "base": base,
-                   "key": _key(tab), "password": vdoc.main.password if vdoc.main and src == tab.path else "", "work": work,
-                   "t0": time.monotonic()}
-    proc.readyReadStandardOutput.connect(lambda: _read(win))
-    proc.readyReadStandardError.connect(lambda: win.ocr_job and win.ocr_job.__setitem__("err", win.ocr_job["err"] + bytes(proc.readAllStandardError())))
-    proc.finished.connect(lambda code, _status: _done(win, code))
-    proc.errorOccurred.connect(lambda _e: proc.state() == QProcess.ProcessState.NotRunning and _done(win, -1))
-    win.ocr_bar.progress("Převod do Wordu a Excelu: připravuji…")
-    program, full = ocr_ui.worker_command(args)
-    proc.start(program, full)
+    password = vdoc.main.password if vdoc.main and src == tab.path else ""       # zamčený originál
+    jobs.run(win, args, what="Převod do Wordu a Excelu", page_text=_page_text, done=_done, work=work,
+             boy=boy if who == "ocrboy" else None, password=password or "", tab=tab, tmp=tmp, kind="prevod", base=base, key=_key(tab))
 
 
-def _read(win):
-    job = getattr(win, "ocr_job", None)
-    if not job:
-        return
-    job["buf"] += bytes(job["proc"].readAllStandardOutput())
-    *lines, job["buf"] = job["buf"].split(b"\n")
-    for raw in lines:
-        try:
-            msg = json.loads(raw.decode("utf-8"))
-        except ValueError:
-            continue
-        if msg.get("udalost") == "strana":
-            how = "text z PDF" if msg.get("zdroj") == "text" else "OCR"
-            job["eta"] = ocr_ui.eta_text(job, msg["hotovo"], msg["z"])
-            win.ocr_bar.progress(f"Převod: hotovo {msg['hotovo']} z {msg['z']} stran ({how})…" + job["eta"])
-        elif msg.get("udalost") == "faze":
-            win.ocr_bar.progress(ocr_ui.phase_text("Převod do Wordu a Excelu", job, msg))
-            ocr_ui.live_event(job, msg)
-        elif msg.get("udalost") == "konec":
-            job["report"] = msg["zprava"]
+def _page_text(_job: dict, msg: dict) -> str:
+    how = "text z PDF" if msg.get("zdroj") == "text" else "OCR"
+    return f"Převod: hotovo {msg['hotovo']} z {msg['z']} stran ({how})…"
 
 
 def summary(rep: dict) -> str:
@@ -180,41 +150,29 @@ def summary(rep: dict) -> str:
     return "\n".join(out)
 
 
-def _done(win, code: int):
-    job = getattr(win, "ocr_job", None)
-    if not job:
-        return
-    _read(win)
-    win.ocr_job = None
-    win.ocr_bar.hide()
-    ocr_ui.live_end(job, cancelled=bool(job.get("cancelled")) or code != 0)
-
+def _done(win, job: dict, rep: dict | None, err: str):
     def cleanup():                                                 # ve Windows drží končící procesy soubory ještě chvíli:
-        if job["tmp"]:                                             # mazání se zkouší opakovaně (ocr_ui.remove_work)
-            ocr_ui.remove_work(job["tmp"], win)
-    if job.get("work"):                                            # co si pracovní proces a OCR-boy odložili
-        ocr_ui.remove_work(job["work"], win)
-    rep = job["report"]
+        jobs.remove_work(job["tmp"], win)                          # mazání se zkouší opakovaně
+    jobs.remove_work(os.path.join(job["tmp"], "prace"), win)       # co si pracovní proces a OCR-boy odložili
     model_path = (rep or {}).get("vystupy", {}).get("model")
-    if job.get("cancelled") or code != 0 or rep is None or not model_path:
+    if not model_path:
         cleanup()
     if job.get("cancelled"):
         win.statusBar().showMessage("Převod zrušen. Nic se neuložilo.", 6000)
         return
-    if code != 0 or rep is None:
-        err = job["err"].decode("utf-8", "replace").strip().splitlines()
-        dialogs.error(win, "Převod do Wordu a Excelu", "Převod se nepovedl.\n\n" + "\n".join(err[-6:]))
+    if rep is None:
+        dialogs.error(win, "Převod do Wordu a Excelu", "Převod se nepovedl.\n\n" + err)
         return
     win.convert_last = rep
     if model_path:
         try:
-            cw = open_window(win, model_path, job.get("base", "dokument"), rep, cleanup, job.get("password") or "")
+            cw = open_window(win, model_path, job["base"], rep, cleanup, job["password"])
         except Exception as e:                                     # ve slotu by výjimka zmizela beze stopy: říct to
             cleanup()
             dialogs.error(win, "Převod do Wordu a Excelu", f"Převod doběhl, ale okno pracovní kopie se nepodařilo otevřít.\n\n{e}")
             return
-        cw.source_key = job.get("key")
-        win.statusBar().showMessage("Převod hotový: otevřena pracovní kopie „" + os.path.basename(job.get("base", "dokument")) +
+        cw.source_key = job["key"]
+        win.statusBar().showMessage("Převod hotový: otevřena pracovní kopie „" + os.path.basename(job["base"]) +
                                     "“. Uloží se až tlačítky Uložit Word / Uložit Excel.", 12000)
         return
     files = [p for k, p in rep.get("vystupy", {}).items() if k in ("docx", "xlsx") and os.path.exists(p)]

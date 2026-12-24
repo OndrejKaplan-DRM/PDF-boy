@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 
-from . import convert_ui, dialogs, ocr_ui
+from . import convert_ui, dialogs, job as jobs, ocr_ui
 
 TITLE = "Přečíst sken"
 
@@ -17,7 +17,7 @@ def start(win, scope: str = "all", profile: str = "rychly", again: str | None = 
     tab = win.tab()
     if not tab:
         return
-    if getattr(win, "ocr_job", None):
+    if jobs.running(win):
         dialogs.info(win, TITLE, "Na pozadí už běží čtení nebo převod. Počkejte, až skončí, nebo ho zrušte ve žlutém pruhu.")
         return
     scans, mixed, bad = ocr_ui.scan_pages(tab), tab._ocr_scan[2], ocr_ui.bad_layer_pages(tab)
@@ -51,16 +51,16 @@ def finish(win, job: dict, rep: dict, keep: str) -> None:
     model = rep.get("vystupy", {}).get("model")
     if not keep or not model or not os.path.exists(model):
         if keep:
-            ocr_ui.remove_work(keep, win)
+            jobs.remove_work(keep, win)
         dialogs.error(win, TITLE, "Čtení doběhlo, ale nevznikl podklad pro kontrolu (model dokumentu). Nic se neuložilo.")
         return
     folder = os.path.dirname(tab.path) if tab.path else win.cfg.state.get("last_dir", os.path.expanduser("~"))
     base = os.path.join(folder, os.path.splitext(os.path.basename(tab.path))[0] if tab.path else "dokument")
     try:
-        cw = convert_ui.open_window(win, model, base, rep.get("prevod"), lambda: ocr_ui.remove_work(keep, win),
-                                    job.get("password") or "", reading=rep)
+        cw = convert_ui.open_window(win, model, base, rep.get("prevod"), lambda: jobs.remove_work(keep, win),
+                                    job["password"], reading=rep)
     except Exception as e:                                         # ve slotu by výjimka zmizela beze stopy: říct to
-        ocr_ui.remove_work(keep, win)
+        jobs.remove_work(keep, win)
         dialogs.error(win, TITLE, f"Čtení doběhlo, ale okno pracovní kopie se nepodařilo otevřít.\n\n{e}")
         return
     cw.source_key = convert_ui._key(tab)

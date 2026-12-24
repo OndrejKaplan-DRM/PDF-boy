@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLin
                                QStackedWidget, QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
 from ..core import annots, docinfo, safeio
-from . import annot_ui, chrome_modern, history_ui, menus, ocr_ui, ops, ops_tabs, theme, welcome
+from . import annot_ui, chrome_modern, history_ui, menus, ocr_ui, ops, ops_pages, ops_tabs, theme, welcome
 from .doctab import SIDE_THUMB
 from .pagegrid import MIME as PAGES_DRAG
 from .pagegrid import PageGrid
@@ -121,7 +121,7 @@ def build_side(win):
     win.side_grid.rowsMoved.connect(lambda rows: win.tab() and win.tab().refresh(rows))
     win.side_grid.filesDropped.connect(lambda paths, at: ops.insert_files(win, paths, at))
     win.side_grid.pagesDropped.connect(lambda info, at: win.guarded("Strany se nepodařilo vložit", ops_tabs.drop_pages, win, info, at))
-    win.side_grid.deleteRequested.connect(lambda: ops.delete_pages(win))
+    win.side_grid.deleteRequested.connect(lambda: ops_pages.delete_pages(win))
     win.side_grid.menuRequested.connect(lambda pos: menus.page_menu(win).exec(pos))
     win.outline.jump.connect(lambda row: win.tab() and (win.tab().set_organizer(False), win.tab().view.goto(row)))
     win.results.jump.connect(win._result_jump)

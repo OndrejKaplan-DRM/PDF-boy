@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QMainWindow
 
 from .. import APP_NAME
 from ..core.vdoc import NeedsPassword, VDoc, WrongPassword
-from . import chrome, dialogs, history_ui, menus, ocr_ui, ops, ops_tabs, theme, welcome
+from . import chrome, dialogs, history_ui, job, menus, ocr_ui, ops, ops_pages, ops_tabs, ops_view, theme, welcome
 from .commands import Commands, Palette
 from .doctab import DocTab
 from .find import FindMixin
@@ -136,14 +136,14 @@ class MainWindow(FindMixin, QMainWindow):
         tab.view.pageChanged.connect(lambda _i, t=tab: self._page_changed(t))
         tab.view.zoomChanged.connect(self.update_status)
         tab.view.statusText.connect(lambda s: self.statusBar().showMessage(s, 4000) if s else self.statusBar().clearMessage())
-        tab.view.linkActivated.connect(lambda i, ln, t=tab: ops.follow_link(self, t, i, ln))
+        tab.view.linkActivated.connect(lambda i, ln, t=tab: ops_view.follow_link(self, t, i, ln))
         tab.view.menuRequested.connect(lambda pos: menus.view_menu(self).exec(pos))
-        tab.view.toolEvent.connect(lambda kind, i, data, t=tab: ops.tool_event(self, t, kind, i, data))
+        tab.view.toolEvent.connect(lambda kind, i, data, t=tab: ops_view.tool_event(self, t, kind, i, data))
         tab.grid.activatedRow.connect(lambda row, t=tab: (t.set_organizer(False), t.view.goto(row), self.update_ui()))
         tab.grid.rowsMoved.connect(lambda rows, t=tab: t.refresh(rows))
         tab.grid.filesDropped.connect(lambda paths, at: ops.insert_files(self, paths, at))
         tab.grid.pagesDropped.connect(lambda info, at: self.guarded("Strany se nepodařilo vložit", ops_tabs.drop_pages, self, info, at))
-        tab.grid.deleteRequested.connect(lambda: ops.delete_pages(self))
+        tab.grid.deleteRequested.connect(lambda: ops_pages.delete_pages(self))
         tab.grid.menuRequested.connect(lambda pos: menus.page_menu(self).exec(pos))
         idx = self.tabs.addTab(tab, tab.title())
         chrome.decorate_tab(self, tab, idx)
@@ -432,14 +432,7 @@ class MainWindow(FindMixin, QMainWindow):
             return
         ocr_ui.close_result(self)                                  # okno výsledku OCR (uklidí nepoužitý model kontroly)
         self._closing = True
-        job = getattr(self, "ocr_job", None)
-        if job:                                                    # běžící OCR nebo převod: ukončit i s potomky (OCR-boy)
-            job["cancelled"] = True
-            ocr_ui.kill_tree(job["proc"])
-            job["proc"].waitForFinished(3000)
-            for key in ("tmp", "keep"):                            # okno končí: uklidit hned, časovač už by nedoběhl
-                if job.get(key):
-                    ocr_ui.remove_work(job[key])
+        job.close(self)                                            # běžící OCR nebo převod: ukončit i s potomky a uklidit
         self.save_session()
         for t in self.all_tabs():
             t.dispose()

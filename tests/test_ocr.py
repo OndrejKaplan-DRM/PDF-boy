@@ -352,6 +352,7 @@ def test_window_offers_ocr_only_when_it_helps_and_runs_it_in_background(owin, tm
     dlg.close()
     win.cmd.run("tool.ocr")
     assert win.ocr_job is not None
-    ocr_ui.cancel(win)
+    from pdfboy.ui import job
+    job.cancel(win)
     assert _wait(app, lambda: win.ocr_job is None, 20)
     assert len([f for f in os.listdir(tmp_path) if f.endswith(".pdf")]) == 2      # zrušení nic neuložilo

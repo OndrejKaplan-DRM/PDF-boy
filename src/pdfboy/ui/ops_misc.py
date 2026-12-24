@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QTableWidget, QTableWid
 from .. import APP_NAME, __version__, paths
 from ..config import SCHEMA
 from . import dialogs
-from .ops import set_colors
+from .ops_view import set_colors
 
 
 # ---------- nastavení a nápověda ----------

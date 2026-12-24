@@ -12,7 +12,7 @@ from statistics import median
 import pymupdf
 
 from . import conv_layout, docinfo, safeio
-from .conv_model import Doc, Page, Para, Picture, Run, clean
+from .conv_model import Doc, Page, Para, Picture, clean
 
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp", ".gif")
 
@@ -233,7 +233,6 @@ def _join_split_tables(doc: Doc) -> None:
 
 
 def report(doc: Doc, outputs: dict) -> dict:
-    from .conv_model import Table
     tables = doc.tables()
     return {"stran": len(doc.pages), "zdroj": [p.source for p in doc.pages], "tabulek": len(tables),
             "odstavcu": sum(1 for p in doc.pages for b in p.blocks if isinstance(b, Para)),

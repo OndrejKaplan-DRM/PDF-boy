@@ -9,7 +9,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication
 
 from pdfboy.config import Config
-from pdfboy.ui import dialogs, ops, ops_tabs, printing, style, tools_ui
+from pdfboy.ui import dialogs, ops, ops_pages, ops_tabs, ops_view, printing, style, tools_ui
 from pdfboy.ui.mainwin import MainWindow
 
 
@@ -99,7 +99,7 @@ def test_text_selection_and_copy(win, app, pdfs, tmp_path):
     tab.view.sel = ((0, k), (0, k + 2))
     assert tab.view.selected_text().startswith("žluťoučký kůň úpěl")
     assert len(tab.view.sel_rects(0)) >= 1
-    ops.copy(win)
+    ops_view.copy(win)
     assert QApplication.clipboard().text().startswith("žluťoučký")
     r = tab.view.page_rect_on_screen(0, pymupdf.Rect(words[k][:4]))
     d = tab.view.devicePixelRatioF()
@@ -189,13 +189,13 @@ def test_insert_replace_extract_split(win, app, pdfs, tmp_path):
     win.cmd.run("edit.undo")
     assert tab.vdoc.page_count == 12
     dialogs.ask_hook = lambda title, fields: {"rows": "2-3, 1", "path": str(tmp_path / "ex.pdf"), "remove": False, "open": False}
-    ops.extract(win)
+    ops_pages.extract(win)
     assert marks(str(tmp_path / "ex.pdf")) == [2, 3, 1]
     dialogs.ask_hook = lambda title, fields: {"mode": "each", "value": "5", "folder": str(tmp_path / "casti")}
-    files = ops.split(win)
+    files = ops_pages.split(win)
     assert [pymupdf.open(f).page_count for f in files] == [5, 5, 2]
     dialogs.ask_hook = lambda title, fields: {"rows": "1-2", "fmt": "jpg", "dpi": 72, "gray": True, "folder": str(tmp_path / "obr")}
-    imgs = ops.export_images(win)
+    imgs = ops_pages.export_images(win)
     assert len(imgs) == 2 and all(f.endswith(".jpg") for f in imgs)
 
 
@@ -316,7 +316,7 @@ def test_neighbour_files_and_folder_search(win, app, pdfs, tmp_path):
     win.open_neighbour(1)
     assert win.tab().path == a
     assert win.folder.list.count() == 2
-    total = ops.find_in_folder(win, "UNIKAT0003", str(tmp_path))
+    total = ops_view.find_in_folder(win, "UNIKAT0003", str(tmp_path))
     assert total == 2 and win.results.list.count() == 2
     win._result_jump(win.results.list.item(1).data(Qt.ItemDataRole.UserRole))
     assert win.tab().path == b and win.tab().view.current == 2

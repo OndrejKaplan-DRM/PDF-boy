@@ -155,7 +155,8 @@ def test_cancel_stops_ocrboy_and_cleans_up(boy, owin, tmp_path, monkeypatch):
     info = json.load(open(pidfile, encoding="utf-8"))
     assert alive(info["pid"]) and info["slozka"].startswith(str(work)) and info["tmp"].startswith(str(work))
     assert any(f == "strany.pdf" for _r, _d, fs in os.walk(work) for f in fs)             # rozšifrovaná kopie stran je na disku
-    ocr_ui.cancel(win)
+    from pdfboy.ui import job
+    job.cancel(win)
     assert wait(app, lambda: win.ocr_job is None, 20)
     assert wait(app, lambda: not alive(info["pid"]), 10)                                  # „Zrušit“ ukončilo i OCR-boy
     assert wait(app, lambda: os.listdir(work) == [], 10), os.listdir(work)                # a po kopii bez hesla nic nezbylo

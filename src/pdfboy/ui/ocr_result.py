@@ -144,9 +144,9 @@ class ResultDialog(QDialog):
             base = os.path.splitext(self.tab.path)[0] if self.tab.path else os.path.join(os.path.dirname(model), "dokument")
             keep, self.keep = self.keep, ""                        # složku s modelem teď drží pracovní kopie
             try:
-                from . import ocr_ui
+                from . import job as jobs
                 self.review_win = convert_ui.open_window(self.win, model, base, self.rep.get("prevod"),
-                                                         (lambda: ocr_ui.remove_work(keep, self.win)) if keep else None,
+                                                         (lambda: jobs.remove_work(keep, self.win)) if keep else None,
                                                          self.password)
             except Exception as e:
                 from . import dialogs
@@ -162,8 +162,8 @@ class ResultDialog(QDialog):
 
     def closeEvent(self, e):
         if self.keep:                                              # model nikdo nepoužil: uklidit
-            from . import ocr_ui
-            ocr_ui.remove_work(self.keep, self.win)
+            from . import job as jobs
+            jobs.remove_work(self.keep, self.win)
             self.keep = ""
         super().closeEvent(e)
 
