@@ -12,6 +12,7 @@ from pdfboy.core import docinfo, ocr, ocr_layout, ocr_out
 from uihelp import wait
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+pytestmark = pytest.mark.slow
 needs_data = pytest.mark.skipif(not ocr.languages(), reason="chybí ocr/tessdata (python packaging/get_tessdata.py)")
 W = ocr.Word
 

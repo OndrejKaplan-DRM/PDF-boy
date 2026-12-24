@@ -10,6 +10,23 @@ import sys
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
+def write_build_info(out: str) -> None:
+    """BUILD.json ve složce aplikace: z čeho a kdy je sestavená (otisky souborů jsou v dist/SHA256SUMS, otisk zipu u vydání)."""
+    import datetime
+    import json
+    import pdfboy
+    try:
+        commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.CalledProcessError):
+        commit = ""
+    with open(os.path.join(out, "PDFboy.exe" if os.name == "nt" else "PDFboy"), "rb") as f:
+        digest = hashlib.sha256(f.read()).hexdigest()
+    info = {"nastroj": "PDF-boy", "verze": pdfboy.__version__, "commit": commit,
+            "sestaveno": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "sha256_exe": digest}
+    with open(os.path.join(out, "BUILD.json"), "w", encoding="utf-8") as f:
+        json.dump(info, f, ensure_ascii=False, indent=1)
+
+
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):          # výstup do roury na Windows jinak neumí háčky (cp1252)
         try:
@@ -25,6 +42,7 @@ def main() -> int:
     sys.path.insert(0, os.path.join(ROOT, "src"))
     from pdfboy.core import suite
     suite.write_own_manifest(out)                                  # nastroj.json: podle něj PDF-boy najdou ostatní nástroje sady
+    write_build_info(out)
     lines = []
     for folder, _dirs, files in os.walk(out):
         for name in sorted(files):

@@ -1,0 +1,4 @@
+# Jen skutečné chyby (nepoužité importy a proměnné, neznámá jména); styl se nehlídá.
+target-version = "py312"
+[lint]
+select = ["F"]

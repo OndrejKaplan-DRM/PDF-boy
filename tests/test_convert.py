@@ -111,6 +111,7 @@ def test_pdf_with_text_converts_without_ocr(tmp_path):
 
 
 @needs_data
+@pytest.mark.slow
 def test_scan_converts_through_ocr_and_command_writes_both_files(tmp_path):
     _truth, doc = _case("vyúčtování", "čistý sken")
     path = str(tmp_path / "sken.pdf")

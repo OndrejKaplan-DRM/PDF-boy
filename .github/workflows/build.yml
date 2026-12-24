@@ -38,10 +38,21 @@ jobs:
           Get-Content out\ocr_win_instalace.txt
           python -X utf8 spustit.py --cli ocr-stav | Tee-Object -FilePath out\ocr_stav.txt
           exit 0
-      - name: testy jádra a okna na Windows
-        timeout-minutes: 25          # obvykle do 4 minut; 2026-12-08 jednou 19 minut bez zjištěné příčiny, proto i výpis nejpomalejších
+      - name: kontrola kódu (nepoužité importy, neznámá jména)
         shell: bash
-        run: python -m pytest tests -q --durations=8 2>&1 | tee out/pytest.txt
+        run: ruff check src tests packaging build.py spustit.py
+      - name: testy jádra a okna na Windows (bez pomalého OCR)
+        timeout-minutes: 20          # celá sada 2026-12-17: 919 s, z toho třetina vestavěné OCR; meze jednoho testu jsou v pytest.ini
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m pytest tests -q -m "not slow" --durations=8 2>&1 | tee out/pytest.txt
+      - name: testy vestavěného OCR na Windows
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m pytest tests -q -m slow --durations=8 2>&1 | tee out/pytest_ocr.txt
       - name: sestavení
         shell: bash
         run: |

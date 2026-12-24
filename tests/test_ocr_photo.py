@@ -9,6 +9,7 @@ import pytest
 from pdfboy.core import ocr, ocr_out, ocr_photo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+pytestmark = pytest.mark.slow
 needs_data = pytest.mark.skipif(not ocr.languages(), reason="chybí ocr/tessdata (python packaging/get_tessdata.py)")
 
 

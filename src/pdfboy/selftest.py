@@ -359,4 +359,6 @@ def run(app, win, out: str) -> int:
     with open(os.path.join(out, "selftest.json"), "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
     win.close()
+    # Data schránky vložená z Pythonu maže Qt až po konci interpretu a proces by v Linuxu spadl (SIGSEGV v Shiboken).
+    app.clipboard().clear()
     return 0 if res["ok"] else 1
