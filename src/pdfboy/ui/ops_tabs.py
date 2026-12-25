@@ -15,7 +15,7 @@ from ..core.vdoc import VDoc
 from . import dialogs, windows
 from .ops import _msg, plural
 
-PAGES_MIME = "application/x-pdfboy-strany"     # ve schránce systému jen značka; strany samy drží okno (win.page_clip)
+PAGES_MIME = "application/x-pdfboy-strany"     # ve schránce systému jen značka; strany nebo poznámku drží okno (win.page_clip)
 DOCS = ("dokument", "dokumenty", "dokumentů")
 DROP_ASK, DROP_MERGE, DROP_OPEN = "zeptat", "sloucit", "zvlast"       # hodnoty nastavení files.drop_many
 
@@ -118,6 +118,22 @@ def _marked(clip: dict) -> bool:
     return bool(mime is not None and mime.hasFormat(PAGES_MIME) and bytes(mime.data(PAGES_MIME).data()) == clip["token"])
 
 
+def hold(win, clip: dict, text: str = "") -> None:
+    """Zapamatuje si zkopírované strany nebo poznámku. Do schránky systému jde jen značka a u komentáře jeho text pro jiné programy."""
+    clip["token"] = uuid.uuid4().hex.encode()
+    win.page_clip = None                                           # stará sada pryč dřív, než schránka ohlásí změnu
+    mime = QMimeData()
+    mime.setData(PAGES_MIME, clip["token"])
+    if text:
+        mime.setText(text)
+    QGuiApplication.clipboard().setMimeData(mime)
+    clip["solo"] = not _marked(clip)                               # schránka systému značku nevzala → data drží jen okno
+    win.page_clip = clip
+    if not win.shared.clip_watched:                                # jiné kopírování je z paměti uvolní, i když se tohle okno zavře
+        win.shared.clip_watched = True
+        QGuiApplication.clipboard().dataChanged.connect(win.shared.clip_changed)
+
+
 def copy_pages(win, cut: bool = False) -> int:
     """Označené strany (v organizéru nebo v náhledech; jinak aktuální strana) zkopíruje do schránky, s `cut` je pak
     vyjme. Zdrojovou záložku jde potom zavřít: strany drží okno, ve schránce systému je jen značka."""
@@ -129,18 +145,8 @@ def copy_pages(win, cut: bool = False) -> int:
         _msg(win, "Vyjmout nejde všechny strany, dokument by zůstal prázdný. Zkopíruj je (Ctrl+C) a záložku pak zavři.", 9000)
         return 0
     refs = [tab.vdoc.pages[r] for r in rows]
-    clip = {"data": _pages_bytes(tab, rows), "count": len(rows), "name": tab.vdoc.name,
-            "home": weakref.ref(tab.vdoc), "refs": refs, "vers": [tab.vdoc.sources[r.src].ver for r in refs],
-            "token": uuid.uuid4().hex.encode(), "solo": False}
-    win.page_clip = None                                           # stará sada pryč dřív, než schránka ohlásí změnu
-    mime = QMimeData()
-    mime.setData(PAGES_MIME, clip["token"])
-    QGuiApplication.clipboard().setMimeData(mime)
-    clip["solo"] = not _marked(clip)                               # schránka systému značku nevzala → strany drží jen okno
-    win.page_clip = clip
-    if not win.shared.clip_watched:                                # jiné kopírování strany z paměti uvolní, i když se tohle okno zavře
-        win.shared.clip_watched = True
-        QGuiApplication.clipboard().dataChanged.connect(win.shared.clip_changed)
+    hold(win, {"data": _pages_bytes(tab, rows), "count": len(rows), "name": tab.vdoc.name,
+               "home": weakref.ref(tab.vdoc), "refs": refs, "vers": [tab.vdoc.sources[r.src].ver for r in refs]})
     if cut:
         tab.vdoc.delete(rows)
         tab.refresh([min(rows[0], tab.vdoc.page_count - 1)])
@@ -151,16 +157,20 @@ def copy_pages(win, cut: bool = False) -> int:
 
 
 def cut_pages(win) -> int:
-    """Vyjmutí jen tam, kde jsou strany označené: při čtení by Ctrl+X nepozorovaně odebralo stranu, kterou máš před sebou."""
+    """Vyjmutí jen tam, kde jsou strany označené: při čtení by Ctrl+X nepozorovaně odebralo stranu, kterou máš před sebou.
+    Tam se vyjme poznámka, na kterou se kliklo."""
     tab = win.tab()
     if tab and not on_pages(win, tab):
-        _msg(win, "Vyjmout strany jde v organizéru stran (F4) nebo v náhledech stran: označ je a stiskni Ctrl+X.", 8000)
+        from . import note_clip
+        if hit := note_clip.target(win):
+            return int(note_clip.copy(win, hit, cut=True))
+        _msg(win, "Vyjmout jde poznámka, na kterou klikneš, a strany v organizéru (F4) nebo v náhledech: označ je a stiskni Ctrl+X.", 8000)
         return 0
     return copy_pages(win, cut=True)
 
 
 def clip(win) -> dict | None:
-    """Zkopírované strany, dokud je ve schránce systému naše značka; po jiném kopírování je okno pustí z paměti."""
+    """Zkopírované strany nebo poznámka, dokud je ve schránce systému naše značka; po jiném kopírování je okno pustí z paměti."""
     c = getattr(win, "page_clip", None)
     if c and not c["solo"] and not _marked(c):
         c = win.page_clip = None
@@ -170,18 +180,23 @@ def clip(win) -> dict | None:
 def forget_clip(win) -> None:
     """Okno se zavírá: strany z paměti pustit a ze schránky vzít naši značku (bez okna k ničemu není; kdyby v ní zůstala,
     Qt by po ní při ukončení programu sáhlo a proces by spadl)."""
-    c = getattr(win, "page_clip", None)
+    c, board = getattr(win, "page_clip", None), QGuiApplication.clipboard()
     if c and _marked(c):
-        QGuiApplication.clipboard().clear()
+        text = board.text()                                        # zkopírovaný komentář jde vložit do mailu i po zavření
+        board.setText(text) if text else board.clear()
     win.page_clip = None
 
 
 def paste_pages(win) -> list[int]:
-    """Vloží zkopírované strany za označené (nebo za aktuální) stranu; bez otevřeného dokumentu z nich udělá nový."""
+    """Vloží zkopírované strany za označené (nebo za aktuální) stranu; bez otevřeného dokumentu z nich udělá nový. Zkopírovanou
+    poznámku vloží na stranu."""
     c = clip(win)
     if c is None:
-        _msg(win, "Ve schránce nejsou žádné strany. V organizéru (F4) označ strany a zkopíruj je Ctrl+C.", 8000)
+        _msg(win, "Ve schránce nejsou žádné strany ani poznámka. Klikni na poznámku nebo označ strany v organizéru (F4) a stiskni Ctrl+C.", 8000)
         return []
+    if "note" in c:
+        from . import note_clip
+        return note_clip.paste(win, c)
     tab = win.tab()
     if tab is None:
         v = VDoc()

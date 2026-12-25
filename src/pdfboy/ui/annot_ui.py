@@ -342,6 +342,7 @@ class AnnotPanel(QWidget):
             edit_note(self.win, n)
 
     def _menu(self, pos):
+        from . import note_clip                                    # až při použití, start okna ho nepotřebuje
         it = self.list.itemAt(pos)
         if not it:
             return
@@ -350,6 +351,7 @@ class AnnotPanel(QWidget):
         m.addAction("Upravit…", self.edit).setEnabled(n["type"] not in comments.FIXED)
         if it.data(Qt.ItemDataRole.CheckStateRole) is not None:
             m.addAction("Zrušit odškrtnutí" if n["done"] else "Odškrtnout jako hotové", lambda: tick(self.win, n, not n["done"]))
+        m.addAction("Kopírovat", lambda: note_clip.copy(self.win, n))
         m.addAction("Smazat", self.delete_current)
         m.popup(self.list.viewport().mapToGlobal(pos))
 

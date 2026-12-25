@@ -276,7 +276,7 @@ def test_menu_offers_editing_only_on_a_note(shown):
     def offered():
         return [a.objectName() for a in menus.view_menu(win).actions()]
     tab.view.menu_pos = tab.view.on_screen(0, annots.annot(tab.vdoc, 0, x["nazev"])["rect"]).center()
-    assert set(offered()[:3]) == own
+    assert set(offered()[:4]) == own | {"edit.copy"}
     win.cmd.run("annot.done")
     assert _done(tab.vdoc) == {"Sjednotit název"} and win.annot_panel.list.item(3).checkState() == Qt.CheckState.Checked
     win.cmd.run("annot.done")

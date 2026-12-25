@@ -245,6 +245,30 @@ def _covered(page, bars) -> dict[tuple, list[str]]:
     return out
 
 
+def waiting(vdoc, row: int) -> list[pymupdf.Rect]:
+    """Místa strany, která budou začerněná, jakmile dokument půjde z programu ven."""
+    return _bars(vdoc.load(row)) if vdoc.redact_pending else []
+
+
+def veiled(vdoc, row: int, words: list) -> list:
+    """Slova strany pro schránku: písmena, která čekají na začernění, jdou ven jako █, ať jméno neodejde v mailu."""
+    page = vdoc.load(row)
+    bars = waiting(vdoc, row)
+    if not bars:
+        return words
+    gone = [pymupdf.Rect(ch["bbox"]) for _spot, ch in redact.covered(page, bars) if ch["c"].strip()]
+    out = []
+    for w, own in zip(words, search.letters(page, words, bars)):
+        box, text = pymupdf.Rect(w[:4]), w[4]
+        if own:
+            mine = [g for g in gone if g.intersects(box)]
+            text = "".join("█" if any(abs(g & b) > 0.5 * abs(b) for g in mine) else c for c, b in zip(text, map(pymupdf.Rect, own)))
+        elif any(abs(box & r) > 0 for r in bars):                  # písmena ke slovu přiřadit nejde (slitek, opravený text): celé
+            text = "█" * len(text)
+        out.append((*w[:4], text, *w[5:]))
+    return out
+
+
 def secrets(vdoc) -> list[str]:
     """Údaje pod všemi značkami začernění v dokumentu, bez stropu: do 0.19.1 se jich hledalo jen prvních 80 a nikde to nestálo."""
     out: dict[str, None] = {}

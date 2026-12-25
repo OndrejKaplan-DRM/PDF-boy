@@ -90,8 +90,8 @@ def register(win):
     c("edit.redo", "Znovu", lambda: ops_pages.undo(win, -1), ["Ctrl+Y", "Ctrl+Shift+Z"], group="Úpravy")
     c("edit.copy", "&Kopírovat", lambda: ops_view.copy(win), "Ctrl+C", group="Úpravy")
     c("edit.copy_lines", "Kopírovat text po řádcích, jak je na straně", lambda: ops_view.copy(win, lines=True), "Ctrl+Shift+C", group="Úpravy")
-    c("edit.cut", "Vy&jmout strany", lambda: ops_tabs.cut_pages(win), "Ctrl+X", group="Úpravy")
-    c("edit.paste", "V&ložit zkopírované strany", lambda: ops_tabs.paste_pages(win), "Ctrl+V", doc=False, group="Úpravy")
+    c("edit.cut", "Vy&jmout strany nebo poznámku", lambda: ops_tabs.cut_pages(win), "Ctrl+X", group="Úpravy")
+    c("edit.paste", "V&ložit zkopírované strany nebo poznámku", lambda: ops_tabs.paste_pages(win), "Ctrl+V", doc=False, group="Úpravy")
     c("edit.select_all", "Vybrat vše", lambda: ops_view.select_all(win), "Ctrl+A", group="Úpravy")
     c("edit.copy_page_image", "Kopírovat stranu jako obrázek", lambda: ops_view.copy_page_image(win), group="Úpravy")
     c("edit.find", "&Hledat…", win.find_open, "Ctrl+F", group="Hledání").setIconText("Hledat")
@@ -265,8 +265,9 @@ def view_menu(win) -> QMenu:
         if tab and (hit := link_ui.at_cursor(win)):                             # na odkazu nejdřív to, co se dělá s ním
             _fill(win, m, ["link.open", "link.copy", "link.edit", *(["link.remove"] if hit[1].n >= 0 else []), None])
         if tab and not tab.organizer() and annot_ui.at_cursor(win):          # na poznámce nejdřív to, co se dělá s ní
-            _fill(win, m, ["annot.edit", "annot.done", "annot.delete", None])
-        _fill(win, m, ["annot.note", "annot.typewriter", "annot.image", "annot.stamp", None, "edit.fix_here", None,
+            _fill(win, m, ["annot.edit", "annot.done", "edit.copy", "annot.delete", None])
+        paste = ["edit.paste"] if "note" in (ops_tabs.clip(win) or {}) else []                    # zkopírovaná poznámka sem, na místo kliknutí
+        _fill(win, m, ["annot.note", "annot.typewriter", "annot.image", "annot.stamp", *paste, None, "edit.fix_here", None,
                        "edit.select_all", "edit.find", "edit.copy_page_image"])
     _fill(win, m, [None, ("Strana", ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract",
                                      "page.duplicate", "page.insert"]),

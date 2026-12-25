@@ -330,7 +330,7 @@ class Pane(QWidget):
         return m
 
     def copy(self, lines: bool = False) -> bool:
-        text = self.view.selected_text(lines=lines)
+        text = self.view.selected_text(lines=lines, out=True)
         if text:
             QGuiApplication.clipboard().setText(text)
             self.win.statusBar().showMessage(f"Zkopírováno z dokumentu vpravo: {plural(len(text), 'znak', 'znaky', 'znaků')}.", 3500)

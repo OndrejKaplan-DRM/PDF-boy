@@ -97,14 +97,19 @@ class TextMixin:
                 last = key
         return out
 
-    def selected_text(self, lines: bool = True) -> str:
-        """Označený text; lines=False spojí řádky do odstavců (kopírování do Wordu a mailu)."""
+    def selected_text(self, lines: bool = True, out: bool = False) -> str:
+        """Označený text; lines=False spojí řádky do odstavců (kopírování do Wordu a mailu). out=True je pro schránku: co čeká na
+        začernění, nejde z programu ven čitelné ani tudy (D-119)."""
         rng = self.sel_range()
         if not rng:
             return ""
         parts = []
+        if veil := out and self.vdoc.redact_pending:
+            from ..core import leftover
         for i in range(rng[0][0], rng[1][0] + 1):
             words = self.words(i)
+            if veil:
+                words = leftover.veiled(self.vdoc, i, words)
             lo = rng[0][1] if i == rng[0][0] else 0
             hi = rng[1][1] if i == rng[1][0] else len(words) - 1
             chosen = words[lo:hi + 1]
