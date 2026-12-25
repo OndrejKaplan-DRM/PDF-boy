@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QMainWindow
 
 from .. import APP_NAME
 from ..core.vdoc import NeedsPassword, VDoc, WrongPassword
-from . import chrome, dialogs, history_ui, job, menus, mybar, ocr_ui, ops, ops_pages, ops_tabs, ops_view, theme, welcome, xfa_ui
+from . import chrome, dialogs, history_ui, job, link_ui, menus, mybar, ocr_ui, ops, ops_pages, ops_tabs, ops_view, theme, welcome, xfa_ui
 from .commands import Commands, Palette
 from .doctab import DocTab
 from .find import FindMixin
@@ -159,13 +159,14 @@ class MainWindow(FindMixin, QMainWindow):
 
     def add_tab(self, vdoc) -> DocTab:
         tab = DocTab(self, vdoc)
+        tab.view.spot_addresses = self.cfg.get("links.text")
         tab.view.pageChanged.connect(lambda _i, t=tab: self._page_changed(t))
         tab.view.zoomChanged.connect(self.update_status)
         tab.view.zoomChanged.connect(lambda v=tab.view: self.tell_beside("zoomed", v))
         for bar in (tab.view.verticalScrollBar(), tab.view.horizontalScrollBar()):
             bar.valueChanged.connect(lambda _n, v=tab.view: self.tell_beside("moved", v))
         tab.view.statusText.connect(lambda s: self.statusBar().showMessage(s, 4000) if s else self.statusBar().clearMessage())
-        tab.view.linkActivated.connect(lambda i, ln, t=tab: ops_view.follow_link(self, t, i, ln))
+        tab.view.linkActivated.connect(lambda i, ln, t=tab: self.guarded("Odkaz nejde otevřít", link_ui.follow, self, t, i, ln))
         tab.view.menuRequested.connect(lambda pos: menus.view_menu(self).exec(pos))
         tab.view.toolEvent.connect(lambda kind, i, data, t=tab: ops_view.tool_event(self, t, kind, i, data))
         tab.grid.activatedRow.connect(lambda row, t=tab: (t.set_organizer(False), t.view.goto(row), self.update_ui()))

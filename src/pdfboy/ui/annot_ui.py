@@ -53,6 +53,7 @@ def set_tool(win, name: str | None):
     tab.view.close_field()
     tab.view.drop_pick()
     tab.view.tool = KINDS[name]
+    tab.view.show_links = name == "link"
     tab.view.viewport().setCursor(Qt.CursorShape.CrossCursor if name else Qt.CursorShape.ArrowCursor)
     _msg(win, HINTS.get(name, "Nástroj ukončen."), 0 if name else 2500)
     tab.view.setFocus()
@@ -494,6 +495,8 @@ def register(win):
         tools_ui._TOOL_HANDLERS[name] = on_tool
     from . import edit_ui
     edit_ui.register(win)
+    from . import link_ui                                          # až tady: link_ui bere nástroje z tohohle modulu
+    link_ui.register(win)
 
 
 def show_panel(win):

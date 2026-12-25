@@ -20,7 +20,7 @@ MOVES = {"NextPage": "go.next", "PrevPage": "go.prev", "FirstPage": "go.first", 
 # ---------- kliknutí na odkaz ----------
 def follow(win, tab, _row: int, link: links.Link):
     if link.web:
-        win.open_external(link.web)
+        _open_web(win, link.web)
     elif link.page:
         to = links.landing(tab.vdoc, link)
         if to is None:
@@ -36,12 +36,20 @@ def follow(win, tab, _row: int, link: links.Link):
         _msg(win, f"Odkaz spouští příkaz ({link.act}). PDF-boy příkazy z dokumentů nespouští.")
 
 
+def _open_web(win, web: str):
+    """Prohlížeči nebo poště se předá jen webová adresa a e-mail. „file:“ a příkazy jiných programů může mít v odkazu i cizí PDF."""
+    if re.match(r"(https?|ftp|mailto|tel):", web, re.I):
+        win.open_external(web)
+    else:
+        _msg(win, f"Odkaz vede na „{web}“. PDF-boy z odkazů otevírá jen webové adresy a e-maily.", 10000)
+
+
 def _open_file(win, tab, name: str):
     """Odkaz na jiný soubor: PDF, které leží, kde má, se otevře v nové záložce. Nic jiného se nespouští a na síťové disky se
     nesahá (už samotný dotaz na ně prozradí cizímu serveru jméno a otisk hesla do Windows)."""
     path = re.sub(r"^/([a-zA-Z])/", r"\1:/", name.replace("\\", "/"))        # „/C/složka“ je v PDF zápis disku
     if re.match(r"(https?|ftp|mailto):", path, re.I):
-        win.open_external(path)
+        _open_web(win, path)
         return
     remote = path.startswith("//") or re.match(r"[a-zA-Z][\w+.-]+:", path)
     full = "" if remote or not (tab.path or os.path.isabs(path)) else os.path.normpath(os.path.join(os.path.dirname(tab.path or ""), path))

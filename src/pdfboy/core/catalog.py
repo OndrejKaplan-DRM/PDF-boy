@@ -14,7 +14,7 @@ REF = re.compile(r"(\d+) \d+ R\b")
 # Klíče kořene, které nemluví o konkrétních stranách. Strom struktury (StructTreeRoot) hlídá MuPDF samo a OpenAction se
 # vynechává schválně: odkazují na strany a obsah smazané strany by kvůli nim zůstal v souboru.
 KEEP = ("AcroForm", "Metadata", "Lang", "ViewerPreferences", "PageMode", "PageLayout", "OutputIntents", "Extensions",
-        "Version", "Collection", "AF")
+        "Version", "Collection", "AF", "URI")
 NAMES = ("EmbeddedFiles", "JavaScript")
 
 

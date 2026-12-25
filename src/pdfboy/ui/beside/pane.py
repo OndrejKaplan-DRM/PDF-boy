@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QPainter
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QMenu, QSplitter, QToolButton, QVBoxLayout, QWidget
 
 from ...core import textdiff
-from .. import glyphs, ops_view, theme
+from .. import glyphs, link_ui, theme
 from ..view import PageView
 from . import ask_file
 from .diffs import Differences
@@ -56,13 +56,14 @@ class Pane(QWidget):
         self._revs: tuple = ()
         self.view = PageView(win.renderer)
         self.view.readonly = True
+        self.view.spot_addresses = win.cfg.get("links.text")
         v = self.view
         v.verticalScrollBar().valueChanged.connect(lambda _v: self.moved(v))
         v.horizontalScrollBar().valueChanged.connect(lambda _v: self.moved(v))
         v.zoomChanged.connect(lambda: self.zoomed(v))
         v.pageChanged.connect(lambda _i: self._say_page())
         v.statusText.connect(lambda s: win.statusBar().showMessage(s, 6000) if s else win.statusBar().clearMessage())
-        v.linkActivated.connect(lambda i, ln: ops_view.follow_link(win, self, i, ln))
+        v.linkActivated.connect(lambda i, ln: win.guarded("Odkaz nejde otevřít", link_ui.follow, win, self, i, ln))
         v.menuRequested.connect(lambda pos: self.menu().exec(pos))
         self.foot = Differences(self.compare_look, lambda text: win.statusBar().showMessage(text, 5000))
         self.foot.ready.connect(self._compared)

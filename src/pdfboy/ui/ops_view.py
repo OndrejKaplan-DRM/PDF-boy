@@ -6,7 +6,6 @@ import os
 import subprocess
 import sys
 
-import pymupdf
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QInputDialog
@@ -145,23 +144,6 @@ def toggle_menubar(win):
         _msg(win, "V klasickém vzhledu je řádek nabídek vidět vždy.")
         return
     toggle_bar(win, "ui.menubar", win.menuBar())
-
-
-def follow_link(win, tab, i: int, link: dict):
-    kind = link.get("kind")
-    if kind == pymupdf.LINK_GOTO and "page" in link:
-        row = tab.vdoc.find_ref(tab.vdoc.pages[i].src, link["page"])
-        if row < 0:
-            _msg(win, "Cílová strana odkazu v dokumentu není.")
-            return
-        to = link.get("to")
-        h = tab.vdoc.page_size(row)[1]
-        y = (pymupdf.Point(to) * tab.vdoc.to_view(row)).y if to is not None else 0.0
-        tab.view.goto(row, max(0.0, min(0.95, y / h if h else 0.0)))
-    elif kind == pymupdf.LINK_URI and link.get("uri"):
-        win.open_external(link["uri"])
-    else:
-        _msg(win, f"Odkaz mimo dokument: {link.get('file') or link.get('uri') or link.get('name') or ''}")
 
 
 def tool_event(win, tab, kind: str, i: int, data):

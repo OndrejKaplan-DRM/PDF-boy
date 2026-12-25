@@ -38,6 +38,7 @@ SCHEMA: dict[str, tuple] = {
     "ocr.engine": ("auto", "Kdo čte text ve skenech (auto = OCR-boy, když je vedle PDF-boy; jinak nouzově vestavěné OCR)",
                    ["auto", "ocrboy", "vlastni"]),
     "ocr.ocrboy_path": ("", "Cesta k OCR-boy (jeho složka nebo OCRboy-cli.exe), když neleží ve společné složce sady", None),
+    "links.text": (True, "Webová adresa a e-mail napsané v textu fungují jako odkaz", None),
     "links.confirm": (True, "Před otevřením webového odkazu se zeptat", None),
     "print.dpi": (300, "Rozlišení tisku (DPI)", (72, 1200)),
     "save.suffix": ("upraveno", "Přípona jména kopie", None),

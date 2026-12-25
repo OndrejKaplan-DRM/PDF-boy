@@ -5,7 +5,7 @@ import os
 
 from PySide6.QtWidgets import QMenu
 
-from . import (annot_ui, beside, convert_ui, glyphs, mybar, ocr_ui, ops, ops_misc, ops_pages, ops_tabs, ops_view, printing, read_ui,
+from . import (annot_ui, beside, convert_ui, glyphs, link_ui, mybar, ocr_ui, ops, ops_misc, ops_pages, ops_tabs, ops_view, printing, read_ui,
                sendto_ui, suite_ui, tools_ui)
 
 FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hledat další"),
@@ -21,7 +21,7 @@ MENUS = [
                  ("Exportovat", ["file.export_images", "file.export_text"]), "file.print", "file.print_preview", None,
                  "file.info", "file.attachments", "file.reveal", "file.copy_path", "@open_in", None, "file.close", "file.quit"]),
     ("Ú&pravy", ["edit.undo", "edit.redo", None, "edit.copy", "edit.copy_lines", "edit.cut", "edit.paste", "edit.select_all", "edit.copy_page_image", None,
-                 "edit.fix_text", None, "edit.find", "edit.find_next", "edit.find_prev", "edit.find_folder", None,
+                 "edit.fix_text", ("Odkazy", ["link.add", None, "link.from_text", "link.remove_all"]), None, "edit.find", "edit.find_next", "edit.find_prev", "edit.find_folder", None,
                  "edit.settings", "edit.keys", "edit.sendto"]),
     ("&Zobrazení", ["view.zoom_in", "view.zoom_out", "view.actual", "view.fit_page", "view.fit_width", None,
                     "view.facing", "view.beside", ("Barvy čtení", ["view.colors_normal", "view.colors_sepia", "view.colors_dark"]), None,
@@ -41,7 +41,7 @@ MENUS = [
 TASKS = [
     ("Uspořádat strany", ["view.organizer", None, "page.rot_r", "page.rot_l", "page.delete", "page.extract", "page.duplicate",
                           "page.reverse", None, "page.insert", "page.replace", "page.split", "file.merge"]),
-    ("Upravit obsah strany", ["edit.fix_text", "annot.typewriter", "annot.image", None, "page.numbers", "page.watermark", None,
+    ("Upravit obsah strany", ["edit.fix_text", "annot.typewriter", "annot.image", "link.add", None, "page.numbers", "page.watermark", None,
                               "page.crop", "page.uncrop", "page.same_size"]),
     ("Poznámky a kreslení", ["annot.highlight", "annot.underline", "annot.strike", "annot.comment_sel", None,
                              "annot.note", "annot.typewriter", "annot.image", "annot.stamp", None,
@@ -248,8 +248,10 @@ def view_menu(win) -> QMenu:
     if tab and not tab.organizer() and tab.view.sel_range():
         _fill(win, m, ["edit.copy", None, "annot.highlight",
                        ("Zvýraznit jinou barvou", ["annot.highlight_zelená", "annot.highlight_růžová", "annot.highlight_modrá"]),
-                       "annot.underline", "annot.strike", "annot.comment_sel", None, "edit.fix_text", "redact.selection", "edit.find"])
+                       "annot.underline", "annot.strike", "annot.comment_sel", None, "edit.fix_text", "link.add", "redact.selection", "edit.find"])
     else:
+        if tab and (hit := link_ui.at_cursor(win)):                             # na odkazu nejdřív to, co se dělá s ním
+            _fill(win, m, ["link.open", "link.copy", "link.edit", *(["link.remove"] if hit[1].n >= 0 else []), None])
         if tab and not tab.organizer() and annot_ui.at_cursor(win):          # na poznámce nejdřív to, co se dělá s ní
             _fill(win, m, ["annot.edit", "annot.done", "annot.delete", None])
         _fill(win, m, ["annot.note", "annot.typewriter", "annot.image", "annot.stamp", None, "edit.fix_here", None,
