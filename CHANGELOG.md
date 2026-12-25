@@ -1,5 +1,19 @@
 # Změny
 
+## 0.14.3 – 2026-12-25 („Začernit všechny nálezy“ podle skutečných písmen)
+
+**„Začernit všechny nálezy“ už nenechá čitelné písmeno** (opravená závažná chyba 0.14.0 až 0.14.2). Když byl hledaný text jen částí
+slova nebo za ním stála tečka či závorka, odhadl program šířku pruhu podle počtu znaků. Vedle úzkých a širokých písmen tak mohlo z
+hledaného textu zůstat krajní písmeno nebo číslice, na straně uložené vzhůru nohama dokonce začátek slova. Teď se pruh měří podle
+skutečných písmen v pořadí čtení, na všech natočeních strany; kde to nejde, začerní se celé slovo.
+**Soubory, ve kterých jsi tenhle příkaz použil, zkontroluj.** Začernění označeného textu a začernění oblasti se to netýká.
+
+**Dva exempláře téhož formuláře v jednom dokumentu** (třeba dvě sloučené žádosti) jsou v tabulce polí dvě sady otázek (opravená
+závažná chyba 0.14.2 a starších). Dřív se jejich přepínače spojily do jedné otázky a volba pro druhý formulář se bez hlášení zapsala
+do prvního; u dvou různých formulářů se někdy ztratilo všechno napsané v tabulce. Vyplňování přímo na straně bylo v pořádku.
+
+Na otočených stranách sedí i žluté podbarvení nálezů (dřív u části slova ukazovalo na opačný konec).
+
 ## 0.14.2 – 2026-12-25 (vlastní tlačítka, podpis vyfocený mobilem)
 
 **Vlastní tlačítka v levém pruhu**: Zobrazení → Přidat vlastní tlačítko, nebo pravým tlačítkem na lištu či pruh. Připnout jde kterýkoli

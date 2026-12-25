@@ -221,7 +221,6 @@ def fill_form(win, values: dict | None = None):
         _msg(win, "Dokument nemá vyplnitelná pole. Pro psaní do „papírového“ formuláře použij psací stroj (T).")
         return 0
     if values is None:
-        every = fields
         dlg = QDialog(win)
         dlg.setWindowTitle("Vyplnit formulář")
         dlg.resize(720, 520)
@@ -271,7 +270,7 @@ def fill_form(win, values: dict | None = None):
             ed = editors[r]
             if f in groups:
                 if ed.currentData() is not None:
-                    values[(next(x["row"] for x in every if x["xref"] == ed.currentData()), ed.currentData())] = True
+                    values[(f["rows"][ed.currentData()], ed.currentData())] = True
                 continue
             if isinstance(ed, QCheckBox):
                 val, was = ed.isChecked(), f["value"] not in (False, "Off", "", None)

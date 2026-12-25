@@ -1,9 +1,13 @@
 """Začernění: v souboru nesmí zůstat nic z toho, co pruh zakrývá, ani v poznámce, poli, odkazu nebo skryté kopii textu (D-074)."""
+from collections import Counter
+
 import pymupdf
 import pytest
+from uihelp import settle
 
-from pdfboy.core import annots
+from pdfboy.core import annots, search
 from pdfboy.core.vdoc import VDoc
+from pdfboy.ui import dialogs, edit_ui
 
 BAR = pymupdf.Rect(100, 100, 220, 114)
 
@@ -127,3 +131,48 @@ def test_lines_and_background_around_stay(work, turned):
     with pymupdf.open(_redacted(work, bars, turned)) as d:
         under = [it for q in d[0].get_drawings() for it in q["items"] if pymupdf.Rect(it[1]).intersects(BAR + (1, 1, -1, -1))]
         assert len(under) == 1                                     # pod pruhem zbyl jen on sám; čárky vedle něj zůstaly
+
+
+# ---------- „Začernit všechny nálezy“: nález je jen část slova (D-085) ----------
+HITS = ["WWWilli", "illiWWW", "mimWWWilli", "Sml.,", "(000101/0009).", "dokumenty"]
+
+
+def _lines(path, texts, turned=0):
+    d = pymupdf.open()
+    w, h = (300, 400) if turned in (90, 270) else (400, 300)
+    t = pymupdf.open()
+    tp = t.new_page(width=400, height=300)
+    for k, text in enumerate(texts):
+        tp.insert_text((60, 60 + 24 * k), text, fontsize=12)
+    p = d.new_page(width=w, height=h)
+    p.show_pdf_page(p.rect, t, 0, rotate=turned)
+    p.set_rotation(turned)
+    d.save(path)
+    return VDoc.open(path)
+
+
+@pytest.mark.parametrize("turned", [0, 90, 180, 270])
+@pytest.mark.parametrize("needle", ["WWW", "Sml", "000101/0009", "dokument"])
+def test_hit_inside_a_word_leaves_no_letter_and_takes_no_other(work, turned, needle):
+    """Pruh podle počtu znaků nechával u úzkých a širokých písmen vedle sebe poslední písmeno hledaného textu čitelné."""
+    v = _lines(str(work / "vstup.pdf"), HITS, turned)
+    marks = [r for hit in search.find_on_page(v.load(0), needle, exact=True) for r in hit]
+    assert len(marks) == sum(needle in t for t in HITS)
+    annots.redact_many(v, {0: marks})
+    v.save_as(str(work / "vystup.pdf"))
+    with pymupdf.open(str(work / "vystup.pdf")) as d:
+        assert Counter("".join(d[0].get_text().split())) == Counter("".join(t.replace(needle, "") for t in HITS))
+
+
+def test_all_hits_from_window_leave_nothing_readable(win, app, work, monkeypatch):
+    path, out = str(work / "vstup.pdf"), str(work / "vystup.pdf")
+    _lines(path, ["Smlouva WWWilli a Sml., konec", "mimWWWilli"])
+    monkeypatch.setattr(dialogs, "confirm_hook", lambda title, text: True)
+    win.open_path(path)
+    settle(win, app)
+    win.tab().search.set("www")
+    assert edit_ui.redact_hits(win) == 2
+    win.tab().vdoc.save_as(out)
+    assert "WWW" not in everything(out)
+    with pymupdf.open(out) as d:
+        assert "".join(d[0].get_text().split()) == "SmlouvailliaSml.,konecmimilli"

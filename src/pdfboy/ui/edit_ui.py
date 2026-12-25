@@ -241,8 +241,7 @@ def redact_hits(win):
     if not tab or not tab.search.needle:
         _msg(win, "Napřed slovo vyhledej (Ctrl+F), pak jde začernit všude najednou.")
         return 0
-    marks = {i: [r for hit in tab.search.hits(i) or () for r in hit] for i in range(tab.vdoc.page_count)}
-    marks = {i: rects for i, rects in marks.items() if rects}
+    marks = {i: tab.search.exact(i) for i in range(tab.vdoc.page_count) if tab.search.hits(i)}
     n, blank = sum(len(v) for v in marks.values()), len(tab.search.blank)
     if not n:
         _msg(win, f"„{tab.search.needle}“ v dokumentu není.")

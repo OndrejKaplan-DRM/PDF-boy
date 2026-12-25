@@ -324,6 +324,30 @@ def test_radio_buttons_in_the_form_window(win, app, work, monkeypatch):
     assert g["value"] == g["choices"][1][0]
 
 
+def test_two_copies_of_a_form_are_filled_separately(win, app, work, monkeypatch):
+    """Dva exempláře téhož formuláře v jednom dokumentu mají stejná jména i čísla polí: v tabulce jsou to dvě otázky
+    a volba ve druhé nesmí přepnout první."""
+    from PySide6.QtWidgets import QDialog, QTableWidget
+    for name in ("prvni.pdf", "druhy.pdf"):
+        _radio_doc(str(work / name))
+    win.open_path(str(work / "prvni.pdf"))
+    settle(win, app)
+    v = win.tab().vdoc
+    v.insert_file(v.page_count, str(work / "druhy.pdf"))
+    seen = []
+
+    def answer(dlg):
+        table = dlg.findChild(QTableWidget)
+        seen.extend((table.item(r, 1).text(), table.cellWidget(r, 2).count()) for r in range(table.rowCount()))
+        table.cellWidget(1, 2).setCurrentIndex(1)
+        return QDialog.DialogCode.Accepted
+    monkeypatch.setattr(QDialog, "exec", answer)
+    assert annot_ui.fill_form(win) == 1
+    assert seen == [("1", 2), ("2", 2)]
+    first, second = annots.radio_groups(v, annots.form_fields(v))
+    assert first["value"] == first["choices"][0][0] and second["value"] == second["choices"][1][0]
+
+
 @pytest.mark.parametrize("angle", [0, 45, 90])
 @pytest.mark.parametrize("text", ["DŮVĚRNÉ", "NEPLATNÉ", "Jen pro vnitřní potřebu"])
 def test_watermark_fits_on_the_page(pdfs, angle, text):

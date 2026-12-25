@@ -262,7 +262,7 @@ def form_fields(vdoc) -> list[dict]:
             for w in vdoc.load(row).widgets():
                 if w.field_type == pymupdf.PDF_WIDGET_TYPE_SIGNATURE or w.field_type == pymupdf.PDF_WIDGET_TYPE_BUTTON:
                     continue
-                out.append({"row": row, "xref": w.xref, "name": w.field_name or "", "type": w.field_type_string,
+                out.append({"row": row, "src": vdoc.pages[row].src, "xref": w.xref, "name": w.field_name or "", "type": w.field_type_string,
                             "value": _shown(w), "choices": [show for _keep, show in _choices(w)],
                             "label": w.field_label or "", "rect": pymupdf.Rect(w.rect)})
         except Exception:
@@ -280,13 +280,17 @@ def _name_state(doc: pymupdf.Document, w) -> None:
 
 
 def radio_groups(vdoc, fields: list[dict]) -> list[dict]:
-    """Přepínače téhož jména jako jedna otázka: [{"name", "row", "value": xref zapnutého | None, "choices": [(xref, popisek)]}].
-    Popisek je text vedle kolečka na straně; ve jménech stavů bývá jen „Choice1“."""
-    out: dict[str, dict] = {}
+    """Přepínače téhož jména jako jedna otázka: [{"name", "row", "value": xref zapnutého | None, "choices": [(xref, popisek)],
+    "rows": {xref: řádek}}]. Popisek je text vedle kolečka na straně; ve jménech stavů bývá jen „Choice1“.
+    Jen v rámci jednoho souboru: dva exempláře téhož formuláře mají stejná jména i čísla polí, a přesto jsou to dvě otázky."""
+    out: dict[tuple, dict] = {}
     for f in fields:
         if f["type"] != "RadioButton":
             continue
-        g = out.setdefault(f["name"], {"name": f["name"], "row": f["row"], "value": None, "choices": [], "label": f["label"]})
+        g = out.setdefault((f["src"], f["name"]), {"name": f["name"], "row": f["row"], "value": None, "choices": [], "label": f["label"], "rows": {}})
+        if f["xref"] in g["rows"]:
+            continue                                               # tatáž strana je v dokumentu dvakrát, pole je jen jedno
+        g["rows"][f["xref"]] = f["row"]
         g["choices"].append((f["xref"], _beside(vdoc, f["row"], f["rect"]) or f"volba {len(g['choices']) + 1}"))
         if f["value"] not in (False, "Off", "", None):
             g["value"] = f["xref"]

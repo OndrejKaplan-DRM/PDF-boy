@@ -109,6 +109,10 @@ class SearchState:
             self.cache[i] = h
         return h
 
+    def exact(self, i: int) -> list:
+        """Obdélníky všech nálezů strany podle skutečných okrajů písmen (k začernění)."""
+        return [r for hit in csearch.find_on_page(self.vdoc.load(i), self.needle, exact=True, **self.opts) for r in hit]
+
     def step(self, start: tuple[int, int] | None, direction: int):
         """Další/předchozí nález od pozice start (stránka, pořadí); prochází dokola. Bez časového limitu –
         okno používá vlastní krokování po částech (MainWindow._find_tick)."""
