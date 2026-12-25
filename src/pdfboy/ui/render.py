@@ -8,18 +8,18 @@ import pymupdf
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 
-from ..core import look
+from ..core import look, night
 from ..core.vdoc import page_matrix
 
 TILE = 1024                       # hrana dlaždice v pixelech obrazovky
 SEPIA = (0x3C2814, 0xF4ECD8)      # barva „černé“ a „bílé“ v sépiovém režimu
-PAPER = {"normal": 0xFFFFFF, "sepia": 0xF4ECD8, "dark": 0x000000}
+PAPER = {"normal": 0xFFFFFF, "sepia": 0xF4ECD8, "dark": night.PAPER * 0x010101}
 
 
-def to_qpixmap(pix: pymupdf.Pixmap, mode: str = "normal") -> QPixmap:
+def to_qpixmap(pix: pymupdf.Pixmap, mode: str = "normal", keep=()) -> QPixmap:
     if mode == "dark":
-        pix.invert_irect()
-    elif mode == "sepia":
+        return QPixmap.fromImage(QImage(night.turn(pix, keep), pix.width, pix.height, 3 * pix.width, QImage.Format.Format_RGB888))
+    if mode == "sepia":
         pix.tint_with(*SEPIA)
     samples = pix.samples
     fmt = QImage.Format.Format_RGB888 if pix.n == 3 else QImage.Format.Format_Grayscale8
@@ -39,6 +39,7 @@ class Renderer(QObject):
         self._bytes = 0
         self._thumbs: OrderedDict = OrderedDict()    # klíč → QPixmap
         self._dls: OrderedDict = OrderedDict()       # (id dokumentu, strana, verze) → DisplayList
+        self._photos: dict = {}                      # totéž → fotky, které tmavé čtení nechá v původních barvách
         self._want: dict = {}                        # zobrazení → [dlaždice]; dvě zobrazení vedle sebe se střídají
         self._served = None                          # které dostalo dlaždici naposled
         self._want_thumbs: dict = {}                 # vlastník → [úlohy]
@@ -115,6 +116,19 @@ class Renderer(QObject):
             self._dls.move_to_end(key)
         return dl
 
+    def _keep(self, src, index, m, pix) -> list[tuple]:
+        """Fotky strany v bodech vykreslené dlaždice nebo náhledu (jen pro tmavé čtení)."""
+        if self.mode != "dark":
+            return []
+        key = (self._sid(src), index)
+        if key not in self._photos:
+            try:
+                self._photos[key] = night.photos(src.doc[index], self._displaylist(src, index))
+            except Exception:                                      # vadný obrázek nesmí zastavit kreslení strany
+                self._photos[key] = []
+        boxes = [(r * m).round() & pix.irect for r in self._photos[key]]
+        return [(b.x0 - pix.x, b.y0 - pix.y, b.x1 - pix.x, b.y1 - pix.y) for b in boxes if not b.is_empty]
+
     def render_tile(self, src, index, rot, scale, tx, ty):
         """Vykreslí dlaždici hned (bez fronty) a uloží ji do mezipaměti."""
         key = self.tile_key(src, index, rot, scale, tx, ty)
@@ -126,7 +140,7 @@ class Renderer(QObject):
         if dev.is_empty:
             return None
         pix = self._displaylist(src, index).get_pixmap(matrix=m, clip=dev * ~m, alpha=False)
-        pm = to_qpixmap(pix, self.mode)
+        pm = to_qpixmap(pix, self.mode, self._keep(src, index, m, pix))
         item = (pm, pix.x, pix.y)
         self._tiles[key] = item
         self._bytes += pm.width() * pm.height() * 4
@@ -143,9 +157,10 @@ class Renderer(QObject):
         if rot in (90, 270):
             w, h = h, w
         s = size / max(w, h, 1)
+        m = pymupdf.Matrix(s, s).prerotate(rot)
         with look.plain(page):
-            pix = page.get_pixmap(matrix=pymupdf.Matrix(s, s).prerotate(rot), alpha=False)
-        pm = to_qpixmap(pix, self.mode)
+            pix = page.get_pixmap(matrix=m, alpha=False)
+        pm = to_qpixmap(pix, self.mode, self._keep(src, index, m, pix))
         p = QPainter(pm)                               # tenký rámeček, aby bílá strana nesplývala s pozadím
         p.setPen(QColor(0x80, 0x80, 0x80))
         p.drawRect(0, 0, pm.width() - 1, pm.height() - 1)
@@ -202,7 +217,7 @@ class Renderer(QObject):
     def forget(self, src) -> None:
         """Zahodí vše, co patří zavíranému nebo změněnému zdroji."""
         did = id(src.doc)
-        for store in (self._tiles, self._thumbs, self._dls):
+        for store in (self._tiles, self._thumbs, self._dls, self._photos):
             for key in [k for k in store if k[0][0] == did]:
                 item = store.pop(key)
                 if store is self._tiles:
@@ -212,4 +227,5 @@ class Renderer(QObject):
         self._tiles.clear()
         self._thumbs.clear()
         self._dls.clear()
+        self._photos.clear()
         self._bytes = 0

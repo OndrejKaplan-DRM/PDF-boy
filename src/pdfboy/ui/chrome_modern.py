@@ -8,7 +8,7 @@ from PySide6.QtGui import QAction, QActionGroup, QIntValidator
 from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QSizePolicy,
                                QTabBar, QToolBar, QToolButton, QWidget)
 
-from . import annot_ui, glyphs, history_ui, menus, ocr_ui
+from . import annot_ui, glyphs, history_ui, menus, narrow, ocr_ui
 
 ICON = QSize(20, 20)
 RAIL_ICON = QSize(22, 22)
@@ -169,6 +169,7 @@ def toolbar(win):
     tb.addAction(win.cmd["edit.find"])
     win.addToolBar(tb)
     win.toolbar = tb
+    win.fitter = narrow.Fitter(win)                                # v úzkém okně schová popisky, ne hledání
     tb.setVisible(win.cfg.get("ui.toolbar"))
 
 

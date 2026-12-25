@@ -119,6 +119,11 @@ def set_colors(win, mode: str):
         t.view.viewport().update()
 
 
+def toggle_colors(win, mode: str):
+    """Týž příkaz podruhé barvy vypne: na tmavé čtení stačí jedna zkratka nebo vlastní tlačítko na liště."""
+    set_colors(win, "normal" if win.renderer.mode == mode else mode)
+
+
 def set_organizer(win, on: bool):
     tab = win.tab()
     if tab:

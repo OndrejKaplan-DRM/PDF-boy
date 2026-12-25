@@ -104,8 +104,8 @@ def register(win):
     c("view.fit_width", "Na šířku okna", viewdo(lambda v: v.set_fit("width")), "Ctrl+2", group="Zobrazení").setIconText("Šířka")
     c("view.facing", "Dvě strany vedle sebe", lambda on: ops_view.set_facing(win, on), "Ctrl+3", checkable=True, group="Zobrazení")
     c("view.beside", "Dva dokumenty vedle sebe", lambda on: beside.toggle(win, on), "Ctrl+4", checkable=True, group="Zobrazení")
-    for mode, label in (("normal", "Běžné"), ("sepia", "Sépie (šetří oči)"), ("dark", "Tmavé (obrácené)")):
-        c(f"view.colors_{mode}", label, lambda m=mode: ops_view.set_colors(win, m), doc=False, group="Barvy čtení")
+    for mode, label, key in (("normal", "Běžné", ""), ("sepia", "Sépie (šetří oči)", ""), ("dark", "Tmavé (fotky zůstanou)", "Ctrl+Shift+N")):
+        c(f"view.colors_{mode}", label, lambda m=mode: ops_view.toggle_colors(win, m), key, doc=False, group="Barvy čtení")
     c("view.organizer", "Organizér stránek", lambda on: ops_view.set_organizer(win, on), "F4", checkable=True, group="Zobrazení").setIconText("Organizér")
     c("view.sidebar", "Boční panel", lambda: win.dock.setVisible(not win.dock.isVisible()), "F9", doc=False, group="Zobrazení")
     c("view.toolbar", "Panel nástrojů", lambda: ops_view.toggle_bar(win, "ui.toolbar", win.toolbar), doc=False, group="Zobrazení")

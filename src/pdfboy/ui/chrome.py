@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QIntValidator
-from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
+from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLineEdit, QSizePolicy,
                                QSplitter, QStackedWidget, QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
 from ..core import annots, docinfo, safeio
 from ..core.source import COPY
-from . import annot_ui, chrome_modern, history_ui, menus, ocr_ui, ops, ops_pages, ops_tabs, theme, welcome
+from . import annot_ui, chrome_modern, history_ui, menus, narrow, ocr_ui, ops, ops_pages, ops_tabs, theme, welcome
 from .doctab import SIDE_THUMB
 from .pagegrid import MIME as PAGES_DRAG
 from .pagegrid import PageGrid
@@ -102,6 +102,16 @@ def _tab_menu(win, pos):
         menus.tab_menu(win, bar.tabAt(pos)).exec(bar.mapToGlobal(pos))
 
 
+# Karta panelu, na které se příště otevře. Nálezy mezi nimi nejsou, po startu by byly prázdné.
+CARDS = {"strany": "side_grid", "osnova": "outline", "slozka": "folder", "poznamky": "annot_panel"}
+
+
+def _keep_card(win):
+    for name, attr in CARDS.items():
+        if win.side.currentWidget() is getattr(win, attr):
+            win.cfg.state["panel"] = name
+
+
 def build_side(win):
     win.dock = QDockWidget("Panel", win)
     win.dock.setObjectName("panel")
@@ -123,6 +133,8 @@ def build_side(win):
     for i, tip in enumerate(("Miniatury stran (tažením přesouváš)", "Záložky (osnova) dokumentu", "Výsledky hledání",
                              "PDF ve složce a oblíbené složky", "Poznámky v dokumentu")):
         win.side.setTabToolTip(i, tip)
+    win.side.setCurrentWidget(getattr(win, CARDS.get(str(win.cfg.state.get("panel")), "side_grid")))
+    win.side.currentChanged.connect(lambda _i: _keep_card(win))
     win.side.currentChanged.connect(lambda _i: win.side.currentWidget() is win.annot_panel and win.annot_panel.refill(win.tab()))
     win.dock.setWidget(win.side)
     win.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, win.dock)
@@ -245,7 +257,7 @@ def build_fkeys(win):
     lay.setContentsMargins(2, 1, 2, 1)
     lay.setSpacing(2)
     for key, cid, label in menus.FKEYS:
-        b = QPushButton(f"{key} {label}")
+        b = narrow.FKey(f"{key} {label}")
         b.setObjectName("fkey")
         b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         b.clicked.connect(lambda _c=False, c=cid: win.cmd.run(c))
