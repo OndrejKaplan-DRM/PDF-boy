@@ -17,6 +17,7 @@ from contextlib import contextmanager
 import pymupdf
 
 from . import catalog, comments, cut, leading, paper
+from .dropped import SPOKEN
 
 COVER = 0.15        # písmeno se odstraní, když pruh zakrývá aspoň tuhle část jeho viditelné plochy
 UNKNOWN = "\ufffd"  # znak, ke kterému písmo nemá převod na text
@@ -230,7 +231,6 @@ def losses(vdoc) -> tuple[int, int]:
     return fields, notes
 
 
-SPOKEN = ("ActualText", "Alt", "E")                          # náhradní text značkovaného PDF: stejný obsah podruhé, pro předčítání
 _SPOKEN = re.compile(rb"/(?:ActualText|Alt|E)\s*(?:\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)|<[0-9A-Fa-f\s]*>)", re.S)
 
 

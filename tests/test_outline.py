@@ -259,3 +259,64 @@ def test_pasted_page_is_the_one_that_was_copied(win, app, contract, work):
     win.cmd.run("edit.paste")
     out = _saved(tab.vdoc, work)
     assert out.get_toc() == CONTRACT and "UNIKAT2" in out[1].get_text() and not list(out[1].annots())
+
+
+def _rewrite(path, changes: dict[int, dict]):
+    """Přepíše klíče záložek podle pořadí v osnově (poškozené a neobvyklé soubory)."""
+    d = pymupdf.open(path)
+    x = _objects(d)
+    for k, keys in changes.items():
+        for key, val in keys.items():
+            d.xref_set_key(x[k], key, val.replace("STR1", f"{d[0].xref} 0 R"))
+    d.saveIncr()
+    d.close()
+
+
+def test_broken_title_does_not_stop_saving(contract, work):
+    """Názvy s bajty, které znakem nejsou: vložení a sloučení souboru na nich nesmí skončit chybou."""
+    _rewrite(contract, {1: {"Title": "<EFBBBF41FF42>"}, 2: {"Title": "<FEFFD83D0041>"}, 3: {"A": "<</S/URI/URI(https://example.com/\\377)>>", "Dest": "null"}})
+    v = VDoc.open(_make(work / "první.pdf", [[1, "Úvod", 1]], 2))
+    v.insert_file(2, contract)
+    d = _saved(v, work)
+    assert [t[0] for t in d.get_toc()] == [1, 1, 2, 3, 4, 3, 3, 2] and d.get_toc()[3][1].startswith("A") and d.get_toc()[3][1].endswith("B")
+    _tree(d)
+
+
+def test_target_written_as_a_page_number(contract, work):
+    """Cíl „strana číslo 5“ místo odkazu na stranu: po smazání stran by ukazoval jinam nebo za konec a MuPDF by neukázal ani zbytek."""
+    _rewrite(contract, {4: {"A": "null", "Dest": "[4/Fit]"}, 5: {"Dest": "null", "A": "<</S/GoTo/D[5/Fit]>>"}})
+    v = VDoc.open(contract)
+    v.delete([1, 2])
+    d = _saved(v, work)
+    assert d.get_toc() == [[1, "Smlouva", 1], [2, "Čl. 3", 3], [1, "Přílohy", 4]]
+    _tree(d)
+
+
+def test_outline_with_a_target_past_the_end_is_kept(contract, work):
+    """Jediný cíl za koncem dokumentu nebo odkaz za konec souboru stačí, aby MuPDF neukázal žádnou záložku."""
+    _rewrite(contract, {2: {"A": "null", "Dest": "[77/Fit]"}, 5: {"Next": "9999 0 R"}})
+    assert pymupdf.open(contract).get_toc() == []
+    v = VDoc.open(contract)
+    v.move([5], 0)
+    d = _saved(v, work)
+    assert [t[1:] for t in d.get_toc()] == [["Smlouva", 2], ["Čl. 1", 3], ["odst. 1", -1], ["Čl. 2", 4], ["Čl. 3", 6], ["Přílohy", 1]]
+
+
+def test_parent_of_a_deleted_page_leads_to_the_first_child_with_a_page(contract, work):
+    _rewrite(contract, {1: {"A": "null", "Dest": "(neexistuje)"}, 2: {"A": "null", "Dest": "(neexistuje)"}})
+    v = VDoc.open(contract)
+    v.delete([0])
+    d = _saved(v, work)
+    assert d.get_toc()[0] == [1, "Smlouva", 2]                     # na stranu 3 původního dokumentu, kam vede „Čl. 2“
+    v.delete([1, 3])
+    d = _saved(v, work)
+    assert d.get_toc()[0][1:] == ["Smlouva", -1] and d.xref_get_key(_objects(d)[0], "Dest")[0] == "null"
+
+
+def test_document_joined_from_one_file_keeps_its_own_outline(contract, work):
+    v = VDoc()
+    v.insert_file(0, contract)
+    v.insert_file(6, _make(work / "druhý.pdf", None, 2))
+    assert [m.title for m, _row in outline.shown(v)][:2] == ["smlouva", "Smlouva"]
+    v.delete([6, 7])
+    assert [(m.title, row + 1) for m, row in outline.shown(v)] == [tuple(t[1:]) for t in CONTRACT] and _saved(v, work).get_toc() == CONTRACT

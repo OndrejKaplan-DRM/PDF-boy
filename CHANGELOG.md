@@ -15,7 +15,12 @@ otevřít, uložit po jedné i všechny najednou, přidat (i přetažením) a od
 otevře dvojklik na jeho ikonku. Co umí spustit program nebo makro, se neotevře, jen uloží, a program řekne proč. U „portfolia“, kde je na
 straně jen zpráva o Acrobatu, nabídne žlutý pruh soubory uvnitř. Dřív se přílohy některých fakturačních programů při slučování ztratily.
 
-## 0.16.1 – 2026-12-25 (záložky se neztratí při práci se stranami)
+## 0.16.1 – 2026-12-25 (smazané strany nezůstanou v souboru skrytě, záložky se neztratí)
+
+**Smazaná, vyměněná ani nevytažená strana už v uloženém souboru nezůstane ani skrytě** (opravený únik údajů, měly ho všechny starší
+verze). U PDF se značkami pro přístupnost, jaké ukládá Word, zůstávaly vyřazené strany v souboru celé: vidět nebyly, ale přečíst z něj
+šly. Výtah jedné strany z dokumentu o 49 stranách tak skrytě nesl i zbylých 48. Týkalo se to mazání, výměny, vytažení i rozdělení.
+**Takový soubor stačí otevřít v téhle verzi a uložit, skryté strany z něj zmizí. Co už odešlo jiným, skryté strany obsahuje dál.**
 
 **Záložky (osnova) zůstanou celé, ať se stranami děláš cokoli** (opravená ztráta údajů všech starších verzí). Když jsi smazal nebo
 vyměnil titulní stranu, zmizely v uloženém souboru i všechny záložky, které byly v osnově pod ní, třeba celá smlouva po článcích. Po

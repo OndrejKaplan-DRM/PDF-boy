@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pymupdf
 
-from . import attach, catalog, links, outline
+from . import attach, catalog, dropped, links, outline
 from .source import Source
 
 
@@ -57,6 +57,7 @@ def build(vdoc, refs: list, whole: bool, pins: bool = False) -> pymupdf.Document
     moved = order != list(range(out.page_count))
     links.carry(vdoc, out, refs, order, base, moved, pins)
     marks = labels(vdoc, refs) if whole and (moved or foreign) else []
+    before = dropped.listed(out) if moved else set()
     if moved:
         keep = catalog.take(out, whole)
         outline.take_off(out)
@@ -66,6 +67,7 @@ def build(vdoc, refs: list, whole: bool, pins: bool = False) -> pymupdf.Document
         out.set_page_labels(marks)
     if moved or foreign:
         outline.write(vdoc, out, refs, base)
+    dropped.clean(out, before)
     if foreign and whole:
         for s in sorted(foreign):
             attach.copy(vdoc.sources[s].doc, out)
@@ -104,6 +106,7 @@ def _gather(vdoc, out: pymupdf.Document, base: int, refs: list) -> tuple[list[in
         if doc.is_form_pdf or catalog.has_widgets(doc, {i for i, _n in want}):
             doc = copy = clone(vdoc.sources[s])                    # insert_pdf zasahuje do polí ve zdroji, proto bere z kopie
             catalog.unsign(copy)
+            catalog.drop_xfa(copy)                                 # data Adobe XFA platí pro celý původní soubor, ne pro vložené strany
             catalog.mend_form(copy)
         first: dict[int, int] = {}                                 # první výskyt každé strany; další jsou zdvojené
         again: list[tuple[int, int]] = []

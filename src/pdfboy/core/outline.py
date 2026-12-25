@@ -16,7 +16,7 @@ from . import paper
 from .source import COPY
 
 mu = pymupdf.mupdf
-REF = re.compile(r"\[\s*(\d+) \d+ R\b")
+REF, NUMBER = re.compile(r"\[\s*(\d+) \d+ R\b"), re.compile(r"\[\s*(\d+)\s*[/\]]")      # cíl: odkaz na stranu, nebo její číslo
 
 
 class Mark(NamedTuple):
@@ -31,6 +31,11 @@ class Mark(NamedTuple):
 
 
 # ---------- čtení ----------
+def _text(raw: str | None) -> str:
+    """Název i s rozbitými znaky jako platný text: půlka znaku by jinak zastavila uložení."""
+    return (raw or "").encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+
+
 def _items(doc) -> Iterator[tuple[int, pymupdf.Outline]]:
     """(úroveň, záložka) v pořadí, jak jdou v osnově za sebou."""
     doc.init_doc()
@@ -46,7 +51,8 @@ def _objects(doc) -> list[tuple[int, int]]:
     """(úroveň, číslo objektu) záložek ve stejném pořadí; poškozená osnova (kruh) se přečte, kam to jde."""
     def ref(x: int, key: str) -> int:
         kind, val = doc.xref_get_key(x, key)
-        return int(val.split()[0]) if kind == "xref" else 0
+        x = int(val.split()[0]) if kind == "xref" else 0
+        return x if x < doc.xref_length() else 0                   # odkaz za konec poškozeného souboru
     top = ref(doc.pdf_catalog(), "Outlines")
     out, seen, todo = [], {0}, [(1, ref(top, "First") if top else 0)]
     while todo:
@@ -59,15 +65,21 @@ def _objects(doc) -> list[tuple[int, int]]:
 
 
 def _bare(doc, s: int, own: list[tuple[int, int]]) -> list[Mark]:
-    """Záložky přímo z objektů, když osnovu nepřečte MuPDF (kruh, chybějící vazby)."""
-    rows, out = {doc.page_xref(n): (s, n) for n in range(doc.page_count)}, []
+    """Záložky přímo z objektů, když osnovu nepřečte MuPDF (kruh, chybějící vazby, jediný cíl mimo dokument)."""
+    rows, out = {doc.page_xref(n): n for n in range(doc.page_count)}, []
+    names = {k: d.get("page", -1) for k, d in doc.resolve_names().items()}
     for level, x in own:
-        page = None
-        for key in ("Dest", "A/D"):
+        page = -1
+        for key in ("Dest", "A/D") if doc.xref_get_key(x, "A/S")[1] == "/GoTo" else ("Dest",):
             kind, val = doc.xref_get_key(x, key)
-            hit = REF.match(doc.xref_object(int(val.split()[0]), compressed=1) if kind == "xref" else val)
-            page = rows.get(int(hit[1])) if hit else page
-        out.append(Mark(level, doc.xref_get_key(x, "Title")[1], page, own=(s, x), shut=True))
+            if kind in ("string", "name"):
+                page = names.get(val.lstrip("/"), page)
+            elif kind in ("array", "xref"):
+                val = doc.xref_object(int(val.split()[0]), compressed=1) if kind == "xref" else val
+                ref, at = REF.match(val), NUMBER.match(val)
+                page = rows.get(int(ref[1]), page) if ref else int(at[1]) if at else page
+        known = 0 <= page < doc.page_count
+        out.append(Mark(level, _text(doc.xref_get_key(x, "Title")[1]), (s, page) if known else None, own=(s, x), shut=True))
     return out
 
 
@@ -76,10 +88,10 @@ def read(vdoc, s: int) -> list[Mark]:
     doc, out = vdoc.sources[s].doc, []
     for level, item in _items(doc):
         raw = item.this.m_internal
-        web, page, x, y = item.uri if item.is_external else None, raw.page.page, raw.x, raw.y
+        web, page, x, y = _text(item.uri) if item.is_external else None, raw.page.page, raw.x, raw.y
         known = page >= 0 and not web
         at = (x if x == x else 0.0, y if y == y else 0.0) if known and (x == x or y == y) else None        # NaN = neuvedeno
-        out.append(Mark(level, item.title or "", (s, page) if known else None, at, (s, 0), not raw.is_open, web))
+        out.append(Mark(level, _text(item.title), (s, page) if known else None, at, (s, 0), not raw.is_open, web))
     own = _objects(doc)
     if own and not out:
         return _bare(doc, s, own)
@@ -111,10 +123,13 @@ def _alive(vdoc, marks: list[Mark], first: dict) -> list[Mark]:
     for m in reversed(marks):
         page = alive(vdoc, m.page, first)
         if page != m.page:
-            if page is None and out and out[-1].level > m.level:
-                page = out[-1].page
-            elif page is None:
-                continue
+            if page is None:
+                if not out or out[-1].level <= m.level:
+                    continue
+                for below in reversed(out):                        # povede na první stranu z toho, co pod ní zbylo
+                    if below.level <= m.level or page is not None:
+                        break
+                    page = below.page
             m = m._replace(page=page, at=None, moved=True)
         out.append(m)
     return out[::-1]
@@ -126,17 +141,20 @@ def base_of(vdoc, refs: list, whole: bool = True) -> int:
 
 
 def compose(vdoc, refs: list, base: int) -> list[Mark]:
-    """Osnova dokumentu složeného ze stran `refs`. Sloučený dokument má na první úrovni jména souborů; do otevřeného přibude
-    záložka jen za vložený soubor s víc stranami a jeho vlastní záložky zůstanou, jak byly."""
+    """Osnova dokumentu složeného ze stran `refs`. Sloučený dokument má na první úrovni jména souborů; do otevřeného (nebo do
+    sloučeného, ve kterém zbyl jediný soubor) přibude záložka jen za vložený soubor s víc stranami a vlastní záložky zůstanou, jak byly."""
     first = places(refs)
-    marks = _alive(vdoc, read(vdoc, base), first) if vdoc.opened else []
+    used = {r.src for r in refs if vdoc.sources[r.src].kind != COPY}
+    main = base if vdoc.opened else min(used) if len(used) == 1 else None
+    marks = _alive(vdoc, read(vdoc, main), first) if main is not None else []
     added = []
-    for s in {r.src for r in refs}:
+    for s in used - {main}:
         pages = [n for (src, _i), n in first.items() if src == s]
-        if vdoc.sources[s].kind == COPY or vdoc.opened and (s == base or len(pages) < 2):
+        if vdoc.opened and len(pages) < 2:
             continue
         at = min(pages)
-        head = Mark(1, os.path.splitext(os.path.basename(vdoc.sources[s].path))[0], (refs[at].src, refs[at].index), shut=True)
+        name = _text(os.path.splitext(os.path.basename(vdoc.sources[s].path))[0])
+        head = Mark(1, name, (refs[at].src, refs[at].index), shut=True)
         added.append((at, [head] + [m._replace(level=m.level + 1) for m in _alive(vdoc, read(vdoc, s), first)]))
     for at, block in sorted(added, key=lambda a: a[0]):            # za poslední vlastní záložku, která vede před něj
         k = max((k + 1 for k, m in enumerate(marks) if m.level == 1 and first.get(m.page, at) < at), default=0)
@@ -225,9 +243,14 @@ def write(vdoc, out: pymupdf.Document, refs: list, base: int) -> None:
         out.update_object(x, src.xref_object(x, compressed=1, ascii=1) if same else f"<</Title{pymupdf.get_pdf_str(m.title)}>>")
         if m.web and not same:
             out.xref_set_key(x, "A", f"<</S/URI/URI{pymupdf.get_pdf_str(m.web)}>>")
+        for key, at in (("Dest", "Dest"), ("A", "A/D")) if same else ():
+            kind, val = out.xref_get_key(x, at) if key == "Dest" or out.xref_get_key(x, "A/S")[1] == "/GoTo" else ("", "")
+            if kind == "array" and NUMBER.match(val) or kind and m.moved and m.page is None:
+                mu.pdf_dict_dels(mu.pdf_new_indirect(pdf, x, 0), key)                # číslo strany po úpravě neplatí, smazaná strana taky ne
         nodes.append((x, m))
     _tie(pdf, mu.pdf_new_indirect(pdf, top, 0), nodes)
-    for (x, m), (_level, item) in zip(nodes, list(_items(out))):   # cíl má každá záložka po přečtení takový, jaký má být
-        if m.page is not None and (m.moved or item.page != first[m.page]):
+    where = [item.page for _level, item in _items(out)] or [-1] * len(nodes)       # prázdné = MuPDF osnovu nepřečte
+    for (x, m), page in zip(nodes, where):                         # cíl má každá záložka po přečtení takový, jaký má být
+        if m.page is not None and (m.moved or page != first[m.page]):
             _aim(out, x, m, first[m.page], refs[first[m.page]].rot)
     out.init_doc()
