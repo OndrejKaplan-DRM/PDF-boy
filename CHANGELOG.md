@@ -1,6 +1,6 @@
 # Změny
 
-## 0.17.0 – rozpracováno (záložky, odkazy, přílohy, vyřízené komentáře, co zůstává po začernění)
+## 0.17.0 – 2026-12-25 (záložky, odkazy, přílohy, vyřízené komentáře, co zůstává po začernění)
 
 **Začerněný údaj, který je v dokumentu ještě jinde.** Pruh odstraní jen to, co je pod ním, jméno ale bývá i v názvu dokumentu, v záložce,
 v komentáři nebo na další straně, třeba skloňované (Nováka, Novákem). Při ukládání program řekne, kde všude údaj zůstává, a nabídne:
