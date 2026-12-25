@@ -7,14 +7,14 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
                                QPushButton, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
+from ..core import outline
 from ..core import search as csearch
 from ..core.safeio import human_size
-from ..core.source import COPY
 from .narrow import Part
 
 
 class OutlinePanel(QTreeWidget):
-    """Osnova (záložky) dokumentu; u sloučeného dokumentu osnova každého zdroje."""
+    """Osnova (záložky) dokumentu, přesně jak bude v uloženém souboru; u sloučeného dokumentu osnova každého zdroje."""
     jump = Signal(int)
 
     def __init__(self, parent=None):
@@ -27,41 +27,26 @@ class OutlinePanel(QTreeWidget):
         self.clear()
         if vdoc is None:
             return
-        where = {(p.src, p.index): row for row, p in reversed(list(enumerate(vdoc.pages)))}
-        used = sorted({p.src for p in vdoc.pages if vdoc.sources[p.src].kind != COPY})
-        for s in used:
-            src = vdoc.sources[s]
-            try:
-                toc = src.doc.get_toc()
-            except Exception:
-                toc = []
-            parent_item = None
-            if len(used) > 1:
-                parent_item = QTreeWidgetItem([os.path.basename(src.path)])
-                first = min((row for (ss, _i), row in where.items() if ss == s), default=-1)
-                parent_item.setData(0, Qt.ItemDataRole.UserRole, first)
-                self.addTopLevelItem(parent_item)
-            stack: list[tuple[int, QTreeWidgetItem]] = []
-            for lvl, title, page in toc:
-                row = where.get((s, page - 1), -1)
-                item = QTreeWidgetItem([title])
-                item.setData(0, Qt.ItemDataRole.UserRole, row)
-                if row < 0:
-                    item.setDisabled(True)
-                    item.setToolTip(0, "strana v dokumentu není")
-                else:
-                    item.setToolTip(0, f"strana {row + 1}")
-                while stack and stack[-1][0] >= lvl:
-                    stack.pop()
-                if stack:
-                    stack[-1][1].addChild(item)
-                elif parent_item is not None:
-                    parent_item.addChild(item)
-                else:
-                    self.addTopLevelItem(item)
-                stack.append((lvl, item))
-        self.expandToDepth(0 if len(used) == 1 else 1)
-        if self.topLevelItemCount() == 0:
+        try:
+            marks = outline.shown(vdoc)
+        except Exception:                                          # poškozená osnova nesmí zabránit otevření dokumentu
+            marks = []
+        above: list[tuple[int, QTreeWidgetItem]] = []
+        for m, row in marks:
+            item = QTreeWidgetItem([m.title or "(bez názvu)"])
+            item.setData(0, Qt.ItemDataRole.UserRole, row)
+            item.setToolTip(0, f"strana {row + 1}" if row >= 0 else m.web or "nevede na žádnou stranu")
+            if row < 0:
+                item.setDisabled(True)
+            while above and above[-1][0] >= m.level:
+                above.pop()
+            if above:
+                above[-1][1].addChild(item)
+            else:
+                self.addTopLevelItem(item)
+            above.append((m.level, item))
+        self.expandToDepth(0 if vdoc.opened else 1)
+        if not marks:
             empty = QTreeWidgetItem(["(dokument nemá záložky)"])
             empty.setDisabled(True)
             self.addTopLevelItem(empty)

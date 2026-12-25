@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import uuid
+import weakref
 
 import pymupdf
 from PySide6.QtCore import QMimeData
@@ -126,7 +127,9 @@ def copy_pages(win, cut: bool = False) -> int:
     if cut and len(rows) >= tab.vdoc.page_count:
         _msg(win, "Vyjmout nejde všechny strany, dokument by zůstal prázdný. Zkopíruj je (Ctrl+C) a záložku pak zavři.", 9000)
         return 0
+    refs = [tab.vdoc.pages[r] for r in rows]
     clip = {"data": _pages_bytes(tab, rows), "count": len(rows), "name": tab.vdoc.name,
+            "home": weakref.ref(tab.vdoc), "refs": refs, "vers": [tab.vdoc.sources[r.src].ver for r in refs],
             "token": uuid.uuid4().hex.encode(), "solo": False}
     win.page_clip = None                                           # stará sada pryč dřív, než schránka ohlásí změnu
     mime = QMimeData()
@@ -190,7 +193,10 @@ def paste_pages(win) -> list[int]:
         return new
     rows = tab.target_rows()
     at = (max(rows) + 1) if rows else tab.vdoc.page_count
-    new = tab.vdoc.insert_bytes(at, c["data"], c["name"], "Vložení zkopírovaných stran")
+    if c["home"]() is tab.vdoc:
+        new = tab.vdoc.paste(at, c["refs"], c["vers"], c["data"], c["name"])
+    else:
+        new = tab.vdoc.insert_bytes(at, c["data"], c["name"], "Vložení zkopírovaných stran")
     tab.refresh(new)
     _msg(win, f"Vloženo: {plural(len(new))} (Ctrl+Z vrátí) z dokumentu {c['name']}.", 8000)
     return new

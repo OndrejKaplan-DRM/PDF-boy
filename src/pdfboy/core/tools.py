@@ -8,7 +8,7 @@ import subprocess
 
 import pymupdf
 
-from . import look, ranges, safeio, textfix
+from . import look, outline, ranges, safeio, textfix
 from .vdoc import VDoc, is_encrypted
 
 # ---------- zmenšení ----------
@@ -77,13 +77,10 @@ def split_groups(vdoc: VDoc, mode: str, value: str = "") -> list[tuple[str, list
                 idx = ranges.parse(part, n)
                 groups.append((ranges.fmt(idx).replace(", ", "_"), idx))
     elif mode == "bookmarks":
-        src = vdoc.main
         starts = []
-        for lvl, title, page in (src.doc.get_toc() if src else []):
-            if lvl == 1:
-                pos = vdoc.find_ref(0, page - 1)
-                if pos >= 0 and (not starts or pos > starts[-1][1]):
-                    starts.append((title, pos))
+        for m, pos in outline.shown(vdoc):
+            if m.level == 1 and pos >= 0 and (not starts or pos > starts[-1][1]):
+                starts.append((m.title, pos))
         if not starts:
             raise ValueError("Dokument nemá záložky první úrovně.")
         if starts[0][1] > 0:

@@ -60,6 +60,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Vytáhnout strany (F7), i v přeházeném pořadí „3, 1“ | ✔ |
 | Rozdělit (F6): po N, podle rozsahů, podle záložek | ✔ |
 | Sloučit soubory do nového dokumentu; osnova se zachová a doplní jmény souborů | ✔ |
+| Záložky (osnova) po smazání, přesunu, výměně, zdvojení a vložení stran zůstanou celé, i s cílem na straně, barvou a písmem | ✔ (0.16.1, D-103; `tests/test_outline.py`) |
 | Krok zpět a znovu pro všechny stránkové operace i poznámky (200 kroků); tlačítka na liště se seznamem kroků a údajem „krok 5 z 12“; nová úprava po kroku zpět kroky „znovu“ nezahodí, odloží je jako větev | ✔ |
 | Strany mezi dokumenty přes schránku: Ctrl+C a Ctrl+X v organizéru nebo v náhledech stran, Ctrl+V za označenou nebo aktuální stranu (bez dokumentu vznikne nový); zdroj jde mezitím zavřít | ✔ (0.10.0, D-063; `tests/test_pages_clip.py`, krok zkoušky sestavené aplikace) |
 | Strany mezi dokumenty tažením: nad pruhem záložek se záložka pod kurzorem přepne, puštěné strany se zkopírují (ve zdroji zůstanou) | ✔ (0.10.0, D-063) – v testech napodobenými událostmi; skutečné tažení myší ve Windows ještě nikdo nezkusil |

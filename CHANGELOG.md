@@ -1,5 +1,21 @@
 # Změny
 
+## 0.16.1 – 2026-12-25 (záložky se neztratí při práci se stranami)
+
+**Záložky (osnova) zůstanou celé, ať se stranami děláš cokoli** (opravená ztráta údajů všech starších verzí). Když jsi smazal nebo
+vyměnil titulní stranu, zmizely v uloženém souboru i všechny záložky, které byly v osnově pod ní, třeba celá smlouva po článcích. Po
+vložení jiného souboru přestaly fungovat záložky dokumentů z LaTeXu. **Soubory, kde jsi ve starší verzi mazal, vyměňoval nebo vkládal
+strany a záložky v nich chybí, slož znovu z originálů.**
+
+Nově záložka bez strany vede na první stranu, která pod ní zbyla. Vyměněná strana (sken podepsané) převezme záložky té původní, stejně
+tak zdvojená, když originál smažeš. Zůstane i barva, tučné písmo a rozbalení záložek, sloučeným souborům i místo na straně. Osnova v
+bočním panelu a rozdělení podle záložek ukazují přesně to, co bude v uloženém souboru.
+
+**Vyjmutí a vložení stran v jednom dokumentu (Ctrl+X, Ctrl+V) je opravdu přesun.** Stranám zůstanou záložky, odkazy i políčka
+formuláře a v osnově už nevznikne oddíl se jménem téhož souboru.
+
+Soubor s poškozenou osnovou jde po přesunu strany uložit, dřív uložení skončilo chybou.
+
 ## 0.16.0 – 2026-12-25 (pohodlné čtení a úzké okno, stejná velikost stran)
 
 **Odpovědi na komentáře se při skládání dokumentu neztratí** (opravená závažná chyba všech starších verzí). Z vložených, sloučených,
