@@ -73,6 +73,35 @@ def test_correction_with_letters_the_font_does_not_have(work):
     assert "neobsahuje" in res["pozn"]                             # uživatel se dozví, že písmo je jen podobné
 
 
+@pytest.mark.parametrize("turned", [0, 90])
+@pytest.mark.parametrize("new", ["však", "nejdříve však"])
+def test_letter_without_an_outline_is_never_printed_blank(work, new, turned):
+    """Výřez písma v tabulkách slibuje „š“, obrys k němu ale nemá. Do 0.19.3 to zakryly přesahy sousedních písmen a vytisklo se „v ak“."""
+    d = pymupdf.open()
+    p = d.new_page(width=420, height=500)
+    p.insert_htmlbox(pymupdf.Rect(40, 60, 380, 480), '<p style="font-family:serif;font-size:12px">Tato smlouva se uzavírá mezi společností Příkladná, '
+                     's. r. o., jako pronajímatelem, a panem Řehořem Příkladným jako nájemcem na dobu určitou do konce roku.</p>')
+    d.subset_fonts()
+    p.set_rotation(turned)
+    path = str(work / "vyrez.pdf")
+    d.save(path)
+    v = VDoc.open(path)
+    found = retype.text_at(v, 0, _rects(v, 0, "určitou"))
+    res = retype.replace_text(v, found, found["text"].replace("určitou", new))
+    page = v.load(0)
+    assert f"dobu {new} do konce" in _flat(v) and "neobsahuje" in res["pozn"]
+    inks = [_ink(page, c) for b in page.get_text("rawdict")["blocks"] for ln in b["lines"] for s in ln["spans"] for c in s["chars"] if c["c"] == "š"]
+    assert inks and min(inks) > 0.03, "písmeno je v textu, ale na straně po něm zůstalo prázdné místo"
+
+
+def _ink(page, char) -> float:
+    """Jaký podíl vnitřku znaku je opravdu nakreslený."""
+    box = pymupdf.Rect(char["bbox"]) * page.rotation_matrix
+    inside = pymupdf.Rect(box.x0 + 0.25 * box.width, box.y0 + 0.25 * box.height, box.x1 - 0.25 * box.width, box.y1 - 0.25 * box.height)
+    pix = page.get_pixmap(clip=inside, dpi=300, colorspace=pymupdf.csGRAY)
+    return sum(v < 128 for v in pix.samples) / max(1, len(pix.samples))
+
+
 def test_removed_word_closes_the_gap(work):
     v = _doc(str(work / "a.pdf"))
     old = {w[4]: w[:4] for w in v.load(0).get_text("words")}

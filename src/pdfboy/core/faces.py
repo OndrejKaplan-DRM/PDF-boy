@@ -167,9 +167,9 @@ class FreeFace:
 class Run:
     """Slovo připravené k zápisu: kousky [(písmo, kódy nebo text)]. Jedno slovo může v dokumentu skládat víc výřezů písma."""
 
-    def __init__(self, parts: list, doubt: list | None = None):
+    def __init__(self, parts: list):
         self.parts = parts
-        self.doubt = doubt or []                                   # [(písmeno, posun, šířka)] při velikosti 1: ověřit, že je vidět
+        self.doubt: list[tuple] = []                                 # [(písmo, písmeno)], která strana ještě neukazuje: ověřit, že mají obrys
         self.pins: list[float] = []                                # přesná místa znaků, když nesedí na šířky písma
         self.total = 0.0
         self.sx, self.tc = 1.0, 0.0                                # zúžení písma a proložení (v násobku velikosti), jak je má okolí
@@ -318,15 +318,10 @@ class Faces:
         faces, model = self.own(style["font"]), self._same(near)
         pairs = [(next((f for f in faces if f.has(c) and (f.xref, c) not in self.blank), None), c) for c in text]
         if faces and all(f for f, _c in pairs):
-            run, name, x = _joined([(f, f.codes[c]) for f, c in pairs]), plain_name(style["font"]), 0.0
-            for f, c in pairs:
-                wide = f.length([f.codes[c]], 1)
-                if (name, f.codes[c] if f.glyphs_are_codes() else c) not in self.seen:
-                    run.doubt.append(((f.xref, c), x, wide))
-                x += wide
+            run, name = _joined([(f, f.codes[c]) for f, c in pairs]), plain_name(style["font"])
+            run.doubt = [(f, c) for f, c in pairs if (name, f.codes[c] if f.glyphs_are_codes() else c) not in self.seen]
             if model and model.like(near):
                 run.sx, run.tc = model.sx, model.tc
-                run.doubt = [(c, x * run.sx + n * run.tc, w * run.sx) for n, (c, x, w) in enumerate(run.doubt)]
             return run, ""
         return self._similar(near, text)
 

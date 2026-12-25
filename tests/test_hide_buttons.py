@@ -4,7 +4,7 @@ import uihelp
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QToolButton
 
-from pdfboy.ui import mybar
+from pdfboy.ui import mybar, ops_pages
 from pdfboy.ui.commands import Palette
 
 
@@ -147,6 +147,43 @@ def test_narrow_window_keeps_hidden_buttons_hidden(win, app, pdfs):
     mybar.show(win, "view.fit_width", True)
     widen(win, app)
     assert row(win) == full
+
+
+@pytest.mark.parametrize("width", [760, 900])
+def test_labels_come_back_after_a_change_in_a_narrow_window(win, app, pdfs, width):
+    """Tlačítka se skryjí nebo vrátí v okně na půl obrazovky a okno se zase roztáhne: popisky jsou zpátky. Do 0.19.2 se ztratily až do
+    nového spuštění, protože lišta se změřila uprostřed změny, už zkrácená."""
+    win.open_path(pdfs["text"])
+    widen(win, app)
+    wide, full = win.width(), row(win)
+
+    def labels():
+        pairs = ((x, win.toolbar.widgetForAction(x)) for x in win.toolbar.actions() if x.isVisible())
+        return [x.objectName() for x, b in pairs if isinstance(b, QToolButton) and b.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonTextBesideIcon]
+
+    said = labels()
+    assert len(said) >= 8
+    for keys in (["file.print"], ["bar.export", "view.zoom_in"], list(mybar.defaults(win))):
+        for gone, change in ((keys, lambda k=keys: [mybar.show(win, x, False) for x in k]), ([], lambda: mybar._hide(win, []))):
+            win.resize(width, 700)
+            uihelp.settle(win, app)
+            change()
+            win.resize(wide, 700)
+            uihelp.settle(win, app)
+            assert labels() == [x for x in said if x not in gone]
+            assert [x for x in row(win) if x != "|"] == [x for x in full if x != "|" and x not in gone] and (gone or row(win) == full)
+
+
+def test_returned_undo_stays_grey_when_there_is_nothing_to_undo(win2, app, pdfs):
+    win2.open_path(pdfs["text"])
+    app.processEvents()
+    for usable in (False, True):
+        assert win2.undo_btn.isEnabled() == usable
+        for key in ("bar.undo", "bar.redo"):
+            mybar.show(win2, key, False)
+            mybar.show(win2, key, True)
+        assert win2.undo_btn.isEnabled() == usable and not win2.redo_btn.isEnabled()
+        ops_pages.rotate(win2, 90)
 
 
 def test_hidden_button_makes_room_for_labels(win, app, pdfs):

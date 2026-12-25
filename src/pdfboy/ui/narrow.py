@@ -4,6 +4,8 @@ Spodní řádek kláves zkrátí popisky a ze stavového řádku zmizí méně d
 mizelo pod šipkou už pod 1 480 body."""
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QToolButton
 
@@ -91,8 +93,21 @@ class Fitter(QObject):
         self.read()
         self.tb.installEventFilter(self)
 
+    @contextmanager
+    def changing(self):
+        """Tlačítka na liště se skrývají nebo vracejí (ui/mybar.py): po celou dobu platí stupeň 0 a podle šířky se srovná až výsledek.
+        Každá změna by jinak srovnala lištu hned uprostřed, za výchozí by se pak vzala už zkrácená a popisky by se nevrátily."""
+        self.busy = True
+        try:
+            self.set(0)
+            yield
+            self.read()
+        finally:
+            self.busy = False
+        self.refit()
+
     def read(self):
-        """Co na liště je. Volá se ve stupni 0, po stavbě a po každém skrytí nebo vrácení tlačítka (ui/mybar.py)."""
+        """Co na liště je. Volá se jen ve stupni 0."""
         win, row, self.need = self.win, self.tb.actions(), {}
         self.gaps = [a for a in row if a.isSeparator() and a.isVisible() and a is not win.menu_sep_act]
         for a in (*self.gaps, win.menu_sep_act):                   # jinak se do nich v úzkém okně rozlije volné místo a zešednou

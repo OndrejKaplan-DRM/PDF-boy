@@ -121,12 +121,8 @@ def _replace(vdoc, found: dict, new: str, blank: set) -> dict:
             _remove(page, [(d, w) for d, gone, _put in jobs for w in gone])
             for d, _gone, put in jobs:
                 for run, at, size, color in put:
-                    spots = [_spot(page, at, d, size, x, wide) for _c, x, wide in run.doubt]
-                    before = [page.get_pixmap(clip=s, dpi=200).samples for s in spots]
+                    _prove(page, run, at, size, color, d)
                     run.put(page, at, size, color, d)
-                    for (letter, _x, _w), s, was in zip(run.doubt, spots, before):
-                        if page.get_pixmap(clip=s, dpi=200).samples == was:
-                            raise Blank(letter)
     return {"pozn": " ".join(dict.fromkeys(notes)), "zmena": ed.result is not None}
 
 
@@ -185,11 +181,26 @@ def _only_ours_gone(before: dict, after: dict, ours: list) -> None:
                         "místo opravy můžeš text zakrýt a napsat znovu psacím strojem (T).")
 
 
-def _spot(page, at, d, size: float, x: float, wide: float) -> pymupdf.Rect:
-    """Kde na straně (jak je vidět) stojí písmeno posunuté o x od začátku slova."""
-    a, b = at + pymupdf.Point(d) * (x * size), at + pymupdf.Point(d) * ((x + wide) * size)
-    up = pymupdf.Point(d[1], -d[0]) * size
-    pts = [p * page.rotation_matrix for p in (a + up * 0.95, b + up * 0.95, a - up * 0.25, b - up * 0.25)]
+def _prove(page, run, at, size: float, color, d) -> None:
+    """Písmeno, které na straně ještě není, nemusí mít ve výřezu písma obrys: tabulky ho slibují, ale tisklo by se prázdné místo.
+    Nakreslí se proto napřed samo; v celém slově by ho zakryly přesahy sousedů (do 0.19.3 takhle z „však“ zbylo „v ak“)."""
+    doc = page.parent
+    for face, letter in run.doubt:
+        code = [face.codes[letter]]
+        spot = _spot(page, at, d, size, run.sx * face.length(code, 1))
+        page.wrap_contents()
+        was, before = snap.PageState(doc, page.number), page.get_pixmap(clip=spot, dpi=200).samples
+        face.put(page, at, code, size, color, d, run.sx)
+        seen = page.get_pixmap(clip=spot, dpi=200).samples != before
+        was.restore(doc, snap.PageState(doc, page.number))
+        if not seen:
+            raise Blank((face.xref, letter))
+
+
+def _spot(page, at, d, size: float, wide: float) -> pymupdf.Rect:
+    """Kde na straně (jak je vidět) stojí písmeno široké `wide` (při velikosti 1) napsané od bodu at."""
+    end, up = at + pymupdf.Point(d) * (wide * size), pymupdf.Point(d[1], -d[0]) * size
+    pts = [p * page.rotation_matrix for p in (at + up * 0.95, end + up * 0.95, at - up * 0.25, end - up * 0.25)]
     return pymupdf.Rect(min(p.x for p in pts), min(p.y for p in pts), max(p.x for p in pts), max(p.y for p in pts))
 
 

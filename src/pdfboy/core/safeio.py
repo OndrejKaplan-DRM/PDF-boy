@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import atexit
+import filecmp
 import os
 import re
 import shutil
 import time
+from contextlib import contextmanager
 
 
 class TargetBusy(OSError):
@@ -14,6 +16,10 @@ class TargetBusy(OSError):
 
 class Incomplete(OSError):
     """Výměna už proběhla, ale soubor na disku není celý (síťový disk). Původní soubor je pryč, práci je potřeba uložit jinam."""
+
+
+class NoBackup(OSError):
+    """Dosavadní podobu souboru nejde uložit vedle, proto se nepřepsal."""
 
 
 def unique_path(path: str) -> str:
@@ -57,6 +63,29 @@ def backup(path: str) -> str | None:
     bak = backup_name(path)
     shutil.copy2(path, bak)
     return bak
+
+
+@contextmanager
+def keeping(path: str, on: bool = True):
+    """Soubor se teď přepíše a jeho dosavadní podoba zůstane vedle v očíslované kopii. Když se nakonec nepřepíše, zmizí i kopie: jinak by
+    po každém nepovedeném pokusu přibyla další, u začernění pokaždé čitelná."""
+    try:
+        bak = backup(path) if on else None
+    except OSError as e:
+        raise NoBackup(f"Vedle nejde uložit kopii původní verze ({e.strerror or e}), proto soubor nepřepisuji.") from e
+    try:
+        yield bak
+    except BaseException:
+        if bak and _same(bak, path):
+            _discard(bak)
+        raise
+
+
+def _same(a: str, b: str) -> bool:
+    try:
+        return filecmp.cmp(a, b, shallow=False)
+    except OSError:
+        return False                                               # nejde ověřit: kopii nechat
 
 
 def _to_disk(path: str) -> None:
