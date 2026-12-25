@@ -7,6 +7,7 @@ přesnější model „best“ stačí do složky ocr/tessdata přikopírovat ja
 import hashlib
 import os
 import sys
+import time
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,6 +18,19 @@ NOTE = ("Jazyková data pro OCR: projekt Tesseract, sada tessdata_fast 4.1.0, li
         "https://github.com/tesseract-ocr/tessdata_fast\n")
 
 
+def fetch(url: str, tries: int = 6) -> bytes:
+    """Server občas odpoví „503 Backend.max_conn reached“ (2026-12-25 na tom ve Windows spadly dva běhy po sobě): zkusit znovu."""
+    for n in range(1, tries + 1):
+        try:
+            return urllib.request.urlopen(url, timeout=120).read()
+        except OSError as e:
+            if n == tries:
+                raise
+            print(f"{e}; pokus {n + 1} za {5 * n} s", flush=True)
+            time.sleep(5 * n)
+    raise AssertionError
+
+
 def main() -> int:
     out = os.path.join(ROOT, "ocr", "tessdata")
     os.makedirs(out, exist_ok=True)
@@ -24,7 +38,11 @@ def main() -> int:
         path = os.path.join(out, name)
         if not (os.path.isfile(path) and hashlib.sha256(open(path, "rb").read()).hexdigest() == sha):
             print("stahuji", name)
-            data = urllib.request.urlopen(BASE + name, timeout=120).read()
+            try:
+                data = fetch(BASE + name)
+            except OSError as e:
+                print(f"CHYBA: jazyková data se nestáhla ({e}); je to výpadek serveru, stačí běh spustit znovu")
+                return 1
             if hashlib.sha256(data).hexdigest() != sha:
                 print("CHYBA: otisk nesouhlasí:", name)
                 return 1

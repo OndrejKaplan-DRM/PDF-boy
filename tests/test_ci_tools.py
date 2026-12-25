@@ -27,3 +27,31 @@ def test_start_budget_warns_but_never_fails(tmp_path):
     assert run.returncode == 0 and "::warning::VAROVÁNÍ: první start".encode("utf-8") in run.stdout
     text = path.read_text(encoding="utf-8-sig")
     assert text.count("ms") >= 6 and "VAROVÁNÍ: první start po sestavení 8710 ms" in text
+
+
+def test_language_data_survive_a_busy_server(tmp_path, monkeypatch, capsys):
+    """Server odpověděl 503 a dva běhy ve Windows po sobě spadly na třech testech čtení: stahuje se znovu a výpadek má jasnou zprávu."""
+    import hashlib
+    import io
+    import urllib.error
+
+    import get_tessdata
+    asked, waited = [], []
+
+    def busy(url, timeout=0, good_from=3):
+        asked.append(url)
+        if len(asked) < good_from:
+            raise urllib.error.HTTPError(url, 503, "Backend.max_conn reached", {}, None)
+        return io.BytesIO(b"data")
+
+    monkeypatch.setattr(get_tessdata.time, "sleep", waited.append)
+    monkeypatch.setattr(get_tessdata, "ROOT", str(tmp_path))
+    monkeypatch.setattr(get_tessdata, "FILES", {"ces.traineddata": hashlib.sha256(b"data").hexdigest()})
+    monkeypatch.setattr(get_tessdata.urllib.request, "urlopen", busy)
+    assert get_tessdata.main() == 0 and len(asked) == 3 and waited == [5, 10]
+    assert (tmp_path / "ocr" / "tessdata" / "ces.traineddata").read_bytes() == b"data"
+    assert get_tessdata.main() == 0 and len(asked) == 3                # podruhé se nestahuje, stačí otisk (mezipaměť v CI)
+    (tmp_path / "ocr" / "tessdata" / "ces.traineddata").write_bytes(b"jina")
+    monkeypatch.setattr(get_tessdata.urllib.request, "urlopen", lambda url, timeout=0: busy(url, good_from=99))
+    assert get_tessdata.main() == 1 and len(asked) == 9
+    assert "CHYBA: jazyková data se nestáhla" in capsys.readouterr().out

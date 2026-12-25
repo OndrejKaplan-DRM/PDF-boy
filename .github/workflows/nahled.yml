@@ -25,6 +25,12 @@ jobs:
         run: |
           mkdir -p nahled
           python -m pip install -r requirements.txt -r tests/requirements.txt 2>&1 | tail -2
+      - name: jazyková data z minulého běhu (otisk hlídá get_tessdata.py)
+        uses: actions/cache@v4
+        with:
+          path: ocr/tessdata
+          key: tessdata-${{ hashFiles('packaging/get_tessdata.py') }}
+          restore-keys: tessdata-
       - name: testy okna a vzhledu na Windows
         shell: bash
         run: |

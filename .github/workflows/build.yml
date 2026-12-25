@@ -27,10 +27,17 @@ jobs:
           mkdir -p out
           python -m pip install -r requirements.txt -r tests/requirements.txt 2>&1 | tail -3
           python -m pip list > out/pip-list.txt
+      - name: jazyková data z minulého běhu (otisk hlídá get_tessdata.py)
+        uses: actions/cache@v4
+        with:
+          path: ocr/tessdata
+          key: tessdata-${{ hashFiles('packaging/get_tessdata.py') }}
+          restore-keys: tessdata-
       - name: jazyková data pro OCR a zkouška OCR z Windows
         shell: pwsh
         run: |
-          python packaging/get_tessdata.py
+          python -X utf8 packaging/get_tessdata.py | Tee-Object -FilePath out\jazyky.txt
+          if ($LASTEXITCODE) { exit 1 }       # bez dat by spadly testy čtení a v sestavené aplikaci by data chyběla
           # Čeština pro OCR z Windows (zmrazené nouzové čtení) se stahuje z Windows Update a na serveru visí 4 minuty: jen při ručním spuštění.
           if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
             $job = Start-Job { Add-WindowsCapability -Online -Name 'Language.OCR~~~cs-CZ~0.0.1.0' -ErrorAction Stop | Out-String }
@@ -151,6 +158,7 @@ jobs:
           echo "sha $GITHUB_SHA, běh $GITHUB_RUN_ID, stav ${{ job.status }}, $(date -u +%FT%TZ)" > out/stav.txt
           grep -h "VAROVÁNÍ" out/start.txt >> out/stav.txt 2>/dev/null || true
           grep -h "POZOR\|SPADLO I SAMO" out/pytest.txt >> out/stav.txt 2>/dev/null || true
+          grep -h "CHYBA" out/jazyky.txt >> out/stav.txt 2>/dev/null || true
           tail -n 1 out/pytest.txt >> out/stav.txt 2>/dev/null || true
           rm -f out/selftest/*.pdf out/slouceno.pdf out/selftest/*.txt
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
