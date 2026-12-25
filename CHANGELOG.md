@@ -1,5 +1,17 @@
 # Změny
 
+## 0.18.1 – 2026-12-25 (začerněné jméno přilepené k jinému slovu a v názvu dokumentu)
+
+**Jméno se pozná i bez mezery za titulem.** Upozornění „Začerněný údaj je i jinde“ hledalo jen samostatná slova a přešlo „MUDr.Pihovatý“,
+„Pihovatý,CSc.“, „Dvorek/Pihovatý“, „RČ:800101/1234“ nebo „IČ12345678“. Teď je najde na dalších stranách i přímo pod pruhem a začerní jen
+jméno nebo číslo, zbytek slova zůstane. Najde i jméno rozdělené na konci řádku.
+
+**Jméno v názvu dokumentu.** Word ukládá do vlastností PDF jméno souboru („Microsoft Word - Pihovatý.docx“), Outlook jméno a e-mail
+odesílatele. Obojí se teď při začernění hledá, stejně jako záložky pojmenované podle souboru a přihlašovací jména typu jpihovaty.
+
+**Koho se to týká:** dokumentů začerněných ve verzi 0.17.0 a 0.18.0, ve kterých jméno stálo hned za titulem nebo čárkou bez mezery nebo bylo
+v názvu dokumentu. Starší verze na údaj jinde neupozorňovaly vůbec.
+
 ## 0.18.0 – 2026-12-25 (lišta podle tebe, vyplněný formulář není prázdný, zmenšení nerozbije skeny)
 
 **Tlačítka, která nepoužíváš, jdou skrýt.** Pravé tlačítko na horní liště nebo v levém pruhu → Skrýt „Tisk“; pod „Výchozí tlačítka“ je

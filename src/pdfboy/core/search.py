@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 import os
 import unicodedata
+from functools import lru_cache
 
 import pymupdf
 
@@ -30,6 +31,9 @@ def fold(s: str, accents: bool = True, case: bool = False) -> str:
     else:
         s = unicodedata.normalize("NFKC", s)
     return s if case else s.casefold()
+
+
+_letter = lru_cache(maxsize=8192)(fold)                             # proud se skládá po znacích, různých jich na straně bývá pár desítek
 
 
 def _glued(left: str, right: str) -> bool:
@@ -59,7 +63,7 @@ def stream(words: list, accents: bool = True, case: bool = False, hyphens: bool 
                 out.append(" ")
                 where.append((k, 0, 0))
         for i, ch in enumerate(text):
-            for c in fold(ch, accents, case):
+            for c in _letter(ch, accents, case):
                 if c == " " and _glued(text[:i], text[i + 1:]):    # úzká mezera v čísle: MuPDF na ní slovo nerozdělí
                     continue
                 if c != SOFT or i == len(text) - 1:
@@ -78,18 +82,21 @@ def _key(needle: str, accents: bool, case: bool) -> str:
     return fold(out, accents, case).strip()
 
 
-def matches(words: list, needle: str, *, case: bool = False, whole: bool = False, accents: bool = False) -> list[tuple[int, int, int, int]]:
-    """Nálezy ve slovech: (první slovo, první znak v něm, poslední slovo, poslední znak v něm)."""
+def matches(words: list, needle: str, *, case: bool = False, whole: bool = False, accents: bool = False,
+            number: bool = False) -> list[tuple[int, int, int, int]]:
+    """Nálezy ve slovech: (první slovo, první znak v něm, poslední slovo, poslední znak v něm). whole: jen celá slova; number: celé
+    číslo, písmena se ho dotýkat smí (IČ12345678)."""
     key = _key(needle, accents, case)
     if not key or not words:
         return []
-    out, seen = [], set()
+    out, seen, more = [], set(), str.isdigit if number else str.isalnum
+    whole = whole or number
     for hyphens in ((False, True) if "-" in key else (False,)):
         text, where = stream(words, accents, case, hyphens)
         at = text.find(key)
         while at >= 0:
             end = at + len(key) - 1
-            if not whole or not (text[at - 1:at].isalnum() or text[end + 1:end + 2].isalnum()):
+            if not whole or not (more(text[at - 1:at]) or more(text[end + 1:end + 2])):
                 a, b = where[at], where[end]
                 if (a[0], a[1]) not in seen:
                     seen.add((a[0], a[1]))
@@ -123,6 +130,13 @@ def _own(letters: dict, w) -> list:
     got = [(n, b) for y in range(math.floor(y0), math.floor(y1) + 1) for n, b in letters.get(y, ())
            if x0 <= (b[0] + b[2]) / 2 <= x1 and y0 <= (b[1] + b[3]) / 2 <= y1]
     return [b for _n, b in sorted(got)] if len(got) == len(w[4]) else []
+
+
+def letters(page: pymupdf.Page, words: list, near: list) -> list[list]:
+    """Ke každému slovu rámečky jeho písmen (viz _own), když do něj zasahuje některý z obdélníků `near`; k ostatním nic."""
+    hit = [any(r.x0 < w[2] and r.x1 > w[0] and r.y0 < w[3] and r.y1 > w[1] for r in near) for w in words]
+    every = _letters(page) if any(hit) else {}
+    return [_own(every, w) if h else [] for w, h in zip(words, hit)]
 
 
 def _boxes(words: list, hit: tuple[int, int, int, int], letters: dict | None = None) -> list[pymupdf.Rect]:

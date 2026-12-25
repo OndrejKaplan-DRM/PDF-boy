@@ -71,7 +71,7 @@ def _elsewhere(win, tab, path: str, said: str) -> bool:
     finally:
         QGuiApplication.restoreOverrideCursor()
     vdoc.redact_clean = []
-    named = leftover.mentions(texts, os.path.splitext(os.path.basename(path))[0].replace("-", " "))
+    named = leftover.mentions(texts, os.path.basename(path), login=True)
     rename = f"\n\nZačerněný údaj je i ve jménu souboru „{os.path.basename(path)}“. To neměním, ulož ho pod jiným." if named else ""
     if not found:
         return dialogs.confirm(win, "Začernění", said + rename + "\n\nPokračovat?", "Začernit a uložit", "Storno", danger=True)

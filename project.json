@@ -57,7 +57,7 @@
       "udaje_souboru": "tests/test_safety.py::test_page_operations_keep_the_rest_of_document"
     }
   },
-  "version": "0.18.0",
+  "version": "0.18.1",
   "license": "AGPL-3.0-or-later",
   "description": "Přenosná čtečka a nástroje pro PDF pro Windows (Python + Qt + MuPDF)."
 }
