@@ -36,7 +36,9 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Osnova (záložky) dokumentu, i u sloučených | ✔ |
 | Pamatuje stranu, zoom a rozložení každého souboru; obnoví poslední relaci | ✔ |
 | Soubor do 256 MB se čte do paměti a na disku se nezamyká; po změně na disku se načte znovu | ✔ |
-| Barvy čtení: běžné, sépie, tmavé | ◐ – bez testu |
+| Barvy čtení: běžné, sépie, tmavé (Ctrl+Shift+N; tmavě šedý papír, fotky a odstíny zůstanou) | ✔ (0.16.0, D-097; `tests/test_night.py`) |
+| Okno na půl obrazovky (768 bodů): lišta schová popisky, hledání a příkazy zůstanou | ✔ (0.16.0, D-098; `tests/test_narrow.py`) |
+| Formulář Adobe XFA („Please wait…“): vysvětlení a tlačítko do Adobe Readeru | ✔ (0.16.0, D-096; `tests/test_xfa.py`); vykreslit ho neumí |
 | Otevře i XPS, EPUB, CBZ a obrázky JPG, PNG, TIFF, BMP, GIF a WebP, natočené rovně (převede na PDF v paměti) | ◐ – obrázky testovány (`tests/test_images.py`), ostatní ne |
 
 ## Průzkumník (0.12.0, D-067)
@@ -54,6 +56,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Smazat (Del, F8), otočit (R, Shift+R, 180°), zdvojit, obrátit pořadí | ✔ |
 | Vložit PDF a obrázky (F5 nebo přetažením z Průzkumníka), obrázek i na A4 | ✔ |
 | Vyměnit stranu za stranu z jiného souboru | ✔ |
+| Sjednotit velikost stran (A4, A3, A5, Letter, jako otevřená strana) bez ořezu, i s poznámkami, odkazy a poli | ✔ (0.16.0, D-099; `tests/test_resize_pages.py`) |
 | Vytáhnout strany (F7), i v přeházeném pořadí „3, 1“ | ✔ |
 | Rozdělit (F6): po N, podle rozsahů, podle záložek | ✔ |
 | Sloučit soubory do nového dokumentu; osnova se zachová a doplní jmény souborů | ✔ |
@@ -103,7 +106,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Info okno: soubor, dokument, metadata, zabezpečení, podpisy, písma, obrázky a DPI, JavaScript, přílohy, co zabírá místo | ✔ |
 | Heslo AES-256 a oprávnění; odstranění hesla a omezení | ✔ |
 | Poznámky: zvýraznění (4 barvy), podtržení, přeškrtnutí, psací stroj, komentář, obrázek; panel se seznamem a mazáním | ✔ |
-| Poznámky a razítka myší na straně: posunout, zvětšit, Delete smaže | ✔ (0.14.0) |
+| Poznámky a razítka myší na straně: posunout, zvětšit (podpis, razítko a kresba drží poměr stran, Shift = volně), Delete smaže | ✔ (0.14.0, poměr 0.16.0) |
 | Formulář: vyplnění kliknutím přímo na straně (Tab na další pole), nebo tabulka polí; přepínače jako jedna otázka s popisky ze strany; krok zpět | ✔ (0.14.0; návrhář formulářů ne) |
 | Opravit text na straně (klávesa E, pravé tlačítko): celý řádek písmem dokumentu, nedotčená slova beze změny | ✔ (0.14.0, D-073; po řádcích, odstavec se znovu nezalomí) |
 | Razítka (schváleno, zaplaceno, kopie, vlastní, s datem), kreslení (pero, čára, šipka, obdélník, elipsa) | ✔ (0.14.0) |

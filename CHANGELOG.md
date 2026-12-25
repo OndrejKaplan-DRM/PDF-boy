@@ -1,5 +1,25 @@
 # Změny
 
+## 0.16.0 – 2026-12-25 (pohodlné čtení a úzké okno, stejná velikost stran)
+
+**Tmavé čtení je na čtení, ne negativ** (Zobrazení → Barvy čtení → Tmavé, Ctrl+Shift+N zapne i vypne). Papír je tmavě šedý, písmo světlé,
+červená zůstane červenou a fotky se nemění. Naskenovaná strana se bere jako papír, i když je zažloutlá; strana, která je tmavá sama,
+zůstane, jak je. Soubor, tisk ani vyexportované obrázky se nemění.
+
+**Okno jde zúžit na půl obrazovky.** Lišta postupně schová popisky, zúží pole příkazů a vynechá mezery, hledání a příkazy zůstanou
+vidět pořád; po roztažení se všechno vrátí. Dřív řádek kláves dole držel okno na 951 bodech a hledání mizelo pod šipkou.
+
+**Sjednotit velikost stran** (Stránky → Sjednotit velikost stran): všechny strany na A4, A3, A5, Letter nebo jako otevřená strana.
+Obsah se zmenší nebo zvětší, nic se neořízne, text jde dál hledat a poznámky, odkazy i pole formuláře sedí. Strany na šířku zůstanou
+na šířku, menší strany se dají nechat ve skutečné velikosti uprostřed listu.
+
+**Formulář, který ukazuje jen „Please wait…“**, dostane ve žlutém pruhu vysvětlení: je to formulář Adobe XFA, ukázat ho umí jen Adobe
+Reader, čekat není na co. Když je Adobe Reader v počítači, je vedle tlačítko, které v něm původní soubor otevře. Při slučování program
+řekne, že se z takového souboru vložila jen ta zpráva.
+
+**Podpis, razítko a kresba se tažením za rožek nezkreslí**; se Shiftem jde poměr stran změnit. **Částka s úzkou mezerou se najde**
+(Word a sazba ji píšou jinak než mezerník). **Boční panel se příště otevře na stejné kartě.**
+
 ## 0.15.1 – 2026-12-25 (začernění nechá okolí na pokoji, obrázky WebP)
 
 **Začernění přes víc políček, sloupců grafu nebo barevnou tabulku už nesmaže barvy, čáry a rámečky vedle pruhu.** Dřív zmizela celá

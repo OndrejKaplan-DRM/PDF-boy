@@ -7,11 +7,12 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 - [x] Dva dokumenty vedle sebe se společným posunem a seznamem rozdílů textu (0.15.0, D-093).
 - [x] Vlastní tlačítka (0.14.2, levý pruh, D-082). Zbývá: skrýt výchozí tlačítka horní lišty po jednom.
 - [x] Paměť podpisů a razítek s průhledným papírem (0.14.1, D-080), i vyfocené mobilem (0.14.2). Zbývá: parafa na všechny strany naráz.
-- [ ] Úprava záložek (přejmenovat, přesunout, přidat z nadpisů) a odkazů.
+- [ ] Úprava záložek (přejmenovat, přesunout, přidat z nadpisů; dělá vlákno rešerše, návrh 8) a odkazů.
 - [ ] Oprava textu přes celý odstavec s novým zalomením; oprava textu ve skenu (z přečteného textu).
 - [ ] Start pod 1 s i napoprvé po zapnutí počítače (dnes 1,0 s studený, 0,55 s teplý ve Windows na serveru; na T460 neměřeno).
 - [ ] Nepřečtená místa z OCR-boy (`strany[].neprectene`, od 0.9.0) ukázat v kontrole „Přečíst sken“.
-- [ ] Stejná velikost všech stran (A4) při slučování a tisku; záložka vytažená do vlastního okna; odškrtávání komentářů.
+- [x] Stejná velikost všech stran (0.16.0, D-099). Zbývá nabídnout ji rovnou při slučování a tisku.
+- [ ] Záložka vytažená do vlastního okna; odškrtávání komentářů (dělá vlákno rešerše, návrh 7).
 - [x] Zdvojená strana skenu ukládá obrázek dvakrát (0.14.4, D-087).
 - [ ] Tabulky ze skenů: sloučené buňky ve Wordu a Excelu opravdu sloučit (dnes text leží v první z nich).
 - [ ] Mrtvý kód podle kontroly standardů: `convert.body_size`, `sendto.link_path`, `suite.takes`, `tools.office_to_pdf`,
