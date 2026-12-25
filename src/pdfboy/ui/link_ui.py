@@ -13,8 +13,10 @@ from .annot_ui import _after_edit, _msg, set_tool
 
 HINT = "Odkaz: táhni myší přes místo, na které se má klikat. Klik na orámovaný odkaz ho změní. Esc nástroj ukončí."
 WHERE = "Webová adresa (www.example.cz), e-mail, nebo číslo strany v tomto dokumentu."
-MOVES = {"NextPage": "go.next", "PrevPage": "go.prev", "FirstPage": "go.first", "LastPage": "go.last", "GoBack": "go.back",
-         "GoForward": "go.fwd", "Print": "file.print", "Find": "edit.find", "SaveAs": "file.save_copy"}
+# příkazy prohlížeči v odkazu: listování jde do poloviny okna, ve které se kliklo, ostatní spouští okno
+MOVES = {"NextPage": lambda v: v.current + 1, "PrevPage": lambda v: v.current - 1, "FirstPage": lambda v: 0,
+         "LastPage": lambda v: v.vdoc.page_count - 1}
+CALLS = {"GoBack": "go.back", "GoForward": "go.fwd", "Print": "file.print", "Find": "edit.find", "SaveAs": "file.save_copy"}
 
 
 # ---------- kliknutí na odkaz ----------
@@ -31,7 +33,11 @@ def follow(win, tab, _row: int, link: links.Link):
     elif link.file:
         _open_file(win, tab, link.file)
     elif link.act in MOVES:
-        win.cmd.run(MOVES[link.act])
+        tab.view.goto(MOVES[link.act](tab.view))
+    elif link.act in CALLS and tab.view is not win.tab().view:     # příkazy okna platí pro dokument vlevo, tady by se spletly
+        _msg(win, "Tenhle odkaz spouští příkaz a příkazy platí pro levou polovinu. Prohoď poloviny a klikni znovu.")
+    elif link.act in CALLS:
+        win.cmd.run(CALLS[link.act])
     else:
         _msg(win, f"Odkaz spouští příkaz ({link.act}). PDF-boy příkazy z dokumentů nespouští.")
 

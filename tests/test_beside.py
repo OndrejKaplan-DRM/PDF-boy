@@ -303,6 +303,38 @@ def test_right_half_only_reads(win, app, pdfs, tmp_path):
     assert any("jen čte" in s for s in said)
 
 
+def test_links_in_the_right_half(two, app, tmp_path):
+    """Odkaz v pravé polovině: hýbe se tou polovinou, soubor se hledá vedle jejího dokumentu a příkazy okna se nespletou."""
+    from pdfboy.core.links import Link
+    win, told = two, []
+    win.cmd.run("view.beside")
+    settle(win, app)
+    win.beside.sync = False
+    win.statusBar().messageChanged.connect(told.append)
+    view, front = win.beside.view, win.tab()
+
+    def click(**what):
+        view.linkActivated.emit(0, Link(pymupdf.Rect(), 0, **what))
+        settle(win, app)
+
+    for act, page in (("LastPage", 5), ("PrevPage", 4), ("FirstPage", 0), ("NextPage", 1)):
+        click(act=act)
+        assert (view.current, front.view.current) == (page, 0)
+    click(page=(0, 3))
+    assert (view.current, front.view.current) == (3, 0)
+    click(act="Print")                                             # okno by tisklo levý dokument
+    assert any("levou polovinu" in t for t in told)
+    click(file="neni.pdf", act="GoToR")
+    assert any("neni.pdf" in t for t in told)
+    (tmp_path / "vedle").mkdir()                                   # vpravo dokument z jiné složky, než je ten vlevo
+    side = book(tmp_path / "vedle" / "c.pdf", lines(240, 500))
+    book(tmp_path / "vedle" / "jiny.pdf", lines(3))
+    win.beside.open_file(side)
+    settle(win, app)
+    click(file="jiny.pdf", act="GoToR")
+    assert os.path.join("vedle", "jiny.pdf") in " ".join(t.path for t in win.all_tabs())
+
+
 def test_tab_menu(two, app, tmp_path):
     win, a = two, two.tab()
     c = win.open_path(book(tmp_path / "c.pdf", lines(40)))

@@ -128,6 +128,11 @@ class Pane(QWidget):
     def vdoc(self):
         return self.view.vdoc
 
+    @property
+    def path(self) -> str:
+        """Soubor vpravo (odkazy v něm na jiné soubory se počítají od jeho složky)."""
+        return self.tab.path if self.tab else ""
+
     # ---------- otevření a zavření ----------
     def open_file(self, path: str) -> bool:
         """Soubor vpravo: otevře se jako další záložka, ale vlevo zůstane, co tam je."""
