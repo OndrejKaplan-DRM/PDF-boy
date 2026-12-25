@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 
-from . import flow
+from . import flow, look  # noqa: F401 – look při načtení opraví v PyMuPDF text strany s polem pro podpis
 
 PAIRS = (("mac_roman", "cp1250"), ("cp1252", "cp1250"), ("latin-1", "iso8859-2"), ("mac_roman", "mac_latin2"))
 CZ = set("áéíóúýěščřžůťďňÁÉÍÓÚÝĚŠČŘŽŮŤĎŇ")

@@ -257,3 +257,22 @@ def test_unsigned_signature_field_has_no_orange_label(make_win, app, pdfs, tmp_p
     img = win.tab().view.grab().toImage().convertToFormat(QImage.Format.Format_RGB888)
     rows = [bytes(img.constScanLine(y))[:img.width() * 3] for y in range(img.height())]
     assert sum(orange(r) for r in rows) == 0
+
+
+def test_the_sign_label_is_not_text_of_the_page(pdfs):
+    """Štítek „SIGN“ se nesmí najít, zkopírovat ani převést. Mizel po první úpravě strany, a oprava textu ji proto napoprvé odmítla (D-133)."""
+    import pymupdf
+
+    from pdfboy.core import retype, search, textfix
+    from pdfboy.core.vdoc import VDoc
+    v = VDoc.open(pdfs["formular"])
+    page, doc = v.load(0), v.sources[0].doc
+    kept = [doc.xref_object(x) for x, *_ in page.annot_xrefs()]
+    words = textfix.words(page)
+    assert words and not [w for w in words if "SIGN" in w[4]] and not search.find_on_page(page, "sign")
+    assert "SIGN" not in textfix.text(page)
+    assert [doc.xref_object(x) for x, *_ in v.load(0).annot_xrefs()] == kept, "čtení textu nesmí na poli nic nechat"
+    first = next(w for w in words if w[4].isalpha() and len(w[4]) > 3)
+    found = retype.text_at(v, 0, [pymupdf.Rect(first[:4])])
+    retype.replace_text(v, found, found["text"].replace(first[4], first[4][:-1]))
+    assert v.can_undo and first[4] not in textfix.text(v.load(0)).split()

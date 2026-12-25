@@ -10,11 +10,11 @@ from contextlib import contextmanager
 
 import pymupdf
 
-from . import catalog
 
 mu = pymupdf.mupdf
 FALLBACK = "zalozni"                                    # Droid Sans Fallback: ostatní abecedy a značky
 LINE = 1.25                                             # řádkování vůči velikosti písma
+FLAGS = mu.pdf_new_name("F")                            # příznaky poznámky (skrytá, tiskne se…)
 # otočení obsahu proti směru hodin o `turn` stupňů, aby na otočené straně stál rovně
 TURN = {0: "1 0 0 1 0 0", 90: "0 1 -1 0 0 0", 180: "-1 0 0 -1 0 0", 270: "0 -1 1 0 0 0"}
 
@@ -225,18 +225,46 @@ def text_field(doc, widget, text: str) -> int:
 
 
 # ---------- štítek SIGN ----------
+def _to_sign(page) -> list:
+    """Nepodepsaná pole pro elektronický podpis na straně."""
+    if not page.parent.is_pdf:
+        return []
+    get, up, name = mu.ll_pdf_dict_gets, mu.ll_pdf_dict_gets_inheritable, mu.ll_pdf_to_name
+    try:
+        items = get(page._pdf_page().obj().m_internal, "Annots")
+        notes = [mu.ll_pdf_array_get(items, k) for k in range(mu.ll_pdf_array_len(items) if items else 0)]
+        return [o for o in notes if name(get(o, "Subtype")) == "Widget" and name(up(o, "FT")) == "Sig" and not up(o, "V")]
+    except mu.FzErrorBase:                                         # rozbitá poznámka: o ní se dozví ten, kdo s ní pracuje
+        return []
+
+
 @contextmanager
 def plain(page):
     """Strana bez oranžového štítku „SIGN“, který MuPDF kreslí u nepodepsaného pole pro podpis. V dokumentu není a jiné
     programy ho neukazují, ale vytiskl by se i na úřední formulář. Po dobu kreslení je pole skryté, pak se vrátí jeho stav."""
-    doc, held = page.parent, []
-    for x, kind, _name in page.annot_xrefs():
-        if kind != pymupdf.PDF_ANNOT_WIDGET or not catalog.unsigned(doc, x):
-            continue
-        held.append((x, doc.xref_get_key(x, "F")[1]))
-        doc.xref_set_key(x, "F", "2")
+    held = [(o, mu.ll_pdf_to_int(f) if (f := mu.ll_pdf_dict_gets(o, "F")) else None) for o in _to_sign(page)]
+    for o, _flags in held:
+        mu.ll_pdf_dict_put_int(o, FLAGS.m_internal, pymupdf.PDF_ANNOT_IS_HIDDEN)
     try:
         yield page
     finally:
-        for x, flags in held:
-            doc.xref_set_key(x, "F", flags)
+        for o, flags in held:
+            if flags is None:
+                mu.ll_pdf_dict_dels(o, "F")
+            else:
+                mu.ll_pdf_dict_put_int(o, FLAGS.m_internal, flags)
+
+
+def _mend() -> None:
+    """Štítek nepatří ani do textu strany: přidal by se k tomu, co se hledá, kopíruje a převádí, a protože ho MuPDF po první úpravě
+    strany přestane kreslit, oprava textu to brala jako zmizelé písmo a odmítla se (D-133)."""
+    read = pymupdf.Page.get_textpage
+
+    @functools.wraps(read)
+    def get_textpage(self, *args, **kw):
+        with plain(self):
+            return read(self, *args, **kw)
+    pymupdf.Page.get_textpage = get_textpage
+
+
+_mend()

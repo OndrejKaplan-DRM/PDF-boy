@@ -7,7 +7,7 @@ import time
 
 import pymupdf
 
-from . import attach
+from . import attach, look  # noqa: F401 – look při načtení opraví v PyMuPDF text strany s polem pro podpis
 from .safeio import human_size
 
 PT_MM = 25.4 / 72
