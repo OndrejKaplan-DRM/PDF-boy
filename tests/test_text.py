@@ -2,7 +2,7 @@
 import pymupdf
 import pytest
 
-from pdfboy.core import flow, search
+from pdfboy.core import flow, search, textfix
 
 
 def _words(*lines, block=0):
@@ -96,3 +96,16 @@ def test_two_paragraphs_stay_two():
     a = _words("První odstavec končí tady.")
     b = [(x[0], x[1] + 40, x[2], x[3] + 40, x[4], 1, 0, x[7]) for x in _words("Druhý odstavec začíná níž.")]
     assert flow.paragraphs(a + b) == "První odstavec končí tady.\n\nDruhý odstavec začíná níž."
+
+
+def test_words_written_later_are_read_on_their_place():
+    """Slovo dopsané do řádku dodatečně (oprava textu) je v souboru až na konci; číst, hledat a kopírovat se má v řádku."""
+    d = pymupdf.open()
+    p = d.new_page()
+    p.insert_text((50, 100), "Cena je")
+    p.insert_text((160, 100), "Kc bez dane.")
+    p.insert_text((50, 130), "Dalsi radek")
+    p.insert_text((400, 100), "jiny sloupec")
+    p.insert_text((50 + pymupdf.get_text_length("Cena je ", fontsize=11), 100), "1520 az")
+    got = " ".join(w[4] for w in textfix.words(p, sort=False))
+    assert got == "Cena je 1520 az Kc bez dane. Dalsi radek jiny sloupec"

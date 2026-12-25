@@ -1,7 +1,10 @@
 """Text k vložení jinam: řádky tištěné strany spojené zpátky do odstavců (kopírování z PDF nemá mít Enter na každém řádku)."""
 from __future__ import annotations
 
+import bisect
 import re
+
+import pymupdf
 
 HYPHENS = ("-", "\u2010", "\u00ad")
 ITEM = re.compile(r"^(?:[•▪■●◦‣\-–—*]|\(?[0-9]{1,3}[.)]|\(?[a-zA-Z][.)]|[IVXLC]+[.)])$")      # odrážka nebo číslo položky
@@ -12,6 +15,59 @@ def touching(a, b) -> bool:
     Měřeno na výročních zprávách: rozseknuté slovo má mezeru −0,02 až 0,01 výšky řádku, skutečná mezera je od 0,10 výš."""
     h = a[3] - a[1]
     return h > 0 and abs(a[1] - b[1]) < 0.3 * h and -0.05 * h <= b[0] - a[2] <= 0.04 * h
+
+
+def in_order(words: list, matrix=None) -> list:
+    """Slova, která jsou v souboru zapsaná až za ostatními (oprava textu, dopsaný údaj), vrátí na místo v řádku, kam patří očima.
+    Ostatní pořadí nemění. matrix = otočení strany; řádky se porovnávají tak, jak jsou vidět."""
+    rows: list[dict] = []
+    for w in words:
+        if not rows or (w[5], w[6]) != rows[-1]["key"]:
+            rows.append({"key": (w[5], w[6]), "words": []})
+        box = w[:4] if matrix is None else tuple((pymupdf.Rect(w[:4]) * matrix).normalize())
+        rows[-1]["words"].append((box, w))
+    if len(rows) < 2:
+        return words
+    mids: list[tuple[float, int]] = []                             # (střed řádku, pořadí) podle výšky na straně
+    out: list[dict] = []
+    moved = False
+    for r in rows:
+        b = r["words"][0][0]
+        mid, h = (b[1] + b[3]) / 2, b[3] - b[1]
+        at = bisect.bisect_left(mids, (mid - 0.25 * h, -1))
+        home = None
+        while h > 0 and at < len(mids) and mids[at][0] <= mid + 0.25 * h and home is None:
+            line = out[mids[at][1]]
+            home = _fits(line["words"], r["words"], h) if line["key"][0] != r["key"][0] else None
+            if home is not None:
+                line["words"] = home
+            at += 1
+        if home is not None:
+            moved = True
+            continue
+        bisect.insort(mids, (mid, len(out)))
+        out.append(r)
+    if not moved:
+        return words
+    return [(*w[:5], r["key"][0], r["key"][1], n) for r in out for n, (_b, w) in enumerate(r["words"])]
+
+
+def _fits(line: list, new: list, h: float) -> list | None:
+    """Vloží slova new do mezer řádku line (nebo těsně před něj či za něj); None = nepatří tam."""
+    first, last = line[0][0], line[-1][0]
+    if not 0.7 * h < last[3] - last[1] < 1.43 * h or new[0][0][0] > last[2] + 0.6 * h or new[-1][0][2] < first[0] - 0.6 * h:
+        return None
+    got, tol = list(line), 0.15 * h
+    for item in new:
+        b = item[0]
+        k = sum((x[0][0] + x[0][2]) < (b[0] + b[2]) for x in got)
+        left, right = got[k - 1][0] if k else None, got[k][0] if k < len(got) else None
+        if (left and left[2] > b[0] + tol) or (right and right[0] < b[2] - tol):
+            return None                                            # překrývá se: jiný text, ne pokračování řádku
+        if min(b[0] - left[2] if left else 1e9, right[0] - b[2] if right else 1e9) > 0.6 * h and not (left and right):
+            return None
+        got.insert(k, item)
+    return got
 
 
 def lines_of(words: list) -> list[dict]:

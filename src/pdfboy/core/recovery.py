@@ -113,6 +113,17 @@ class Session:
 
 
 # ---------- po startu ----------
+def _newest(paths: list[str]) -> float:
+    """Čas poslední změny nejnovějšího ze souborů; co nejde zjistit, se bere jako čerstvé."""
+    times = []
+    for p in paths:
+        try:
+            times.append(os.path.getmtime(p))
+        except OSError:
+            return time.time()
+    return max(times)
+
+
 def found(config_folder: str) -> list[dict]:
     """Otisky, které zbyly po spadlém okně: [{"slozka", "jmeno", "cesta", "ulozeno"}], nejnovější první. Prázdné a hodně
     staré složky rovnou uklidí; složky běžících oken nechá být."""
@@ -135,7 +146,11 @@ def found(config_folder: str) -> list[dict]:
                 notes.append({"slozka": os.path.join(folder, name), "jmeno": d["jmeno"], "cesta": d["cesta"], "ulozeno": d["ulozeno"]})
             except (OSError, ValueError, KeyError):
                 continue
-        if not notes or time.time() - max(n["ulozeno"] for n in notes) > KEEP_DAYS * 86400:
+        # Uklidit jen složku, ve které nic není, nebo na kterou dva měsíce nikdo nesáhl. Nečitelný popis (soubor zrovna drží
+        # antivirus, počítač se vypnul při zápisu) není důvod zachráněnou práci smazat: příště už přečíst jít může.
+        left = [os.path.join(a, f) for a, _dirs, files in os.walk(folder) for f in files if f != LOCK]
+        last = max(n["ulozeno"] for n in notes) if notes else _newest(left) if left else 0
+        if not left or time.time() - last > KEEP_DAYS * 86400:
             shutil.rmtree(folder, ignore_errors=True)
             continue
         out += notes

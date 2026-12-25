@@ -154,12 +154,16 @@ def image(vdoc, row: int, rect, path: str) -> snap.PageEdit:
 
 def redact_mark(vdoc, row: int, rects: list) -> snap.PageEdit | None:
     """Označí oblasti k začernění (zatím jen značka; obsah se odstraní při uložení)."""
-    boxes = [pymupdf.Rect(r) for r in rects]
-    with snap.edit(vdoc, "Označení k začernění", [row], content=False) as ed:
-        for page in ed.pages():
-            for b in boxes:
-                page.add_redact_annot(b.quad, fill=(0, 0, 0), cross_out=False).update()
-        ed.redact = len(boxes)
+    return redact_many(vdoc, {row: rects})
+
+
+def redact_many(vdoc, marks: dict[int, list]) -> snap.PageEdit | None:
+    """Totéž na víc stranách najednou (jeden krok zpět); marks = {řádek: [obdélníky]}."""
+    with snap.edit(vdoc, "Označení k začernění", sorted(marks), content=False) as ed:
+        for row, page in ed.rows():
+            for b in marks[row]:
+                page.add_redact_annot(pymupdf.Rect(b).quad, fill=(0, 0, 0), cross_out=False).update()
+        ed.redact = sum(len(v) for v in marks.values())
     return ed.result
 
 
@@ -219,6 +223,18 @@ def form_fields(vdoc) -> list[dict]:
         except Exception:
             continue
     return out
+
+
+def field(vdoc, row: int, xref: int) -> dict | None:
+    """Jedno pole na straně, jak ho potřebuje vyplnění přímo na místě."""
+    page = vdoc.load(row)
+    for w in page.widgets() or ():
+        if w.xref == xref:
+            flags = w.field_flags or 0
+            return {"xref": xref, "type": w.field_type_string, "value": w.field_value, "on": w.field_value not in (False, "Off", "", None),
+                    "choices": [c if isinstance(c, str) else c[1] for c in w.choice_values or ()], "multiline": bool(flags & 4096),
+                    "limit": max(0, w.text_maxlen or 0)}
+    return None
 
 
 def set_fields(vdoc, values: dict) -> int:

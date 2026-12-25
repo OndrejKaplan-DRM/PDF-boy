@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QAbstractScrollArea
 
 from .render import page_matrix
 from .view_input import InputMixin
+from .view_objects import ObjectsMixin
 from .view_paint import PaintMixin
 from .view_text import TextMixin
 
@@ -23,7 +24,7 @@ ZOOM_MIN, ZOOM_MAX = 0.05, 64.0
 ZOOM_STEPS = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 32.0, 64.0]
 
 
-class PageView(InputMixin, TextMixin, PaintMixin, QAbstractScrollArea):
+class PageView(InputMixin, TextMixin, PaintMixin, ObjectsMixin, QAbstractScrollArea):
     pageChanged = Signal(int)
     zoomChanged = Signal()
     selectionChanged = Signal()
@@ -49,6 +50,8 @@ class PageView(InputMixin, TextMixin, PaintMixin, QAbstractScrollArea):
         self._cur = -1
         self._drag = None
         self._band: QRect | None = None
+        self._path: list = []                  # tah perem nebo čára, dokud se kreslí
+        self._init_objects()
         self._rev = -1
         self.history: list[tuple[int, float]] = []
         self.hpos = -1

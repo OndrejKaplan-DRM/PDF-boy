@@ -20,7 +20,7 @@ MENUS = [
                  ("Exportovat", ["file.export_images", "file.export_text"]), "file.print", "file.print_preview", None,
                  "file.info", "file.reveal", "file.copy_path", "@open_in", None, "file.close", "file.quit"]),
     ("Ú&pravy", ["edit.undo", "edit.redo", None, "edit.copy", "edit.copy_lines", "edit.cut", "edit.paste", "edit.select_all", "edit.copy_page_image", None,
-                 "edit.find", "edit.find_next", "edit.find_prev", "edit.find_folder", None,
+                 "edit.fix_text", None, "edit.find", "edit.find_next", "edit.find_prev", "edit.find_folder", None,
                  "edit.settings", "edit.keys", "edit.sendto"]),
     ("&Zobrazení", ["view.zoom_in", "view.zoom_out", "view.actual", "view.fit_page", "view.fit_width", None,
                     "view.facing", ("Barvy čtení", ["view.colors_normal", "view.colors_sepia", "view.colors_dark"]), None,
@@ -28,7 +28,8 @@ MENUS = [
     ("Pře&jít", ["go.first", "go.prev", "go.next", "go.last", "go.page", None, "go.back", "go.fwd", None,
                  "go.prev_file", "go.next_file", None, "go.next_tab", "go.prev_tab"]),
     ("S&tránky", ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract", "page.duplicate",
-                  "page.reverse", None, "page.insert", "page.replace", None, "page.split"]),
+                  "page.reverse", None, "page.insert", "page.replace", None, "page.split", None,
+                  "page.numbers", "page.watermark", "page.crop", "page.uncrop"]),
     ("&Nástroje", ["tool.shrink", None, "tool.meta", "tool.meta_clean", None, "tool.password", "tool.unlock", None,
                    "tool.compare", None, "tool.read", ("Čtení skenu: další možnosti", READ_MORE), "tool.convert", "@tools_more",
                    None, "tool.palette"]),
@@ -39,10 +40,14 @@ MENUS = [
 TASKS = [
     ("Uspořádat strany", ["view.organizer", None, "page.rot_r", "page.rot_l", "page.delete", "page.extract", "page.duplicate",
                           "page.reverse", None, "page.insert", "page.replace", "page.split", "file.merge"]),
-    ("Poznámky a zvýraznění", ["annot.highlight", "annot.underline", "annot.strike", "annot.comment_sel", None,
-                               "annot.note", "annot.typewriter", "annot.image", None, "annot.panel"]),
-    ("Vyplnit a podepsat", ["form.fill", "annot.typewriter", "annot.image", None, "sig.verify"]),
-    ("Začernit citlivé údaje", ["redact.selection", "redact.area"]),
+    ("Upravit obsah strany", ["edit.fix_text", "annot.typewriter", "annot.image", None, "page.numbers", "page.watermark", None,
+                              "page.crop", "page.uncrop"]),
+    ("Poznámky a kreslení", ["annot.highlight", "annot.underline", "annot.strike", "annot.comment_sel", None,
+                             "annot.note", "annot.typewriter", "annot.image", "annot.stamp", None,
+                             "annot.draw_pen", "annot.draw_line", "annot.draw_arrow", "annot.draw_rect", "annot.draw_ellipse", "annot.draw_style",
+                             None, "annot.panel"]),
+    ("Vyplnit a podepsat", ["form.fill", "annot.typewriter", "annot.image", "annot.stamp", None, "sig.verify"]),
+    ("Začernit citlivé údaje", ["redact.selection", "redact.area", "redact.hits"]),
     ("Text ze skenu", ["tool.read", "tool.read_page", "tool.read_full", None, "tool.ocr", "tool.ocr_trial", None, "tool.convert"]),
     ("Heslo a metadata", ["tool.password", "tool.unlock", None, "tool.meta", "tool.meta_clean"]),
     ("Exportovat", ["file.export_images", "file.export_text", "edit.copy_page_image"]),
@@ -210,9 +215,9 @@ def view_menu(win) -> QMenu:
     if tab and not tab.organizer() and tab.view.sel_range():
         _fill(win, m, ["edit.copy", None, "annot.highlight",
                        ("Zvýraznit jinou barvou", ["annot.highlight_zelená", "annot.highlight_růžová", "annot.highlight_modrá"]),
-                       "annot.underline", "annot.strike", "annot.comment_sel", None, "redact.selection", "edit.find"])
+                       "annot.underline", "annot.strike", "annot.comment_sel", None, "edit.fix_text", "redact.selection", "edit.find"])
     else:
-        _fill(win, m, ["annot.note", "annot.typewriter", "annot.image", "annot.delete", None,
+        _fill(win, m, ["annot.note", "annot.typewriter", "annot.image", "annot.stamp", "annot.delete", None, "edit.fix_here", None,
                        "edit.select_all", "edit.find", "edit.copy_page_image"])
     _fill(win, m, [None, ("Strana", ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract",
                                      "page.duplicate", "page.insert"]),

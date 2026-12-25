@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRect, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor, QPainter, QPen, QPolygon
 
 from . import theme
 from .render import PAPER, TILE
@@ -68,6 +68,12 @@ class PaintMixin:
             p.setPen(QPen(QColor(0, 0, 0x80), 1, Qt.PenStyle.DashLine))
             p.setBrush(QColor(0, 0x60, 0xFF, 40))
             p.drawRect(self._band.normalized())
+        if len(self._path) > 1:
+            p.resetTransform()
+            p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            p.setPen(QPen(QColor(self.pen_color), 2))
+            p.drawPolyline(QPolygon(self._path))
+        self.paint_pick(p)
         p.end()
 
     def _paint_overlays(self, p: QPainter, i: int, dx: int, dy: int):

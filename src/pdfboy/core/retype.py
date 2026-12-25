@@ -171,8 +171,9 @@ class FreeFace:
 class Run:
     """Slovo připravené k zápisu: kousky [(písmo, kódy nebo text)]. Jedno slovo může v dokumentu skládat víc výřezů písma."""
 
-    def __init__(self, parts: list):
+    def __init__(self, parts: list, doubt: list | None = None):
         self.parts = parts
+        self.doubt = doubt or []                                   # [(písmeno, posun, šířka)] při velikosti 1: ověřit, že je vidět
 
     def length(self, size: float) -> float:
         return sum(face.length(what, size) for face, what in self.parts)
@@ -182,6 +183,10 @@ class Run:
         for face, what in self.parts:
             face.put(page, pymupdf.Point(at.x + d[0] * x, at.y + d[1] * x), what, size, color, d)
             x += face.length(what, size)
+
+
+class Blank(Exception):
+    """Písmeno má v písmu dokumentu kód i šířku, ale žádný obrys (tabulky zůstaly celé, obrysy jsou vyhozené)."""
 
 
 def _joined(pairs: list) -> Run:
@@ -291,15 +296,18 @@ def similar(name: str, flags: int) -> tuple[str, str]:
 class Faces:
     """Písma, kterými se řádek přepisuje. Pod jedním jménem mívá dokument víc výřezů (základní písmena zvlášť, háčky zvlášť)."""
 
-    def __init__(self, page):
-        self.page = page
+    def __init__(self, page, blank: set):
+        self.page, self.blank = page, blank
+        self.seen: set[tuple] = set()                              # (písmo, číslo obrysu nebo písmeno), které strana už ukazuje
         self.fonts = page.parent.get_page_fonts(page.number, full=True)
         self.known: dict[str, list[CodeFace]] = {}
         self.free: dict[str, FreeFace] = {}
         self.outside: set[str] = set()                             # písma, která v dokumentu nejsou vložená
         self.glyphs: dict[tuple, list] = {}
         for sp in page.get_texttrace():
+            name = _name(sp["font"])
             for c in sp["chars"]:
+                self.seen |= {(name, c[1]), (name, chr(c[0]))}
                 self.glyphs.setdefault((int(c[2][0]), int(c[2][1])), []).append((c[2][0], c[2][1], c[0], c[1]))
 
     def own(self, font: str) -> list[CodeFace]:
@@ -323,14 +331,24 @@ class Faces:
     def pick(self, style: dict, text: str) -> tuple[Run, str]:
         """(slovo k zápisu, jméno podobného písma nebo "") pro nový text."""
         faces = self.own(style["font"])
-        pairs = [(next((f for f in faces if f.has(c)), None), c) for c in text]
+        pairs = [(next((f for f in faces if f.has(c) and (f.xref, c) not in self.blank), None), c) for c in text]
         if faces and all(f for f, _c in pairs):
-            return _joined([(f, f.codes[c]) for f, c in pairs]), ""
+            run, name, x = _joined([(f, f.codes[c]) for f, c in pairs]), _name(style["font"]), 0.0
+            for f, c in pairs:
+                wide = f.length([f.codes[c]], 1)
+                if (name, f.codes[c] if f.glyphs_are_codes() else c) not in self.seen:
+                    run.doubt.append(((f.xref, c), x, wide))
+                x += wide
+            return run, ""
         base, label = similar(style["font"], style["flags"])
+        free = self.free.setdefault(base, FreeFace(base))
+        odd = next((c for c in text if not free.font.has_glyph(ord(c))), None)
+        if odd:
+            raise ValueError(f"Znak „{odd}“ neumí písmo dokumentu ani náhradní písmo. Nic se nezměnilo.")
         low = _name(style["font"]).lower()
         same = any(k in low for k in {"Arial": ("arial", "helvet", "nimbussans"), "Times New Roman": ("times", "nimbusroman"),
                                       "Courier": ("courier", "nimbusmono")}[label])
-        return Run([(self.free.setdefault(base, FreeFace(base)), text)]), "" if same else label
+        return Run([(free, text)]), "" if same else label
 
     def _glyph(self, char: str, at) -> int:
         """Číslo obrysu, kterým je písmeno v bodě at na straně nakreslené (0 = nenašlo se)."""
@@ -368,12 +386,21 @@ def replace_text(vdoc, found: dict, new: str) -> dict:
     """Přepíše řádky nalezené přes text_at. Mění se jen změněná slova; slova za nimi se posunou, slova před nimi zůstanou
     netknutá. Starý text se ze strany opravdu odstraní; obrázky a čáry pod ním zůstanou.
     Vrací {"pozn": co má uživatel vědět, "zmena": změnilo se něco}."""
+    blank: set = set()
+    while True:
+        try:
+            return _replace(vdoc, found, new, blank)
+        except Blank as e:                                         # tohle písmeno písmo jen slibuje: znovu, náhradním písmem
+            blank.add(e.args[0])
+
+
+def _replace(vdoc, found: dict, new: str, blank: set) -> dict:
     row, old = found["row"], found["lines"]
     fresh = [" ".join(ln.split()) for ln in new.replace("\r\n", "\n").split("\n")]
     notes: list[str] = []
     with snap.edit(vdoc, "Oprava textu", [row]) as ed:
         for page in ed.pages():
-            faces = Faces(page)
+            faces = Faces(page, blank)
             others = [pymupdf.Rect(w[:4]) for w in page.get_text("words")]
             sheet = (page.rect * page.derotation_matrix).normalize()
             jobs = []
@@ -395,8 +422,21 @@ def replace_text(vdoc, found: dict, new: str) -> dict:
                                   text=pymupdf.PDF_REDACT_TEXT_REMOVE)
             for d, _gone, put in jobs:
                 for run, at, size, color in put:
+                    spots = [_spot(page, at, d, size, x, wide) for _c, x, wide in run.doubt]
+                    before = [page.get_pixmap(clip=s, dpi=200).samples for s in spots]
                     run.put(page, at, size, color, d)
+                    for (letter, _x, _w), s, was in zip(run.doubt, spots, before):
+                        if page.get_pixmap(clip=s, dpi=200).samples == was:
+                            raise Blank(letter)
     return {"pozn": " ".join(dict.fromkeys(notes)), "zmena": ed.result is not None}
+
+
+def _spot(page, at, d, size: float, x: float, wide: float) -> pymupdf.Rect:
+    """Kde na straně (jak je vidět) stojí písmeno posunuté o x od začátku slova."""
+    a, b = at + pymupdf.Point(d) * (x * size), at + pymupdf.Point(d) * ((x + wide) * size)
+    up = pymupdf.Point(d[1], -d[0]) * size
+    pts = [p * page.rotation_matrix for p in (a + up * 0.95, b + up * 0.95, a - up * 0.25, b - up * 0.25)]
+    return pymupdf.Rect(min(p.x for p in pts), min(p.y for p in pts), max(p.x for p in pts), max(p.y for p in pts))
 
 
 def _below(ln: dict, text: str, down: int, faces: Faces, notes: list) -> list:

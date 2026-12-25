@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QDialog, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout
 
-from ..core.search import fold
+from .words import PARTLY, rank
 
 
 class Commands:
@@ -82,20 +82,29 @@ class Palette(QDialog):
         self.refill("")
 
     def refill(self, text: str):
-        tokens = fold(text).split()
         self.list.clear()
-        for cid, act in self.cmds.actions.items():
-            if not act.isEnabled():
-                continue
-            title = act.text().replace("&", "")
-            group = self.cmds.groups.get(cid, "")
-            hay = fold(f"{group} {title}")
-            if all(t in hay for t in tokens):
-                keys = self.cmds.keys_of(cid)
-                label = (f"{group}: " if group else "") + title + (f"      [{keys}]" if keys else "")
-                item = QListWidgetItem(label)
-                item.setData(Qt.ItemDataRole.UserRole, cid)
-                self.list.addItem(item)
+        found = []
+        for n, (cid, act) in enumerate(self.cmds.actions.items()):
+            title, group = act.text().replace("&", ""), self.cmds.groups.get(cid, "")
+            score = rank(text, title, group, cid)
+            if score is not None and (act.isEnabled() or text.strip()):    # co teď nejde, se ukáže až při hledání
+                found.append((not act.isEnabled(), score, n, cid, title, group))
+        if any(f[1] < PARTLY for f in found):                                  # částečná shoda jen z nouze
+            found = [f for f in found if f[1] < PARTLY]
+        for off, _score, _n, cid, title, group in sorted(found):
+            keys = self.cmds.keys_of(cid)
+            label = (f"{group}: " if group else "") + title + (f"      [{keys}]" if keys else "")
+            if off:
+                label += "      (teď nejde" + (", nejdřív otevři PDF)" if cid in self.cmds.needs_doc else ")")
+            item = QListWidgetItem(label)
+            item.setData(Qt.ItemDataRole.UserRole, cid)
+            if off:
+                item.setFlags(Qt.ItemFlag.NoItemFlags)
+            self.list.addItem(item)
+        if not found:
+            item = QListWidgetItem("Nic takového tu není. Zkus jiné slovo, stačí i začátek.")
+            item.setFlags(Qt.ItemFlag.NoItemFlags)
+            self.list.addItem(item)
         self.list.setCurrentRow(0)
 
     def eventFilter(self, obj, ev):
@@ -109,6 +118,6 @@ class Palette(QDialog):
 
     def accept_current(self):
         item = self.list.currentItem()
-        if item:
+        if item and item.flags() & Qt.ItemFlag.ItemIsEnabled:
             self.chosen = item.data(Qt.ItemDataRole.UserRole)
             self.accept()

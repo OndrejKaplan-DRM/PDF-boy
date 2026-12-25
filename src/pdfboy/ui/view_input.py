@@ -15,14 +15,18 @@ class InputMixin:
             return super().mousePressEvent(e)
         pos = e.position().toPoint()
         i = self.page_at(pos)
-        if self.tool in ("rect", "point") and i >= 0:
+        if self.tool in ("rect", "point", "ink", "line") and i >= 0:
             self._drag = ("tool", i, pos)
             self._band = QRect(pos, pos) if self.tool == "rect" else None
+            self._path = [pos] if self.tool in ("ink", "line") else []
             return
         if e.modifiers() & Qt.KeyboardModifier.ControlModifier and i >= 0:
             self._drag = ("snap", i, pos)
             self._band = QRect(pos, pos)
             return
+        if i >= 0 and self.tool is None and self.press_object(i, pos):
+            return
+        self.drop_pick()
         if i >= 0:
             pt = self.to_page(i, pos)
             link = self._link_at(i, pt) if self.tool is None else None
@@ -64,6 +68,11 @@ class InputMixin:
         elif kind in ("snap", "tool") and self._band is not None:
             self._band = QRect(self._drag[2], pos)
             self.viewport().update()
+        elif kind == "tool" and self._path:
+            self._path = [*self._path, pos] if self.tool == "ink" else [self._path[0], pos]
+            self.viewport().update()
+        elif kind == "object":
+            self.drag_object(pos)
 
     def mouseReleaseEvent(self, e):
         if e.button() != Qt.MouseButton.LeftButton or self._drag is None:
@@ -86,6 +95,12 @@ class InputMixin:
                 self.linkActivated.emit(drag[1], drag[3])
         elif kind == "snap" and band is not None:
             self._snapshot(drag[1], band.normalized())
+        elif kind == "object":
+            self.release_object(drag, pos)
+        elif kind == "tool" and self.tool in ("ink", "line"):
+            path, self._path = self._path, []
+            if (path[-1] - path[0]).manhattanLength() >= 3 or len(path) > 3:
+                self.toolEvent.emit(self.tool, drag[1], [self.to_page(drag[1], q) for q in path])
         elif kind == "tool":
             i = drag[1]
             if self.tool == "point" or band is None or band.normalized().width() < 4:
@@ -120,8 +135,10 @@ class InputMixin:
         i = self.page_at(pos)
         cur = Qt.CursorShape.ArrowCursor
         tip = ""
-        if self.tool in ("rect", "point"):
+        if self.tool in ("rect", "point", "ink", "line"):
             cur = Qt.CursorShape.CrossCursor
+        elif i >= 0 and self.tool is None and self.object_cursor(i, pos) is not None:
+            cur, tip = self.object_cursor(i, pos)
         elif i >= 0:
             pt = self.to_page(i, pos)
             link = self._link_at(i, pt) if self.tool is None else None
@@ -173,8 +190,12 @@ class InputMixin:
             self.goto(0)
         elif key == Qt.Key.Key_End:
             self.goto(len(self._rects) - 1)
+        elif key == Qt.Key.Key_Delete and self.picked:
+            self.toolEvent.emit("drop", self.picked["row"], self.picked["xref"])
         elif key == Qt.Key.Key_Escape:
             self.clear_selection()
+            self.drop_pick()
+            self._drag, self._band, self._path = None, None, []
             if self.tool:
                 self.toolEvent.emit("cancel", -1, None)
             e.ignore()

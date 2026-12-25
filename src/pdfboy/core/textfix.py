@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import re
 
+from . import flow
+
 PAIRS = (("mac_roman", "cp1250"), ("cp1252", "cp1250"), ("latin-1", "iso8859-2"), ("mac_roman", "mac_latin2"))
 CZ = set("áéíóúýěščřžůťďňÁÉÍÓÚÝĚŠČŘŽŮŤĎŇ")
 STRONG = set("ěčřůťďňĚČŘŮŤĎŇ")              # ve špatně vyloženém textu se neobjeví v žádné z variant
@@ -130,8 +132,9 @@ def fixer(doc) -> Fixer:
 
 
 def words(page, **kw) -> list:
-    """Jako page.get_text("words"), ale s opraveným textem."""
-    return fixer(page.parent).words(page, **kw)
+    """Jako page.get_text("words"), ale s opraveným textem a se slovy zapsanými dodatečně na jejich místě v řádku."""
+    ws = fixer(page.parent).words(page, **kw)
+    return ws if kw.get("sort") else flow.in_order(ws, page.rotation_matrix if page.rotation else None)
 
 
 def text(page) -> str:

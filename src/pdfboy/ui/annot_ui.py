@@ -16,6 +16,9 @@ HINTS = {"marker": "Fixa: táhni myší přes text a zvýrazní se. Esc nástroj
          "note": "Komentář: klikni na místo poznámky. Esc nástroj ukončí.",
          "image": "Obrázek: táhni myší obdélník, kam se má vložit. Esc nástroj ukončí.",
          "redact": "Začernění: táhni myší přes oblast. Obsah se nevratně odstraní až při uložení. Esc nástroj ukončí."}
+# nástroj → co si od myši bere; další přidává edit_ui
+KINDS = {None: None, "marker": "text", "typewriter": "point", "note": "point", "image": "rect", "redact": "rect"}
+DRAWING = ["annot.draw_pen", "annot.draw_line", "annot.draw_arrow", "annot.draw_rect", "annot.draw_ellipse", None, "annot.draw_style"]
 
 
 def _msg(win, text: str, ms: int = 7000):
@@ -46,7 +49,9 @@ def set_tool(win, name: str | None):
         return
     tab.set_organizer(False)
     tab.tool_name = name
-    tab.view.tool = {None: None, "marker": "text", "typewriter": "point", "note": "point", "image": "rect", "redact": "rect"}[name]
+    tab.view.close_field()
+    tab.view.drop_pick()
+    tab.view.tool = KINDS[name]
     tab.view.viewport().setCursor(Qt.CursorShape.CrossCursor if name else Qt.CursorShape.ArrowCursor)
     _msg(win, HINTS.get(name, "Nástroj ukončen."), 0 if name else 2500)
     tab.view.setFocus()
@@ -308,11 +313,14 @@ def register(win):
     c("redact.area", "Začernit oblast…", lambda: set_tool(win, "redact"), group="Začernění")
     tools_ui.EXTRA_MENU[:] = [None, ("Poznámky", ["annot.highlight", "annot.highlight_zelená", "annot.highlight_růžová",
                                                   "annot.highlight_modrá", "annot.underline", "annot.strike", None,
-                                                  "annot.typewriter", "annot.note", "annot.image", None, "annot.panel"]),
-                              "form.fill", "sig.verify", ("Začernění", ["redact.selection", "redact.area"])]
+                                                  "annot.typewriter", "annot.note", "annot.image", "annot.stamp", ("Kreslení", DRAWING),
+                                                  None, "annot.panel"]),
+                              "form.fill", "sig.verify", ("Začernění", ["redact.selection", "redact.area", "redact.hits"])]
     tools_ui.VIEW_MENU[:] = ["annot.highlight", "annot.typewriter", "annot.delete"]
     for name in ("marker", "typewriter", "note", "image", "redact"):
         tools_ui._TOOL_HANDLERS[name] = on_tool
+    from . import edit_ui
+    edit_ui.register(win)
 
 
 def show_panel(win):
