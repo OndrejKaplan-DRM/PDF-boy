@@ -503,7 +503,8 @@ class Pane(QWidget):
         """Další nebo předchozí rozdíl; poprvé od místa, kde se právě čte."""
         here = self._here(self.left.view) + 1e-3
         spots = [(c.old[0][0], c.old[0][1][1]) if c.old else c.at[0] for c in self.foot.changes]
-        places = [p + y / self.left.vdoc.page_size(p)[1] for p, y in spots]
+        left = self.left.vdoc                                      # po smazání stran platí staré rozdíly, než se spočítají znovu
+        places = [p + (y / left.page_size(p)[1] if p < left.page_count else 0) for p, y in spots]
         first = next((k for k, x in enumerate(places) if x >= here), 0) if n > 0 else \
             next((k for k in reversed(range(len(places))) if places[k] < here - 2e-3), len(places) - 1)
         self.foot.step(n, first)

@@ -204,6 +204,21 @@ def test_page_deleted_while_the_text_is_being_read(win, app, tmp_path):
     assert [c.kind for c in pane.foot.changes] == ["přidáno", "přidáno"]
 
 
+def test_next_difference_right_after_pages_were_deleted(win, app, tmp_path):
+    """Než se rozdíly po smazání stran spočítají znovu, ukazují staré na strany, které už nejsou; Alt+↓ na tom nesmí spadnout."""
+    rows = lines(200)
+    win.open_path(book(tmp_path / "b.pdf", rows[:170] + ["tohle je navic"] + rows[170:]))
+    win.open_path(book(tmp_path / "a.pdf", rows))
+    beside.show(win, diffs=True)
+    assert wait(app, lambda: win.beside.count() > 0)
+    win.tab().vdoc.delete([1, 2, 3, 4])
+    win.tab().refresh()
+    for cid in ("go.next_diff", "go.prev_diff", "go.next_diff"):
+        win.beside.step(1 if "next" in cid else -1)                # přímo: výjimka ve slotu by v testu nebyla vidět
+    assert wait(app, lambda: not win.beside.foot.busy() and win.beside.foot._revs[0] == win.tab().vdoc.rev)
+    assert win.beside.count() > 0
+
+
 def test_scans_and_unrelated_documents_are_named_as_such(win, app, pdfs, tmp_path):
     a = win.open_path(book(tmp_path / "a.pdf", lines(80)))
     pane = beside.show(win, pdfs["sken"], diffs=True)
