@@ -26,7 +26,7 @@ MENUS = [
                  "edit.settings", "edit.keys", "edit.sendto"]),
     ("&Zobrazení", ["view.zoom_in", "view.zoom_out", "view.actual", "view.fit_page", "view.fit_width", None,
                     "view.facing", "view.beside", ("Barvy čtení", ["view.colors_normal", "view.colors_sepia", "view.colors_dark"]), None,
-                    "view.organizer", "view.sidebar", "view.toolbar", "view.my_buttons", "view.fkeys", "view.menubar", "view.fullscreen"]),
+                    "view.organizer", "view.sidebar", "view.toolbar", "view.my_buttons", "view.bar_buttons", "view.fkeys", "view.menubar", "view.fullscreen"]),
     ("Pře&jít", ["go.first", "go.prev", "go.next", "go.last", "go.page", None, "go.back", "go.fwd", None,
                  "go.prev_file", "go.next_file", None, "go.next_tab", "go.prev_tab", None, "go.next_diff", "go.prev_diff"]),
     ("S&tránky", ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract", "page.duplicate",
@@ -113,6 +113,7 @@ def register(win):
     c("view.sidebar", "Boční panel", lambda: win.dock.setVisible(not win.dock.isVisible()), "F9", doc=False, group="Zobrazení")
     c("view.toolbar", "Panel nástrojů", lambda: ops_view.toggle_bar(win, "ui.toolbar", win.toolbar), doc=False, group="Zobrazení")
     c("view.my_buttons", "Přidat vlastní tlačítko…", lambda: mybar.ask(win), doc=False, group="Zobrazení")
+    c("view.bar_buttons", "Skrýt nebo vrátit tlačítka…", lambda: mybar.drop(win), doc=False, group="Zobrazení")
     c("view.fkeys", "Lišta funkčních kláves", lambda: ops_view.toggle_bar(win, "ui.fkeys", win.fkeys), doc=False, group="Zobrazení")
     c("view.menubar", "Řádek nabídek", lambda: ops_view.toggle_menubar(win), doc=False, group="Zobrazení")
     c("view.fullscreen", "Celá obrazovka", lambda: win.showNormal() if win.isFullScreen() else win.showFullScreen(), "F11", doc=False, group="Zobrazení")

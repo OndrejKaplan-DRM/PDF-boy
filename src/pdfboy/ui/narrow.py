@@ -86,27 +86,35 @@ class Fitter(QObject):
 
     def __init__(self, win):
         super().__init__(win)
-        self.win, self.tb, self.level, self.need, self.busy = win, win.toolbar, 0, {}, False
-        self.gaps = [a for a in self.tb.actions() if a.isSeparator() and a is not win.menu_sep_act]
+        self.win, self.tb, self.level, self.busy = win, win.toolbar, 0, False
+        self.field = (win.palette_btn.text(), win.palette_btn.width(), win.zoom_box.width())
+        self.read()
+        self.tb.installEventFilter(self)
+
+    def read(self):
+        """Co na liště je. Volá se ve stupni 0, po stavbě a po každém skrytí nebo vrácení tlačítka (ui/mybar.py)."""
+        win, row, self.need = self.win, self.tb.actions(), {}
+        self.gaps = [a for a in row if a.isSeparator() and a.isVisible() and a is not win.menu_sep_act]
         for a in (*self.gaps, win.menu_sep_act):                   # jinak se do nich v úzkém okně rozlije volné místo a zešednou
             w = self.tb.widgetForAction(a)
             w.setMaximumWidth(max(1, w.sizeHint().width()))
-        texts = [b for b in self.tb.findChildren(QToolButton) if b.toolButtonStyle() == WITH_TEXT]
-        less = [self.tb.widgetForAction(win.cmd[c]) for c in FIRST] + [b for b in texts if b.defaultAction() is None]
+        texts = [b for b in map(self.tb.widgetForAction, row) if isinstance(b, QToolButton) and b.toolButtonStyle() == WITH_TEXT]
+        less = [b for b in texts if b.defaultAction() is None or b.defaultAction().objectName() in FIRST]
         self.labels = (less, [b for b in texts if b not in less])
-        self.field = (win.palette_btn.text(), win.palette_btn.width(), win.zoom_box.width())
-        row = self.tb.actions()
-        self.spare = [(win.cmd[c], row[row.index(win.cmd[c]) + 1]) for c in SPARE]
-        self.tb.installEventFilter(self)
+        self.spare = [(win.cmd[c], row[row.index(win.cmd[c]) + 1]) for c in SPARE if win.cmd[c] in row]
 
     def eventFilter(self, _obj, e):
-        if e.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.ActionChanged) and not self.busy and self.tb.isVisible():
+        if e.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.ActionChanged):
+            self.refit()
+        return False
+
+    def refit(self):
+        if not self.busy and self.tb.isVisible():
             self.busy = True
             try:
                 self.fit()
             finally:
                 self.busy = False
-        return False
 
     def fit(self):
         key = self.win.menu_btn_act.isVisible()                    # bez řádku nabídek přibude na lištu tlačítko ☰
@@ -134,7 +142,7 @@ class Fitter(QObject):
         for a in win.zoom_box.lineEdit().actions():                # šipka v poli zvětšení
             a.setVisible(level < 5)
         win.zoom_box.setFixedWidth(zoom if level < 5 else 60)
-        for act, before in self.spare:
+        for act, before in reversed(self.spare):                   # od konce: další tlačítko v řadě už na liště je
             if level < 5 and act not in self.tb.actions():
                 self.tb.insertAction(before, act)
             elif level == 5:

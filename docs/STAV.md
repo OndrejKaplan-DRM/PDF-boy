@@ -183,11 +183,13 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
    `df84719` nezávisle (396 začerněných stran, 153 náhodných běhů, 168 cizích souborů) a nic nebrání vydání.
    **Zbývá:** datum do nadpisu 0.17.0 v `CHANGELOG.md`,
    `git push origin HEAD:main`, ověřit `ci-results` a dát vědět vláknu rešerše číslo verze (čeká na něj v přehledu).
-0b. **0.17.1 je na téže větvi nad commitem `e8368a0`** (ten je 0.17.0 k vydání: `git push origin e8368a0:main`): vzhled polí vyplněných
-   webem (D-109) a šetrné zmenšení černobílých skenů (D-110), návrhy 9 a 10 vlákna rešerše, kód prošlý, dotčené testy zelené.
-   Vlákno rešerše připravuje návrh 11: skrytí jednotlivých výchozích tlačítek (zde nedělat souběžně).
-0c. **Zkouška 0.17.0 ve Windows bez vydání** běží přes `nahled.yml` (větev `vzhled-0.14`, posunutá na tenhle stav, zpráva commitu
-   s „[cela-sada]“): `git fetch --depth=1 origin ci-nahled && git show FETCH_HEAD:nahled/pytest_vse.txt | tail`, snímky tamtéž.
+0b. **0.17.0 se vydává** (`main` = `e8368a0`, běh 51801158016 od 14:40 UTC); stejný kód předtím prošel ve Windows bez vydání (1 029 testů,
+   tři selhání `test_convert_ui` jen kvůli chybě 503 při stahování jazykových dat). Ověřit `ci-results`.
+0c. **0.18.0 je rozpracovaná na větvi `claude/project-thread-mrz4zj`**: skrytí výchozích tlačítek (D-111), vzhled polí vyplněných webem
+   (D-109), šetrné zmenšení černobílých skenů (D-110), smazané klíče místo prázdných (`catalog.unset`). Dotčené testy zelené, celá sada
+   ještě ne. Vlákno rešerše připravuje návrh 12: kopírování poznámky a razítka mezi soubory (zde nedělat souběžně).
+   Zkouška ve Windows bez vydání: posunout větev `vzhled-0.14` na nový stav a do zprávy commitu dát „[cela-sada]“, výsledek je ve větvi
+   `ci-nahled` (`nahled/pytest_vse.txt`, snímky `nahled/moderni_125/`).
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
    záložek a odkazů. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.
    **Průzkumník (3d)** – vydaný v 0.12.0; Ondřejův verdikt ke vzhledu dodatečně (snímky `nahled.yml` → `ci-nahled`),

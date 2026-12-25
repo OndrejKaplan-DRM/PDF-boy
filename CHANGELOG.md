@@ -1,6 +1,10 @@
 # Změny
 
-## 0.17.1 – rozpracováno (vyplněný formulář není prázdný, zmenšení nerozbije skeny)
+## 0.18.0 – rozpracováno (lišta podle tebe, vyplněný formulář není prázdný, zmenšení nerozbije skeny)
+
+**Tlačítka, která nepoužíváš, jdou skrýt.** Pravé tlačítko na horní liště nebo v levém pruhu → Skrýt „Tisk“; pod „Výchozí tlačítka“ je
+seznam všech k zaškrtnutí a „Vrátit všechna“ je vrátí na původní místa. Totéž je v Zobrazení → Skrýt nebo vrátit tlačítka… a pod F10.
+Funkce zůstává v nabídkách, pod F10 a na klávese. Skrýt nejde ☰, „Co chceš udělat?“ a „Všechny nástroje“, tudy se najde všechno.
 
 **Vyplněný formulář už jinde nevypadá prázdný.** Webové formuláře a skripty často uloží jen hodnotu pole a vykreslení nechají na prohlížeči;
 některé programy a tiskárny pak pole ukážou prázdné. Při uložení teď takové pole dostane stejný vzhled, jako když ho vyplníš tady.

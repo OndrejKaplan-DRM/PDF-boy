@@ -53,6 +53,7 @@ WORDS = {
     "view.sidebar": "záložky osnova obsah náhledy miniatury přílohy poznámky postranní levý",
     "view.toolbar": "ikony tlačítka lišta horní",
     "view.my_buttons": "přizpůsobit upravit lištu vlastní tlačítka připnout oblíbené příkazy customize toolbar pin",
+    "view.bar_buttons": "přizpůsobit upravit lištu skrýt tlačítko odebrat ubrat ikony výchozí obnovit customize toolbar hide",
     "view.fkeys": "spodní lišta",
     "view.menubar": "menu nabídka",
     "view.fullscreen": "prezentace promítat fullscreen přes celou obrazovku",

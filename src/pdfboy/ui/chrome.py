@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLin
 
 from ..core import annots, attach, docinfo, safeio
 from ..core.source import COPY
-from . import annot_ui, chrome_modern, history_ui, menus, narrow, ocr_ui, ops, ops_pages, ops_tabs, theme, welcome
+from . import annot_ui, chrome_modern, history_ui, menus, mybar, narrow, ocr_ui, ops, ops_pages, ops_tabs, theme, welcome
 from .doctab import SIDE_THUMB
 from .pagegrid import MIME as PAGES_DRAG
 from .pagegrid import PageGrid
@@ -236,8 +236,8 @@ def build_toolbar(win):
     tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
     for cid in ("file.open", "file.explorer", "file.save_copy", None):
         tb.addSeparator() if cid is None else tb.addAction(win.cmd[cid])
-    for b in history_ui.buttons(win):                         # kroky zpět a znovu hned na ráně, se seznamem kroků
-        tb.addWidget(b)
+    for b, key, text in zip(history_ui.buttons(win), ("undo", "redo"), ("Zpět", "Znovu")):     # kroky hned na ráně, se seznamem
+        mybar.named(tb.addWidget(b), "bar." + key, text)
     tb.addSeparator()
     for cid in ("go.prev", "go.next"):
         tb.addAction(win.cmd[cid])
@@ -247,8 +247,8 @@ def build_toolbar(win):
     win.page_edit.setValidator(QIntValidator(1, 999999, win))
     win.page_edit.returnPressed.connect(win._page_entered)
     win.page_total = QLabel(" / 0 ")
-    tb.addWidget(win.page_edit)
-    tb.addWidget(win.page_total)
+    for w in (win.page_edit, win.page_total):
+        mybar.named(tb.addWidget(w), "bar.page", "Číslo strany")
     tb.addSeparator()
     tb.addAction(win.cmd["view.zoom_out"])
     win.zoom_box = QComboBox()
@@ -258,7 +258,7 @@ def build_toolbar(win):
         win.zoom_box.addItem(f"{z} %", z)
     win.zoom_box.lineEdit().returnPressed.connect(win._zoom_entered)
     win.zoom_box.activated.connect(lambda _i: win._zoom_entered())
-    tb.addWidget(win.zoom_box)
+    mybar.named(tb.addWidget(win.zoom_box), "bar.zoom", "Zvětšení v procentech")
     for cid in ("view.zoom_in", "view.fit_width", "view.fit_page", None, "view.organizer", "edit.find",
                 None, "page.rot_r", "page.delete", "page.insert", "page.extract", None, "tool.palette"):
         tb.addSeparator() if cid is None else tb.addAction(win.cmd[cid])

@@ -8,7 +8,7 @@ from PySide6.QtGui import QAction, QActionGroup, QIntValidator
 from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QSizePolicy,
                                QTabBar, QToolBar, QToolButton, QWidget)
 
-from . import annot_ui, glyphs, history_ui, menus, narrow, ocr_ui
+from . import annot_ui, glyphs, history_ui, menus, mybar, narrow, ocr_ui
 
 ICON = QSize(20, 20)
 RAIL_ICON = QSize(22, 22)
@@ -90,9 +90,18 @@ def _tasks_menu(win) -> QMenu:
     return m
 
 
-def _labelled(tb: QToolBar, act: QAction, text: str):
-    act.setIconText(text)
-    tb.widgetForAction(act).setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+def _dress(win, tb: QToolBar, cid: str):
+    """Popisek a šipka tlačítka. Qt vyrobí při každém vložení příkazu na lištu nové, proto i po vrácení skrytého (ui/mybar.py)."""
+    act = win.cmd[cid]
+    b = tb.widgetForAction(act)
+    if cid in LABELS:
+        act.setIconText(LABELS[cid])
+        b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+    if cid == "tool.read":                                     # klik čte hned celý dokument; šipka: jen tato strana,
+        win.read_btn, more = b, QMenu(b)                       # důkladně, OCR s volbami, převod dokumentu s textem
+        menus._fill(win, more, [*menus.READ_MORE, None, "tool.convert"])
+        b.setMenu(more)
+        b.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
 
 
 def _export_button(win) -> QToolButton:
@@ -115,17 +124,17 @@ def toolbar(win):
     win.menu_sep_act = tb.addSeparator()
     for cid in ("file.open", "file.explorer", "file.save_over", "file.print"):
         tb.addAction(win.cmd[cid])
-        _labelled(tb, win.cmd[cid], LABELS[cid])
+        _dress(win, tb, cid)
     tb.addSeparator()
     for b, glyph, text in zip(history_ui.buttons(win), ("undo", "redo"), ("Zpět", "Znovu")):  # se seznamem kroků
         b.setIcon(glyphs.icon(glyph))
         b.setIconSize(ICON)
         b.setText(text)
         b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        tb.addWidget(b)
+        mybar.named(tb.addWidget(b), "bar." + glyph, text)
     tb.addSeparator()
     win.export_btn = _export_button(win)
-    tb.addWidget(win.export_btn)
+    mybar.named(tb.addWidget(win.export_btn), "bar.export", "Export")
     tb.addSeparator()
     tb.addAction(win.cmd["go.prev"])
     win.page_edit = QLineEdit()
@@ -135,8 +144,8 @@ def toolbar(win):
     win.page_edit.setToolTip("Strana: napiš číslo a Enter (Ctrl+G)")
     win.page_edit.returnPressed.connect(win._page_entered)
     win.page_total = QLabel(" / 0 ")
-    tb.addWidget(win.page_edit)
-    tb.addWidget(win.page_total)
+    for w in (win.page_edit, win.page_total):
+        mybar.named(tb.addWidget(w), "bar.page", "Číslo strany")
     tb.addAction(win.cmd["go.next"])
     tb.addSeparator()
     tb.addAction(win.cmd["view.zoom_out"])
@@ -151,17 +160,12 @@ def toolbar(win):
     more.triggered.connect(win.zoom_box.showPopup)
     win.zoom_box.lineEdit().returnPressed.connect(win._zoom_entered)
     win.zoom_box.activated.connect(lambda _i: win._zoom_entered())
-    tb.addWidget(win.zoom_box)
+    mybar.named(tb.addWidget(win.zoom_box), "bar.zoom", "Zvětšení v procentech")
     for cid in ("view.zoom_in", "view.fit_width", "view.fit_page", None):
         tb.addSeparator() if cid is None else tb.addAction(win.cmd[cid])
     for cid in ("view.organizer", "tool.read"):
         tb.addAction(win.cmd[cid])
-        _labelled(tb, win.cmd[cid], LABELS[cid])
-    win.read_btn = tb.widgetForAction(win.cmd["tool.read"])    # klik čte hned celý dokument; šipka: jen tato strana,
-    more = QMenu(win)                                          # důkladně, OCR s volbami, převod dokumentu s textem
-    menus._fill(win, more, [*menus.READ_MORE, None, "tool.convert"])
-    win.read_btn.setMenu(more)
-    win.read_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        _dress(win, tb, cid)
     win.cmd["tool.read"].setToolTip(ocr_ui.READ_TIP + "\nŠipka vedle: jen tato strana, důkladné čtení, OCR s volbami. (Ctrl+Shift+R)")
     gap = QWidget()
     gap.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -170,7 +174,7 @@ def toolbar(win):
     tb.addWidget(win.palette_btn)
     tb.addAction(win.cmd["edit.find"])
     win.addToolBar(tb)
-    win.toolbar = tb
+    win.toolbar, win.bar_dress, win.bar_labels = tb, _dress, LABELS
     win.fitter = narrow.Fitter(win)                                # v úzkém okně schová popisky, ne hledání
     tb.setVisible(win.cfg.get("ui.toolbar"))
 
@@ -203,6 +207,7 @@ def rails(win):
         act.setCheckable(True)
         act.setToolTip(tip)
         act.triggered.connect(lambda _c=False, n=name: pick_tool(win, n))
+        mybar.named(act, f"rail.{name or 'select'}", title)
         group.addAction(act)
         rail.addAction(act)
         win.rail_tools[name] = act
