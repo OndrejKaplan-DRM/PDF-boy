@@ -126,7 +126,10 @@ def _write(doc, entries: list[tuple[str, int]]) -> None:
     """Zapíše celý strom znovu, naplocho a seřazený: [(jméno, objekt s popisem souboru)]."""
     at, key = _place(doc, "Names", "EmbeddedFiles")
     rows = sorted((*_string(name), xref) for name, xref in entries)
-    doc.xref_set_key(at, key, "<</Names[" + " ".join(f"{text} {xref} 0 R" for _raw, text, xref in rows) + "]>>" if rows else "null")
+    if rows:
+        doc.xref_set_key(at, key, "<</Names[" + " ".join(f"{text} {xref} 0 R" for _raw, text, xref in rows) + "]>>")
+    else:
+        catalog.unset(doc, at, key)
 
 
 def _entries(doc) -> list[tuple[str, int]]:
@@ -189,8 +192,10 @@ def _unlink(doc, gone: set[int]) -> None:
     left = [x for x in linked if x not in gone]
     if left != linked:
         at, key = _place(doc, "AF")
-        if key:
-            doc.xref_set_key(at, key, catalog.array(left) if left else "null")
+        if key and not left:
+            catalog.unset(doc, at, key)
+        elif key:
+            doc.xref_set_key(at, key, catalog.array(left))
         else:
             doc.update_object(at, catalog.array(left))
 

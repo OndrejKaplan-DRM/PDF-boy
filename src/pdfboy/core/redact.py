@@ -247,7 +247,7 @@ def _unspeak(doc, pages: set[int]) -> None:
             for key in SPOKEN:
                 at = f"Resources/Properties/{name}/{key}"
                 if doc.xref_get_key(doc[n].xref, at)[0] == "string":
-                    doc.xref_set_key(doc[n].xref, at, "null")
+                    catalog.unset(doc, doc[n].xref, at)
     if doc.xref_get_key(doc.pdf_catalog(), "StructTreeRoot")[0] == "null":
         return
     own = {f"{doc[n].xref} 0 R" for n in pages}
@@ -260,7 +260,7 @@ def _unspeak(doc, pages: set[int]) -> None:
             if doc.xref_get_key(x, key)[0] == "string":
                 at = doc.xref_get_key(x, "Pg")
                 if at[0] == "null" or at[1] in own:
-                    doc.xref_set_key(x, key, "null")
+                    catalog.unset(doc, x, key)
 
 
 def _sweep(page, rects, **what) -> None:
@@ -364,7 +364,7 @@ def _as_picture(page, bars) -> None:
         pix = page.get_pixmap(dpi=300, annots=False)
         for r in bars:
             pix.set_rect((r * pymupdf.Matrix(300 / 72, 300 / 72)).irect, (0, 0, 0))
-        doc.xref_set_key(page.xref, "Contents", "null")
+        catalog.unset(doc, page.xref, "Contents")
         doc.xref_set_key(page.xref, "Resources", "<<>>")
         page.insert_image(page.rect, stream=pix.tobytes("jpg", jpg_quality=90))
     finally:
@@ -412,9 +412,7 @@ def _finalize_page(page) -> tuple[int, bool]:
     _clear_drawings(page, bars, paths)
     _tidy(page)
     # kopie obsahu mimo stranu: uložený náhled a soukromá data programu, který PDF vyrobil (Illustrator tam má celý originál)
-    for key in ("Thumb", "PieceInfo", "Metadata"):
-        if page.parent.xref_get_key(page.xref, key)[0] != "null":
-            page.parent.xref_set_key(page.xref, key, "null")
+    catalog.unset(page.parent, page.xref, "Thumb", "PieceInfo", "Metadata")
     picture = _verify(page, bars)
     paper.blacken(page, bars)
     return len(bars), picture
@@ -435,6 +433,5 @@ def finalize_redactions(doc: pymupdf.Document, pictures: list | None = None) -> 
         _unspeak(doc, done)
         catalog.drop_xfa(doc)
         catalog.prune_form(doc)                              # hodnotu má i pole nad políčky, když je jich víc
-        if doc.xref_get_key(doc.pdf_catalog(), "PieceInfo")[0] != "null":
-            doc.xref_set_key(doc.pdf_catalog(), "PieceInfo", "null")
+        catalog.unset(doc, doc.pdf_catalog(), "PieceInfo")
     return total

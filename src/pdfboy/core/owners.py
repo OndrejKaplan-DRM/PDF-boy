@@ -10,6 +10,8 @@ from collections import Counter
 
 import pymupdf
 
+from . import catalog
+
 mu = pymupdf.mupdf
 get, number = mu.ll_pdf_dict_gets, mu.ll_pdf_to_num
 LINKED = ("Popup", "Parent", "IRT")                                # okénko komentáře a odpověď patří ke kopii, ne k originálu
@@ -87,9 +89,7 @@ def _own_look(doc, xref: int, look: int) -> None:
     """Poznámka dostane vlastní kopii vzhledu: při posunu nebo změně velikosti se přepisuje na místě."""
     new = doc.get_new_xref()
     doc.update_object(new, doc.xref_object(look, compressed=1, ascii=1))
-    body = mu.pdf_load_object(pymupdf._as_pdf_document(doc), new)
-    for key in ("Filter", "DecodeParms"):                          # obsah se zapisuje rozbalený
-        mu.pdf_dict_dels(body, key)
+    catalog.unset(doc, new, "Filter", "DecodeParms")               # obsah se zapisuje rozbalený
     doc.update_stream(new, doc.xref_stream(look) or b"", new=1, compress=1)
     doc.xref_set_key(xref, "AP/N", f"{new} 0 R")
 

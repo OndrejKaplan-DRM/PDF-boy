@@ -109,7 +109,7 @@ def uncrop(vdoc, rows) -> int:
     with snap.edit(vdoc, "Zrušení ořezu", rows, content=False) as ed:
         for page in ed.pages():
             if page.cropbox != page.mediabox:
-                page.parent.xref_set_key(page.xref, "CropBox", "null")
+                catalog.unset(page.parent, page.xref, "CropBox")
                 n += 1
     return n
 

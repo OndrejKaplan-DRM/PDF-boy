@@ -60,6 +60,18 @@ def refs(doc, xref: int, key: str) -> list[int]:
     return [int(x) for x in REF.findall(val)] if kind == "array" else []
 
 
+def unset(doc, xref: int, *keys: str) -> None:
+    """Smaže klíče objektu, i vnořené („AcroForm/XFA“). `xref_set_key(…, "null")` by je nechal zapsané prázdné a na prázdném
+    rozměru strany nebo seznamu některé jiné programy spadnou."""
+    mu = pymupdf.mupdf
+    top = mu.pdf_new_indirect(pymupdf._as_pdf_document(doc), xref, 0)
+    for key in keys:
+        path, _, last = key.rpartition("/")
+        at = mu.pdf_dict_getp(top, path) if path else top
+        if mu.pdf_is_dict(at):
+            mu.pdf_dict_dels(at, last)
+
+
 def array(xrefs: list[int]) -> str:
     return "[" + " ".join(f"{x} 0 R" for x in xrefs) + "]"
 
@@ -96,9 +108,8 @@ def drop_xfa(doc) -> None:
     mají pole na stranách, tak se druhá kopie zahodí. S ní i pokyn, ať si Acrobat strany vykreslí z XFA sám."""
     found = _xfa(doc)
     if found:
-        doc.xref_set_key(*found, "null")
-        if doc.xref_get_key(doc.pdf_catalog(), "NeedsRendering")[0] != "null":
-            doc.xref_set_key(doc.pdf_catalog(), "NeedsRendering", "null")
+        unset(doc, *found)
+        unset(doc, doc.pdf_catalog(), "NeedsRendering")
 
 
 def reader_only(doc) -> bool:
@@ -116,9 +127,7 @@ def unsign(doc) -> int:
             if inherited(doc, x, "FT") != "/Sig" or inherited(doc, x, "V") == "null":
                 continue
             kind, up = doc.xref_get_key(x, "Parent")
-            for k in ("FT", "V", "T", "Ff", "Parent", "MK", "DA", "Lock", "SV", "TU", "TM", "DV", "AA", "Kids"):
-                if doc.xref_get_key(x, k)[0] != "null":
-                    doc.xref_set_key(x, k, "null")
+            unset(doc, x, "FT", "V", "T", "Ff", "Parent", "MK", "DA", "Lock", "SV", "TU", "TM", "DV", "AA", "Kids")
             doc.xref_set_key(x, "Subtype", "/Stamp")
             if kind == "xref":
                 up = int(up.split()[0])
@@ -131,7 +140,7 @@ def unsign(doc) -> int:
             left = [f for f in refs(doc, at, prefix + "Fields") if doc.xref_get_key(f, "Subtype")[1] != "/Stamp"
                     and not (inherited(doc, f, "FT") == "/Sig" and doc.xref_get_key(f, "V")[0] != "null")]
             doc.xref_set_key(at, prefix + "Fields", array(left))
-            doc.xref_set_key(at, prefix + "SigFlags", "null")
+            unset(doc, at, prefix + "SigFlags")
     return n
 
 
@@ -204,7 +213,7 @@ def insert_pages(out, doc, a: int, b: int, final: int) -> None:
         out.insert_pdf(doc, from_page=a, to_page=b, final=final, links=False)      # odkazy doplní links.carry
     finally:
         for k, (kind, val) in saved.items():
-            doc.xref_set_key(form, k, val if kind != "null" else "null")
+            doc.xref_set_key(form, k, val) if kind != "null" else unset(doc, form, k)
     for i in range(a, b + 1):
         _bring_replies(out, start + i - a, doc, i)
 

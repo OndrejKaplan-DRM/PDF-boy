@@ -8,7 +8,7 @@ import re
 
 import pymupdf
 
-from . import look, paper, snap
+from . import catalog, look, paper, snap
 
 DONE = {"Review": "Completed", "Marked": "Marked"}                  # druh stavu → hodnota, která znamená hotovo
 WORDS = {"Accepted": "přijato", "Rejected": "zamítnuto", "Cancelled": "zrušeno"}
@@ -116,8 +116,7 @@ def rewrite(vdoc, row: int, xref: int, text: str) -> bool:
                 return False
             if a.type[0] == pymupdf.PDF_ANNOT_FREE_TEXT:
                 _retype(vdoc, row, page, a, text)
-            for key in ("RC", "DS"):                                 # naformátovaná kopie textu: Acrobat by dál ukazoval tu starou
-                doc.xref_set_key(xref, key, "null")
+            catalog.unset(doc, xref, "RC", "DS")                     # naformátovaná kopie textu: Acrobat by dál ukazoval tu starou
             doc.xref_set_key(xref, "Contents", pymupdf.get_pdf_str(text))         # přes set_info by MuPDF poznámku i překreslilo po svém
             doc.xref_set_key(xref, "M", f"({pymupdf.get_pdf_now()})")
     return ed.result is not None
@@ -163,4 +162,4 @@ def _retype(vdoc, row: int, page, a, text: str) -> None:
     look.set_look(doc, a.xref, cv.form(turn))
     r = ((pymupdf.Rect(x, y, x + w, y + h) * ~view).normalize() * paper.to_pdf(page)).normalize()
     doc.xref_set_key(a.xref, "Rect", f"[{r.x0:.3f} {r.y0:.3f} {r.x1:.3f} {r.y1:.3f}]")
-    doc.xref_set_key(a.xref, "RD", "null")
+    catalog.unset(doc, a.xref, "RD")

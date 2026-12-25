@@ -13,7 +13,7 @@ import itertools
 import re
 from contextlib import contextmanager
 
-from . import owners
+from . import catalog, owners
 
 REF = re.compile(r"(\d+) \d+ R\b")
 _uid = itertools.count(1)
@@ -99,8 +99,7 @@ class PageState:
                 continue
             doc.update_object(x, text)
             if data is not None:
-                for key in ("Filter", "DecodeParms"):
-                    doc.xref_set_key(x, key, "null")
+                catalog.unset(doc, x, "Filter", "DecodeParms")
                 doc.update_stream(x, data, compress=1)
 
 

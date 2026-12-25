@@ -10,7 +10,7 @@ from collections import Counter
 
 import pymupdf
 
-from . import docinfo, paper, snap
+from . import catalog, docinfo, paper, snap
 
 SIZES = {"A4": (595.276, 841.89), "A3": (841.89, 1190.551), "A5": (419.528, 595.276), "Letter": (612.0, 792.0)}
 SAME = 0.5          # rozdíl v bodech, který už za jinou velikost nepovažovat
@@ -54,8 +54,7 @@ def _fit(page, to, grow: bool, moved: set) -> None:
     seen = (box * before).normalize()
     page.wrap_contents()                                                       # obsah po sobě nesmí nechat posun
     w, h = to[::-1] if page.rotation % 180 else to
-    for key in ("BleedBox", "TrimBox", "ArtBox", "UserUnit", "Thumb"):
-        doc.xref_set_key(page.xref, key, "null")
+    catalog.unset(doc, page.xref, "BleedBox", "TrimBox", "ArtBox", "UserUnit", "Thumb")
     for key in ("MediaBox", "CropBox"):
         doc.xref_set_key(page.xref, key, f"[0 0 {w:.3f} {h:.3f}]")
     after = pymupdf.Matrix(page.derotation_matrix) * paper.to_pdf(page)

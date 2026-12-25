@@ -11,6 +11,9 @@ Teď neklesnou pod 300 DPI a místo toho se beze ztráty přebalí do faxové ko
 Níž jdou jen tehdy, když zadáš cílovou velikost a jinak se tam soubor nevejde. Kopie, která by nebyla menší než originál, se neuloží
 a program to řekne.
 
+**Uložené soubory snesou i přísnější programy.** Po zrušení ořezu, sjednocení velikosti stran, začernění nebo kroku zpět zůstávaly v souboru
+zapsané prázdné údaje (třeba prázdný rozměr strany) a některé jiné programy na nich při další úpravě spadly. Teď se mažou celé.
+
 ## 0.17.0 – 2026-12-25 (záložky, odkazy, přílohy, vyřízené komentáře, co zůstává po začernění)
 
 **Začerněný údaj, který je v dokumentu ještě jinde.** Pruh odstraní jen to, co je pod ním, jméno ale bývá i v názvu dokumentu, v záložce,

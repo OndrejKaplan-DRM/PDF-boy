@@ -12,7 +12,7 @@ from functools import lru_cache
 
 import pymupdf
 
-from . import comments, outline, search, textfix, tools
+from . import catalog, comments, outline, search, textfix, tools
 
 DIGITS = 5                                                         # od tolika číslic je číslo údaj, ne letopočet nebo číslo strany
 ALONE = 3                                                          # jedno slovo se hledá, jen když je pruh krátký (nejvýš tolik slov)
@@ -263,7 +263,7 @@ def clean(doc: pymupdf.Document, texts: list[str]) -> None:
             for key, k in (("Contents", "content"), ("T", "title"), ("Subj", "subject")):
                 if new.get(k) != said.get(k):
                     doc.xref_set_key(a.xref, key, pymupdf.get_pdf_str(new[k]))
-                    doc.xref_set_key(a.xref, "RC", "null")         # naformátovaná kopie téhož textu
+                    catalog.unset(doc, a.xref, "RC")               # naformátovaná kopie téhož textu
 
 
 def _blocked(known: list[Secret], text: str) -> str:
