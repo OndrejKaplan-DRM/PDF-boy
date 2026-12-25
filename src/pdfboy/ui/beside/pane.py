@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QMenu, QSplitter, 
 
 from ...core import textdiff
 from .. import glyphs, link_ui, theme, windows
+from ..ops import plural
 from ..view import PageView
 from . import ask_file
 from .diffs import Differences
@@ -332,7 +333,7 @@ class Pane(QWidget):
         text = self.view.selected_text(lines=lines)
         if text:
             QGuiApplication.clipboard().setText(text)
-            self.win.statusBar().showMessage(f"Zkopírováno {len(text)} znaků z dokumentu vpravo.", 3500)
+            self.win.statusBar().showMessage(f"Zkopírováno z dokumentu vpravo: {plural(len(text), 'znak', 'znaky', 'znaků')}.", 3500)
         return bool(text)
 
     # ---------- společný posun a zvětšení ----------

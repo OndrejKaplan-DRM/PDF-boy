@@ -138,7 +138,7 @@ def summary(rep: dict) -> str:
     if rep["nejistych_slov"] or rep["nejistych_bunek"]:
         out.append(f"Ke kontrole (žlutě): slov {rep['nejistych_slov']}, buněk tabulek {rep['nejistych_bunek']}.")
     if rep["kontroly"]:
-        out.append("\nPřepočet tabulek nesedí – zkontrolujte čísla podle originálu:")
+        out.append("\nPřepočet tabulek nesedí – zkontroluj čísla podle originálu:")
         out += [f"• {k}" for k in rep["kontroly"][:12]]
     other = [w for w in rep["varovani"] if "tabulka: řádek" not in w]
     if other:

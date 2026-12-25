@@ -364,7 +364,7 @@ def _read(tool, src: str, numbers: list[int], todo: list[int], seen, doc, mixed:
                     n = int(ev.get("ke_kontrole") or 0)
                     if progress:
                         progress(done, len(todo), {"strana": i + 1, "semafor": "přečteno",
-                                                   "proc": f"ke kontrole {n} slov" if n else "bez označených slov"})
+                                                   "proc": f"slov ke kontrole: {n}" if n else "bez označených slov"})
         if job.contract and job.pdf is not None:                   # smlouva 1: všechny stránky najednou z MODEL.json
             say("přebírám přečtený text od OCR-boy")
             where = {n: k for k, n in enumerate(numbers)}

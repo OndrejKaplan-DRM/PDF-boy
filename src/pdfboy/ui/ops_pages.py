@@ -91,7 +91,7 @@ def extract(win):
             tab.refresh()
         except ValueError as e:
             _msg(win, str(e))
-    _msg(win, f"Vytaženo {len(idx)} stran → {ans['path']}", 8000)
+    _msg(win, f"Vytaženo: {plural(len(idx))} → {ans['path']}", 8000)
     if ans["open"]:
         win.open_path(ans["path"])
 
@@ -122,7 +122,7 @@ def replace_page(win):
     except Exception:
         count = 1
     if count > 1:
-        n, ok = QInputDialog.getInt(win, "Která strana", f"Soubor má {count} stran. Použít stranu:", 1, 1, count)
+        n, ok = QInputDialog.getInt(win, "Která strana", f"Soubor má {plural(count)}. Použít stranu:", 1, 1, count)
         if not ok:
             return
         page = n - 1
@@ -158,7 +158,7 @@ def split(win):
         dialogs.error(win, "Rozdělení se nepodařilo", str(e))
         return
     prog.close()
-    _msg(win, f"Vzniklo {len(files)} souborů ve složce {ans['folder']}", 10000)
+    _msg(win, f"Rozděleno na {plural(len(files), 'soubor', 'soubory', 'souborů')} ve složce {ans['folder']}", 10000)
     return files
 
 
@@ -186,7 +186,7 @@ def export_images(win):
         dialogs.error(win, "Export se nepodařil", str(e))
         return
     prog.close()
-    _msg(win, f"Uloženo {len(files)} obrázků do {ans['folder']}", 10000)
+    _msg(win, f"Uloženo: {plural(len(files), 'obrázek', 'obrázky', 'obrázků')} do {ans['folder']}", 10000)
     return files
 
 

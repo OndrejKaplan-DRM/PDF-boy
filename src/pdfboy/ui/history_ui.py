@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QMenu, QToolButton
 
+from .ops import plural
+
+STEPS = ("krok", "kroky", "kroků")
+
 SHOWN = 15
 
 
@@ -28,7 +32,7 @@ def _switch(win, tab):
     tab.refresh()
     tab.view.viewport().update()
     win.update_ui()
-    win.statusBar().showMessage(f"Odložená větev je zpět: {n} kroků čeká pod „Znovu“. Tu, ve které jsi byl, jsem odložila místo ní.", 8000)
+    win.statusBar().showMessage(f"Odložená větev je zpět, pod „Znovu“ má {plural(n, *STEPS)}. Tu, ve které jsi byl, jsem odložila místo ní.", 8000)
 
 
 def _fill(win, menu: QMenu, back: bool):
@@ -78,5 +82,5 @@ def refresh(win, tab):
     if tab and lost and getattr(tab, "_branch_seen", None) != id(tab.vdoc._branch):
         tab._branch_seen = id(tab.vdoc._branch)
         if not ahead:
-            win.statusBar().showMessage(f"Udělal jsi novou úpravu po kroku zpět: {len(lost)} kroků „Znovu“ jsem odložila, ne zahodila – "
-                                        "vrátíš je v nabídce u tlačítka Znovu.", 9000)
+            win.statusBar().showMessage(f"Udělal jsi novou úpravu po kroku zpět: {plural(len(lost), *STEPS)} „Znovu“ jsem odložila, ne zahodila. "
+                                        "Vrátit to jde v nabídce u tlačítka Znovu.", 9000)

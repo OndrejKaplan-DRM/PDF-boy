@@ -127,8 +127,9 @@ class MainWindow(FindMixin, QMainWindow):
 
     def open_path(self, path: str, page: int | None = None) -> DocTab | None:
         path = os.path.abspath(path)
+        here = os.path.normcase(path)                              # „c:\smlouvy“ a „C:\Smlouvy“ je ve Windows táž složka
         for t in windows.tabs(self):                               # i v jiném okně: dvě kopie téhož souboru by si práci přepisovaly
-            if t.path == path:
+            if t.path and os.path.normcase(os.path.abspath(t.path)) == here:
                 t.win.tabs.setCurrentWidget(t)
                 if t.win is not self:
                     windows.lift(t.win)
@@ -255,7 +256,7 @@ class MainWindow(FindMixin, QMainWindow):
             if tab.path:
                 self.folder.set_folder(os.path.dirname(tab.path), tab.path)
             if self.findbar.isVisible():
-                self.find_start()
+                self.find_start(turned=True)
         if self.side.currentWidget() is self.annot_panel:
             self.annot_panel.refill(tab)
         self.tell_beside("tab_changed")

@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QInputDialog
 
 from ..core import docinfo, search as csearch
 from . import dialogs
-from .ops import _msg
+from .ops import _msg, plural
 
 
 def active_view(win):
@@ -38,7 +38,7 @@ def copy(win, lines: bool = False):
     text = tab.view.selected_text(lines=lines)
     if text:
         QGuiApplication.clipboard().setText(text)
-        _msg(win, f"Zkopírováno {len(text)} znaků" + ("." if lines else " po odstavcích; po řádcích Ctrl+Shift+C."), 3500)
+        _msg(win, f"Zkopírováno: {plural(len(text), 'znak', 'znaky', 'znaků')}" + ("." if lines else " po odstavcích; po řádcích Ctrl+Shift+C."), 3500)
         from . import ocr_ui
         ocr_ui.hint(win, "copy")                                   # rozbitá vrstva skenu → nabídnout rozpoznat znovu (D-039)
     else:
@@ -163,7 +163,7 @@ def find_in_folder(win, needle: str | None = None, folder: str | None = None, re
             return
         needle, folder, recursive = ans["needle"], ans["folder"], ans["rec"]
     files = csearch.list_pdfs(folder, recursive)
-    win.results.clear(f"Hledám „{needle}“ v {len(files)} souborech…")
+    win.results.clear(f"Hledám „{needle}“ ve složce…", needle)
     win.side.setCurrentWidget(win.results)
     win.dock.show()
     prog = dialogs.Progress(win, "Hledám ve složce…", len(files))
@@ -181,6 +181,6 @@ def find_in_folder(win, needle: str | None = None, folder: str | None = None, re
             total += 1
             win.results.add(f"{os.path.basename(path)} · str. {page + 1}: {snip}", (path, page), path)
     prog.close()
-    win.results.head.setText(f"„{needle}“: {total} stran s nálezem v {found_files} souborech z {len(files)}"
-                             + (f" ({skipped} přeskočeno – heslo nebo vada)" if skipped else ""))
+    win.results.head.setText(f"„{needle}“: stran s nálezem {total}, souborů {found_files} z {len(files)}"
+                             + (f" (přeskočeno {skipped}: heslo nebo vada)" if skipped else ""))
     return total

@@ -183,6 +183,7 @@ class ResultsPanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.source: tuple | str = ""                              # (dokument, cesta, hledaný text, volby); hledání ve složce: jen text
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         self.head = QLabel("Hledání: Ctrl+F v dokumentu, Ctrl+Shift+F ve složce")
@@ -195,18 +196,19 @@ class ResultsPanel(QWidget):
         self.list.itemClicked.connect(lambda it: self.jump.emit(it.data(Qt.ItemDataRole.UserRole)))
         self.list.itemActivated.connect(lambda it: self.jump.emit(it.data(Qt.ItemDataRole.UserRole)))
 
-    def clear(self, head: str = ""):
+    def clear(self, head: str = "", source: tuple | str = ""):
         self.list.clear()
         self.head.setText(head)
+        self.source = source
 
-    def add(self, text: str, data, tip: str = ""):
+    def add(self, text: str, data, tip: str = "", at: int | None = None):
         if self.list.count() >= 3000:
             return
         it = QListWidgetItem(text)
         it.setData(Qt.ItemDataRole.UserRole, data)
         if tip:
             it.setToolTip(tip)
-        self.list.addItem(it)
+        self.list.insertItem(self.list.count() if at is None else at, it)
 
 
 class FolderPanel(QWidget):

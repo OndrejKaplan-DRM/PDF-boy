@@ -182,7 +182,7 @@ class Review:
         m = self.current_mark()
         info = self.doc.marks.get(m[3]) if m else None
         if not m or not info or not info.get("alt"):
-            self.statusBar().showMessage("U tohoto místa program jiné čtení nemá – opravte ho přepsáním.", 5000)
+            self.statusBar().showMessage("U tohoto místa program jiné čtení nemá – oprav ho přepsáním.", 5000)
             return
         self._busy = True
         try:
@@ -286,8 +286,8 @@ class Review:
             elif n[UNSURE]:
                 strip.read.setText(f"Ke kontrole zbývá <b>{n[UNSURE]}</b> míst. Tlačítko „Další“ (F3) skočí na první z nich.")
             else:
-                strip.read.setText("<b>Všechna označená místa jsou zkontrolovaná.</b> Uložte výsledek: Uložit Word / Uložit Excel.")
-            strip.why.setText("Nejisté místo je žluté. Klikněte do něj: ukáže se výřez originálu a jiné čtení." if n[UNSURE] else "")
+                strip.read.setText("<b>Všechna označená místa jsou zkontrolovaná.</b> Ulož výsledek: Uložit Word / Uložit Excel.")
+            strip.why.setText("Nejisté místo je žluté. Klikni do něj: ukáže se výřez originálu a jiné čtení." if n[UNSURE] else "")
             strip.ok_btn.setEnabled(False)
             strip.alt_btn.setEnabled(False)
             strip.next_btn.setEnabled(bool(n[UNSURE]))
@@ -309,7 +309,7 @@ class Review:
                 parts.append(f"program přečetl: „{escape(info['orig'])}“")
             strip.read.setText(" &nbsp;·&nbsp; ".join(parts))
             if not n[UNSURE]:                                       # hotovo: říct, co dál, i když kurzor stojí na místě
-                strip.why.setText("Všechna označená místa jsou zkontrolovaná. Uložte výsledek: Uložit Word / Uložit Excel.")
+                strip.why.setText("Všechna označená místa jsou zkontrolovaná. Ulož výsledek: Uložit Word / Uložit Excel.")
             else:
                 strip.why.setText(("Proč: " + info["why"]) if info.get("why") else "")
             strip.ok_btn.setEnabled(m[2] == UNSURE)

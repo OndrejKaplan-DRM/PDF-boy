@@ -16,6 +16,7 @@ from . import dialogs, windows
 from .ops import _msg, plural
 
 PAGES_MIME = "application/x-pdfboy-strany"     # ve schránce systému jen značka; strany samy drží okno (win.page_clip)
+DOCS = ("dokument", "dokumenty", "dokumentů")
 DROP_ASK, DROP_MERGE, DROP_OPEN = "zeptat", "sloucit", "zvlast"       # hodnoty nastavení files.drop_many
 
 
@@ -29,13 +30,13 @@ def merge_open(win, tabs: list | None = None):
         tabs = marked if len(marked) >= 2 else None
     if tabs is None:
         if len(every) < 2:
-            dialogs.info(win, "Sloučit otevřené dokumenty", "Otevřený je jen jeden dokument. Další otevřete, "
-                         "nebo použijte Soubor → Sloučit soubory do nového dokumentu.")
+            dialogs.info(win, "Sloučit otevřené dokumenty", "Otevřený je jen jeden dokument. Další otevři, "
+                         "nebo použij Soubor → Sloučit soubory do nového dokumentu.")
             return None
         ans = dialogs.ask(win, "Sloučit otevřené dokumenty", [
             {"key": f"t{i}", "label": "Dokumenty" if i == 0 else "", "kind": "bool", "default": True,
              "text": t.vdoc.name + (" (neuložené změny)" if t.vdoc.dirty else "")} for i, t in enumerate(every)],
-            "Sloučí se v pořadí záložek, neuložené změny se vezmou, jak jsou. Pořadí stran pak upravíte v organizéru.\n"
+            "Sloučí se v pořadí záložek, neuložené změny se vezmou, jak jsou. Pořadí stran pak upravíš v organizéru.\n"
             "Tip: Ctrl+klik nebo Shift+klik na záložky je označí rovnou.", ok_text="Sloučit")
         if ans is None:
             return None
@@ -55,7 +56,7 @@ def merge_open(win, tabs: list | None = None):
     tab = win.add_tab(v)
     tab.set_organizer(True)
     win.update_ui()
-    _msg(win, f"Sloučeno {len(tabs)} dokumentů, {v.page_count} stran. Pořadí uprav tažením, pak Uložit kopii (F2).", 10000)
+    _msg(win, f"Sloučeno: {plural(len(tabs), *DOCS)}, {plural(v.page_count)}. Pořadí uprav tažením, pak Uložit kopii (F2).", 10000)
     return tab
 
 
@@ -78,7 +79,7 @@ def mark_tab(win, index: int, shift: bool) -> int:
     paint_marks(win)
     n = len(marks)
     if n >= 2:
-        _msg(win, f"Označeno {n} dokumentů – sloučit: Soubor → Sloučit otevřené dokumenty (Ctrl+Shift+M). "
+        _msg(win, f"Označeno: {plural(n, *DOCS)}. Sloučit: Soubor → Sloučit otevřené dokumenty (Ctrl+Shift+M). "
                   "Klik bez Ctrl označení zruší.", 12000)
     return n
 

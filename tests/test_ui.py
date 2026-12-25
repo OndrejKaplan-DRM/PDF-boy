@@ -73,7 +73,7 @@ def test_search(win, app, pdfs, tmp_path):
     win.find_start()
     settle(win, app)
     assert tab.search.current == (6, 0) and tab.view.current == 6
-    assert "1 nálezů" in win.findbar.info.text() and win.results.list.count() == 1
+    assert win.findbar.info.text() == "1 nález" and win.results.list.count() == 1
     win.findbar.edit.setText("kůň")
     win.find_start()
     settle(win, app)

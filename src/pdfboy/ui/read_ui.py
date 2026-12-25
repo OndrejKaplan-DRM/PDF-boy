@@ -22,7 +22,7 @@ def start(win, scope: str = "all", profile: str = "rychly", again: str | None = 
     scans, mixed, bad = ocr_ui.scan_pages(tab), tab._ocr_scan[2], ocr_ui.bad_layer_pages(tab)
     if not scans and not mixed and not bad:                        # dokument s textem: číst není co, převést jde
         pick, _ = dialogs.choose(win, TITLE, "V tomto dokumentu není sken ani obrázek s textem – text už v něm je a jde "
-                                 "označit, hledat i kopírovat.\n\nChcete ho převést do Wordu a Excelu? Otevře se pracovní kopie "
+                                 "označit, hledat i kopírovat.\n\nChceš ho převést do Wordu a Excelu? Otevře se pracovní kopie "
                                  "vedle originálu; uloží se až tlačítky Uložit Word / Uložit Excel.",
                                  ["Převést do Wordu a Excelu"])
         if pick == 0:

@@ -8,6 +8,7 @@ from PySide6.QtPrintSupport import QPrintDialog, QPrinter, QPrinterInfo, QPrintP
 
 from ..core import look
 from . import dialogs
+from .ops import plural
 
 MAX_PIXELS = 40_000_000        # strop na jednu vykreslenou stranu (A0 ve 300 DPI by nešlo do paměti)
 
@@ -101,7 +102,7 @@ def print_dialog(win):
     prog = dialogs.Progress(win, "Tisknu…", len(rows))
     try:
         n = paint_pages(printer, tab.vdoc, rows, win.cfg.get("print.dpi"), True, prog.step)
-        win.statusBar().showMessage(f"Odesláno na tiskárnu: {n} stran.", 6000)
+        win.statusBar().showMessage(f"Odesláno na tiskárnu: {plural(n)}.", 6000)
     except Exception as e:
         dialogs.error(win, "Tisk se nepodařil", str(e))
     finally:

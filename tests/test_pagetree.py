@@ -131,6 +131,22 @@ def test_file_without_any_page_stays_empty(tmp_path):
         assert pagetree.mend(doc) is None
 
 
+def test_file_cut_off_in_the_middle(win, pdfs, tmp_path, monkeypatch):
+    """Přerušené stahování: zbytek stran jde uložit a je řečeno, kolik jich chybí. Když nezbylo nic čitelného, otevře se česká chyba."""
+    from pdfboy.ui import xfa_ui
+    tab = win.open_path(pdfs["vadny"])                             # první dvě třetiny souboru o dvanácti stranách
+    assert (tab.vdoc.page_count, tab.vdoc.main.lost) == (9, 3) and xfa_ui.hint(win)
+    assert "chybí v něm 3 strany z 12" in win.ocr_bar.label.text()
+    tab.vdoc.save_as(str(tmp_path / "uložený.pdf"))
+    with pymupdf.open(tmp_path / "uložený.pdf") as saved:
+        assert saved.page_count == 9 and all(saved[i].get_text().strip() for i in range(8))
+    told, stub = [], tmp_path / "zbytek.pdf"
+    monkeypatch.setattr(dialogs, "error", lambda _w, title, text: told.append(text))
+    stub.write_bytes(open(pdfs["text"], "rb").read()[:3000])
+    assert win.open_path(str(stub)) is None
+    assert len(told) == 1 and "nezbyla v něm žádná čitelná strana (původně jich měl 12)" in told[0]
+
+
 def test_password_and_rights_survive_the_repair(tmp_path):
     path, out = str(tmp_path / "zamčený.pdf"), str(tmp_path / "uložený.pdf")
     doc = pymupdf.open()

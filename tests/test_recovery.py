@@ -8,7 +8,7 @@ import pymupdf
 import pytest
 
 from pdfboy.config import Config
-from pdfboy.core import annots, recovery
+from pdfboy.core import annots, recovery, safeio
 from pdfboy.core.vdoc import PageRef, VDoc
 from pdfboy.ui import dialogs
 from uihelp import copy_of, settle
@@ -139,6 +139,34 @@ def test_saved_or_closed_document_leaves_nothing_behind(app, win, work, pdfs):
     dialogs.confirm_hook = lambda *a: True
     win.cmd.run("file.save_over")
     assert not os.path.exists(folder) and not tab.vdoc.dirty
+
+
+@pytest.mark.parametrize("which", ["zdroj", "popis", ""])
+def test_snapshot_that_failed_once_is_written_again_in_full(app, win, work, pdfs, monkeypatch, which):
+    """Na disku chvíli nebylo místo nebo soubor držel antivirus. Další pokus musí zapsat všechno, i kopii dokumentu, na které otisk stojí."""
+    win._start_recovery()
+    tab = win.open_path(copy_of(pdfs, "text", work))
+    pages = tab.vdoc.page_count
+    tab.vdoc.delete([0])
+    real = safeio.atomic_write_bytes
+
+    def full(path, data):
+        if os.path.basename(path).startswith(which):
+            raise OSError(28, "na disku není místo")
+        real(path, data)
+    with monkeypatch.context() as m:
+        m.setattr(safeio, "atomic_write_bytes", full)
+        assert win.keeper.tick(force=True) == 1
+    assert win.keeper.tick(force=True) == 1, "zkusí to znovu, i když se v dokumentu nic nezměnilo"
+    folder = os.path.join(win.keeper.session.folder, win.keeper.key(tab))
+    assert recovery.load(folder)[0].page_count == pages - 1 and win.keeper.tick(force=True) == 0
+    old = os.path.join(folder, "zdroj-0-9.pdf")                    # stará verze, kterou nejde smazat, otisk nezneplatní
+    open(old, "w").close()
+    tab.vdoc.rotate([0], 90)
+    with monkeypatch.context() as m:
+        m.setattr(os, "remove", lambda path: (_ for _ in ()).throw(PermissionError(13, "drží ho antivirus")))
+        assert win.keeper.tick(force=True) == 1
+    assert win.keeper.tick(force=True) == 0 and recovery.load(folder)[0].pages[0].rot == 90
 
 
 def test_crash_and_restore_in_a_new_window(app, tmp_path, work, pdfs):

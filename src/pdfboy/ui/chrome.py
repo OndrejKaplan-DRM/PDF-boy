@@ -154,7 +154,14 @@ def build_side(win):
     win.outline.jump.connect(lambda row, high: win.tab() and (win.tab().set_organizer(False), win.tab().view.goto(row, high)))
     win.results.jump.connect(win._result_jump)
     win.folder.openFile.connect(lambda p: win.open_path(p))
-    win.dock.visibilityChanged.connect(lambda v: None if win._closing or win.dock_quiet else win.cfg.set("ui.sidebar", bool(v)))
+    win.dock.visibilityChanged.connect(lambda v: _panel_seen(win, bool(v)))
+
+
+def _panel_seen(win, on: bool):
+    """Zapamatuje si, jestli člověk chce boční panel. Panel, který zmizel jen s celým oknem (minimalizace, plocha Win+D), vypnutý není:
+    jinak by po zavření z hlavního panelu Windows příště chyběl."""
+    if not (win._closing or win.dock_quiet) and (on or win.dock.isHidden()):
+        win.cfg.set("ui.sidebar", on)
 
 
 def build_status(win):

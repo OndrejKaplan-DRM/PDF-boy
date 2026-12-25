@@ -16,9 +16,9 @@ from ..core import docinfo, safeio
 from . import dialogs, job as jobs, xfa_ui
 
 COLORS = {"zelená": "#2e7d32", "žlutá": "#b58900", "červená": "#c62828"}
-MEANING = {"zelená": "spolehlivé ke čtení a hledání; čísla ověřte namátkou",
-           "žlutá": "zkontrolujte označená místa, hlavně čísla",
-           "červená": "na rozpoznaný text nespoléhejte; důležité údaje opište z obrazu"}
+MEANING = {"zelená": "spolehlivé ke čtení a hledání; čísla ověř namátkou",
+           "žlutá": "zkontroluj označená místa, hlavně čísla",
+           "červená": "na rozpoznaný text nespoléhej; důležité údaje opiš z obrazu"}
 MAX_ROWS = 400
 
 
@@ -67,7 +67,7 @@ def missing_text(win) -> str:
 
 READ_TEXT = "Přečíst sken"
 READ_TIP = ("Přečte text ze skenu nebo obrázku a ukáže ho vedle originálu ke kontrole nejistých míst.\n"
-            "Uloží se až potom, co řeknete: do Wordu, do Excelu nebo jako PDF s textem. Originál se nemění.")
+            "Uloží se až potom, co řekneš: do Wordu, do Excelu nebo jako PDF s textem. Originál se nemění.")
 
 
 class HintBar(QFrame):
@@ -229,7 +229,7 @@ def tab_changed(win):
 def _ask(win, tab, who: str, boy, scans: list, mixed: list, bad: list, replace: bool) -> dict | None:
     """Dialog „OCR s volbami“: rozsah, výstupy a způsob čtení. None = storno."""
     cur = tab.view.current
-    scope = [("all", f"všechny strany bez textu ({len(scans)})" + (f" a obrázky na {len(mixed)} stranách s textem" if mixed else ""))]
+    scope = [("all", f"všechny strany bez textu ({len(scans)})" + (f" a obrázky na stranách s textem ({len(mixed)})" if mixed else ""))]
     if replace:
         scope = [("all", f"strany s rozbitým textem ({len(bad)}{'+' if tab.vdoc.page_count > 40 else ''}) a strany bez textu ({len(scans)})")]
     if cur in scans or cur in mixed:
@@ -252,7 +252,7 @@ def _ask(win, tab, who: str, boy, scans: list, mixed: list, bad: list, replace: 
         way],
         lead + ("Rozbitý text skenu se v kopii nahradí novým rozpoznáním; obraz stránek zůstane stejný.\n" if replace else "") +
         "Originál zůstane beze změny; výstupy se uloží vedle něj. Rozpoznávání běží na pozadí a jde zrušit.\n"
-        "Čísla, data a jména po OCR vždy zkontrolujte podle obrazu – program ukáže, kde hlavně.", ok_text="Rozpoznat")
+        "Čísla, data a jména po OCR vždy zkontroluj podle obrazu – program ukáže, kde hlavně.", ok_text="Rozpoznat")
 
 
 def start(win, options: dict | None = None, replace: bool = False):
@@ -270,7 +270,7 @@ def start(win, options: dict | None = None, replace: bool = False):
     bad = bad_layer_pages(tab) if replace else []
     if not scans and not mixed and not bad:
         dialogs.info(win, "OCR", "Dokument už text má a nejsou v něm obrázky – není co rozpoznávat.\n\n"
-                                  "Jak dobře by OCR četlo právě tento typ dokumentu, zjistíte příkazem „Vyzkoušet OCR na tomto dokumentu“.")
+                                  "Jak dobře by OCR četlo právě tento typ dokumentu, zjistíš příkazem „Vyzkoušet OCR na tomto dokumentu“.")
         return
     ans = options or _ask(win, tab, who, boy, scans, mixed, bad, replace)
     if ans is None:

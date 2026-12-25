@@ -13,9 +13,9 @@ from . import docinfo, safeio
 GREEN_UNCERTAIN = 0.04           # nejvýš tolik nejistých slov pro zelenou
 RED_UNCERTAIN = 0.15             # nad tolik nejistých slov je stránka červená
 MARK = docinfo.OWN_MARK          # klíčové slovo v kopii po OCR: vrstva je naše (docinfo.own_layer)
-GRADES = {"zelená": "text je spolehlivý ke čtení a hledání; čísla ověřte namátkou",
-          "žlutá": "zkontrolujte označená místa, hlavně čísla",
-          "červená": "na rozpoznaný text nespoléhejte; důležité údaje opište z obrazu"}
+GRADES = {"zelená": "text je spolehlivý ke čtení a hledání; čísla ověř namátkou",
+          "žlutá": "zkontroluj označená místa, hlavně čísla",
+          "červená": "na rozpoznaný text nespoléhej; důležité údaje opiš z obrazu"}
 
 
 def strip_text(page: pymupdf.Page):

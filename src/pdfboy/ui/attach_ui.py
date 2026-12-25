@@ -105,7 +105,8 @@ class AttachDialog(QDialog):
         except OSError as e:
             dialogs.error(self, "Přílohu nejde uložit", f"{path}\n\n{e}")
         if done:
-            self.win.statusBar().showMessage(f"Uloženo: {done[0] if len(done) == 1 else f'{len(done)} souborů do {os.path.dirname(done[0])}'}", 8000)
+            many = f"{ops.plural(len(done), 'soubor', 'soubory', 'souborů')} do {os.path.dirname(done[0])}"
+            self.win.statusBar().showMessage(f"Uloženo: {done[0] if len(done) == 1 else many}", 8000)
         return done
 
     def add(self, files: list[str] | None = None):

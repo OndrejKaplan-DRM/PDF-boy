@@ -287,7 +287,7 @@ def page_from_contract(index: int, s: dict) -> Page:
             hand = state == "rukou"
             text = str(w["text"])
             words.append(Word(text, q, state in ("nejiste", "rukou"), alt_from_why(text, why),
-                              (["možná rukopis – ověřte z obrazu"] if hand else []) + [x for x in why if x != "rukopis?"], hand,
+                              (["možná rukopis – ověřit z obrazu"] if hand else []) + [x for x in why if x != "rukopis?"], hand,
                               bool(w.get("tucne"))))
         page.lines.append(Line(words, base, size, [f for f in ln.get("priznaky") or [] if isinstance(f, str)]))
     page.tables = [g for g in (_contract_grid(t) for t in s.get("tabulky") or []) if g]

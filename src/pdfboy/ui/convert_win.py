@@ -17,6 +17,7 @@ from ..core.conv_model import Doc, Para, Picture, Table
 from . import convert_build, dialogs
 from .convert_doc import BLOCK, PAGE, UNSURE, build_document, export_model
 from .convert_review import CONFIRMED, FIXED, Review
+from .ops import plural
 
 
 # ---------- okno ----------
@@ -60,7 +61,7 @@ class ConvertWindow(Review, QMainWindow):
         n = self.tally()
         checks = self.report.get("kontroly") or []
         txt = (f"PRACOVNÍ KOPIE – {'čtení skenu' if self.reading else 'převod z'} „{os.path.basename(self.base)}“"
-               f"{self._read_by()}. Originál se nemění; uloží se jen to, co uložíte tlačítky Uložit Word / Uložit Excel"
+               f"{self._read_by()}. Originál se nemění; uloží se jen to, co uložíš tlačítky Uložit Word / Uložit Excel"
                f"{' / Uložit PDF s textem' if self.pdf_copy else ''}.  Ke kontrole (žlutě): {n[UNSURE]}")
         if n[CONFIRMED] or n[FIXED]:
             txt += f" · potvrzeno {n[CONFIRMED]} · opraveno {n[FIXED]}"
@@ -218,7 +219,7 @@ class ConvertWindow(Review, QMainWindow):
         cur = self.edit.textCursor()
         t = cur.currentTable()
         if t is None:
-            self.statusBar().showMessage("Kurzor není v tabulce – klikněte do tabulky, kterou chcete kopírovat.", 5000)
+            self.statusBar().showMessage("Kurzor není v tabulce – klikni do tabulky, kterou chceš kopírovat.", 5000)
             return
         model = export_model(self.doc, self.images)
         starts = [f.firstPosition() for f in self.doc.rootFrame().childFrames() if hasattr(f, "cellAt")]
@@ -226,7 +227,7 @@ class ConvertWindow(Review, QMainWindow):
         tables = model.tables()
         if 0 <= idx < len(tables):
             QApplication.clipboard().setText(conv_xlsx.tsv(tables[idx]))
-            self.statusBar().showMessage(f"Tabulka ({len(tables[idx].rows)} řádků) je ve schránce – v Excelu Ctrl+V.", 5000)
+            self.statusBar().showMessage(f"Tabulka ({plural(len(tables[idx].rows), 'řádek', 'řádky', 'řádků')}) je ve schránce – v Excelu Ctrl+V.", 5000)
 
     # uložení
     def _target(self, ext: str) -> str:

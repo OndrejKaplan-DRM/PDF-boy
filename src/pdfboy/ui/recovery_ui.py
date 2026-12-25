@@ -55,7 +55,7 @@ class Keeper(QObject):
                 continue
             t0 = time.perf_counter()
             try:
-                jobs.append(self.session.snapshot(key, tab.vdoc, tab.mtime))
+                jobs.append((key, self.session.snapshot(key, tab.vdoc, tab.mtime)))
             except Exception:
                 self.next[key] = now + 60                          # otisk je záchranná síť: chyba nesmí rušit práci
                 continue
@@ -70,11 +70,11 @@ class Keeper(QObject):
 
     def _write(self, jobs: list, wait: bool) -> None:
         def run():
-            for j in jobs:
+            for key, job in jobs:
                 try:
-                    j()
-                except OSError:
-                    pass                                           # plný nebo odpojený disk: příště se zkusí znovu
+                    job()
+                except OSError:                                    # plný nebo odpojený disk, soubor drží antivirus: příště se zkusí znovu
+                    self.session.unwritten(key)
         self.thread = threading.Thread(target=run, name="obnova", daemon=True)
         self.thread.start()
         if wait:

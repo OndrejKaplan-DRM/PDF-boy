@@ -46,7 +46,7 @@ def verify_saved(path: str, pages: int, password: str | None, before: dict[int, 
         if doc.needs_pass and not (password and doc.authenticate(password)):
             raise OSError("uložený soubor nejde otevřít zadaným heslem")
         if doc.page_count != pages:
-            raise OSError(f"uložený soubor má {doc.page_count} stran místo {pages}")
+            raise OSError(f"uložený soubor má jiný počet stran: {doc.page_count} místo {pages}")
         for i, now in ink(doc, list(before)).items():
             if before[i] > 0.05 and now < before[i] * 0.6:
                 raise OSError(f"na straně {i + 1} uloženého souboru chybí část obsahu")

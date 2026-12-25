@@ -1,13 +1,23 @@
 # Změny
 
-## 0.19.2 – 2026-12-25 (poškozené PDF, ve kterém chybí strana)
+## 0.19.2 – 2026-12-25 (poškozené PDF, záchrana práce, hledání)
 
 **Soubor s poškozeným seznamem stran se otevře, jde upravit i uložit.** Vzniká přerušeným kopírováním a někdy při slučování jiným
 programem. Dřív se takový soubor neotevřel („bad page number“), nebo se otevřel a skončil při ukládání chybou „cycle in page tree“. Když
 byl v něm počet stran menší než skutečnost, strany navíc se nezobrazily a v uložené kopii chyběly bez jediného slova.
 
 **Je vidět, kolik stran chybí.** Žlutý pruh nad dokumentem: „Soubor je poškozený, chybí v něm 1 strana z 6.“ Totéž řekne vložení takového
-souboru do jiného dokumentu a okno Info. Poškozený soubor na disku se otevřením nemění.
+souboru do jiného dokumentu a okno Info. Když v souboru nic čitelného nezbylo, otevření to napíše česky. Soubor na disku se nemění.
+
+**Záchrana neuložené práce po neúspěšném zápisu.** Když se průběžná kopie rozdělaného dokumentu jednou nepovedla zapsat (plný disk,
+antivirus), program ji považoval za hotovou a znovu ji nezapsal. Teď zápis opakuje celý.
+
+**Hledání.** Klik na nález v panelu funguje i po zavření lišty hledání a vrátí se k dokumentu, ve kterém se hledalo. Přepnutí záložky
+s otevřenou lištou už neodskočí od čteného místa. Seznam z hledání ve složce po kliknutí zůstane a otevře přesně tu stranu, na kterou jsi
+klikl. Nálezy jsou po řadě stran a Esc v dokumentu zhasne zvýraznění.
+
+**Drobnosti.** Minimalizované okno už nevypne boční panel pro příští spuštění. Tentýž soubor se ve Windows neotevře dvakrát kvůli jiné
+velikosti písmen v cestě. Počty jsou česky („1 nález“, „3 soubory“) a program na žádném místě nevyká.
 
 ## 0.19.1 – 2026-12-25 (začerněný údaj i tam, kde na straně není vidět)
 

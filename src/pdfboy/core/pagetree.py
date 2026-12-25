@@ -104,6 +104,17 @@ def mend(doc) -> int | None:
     return lost
 
 
+def readable(doc) -> bool:
+    """Zbyla v srovnaném souboru aspoň jedna strana, na které něco je? Z useknutého souboru umí zůstat jen prázdné listy."""
+    for i in range(doc.page_count):
+        try:
+            if doc.xref_get_key(doc.page_xref(i), "Contents")[0] == "null" or any(map(doc.xref_is_stream, doc[i].get_contents())):
+                return True                                        # strana, která žádný obsah mít nemá, je v pořádku
+        except Exception:
+            continue
+    return False
+
+
 def rewritten(doc, encryption: int) -> bytes:
     """Srovnaný dokument jako nový soubor. Nečitelné objekty, na které už nic neodkazuje, se nezapíšou (jinak by zápis skončil chybou)."""
     return doc.tobytes(garbage=1, encryption=encryption)

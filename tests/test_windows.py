@@ -200,6 +200,14 @@ def test_same_file_is_never_open_twice(win, pair, app, tmp_path):
     dialogs.path_hook = None
 
 
+def test_same_file_in_other_letter_case_is_the_same_file(win, pair, app, monkeypatch):
+    """Windows na velikosti písmen v cestě nehledí: příkazový řádek pošle „c:\\smlouvy\\a.pdf“, Průzkumník „C:\\Smlouvy\\A.pdf“."""
+    a, b = pair
+    monkeypatch.setattr(os.path, "normcase", str.lower)
+    assert win.open_path(a.path.upper(), 3) is a and win.tab() is a and a.view.current == 3
+    assert names(win) == ["a.pdf", "b.pdf"]
+
+
 def test_pages_travel_between_windows(win, pair, app):
     a, b = pair
     n, m = a.vdoc.page_count, b.vdoc.page_count
@@ -342,6 +350,20 @@ def test_second_start_goes_to_the_window_used_last(win, pair, app, tmp_path, pdf
 
 
 # ---------- co mají okna společné ----------
+def test_minimized_window_does_not_switch_the_side_panel_off(win, pair, app):
+    """S minimalizovaným oknem zmizí i panel, ale vypnutý není: příští start ani nové okno o něj nesmí přijít."""
+    win.dock.show()
+    win.showMinimized()
+    pump(app)
+    assert win.cfg.get("ui.sidebar") is True
+    win.showNormal()
+    pump(app)
+    win.cmd.run("view.sidebar")                                    # vypnout ho může jen člověk
+    assert win.dock.isHidden() and win.cfg.get("ui.sidebar") is False
+    win.cmd.run("view.sidebar")
+    assert win.cfg.get("ui.sidebar") is True
+
+
 def test_buttons_and_keys_change_everywhere(win, pair, app):
     other = windows.move_out(win).win
     mybar.pin(win, "page.split")

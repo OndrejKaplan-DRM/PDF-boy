@@ -32,8 +32,8 @@ def _t(s: str) -> str:
 # to byla předtím“): zvýraznění textu a výplň buňky podle stavu, podrobnosti v komentáři Wordu u místa.
 HIGHLIGHT = {"nejiste": "yellow", CONFIRMED: "green", FIXED: "cyan"}
 SHADE = {"nejiste": "FFF59D", CONFIRMED: "C8E6C9", FIXED: "BBDEFB"}
-LEGEND = ("Značky převodu z PDF-boy: žlutě = nejisté čtení (zkontrolujte podle originálu), zeleně = při kontrole potvrzeno, "
-          "modře = při kontrole opraveno. Komentáře smažete najednou: Revize → Odstranit → Odstranit všechny komentáře; "
+LEGEND = ("Značky převodu z PDF-boy: žlutě = nejisté čtení (zkontrolovat podle originálu), zeleně = při kontrole potvrzeno, "
+          "modře = při kontrole opraveno. Komentáře jdou smazat najednou: Revize → Odstranit → Odstranit všechny komentáře; "
           "barvy: vybrat vše a Barva zvýraznění textu → Žádná barva.")
 
 
@@ -52,7 +52,7 @@ def note_of(x) -> str:
     if mark == CONFIRMED:
         return "Při kontrole potvrzeno; program si čtením nebyl jistý." + alt + why
     if mark and (alt or why):
-        return "Nejisté čtení – zkontrolujte podle originálu." + alt + why
+        return "Nejisté čtení – zkontrolovat podle originálu." + alt + why
     return ""
 
 

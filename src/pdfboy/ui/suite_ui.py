@@ -55,7 +55,7 @@ def fill(win, menu: QMenu) -> None:
         act.setStatusTip(it["tip"])
     if not items:
         if not win.tab():
-            text = "(nejdřív otevřete dokument)"
+            text = "(nejdřív otevři dokument)"
         elif any(not t.problem for t in _suite().tools()):         # sourozenec tu je, ale tenhle soubor v okně neotvírá
             text = "(nástroje sady Boy vedle PDF-boy tento soubor neotvírají)"
         else:
@@ -77,7 +77,7 @@ def popup(win) -> None:
 def _saved_file(win, tab, tool) -> str | None:
     """Soubor, který sourozenec dostane. Rozdělaný dokument se nepředává potichu ve staré podobě."""
     if not tab.path:
-        dialogs.info(win, "Otevřít v…", f"Dokument ještě není uložený.\n\nNejdřív ho uložte (Uložit kopii, F2), "
+        dialogs.info(win, "Otevřít v…", f"Dokument ještě není uložený.\n\nNejdřív ho ulož (Uložit kopii, F2), "
                                         f"pak ho {tool.name} otevře.")
         return None
     if not os.path.isfile(tab.path):

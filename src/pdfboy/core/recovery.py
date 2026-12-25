@@ -6,6 +6,7 @@ pořadí stran; znovu se zapisuje jen to, co se změnilo. Zaheslovaný zdroj zů
 k začernění jsou jen označená. Po uložení nebo zavření dokumentu se jeho otisk smaže."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -96,8 +97,14 @@ class Session:
             safeio.atomic_write_bytes(os.path.join(folder, NOTE), json.dumps(note, ensure_ascii=False).encode("utf-8"))
             for f in os.listdir(folder):                           # starší verze zdrojů až po zapsaném popisu
                 if f not in keep_names:
-                    os.remove(os.path.join(folder, f))
+                    with contextlib.suppress(OSError):             # drží ji antivirus: smaže se příště, otisk je platný i s ní
+                        os.remove(os.path.join(folder, f))
         return job
+
+    def unwritten(self, key: str) -> None:
+        """Zápis otisku se nepovedl: příště se zapíše celý znovu, i když se v dokumentu mezitím nic nezměnilo."""
+        if key in self.docs:
+            self.docs[key] = {"state": None, "files": {}}
 
     def drop(self, key: str) -> None:
         """Dokument je uložený nebo zavřený: otisk už není potřeba."""

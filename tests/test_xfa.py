@@ -103,7 +103,7 @@ def test_merging_says_that_the_form_itself_did_not_come(app, win, tmp_path, pdfs
 
 
 def test_ordinary_documents_say_nothing(app, win, pdfs):
-    for key in ("text", "formular", "vadny"):
+    for key in ("text", "formular"):
         win.open_path(pdfs[key])
         assert uihelp.wait(app, lambda: hasattr(win.tab(), "_xfa"), 5)
         assert not bar(win), key

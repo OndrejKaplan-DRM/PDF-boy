@@ -64,6 +64,11 @@ def open_source(path: str, password: str | None = None, *, fit_a4: bool = False,
         doc = pymupdf.open(stream=data, filetype="pdf")
         if password is not None:
             doc.authenticate(password)
+        if not pagetree.readable(doc):
+            whole = doc.page_count + lost
+            doc.close()
+            raise ValueError(f"Soubor je poškozený a nezbyla v něm žádná čitelná strana (původně jich měl {whole}). Stáhni ho nebo si ho "
+                             "vyžádej znovu.")
     owners.settle(doc)
     return Source(path, doc, data=data, password=password, lost=lost)
 
@@ -510,7 +515,7 @@ class VDoc:
         out = doc or self.build(rows)
         try:
             if expect is not None and out.page_count != expect:
-                raise OSError(f"sestavený dokument má {out.page_count} stran místo {expect}")
+                raise OSError(f"sestavený dokument má jiný počet stran: {out.page_count} místo {expect}")
             kw = self.save_options(out, garbage, deflate)
             if kw["garbage"] == 4:
                 catalog.share_pictures(out)

@@ -39,7 +39,7 @@ def compare_docs(a: pymupdf.Document, b: pymupdf.Document) -> dict:
     only_a = sum(1 for p in pairs if p[2] == "jen ve staré")
     only_b = sum(1 for p in pairs if p[2] == "jen v nové")
     if not (changed or only_a or only_b):
-        summary = f"{'Dokumenty jsou shodné' if scans else 'Text obou dokumentů je shodný'} ({len(ta)} stran)."
+        summary = f"{'Dokumenty jsou shodné' if scans else 'Text obou dokumentů je shodný'} (počet stran: {len(ta)})."
     else:
         summary = f"Změněných stran: {changed}, jen ve staré verzi: {only_a}, jen v nové verzi: {only_b}."
     if scans:

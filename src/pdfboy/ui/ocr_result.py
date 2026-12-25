@@ -74,9 +74,9 @@ class ResultDialog(QDialog):
         for col, width in enumerate((230, 230, 110)):
             self.tree.setColumnWidth(col, width)
         lay.addWidget(self.tree, 1)
-        foot = QLabel("Klik na řádek ukáže místo v dokumentu. Nahoře jsou čísla – ta kontrolujte nejdřív. Co program neoznačil, "
+        foot = QLabel("Klik na řádek ukáže místo v dokumentu. Nahoře jsou čísla – ta kontroluj nejdřív. Co program neoznačil, "
                       "může být i tak špatně. <b>Potvrdit a opravit</b> čtení jde v kontrole: tlačítko vlevo dole otevře text "
-                      "vedle originálu, nejistá místa projdete jedno po druhém a výsledek uložíte do Wordu a Excelu.")
+                      "vedle originálu, nejistá místa projdeš jedno po druhém a výsledek uložíš do Wordu a Excelu.")
         foot.setWordWrap(True)
         lay.addWidget(foot)
         box = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)

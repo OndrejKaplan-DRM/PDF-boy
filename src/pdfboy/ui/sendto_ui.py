@@ -21,7 +21,7 @@ def describe(st: dict) -> tuple[str, str]:
     if st["stav"] == "nejsou":
         return (f"PDF-boy může přidat do nabídky „Odeslat do“ dva zástupce:\n{names}\n\n{how}\n\n"
                 f"Vzniknou dva malé soubory ve složce:\n{st['slozka']}\nNic se neinstaluje a nic se nezapisuje do registru; "
-                f"stejným tlačítkem je zase odeberete.", "Přidat")
+                f"stejným tlačítkem je zase odebereš.", "Přidat")
     if st["stav"] == "jsou":
         return (f"V nabídce „Odeslat do“ jsou zástupci:\n{names}\n\n{how}\n\nSložka: {st['slozka']}", "Odebrat")
     return (f"V nabídce „Odeslat do“ jsou zástupci PDF-boy, ale nevedou na tento program (složka PDF-boy se přesunula, "

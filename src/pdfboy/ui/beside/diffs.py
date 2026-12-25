@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
 
 from ...core import textdiff, textfix
 from .. import glyphs, theme
+from ..ops import plural
 
 SLICE = 0.012            # kolik sekund smí čtení textu vzít najednou, aby okno zůstalo živé
 SHOWN = 2000             # víc řádků seznam neukazuje (dva úplně jiné dokumenty)
@@ -194,7 +195,7 @@ class Differences(QWidget):
             it.setToolTip("\n→\n".join(_short(t, 900) for t in texts))
             self.list.addItem(it)
         if len(self.changes) > SHOWN:
-            self.list.addItem(f"… a dalších {len(self.changes) - SHOWN} rozdílů (všechny jsou v „Kopírovat seznam“)")
+            self.list.addItem(f"… a ještě {plural(len(self.changes) - SHOWN, 'rozdíl', 'rozdíly', 'rozdílů')} (všechny jsou v „Kopírovat seznam“)")
         self.list.setCurrentRow(-1)
         self.list.blockSignals(False)
         for b in (self.b_prev, self.b_next, self.b_copy):
