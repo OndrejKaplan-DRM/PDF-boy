@@ -175,8 +175,11 @@ class ObjectsMixin:
         """Pravý klik vybere poznámku, které se nabídka bude týkat, ať je to vidět; jinde výběr zruší."""
         i = self.page_at(pos)
         hit = annots.annot_at(self.vdoc, i, self.to_page(i, pos)) if i >= 0 else None
+        self.pick(i, hit["xref"] if hit else 0)
+
+    def pick(self, i: int, xref: int):
         self._ghost = None
-        self.picked = next((n for n in self.things(i)[0] if n["xref"] == hit["xref"]), None) if hit else None
+        self.picked = next((n for n in self.things(i)[0] if n["xref"] == xref), None) if xref else None
         self.viewport().update()
 
     def drop_pick(self):

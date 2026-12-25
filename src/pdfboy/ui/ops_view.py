@@ -12,6 +12,9 @@ from . import dialogs, opener
 from .ops import _msg, plural
 
 
+VEILED = " Místa označená k začernění jsou v kopii jako █."
+
+
 def active_view(win):
     """Zobrazení, se kterým se právě pracuje: pravá polovina, když je v ní klávesnice, jinak dokument v záložce."""
     if win.beside is not None and win.beside.tab is not None and win.beside.view.hasFocus():
@@ -21,7 +24,8 @@ def active_view(win):
 
 
 def copy(win, lines: bool = False):
-    """Označený text do schránky: běžně po odstavcích, lines=True přesně po řádcích, jak jsou na straně."""
+    """Označený text do schránky: běžně po odstavcích, lines=True přesně po řádcích, jak jsou na straně. Bez něj poznámka, na
+    kterou se kliklo."""
     tab = win.tab()
     if tab and active_view(win) is not tab.view:
         win.beside.copy(lines)
@@ -32,15 +36,19 @@ def copy(win, lines: bool = False):
     if ops_tabs.on_pages(win, tab):                                # v organizéru a v náhledech se kopírují strany (D-063)
         ops_tabs.copy_pages(win)
         return
-    text = tab.view.selected_text(lines=lines)
+    text = tab.view.selected_text(lines=lines, out=True)
     if text:
         QGuiApplication.clipboard().setText(text)
-        _msg(win, f"Zkopírováno: {plural(len(text), 'znak', 'znaky', 'znaků')}" + ("." if lines else " po odstavcích; po řádcích Ctrl+Shift+C."), 3500)
+        said = f"Zkopírováno: {plural(len(text), 'znak', 'znaky', 'znaků')}" + ("." if lines else " po odstavcích; po řádcích Ctrl+Shift+C.")
+        _msg(win, *((said + VEILED, 9000) if "█" in text and tab.vdoc.redact_pending else (said, 3500)))
         from . import ocr_ui
         ocr_ui.hint(win, "copy")                                   # rozbitá vrstva skenu → nabídnout rozpoznat znovu (D-039)
     else:
-        from . import ocr_ui
-        ocr_ui.hint(win, "select")                                 # na skenu není co kopírovat → nabídnout OCR
+        from . import note_clip, ocr_ui
+        if hit := note_clip.target(win):
+            note_clip.copy(win, hit)
+        else:
+            ocr_ui.hint(win, "select")                             # na skenu není co kopírovat → nabídnout OCR
 
 
 def select_all(win):

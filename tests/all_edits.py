@@ -4,7 +4,7 @@ Zkoušky z nich skládají situace, na které by jednotlivé testy nemyslely: ú
 a uložením. Nová úprava = nový řádek v EDITS."""
 import pymupdf
 
-from pdfboy.core import annots, attach, comments, edits, links, outline_edit, resize, retype
+from pdfboy.core import annots, attach, comments, edits, links, noteclip, outline_edit, resize, retype
 
 SECRET = "Pihovatý"
 PICTURE = pymupdf.Rect(72, 300, 272, 360)
@@ -91,6 +91,7 @@ EDITS = {                                                          # jméno: (ú
     "vyřízená poznámka": (lambda v: comments.set_done(v, 2, _old(v)), lambda d: len(notes(d, 2)) == 2),
     "posunutá poznámka": (lambda v: edits.place_annot(v, 2, _old(v), pymupdf.Rect(300, 300, 320, 320)), lambda d: spots(d, 2)[0].x0 > 290),
     "smazaná poznámka": (lambda v: annots.delete_annot(v, 2, _old(v)), lambda d: notes(d, 2) == []),
+    "zkopírovaná poznámka": (lambda v: noteclip.put(v, [0, 1], noteclip.take(v, 2, _old(v))), lambda d: "Stará" in notes(d) and notes(d, 1) == ["Stará"]),
     "zvýraznění": (lambda v: annots.markup(v, 1, [word(v, 1, "Smlouva")]), lambda d: len(notes(d, 1)) == 1),
     "psaní do stránky": (lambda v: annots.typewriter(v, 1, (72, 500), "Souhlasím"), lambda d: "Souhlasím" in notes(d, 1)),
     "kreslení": (lambda v: edits.shape(v, 1, "obdélník", [pymupdf.Point(60, 400), pymupdf.Point(300, 480)]), lambda d: len(notes(d, 1)) == 1),

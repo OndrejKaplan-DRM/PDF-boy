@@ -14,7 +14,7 @@ from pdfboy.ui import dialogs, ops, ops_pages, ops_tabs, ops_view, printing
 
 from all_edits import EDITS, PICTURE, SECRET, dark_pictures, make, word
 from second_reader import everything
-from uihelp import pump
+from uihelp import pump, wait
 
 NAME = "Pihovaty Dvorek"
 SPOT = pymupdf.Rect(70, 84, 260, 112)                              # místo se jménem; na druhé straně je táž strana otočená
@@ -179,6 +179,57 @@ def test_pictures_and_text_leave_blackened(app, win, tab, tmp_path):
     assert black(QGuiApplication.clipboard().image(), SPOT, 150 / 72)
     assert black(tab.view.render_clip(1, SPOT, dpi=144), (0, 0, *turned(SPOT, high).br - turned(SPOT, high).tl), 2), "výřez z otočené strany"
     assert v.marked() == (2, 0) and v.dirty and NAME in v.load(0).get_text(), "v okně zůstává jen značka, jde ji vrátit"
+
+
+def test_copied_text_leaves_blackened(app, win, tab):
+    """Jméno je na straně pod značkou pořád vidět, do mailu ale nesmí: zkopírovaný text ho má jako █, na otočené straně taky."""
+    tab.view.select_all()
+    ops_view.copy(win)
+    text = QGuiApplication.clipboard().text()
+    assert text.split() == ["█" * 8, "█" * 6] * 2 + ["nic"] and "█" in win.statusBar().currentMessage()
+    ops_view.copy(win, lines=True)
+    assert QGuiApplication.clipboard().text().split() == text.split()
+    assert "Dvorek" in tab.view.selected_text(), "hledání vybraného slova a název záložky uvnitř programu dál čtou, co je na straně"
+    tab.vdoc.undo()
+    tab.refresh()
+    tab.view.select_all()
+    ops_view.copy(win)
+    assert QGuiApplication.clipboard().text().split() == NAME.split() * 2 + ["nic"] and "█" not in win.statusBar().currentMessage()
+
+
+def test_only_the_covered_letters_are_blackened(app, win, tmp_path):
+    """Pruh přes část slova: zbytek slova je na straně i po začernění, takže zůstane i v kopii."""
+    path = str(tmp_path / "b.pdf")
+    with pymupdf.open() as d:
+        d.new_page().insert_text((72, 104), "Smlouva: Dvorek/Pihovaty s.r.o.", fontname="cour", fontsize=10)
+        d.save(path)
+    t = win.open_path(path)
+    annots.redact_mark(t.vdoc, 0, [pymupdf.Rect(72 + 16 * 6 + 0.5, 92, 72 + 24 * 6 - 0.5, 108)])
+    t.view.select_all()
+    ops_view.copy(win)
+    assert QGuiApplication.clipboard().text() == "Smlouva: Dvorek/████████ s.r.o."
+    t.vdoc.save_as(str(tmp_path / "ven.pdf"))
+    assert "Dvorek/" in everything(str(tmp_path / "ven.pdf")) and "Pihovaty" not in everything(str(tmp_path / "ven.pdf"))
+
+
+def test_other_half_and_list_of_differences_leave_blackened(app, win, tab, tmp_path):
+    path = str(tmp_path / "b.pdf")
+    with pymupdf.open() as d:
+        for _i in range(3):
+            d.new_page().insert_text((72, 104), "jina veta", fontsize=18)
+        d.save(path)
+    win.open_path(path)
+    win.cmd.run("tool.compare")                                    # vlevo druhý soubor, vpravo ten se značkami
+    half = win.beside
+    assert half.tab is tab and wait(app, lambda: not half.foot.busy(), 20)
+    half.view.select_all()
+    assert half.copy()
+    text = QGuiApplication.clipboard().text()
+    assert "nic" in text and "█" in text and "Dvorek" not in text
+    assert any("Dvorek" in c.new_text for c in half.foot.changes), "v okně seznam říká, co na stranách je"
+    half.foot.copy_list()
+    text = QGuiApplication.clipboard().text()
+    assert "Dvorek" not in text and "Pihovaty" not in text and "█████" in text and "jina veta" in text
 
 
 def test_print_leaves_blackened(app, tab, tmp_path):

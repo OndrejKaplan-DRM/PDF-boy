@@ -217,9 +217,19 @@ class Differences(QWidget):
         rows = ["strana vlevo\tstrana vpravo\trozdíl\ttext vlevo\ttext vpravo"]
         for ch in self.changes:
             a, b = self.pages(ch)
-            rows.append(f"{a}\t{b}\t{KINDS[ch.kind][0]}{' (záhlaví nebo zápatí)' if ch.running else ''}\t{ch.old_text}\t{ch.new_text}")
+            texts = "\t".join(self._leaving(*side) for side in zip(self._docs, (ch.old, ch.new), (ch.old_text, ch.new_text)))
+            rows.append(f"{a}\t{b}\t{KINDS[ch.kind][0]}{' (záhlaví nebo zápatí)' if ch.running else ''}\t{texts}")
         QGuiApplication.clipboard().setText("\n".join(rows))
         self._copied(f"Seznam rozdílů je ve schránce ({len(self.changes)}).")
+
+    @staticmethod
+    def _leaving(vdoc, spots: list, text: str) -> str:
+        """Text rozdílu do schránky; co čeká na začernění, nejde z programu ven čitelné ani v seznamu (D-119)."""
+        if not vdoc.redact_pending:
+            return text
+        from ...core import leftover
+        dark = any((r * vdoc.to_view(i)).normalize().intersects(box) for i, box in spots for r in leftover.waiting(vdoc, i))
+        return "█████" if dark else text
 
     def _picked(self, row: int):
         if 0 <= row < len(self.changes):

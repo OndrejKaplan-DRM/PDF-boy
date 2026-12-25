@@ -1,5 +1,17 @@
 # Změny
 
+## 0.20.0 – 2026-12-26 (podpis, razítko nebo komentář jde kopírovat; označená místa jdou do schránky začerněná)
+
+**Ctrl+C a Ctrl+V na poznámce.** Klikni na podpis, razítko, komentář, text, kresbu nebo značku začernění, Ctrl+C, a na jiné straně, v jiném
+dokumentu nebo v jiném okně Ctrl+V. Vloží se na totéž místo strany; z nabídky pod pravým tlačítkem tam, kam klikneš. Když v organizéru
+(F4) nebo v náhledech označíš víc stran, vloží se na všechny naráz jedním krokem, takže podpis nebo parafa na každé straně jsou dvě
+klávesy. Ctrl+X poznámku přesune. Na otočené straně stojí rovně, na menší se vejde celá. Do druhého souboru jde jen poznámka sama, ne
+kus dokumentu, ze kterého je; odpovědi na komentář a jeho odškrtnutí zůstávají u originálu a program to řekne.
+
+**Text zkopírovaný z místa označeného k začernění jde ven jako █.** Jméno je do uložení na straně pořád vidět a jde označit myší, takže
+s ním šlo omylem i do mailu. Teď je v kopii místo něj █, i když pruh zakrývá jen kus slova, v pravé polovině okna i v seznamu rozdílů,
+a program to řekne. Totéž dřív dostal tisk, obrázky, text a vytažené strany (0.19.2).
+
 ## 0.19.5 – 2026-12-25 (úpravy v poškozeném PDF, začernění a oprava textu na jedné straně, chyby se hlásí)
 
 **Úpravy a začernění se v poškozeném PDF už neztratí.** Některá PDF mají uvnitř drobnou vadu, kterou při čtení není poznat. Knihovna na ni
