@@ -21,10 +21,13 @@ def _root(doc):
     return mu.pdf_dict_get(mu.pdf_trailer(pymupdf._as_pdf_document(doc)), mu.pdf_new_name("Root"))
 
 
-def take(doc) -> dict:
-    """Hodnoty kořene, které skládání stran zahodí (rovnou objekty MuPDF, ať se texty nepřevádějí tam a zpátky)."""
+def take(doc, whole: bool = True) -> dict:
+    """Hodnoty kořene, které skládání stran zahodí (rovnou objekty MuPDF, ať se texty nepřevádějí tam a zpátky).
+    Výtah stran (whole=False) si bere jen formulář: bez seznamu polí by se vyplněná pole při vložení výtahu jinam ztratila."""
     root = _root(doc)
-    got = {k: mu.pdf_dict_get(root, mu.pdf_new_name(k)) for k in KEEP}
+    got = {k: mu.pdf_dict_get(root, mu.pdf_new_name(k)) for k in (KEEP if whole else ("AcroForm",))}
+    if not whole:
+        return {"root": {k: v for k, v in got.items() if v.m_internal}, "names": {}}
     names = mu.pdf_dict_get(root, mu.pdf_new_name("Names"))
     sub = {k: mu.pdf_dict_get(names, mu.pdf_new_name(k)) for k in NAMES} if names.m_internal else {}
     return {"root": {k: v for k, v in got.items() if v.m_internal}, "names": {k: v for k, v in sub.items() if v.m_internal}}
@@ -48,7 +51,7 @@ def put_back(doc, kept: dict, labels: list[dict]) -> None:
 
 
 # ---------- formulář ----------
-def _refs(doc, xref: int, key: str) -> list[int]:
+def refs(doc, xref: int, key: str) -> list[int]:
     kind, val = doc.xref_get_key(xref, key)
     if kind == "xref":
         val = doc.xref_object(int(val.split()[0]), compressed=1)
@@ -56,28 +59,122 @@ def _refs(doc, xref: int, key: str) -> list[int]:
     return [int(x) for x in REF.findall(val)] if kind == "array" else []
 
 
-def _array(xrefs: list[int]) -> str:
+def array(xrefs: list[int]) -> str:
     return "[" + " ".join(f"{x} 0 R" for x in xrefs) + "]"
+
+
+def inherited(doc, xref: int, key: str) -> str:
+    """Vlastnost pole; co nemá samo, má po skupině (Parent)."""
+    for _ in range(20):
+        kind, val = doc.xref_get_key(xref, key)
+        if kind != "null":
+            return val
+        kind, val = doc.xref_get_key(xref, "Parent")
+        if kind != "xref":
+            break
+        xref = int(val.split()[0])
+    return "null"
+
+
+def unsigned(doc, xref: int) -> bool:
+    """Prázdné pole pro elektronický podpis."""
+    return inherited(doc, xref, "FT") == "/Sig" and inherited(doc, xref, "V") == "null"
+
+
+def drop_xfa(doc) -> None:
+    """Formulář z Adobe LiveCycle má hodnoty ještě podruhé (XFA) a Acrobat věří jim: po vyplnění by ukázal ty staré. Platit
+    mají pole na stranách, tak se druhá kopie zahodí."""
+    kind, val = doc.xref_get_key(doc.pdf_catalog(), "AcroForm")
+    if kind in ("xref", "dict"):
+        at, key = (int(val.split()[0]), "XFA") if kind == "xref" else (doc.pdf_catalog(), "AcroForm/XFA")
+        if doc.xref_get_key(at, key)[0] != "null":
+            doc.xref_set_key(at, key, "null")
+
+
+def unsign(doc) -> int:
+    """Podepsaná pole změní na obyčejný obrázek (razítko): ve výtahu a ve sloučeném souboru už podpis platit nemůže a Acrobat by
+    hlásil neplatný podpis, jako by s dokumentem někdo hýbal. Vzhled podpisu na straně zůstane. Vrací jejich počet."""
+    n = 0
+    for i in range(doc.page_count):
+        for x in _widgets(doc, i):
+            if inherited(doc, x, "FT") != "/Sig" or inherited(doc, x, "V") == "null":
+                continue
+            kind, up = doc.xref_get_key(x, "Parent")
+            for k in ("FT", "V", "T", "Ff", "Parent", "MK", "DA", "Lock", "SV", "TU", "TM", "DV", "AA", "Kids"):
+                if doc.xref_get_key(x, k)[0] != "null":
+                    doc.xref_set_key(x, k, "null")
+            doc.xref_set_key(x, "Subtype", "/Stamp")
+            if kind == "xref":
+                up = int(up.split()[0])
+                doc.xref_set_key(up, "Kids", array([k for k in refs(doc, up, "Kids") if k != x]))
+            n += 1
+    if n:
+        kind, val = doc.xref_get_key(doc.pdf_catalog(), "AcroForm")
+        at, prefix = (int(val.split()[0]), "") if kind == "xref" else (doc.pdf_catalog(), "AcroForm/")
+        if kind in ("xref", "dict"):
+            left = [f for f in refs(doc, at, prefix + "Fields") if doc.xref_get_key(f, "Subtype")[1] != "/Stamp"
+                    and not (inherited(doc, f, "FT") == "/Sig" and doc.xref_get_key(f, "V")[0] != "null")]
+            doc.xref_set_key(at, prefix + "Fields", array(left))
+            doc.xref_set_key(at, prefix + "SigFlags", "null")
+    return n
+
+
+def _widgets(doc, i: int) -> list[int]:
+    return [x for x, kind, _n in doc.page_annot_xrefs(i) if kind == pymupdf.PDF_ANNOT_WIDGET]
+
+
+def has_widgets(doc, rows) -> bool:
+    return any(_widgets(doc, i) for i in rows)
+
+
+def _list_fields(doc) -> bool:
+    """Doplní dokumentu seznam polí, když ho nemá, a přitom na stranách pole jsou (výtah z formuláře do verze 0.14.0,
+    některé cizí programy). Bez seznamu by insert_pdf pole mlčky vynechal."""
+    tops: dict[int, None] = {}
+    for i in range(doc.page_count):
+        for x in _widgets(doc, i):
+            for _ in range(20):
+                kind, up = doc.xref_get_key(x, "Parent")
+                if kind != "xref":
+                    break
+                x = int(up.split()[0])
+            tops[x] = None
+    if not tops:
+        return False
+    cat = doc.pdf_catalog()
+    kind, val = doc.xref_get_key(cat, "AcroForm")
+    if kind == "null":
+        form = doc.get_new_xref()
+        doc.update_object(form, "<<>>")
+        doc.xref_set_key(cat, "AcroForm", f"{form} 0 R")
+        kind, val = "xref", f"{form} 0 R"
+    form, prefix = (int(val.split()[0]), "") if kind == "xref" else (cat, "AcroForm/")
+    doc.xref_set_key(form, prefix + "Fields", array(list(tops)))
+    return True
 
 
 def mend_form(doc) -> None:
     """Srovná odkazy mezi stranami a poli: každé políčko ví, na které straně leží (P), a skupina o něm ví (Kids). Vkládání
     stran v PyMuPDF údaj P maže a skládání stran v MuPDF pak políčka bez něj ze skupin vyhodí; přepínače vložené nebo
     zdvojené strany by přestaly být jedna otázka a soubor by už nešlo vložit do jiného."""
-    if not doc.is_form_pdf:
+    if not doc.is_form_pdf and not _list_fields(doc):
         return
+    root, name = _root(doc), mu.pdf_new_name("AcroForm")
+    form = mu.pdf_dict_get(root, name)
+    if not mu.pdf_is_indirect(form):                               # vlastní objekt: jen u něj jde seznam po vložení vrátit
+        mu.pdf_dict_put(root, name, mu.pdf_add_object(pymupdf._as_pdf_document(doc), form))
     for i in range(doc.page_count):
         at = doc.page_xref(i)
-        for x in _refs(doc, at, "Annots"):
+        for x in refs(doc, at, "Annots"):
             if doc.xref_get_key(x, "Subtype")[1] != "/Widget":
                 continue
             if doc.xref_get_key(x, "P")[1] != f"{at} 0 R":
                 doc.xref_set_key(x, "P", f"{at} 0 R")
             kind, up = doc.xref_get_key(x, "Parent")
             if kind == "xref":
-                kids = _refs(doc, int(up.split()[0]), "Kids")
+                kids = refs(doc, int(up.split()[0]), "Kids")
                 if x not in kids:
-                    doc.xref_set_key(int(up.split()[0]), "Kids", _array([*kids, x]))
+                    doc.xref_set_key(int(up.split()[0]), "Kids", array([*kids, x]))
 
 
 def insert_pages(out, doc, a: int, b: int, final: int) -> None:
@@ -99,28 +196,28 @@ def prune_form(doc) -> None:
     cat = doc.pdf_catalog()
     kind, val = doc.xref_get_key(cat, "AcroForm")
     form, prefix = (int(val.split()[0]), "") if kind == "xref" else (cat, "AcroForm/")
-    fields = _refs(doc, form, prefix + "Fields")
+    fields = refs(doc, form, prefix + "Fields")
     if not fields:
         return
     live: set[int] = set()
     for i in range(doc.page_count):
-        live.update(_refs(doc, doc.page_xref(i), "Annots"))
+        live.update(refs(doc, doc.page_xref(i), "Annots"))
 
     def keep(x: int, depth: int = 0) -> bool:
-        kids = _refs(doc, x, "Kids")
+        kids = refs(doc, x, "Kids")
         if not kids or depth > 20:
             return x in live or doc.xref_get_key(x, "Subtype")[1] != "/Widget"
         good = [k for k in kids if keep(k, depth + 1)]
         if len(good) != len(kids):
-            doc.xref_set_key(x, "Kids", _array(good))
+            doc.xref_set_key(x, "Kids", array(good))
         return bool(good)
 
     good = [f for f in fields if keep(f)]
     if len(good) != len(fields):
-        doc.xref_set_key(form, prefix + "Fields", _array(good))
-    order = _refs(doc, form, prefix + "CO")
+        doc.xref_set_key(form, prefix + "Fields", array(good))
+    order = refs(doc, form, prefix + "CO")
     if order:
-        doc.xref_set_key(form, prefix + "CO", _array([x for x in order if x in live]))
+        doc.xref_set_key(form, prefix + "CO", array([x for x in order if x in live]))
 
 
 # ---------- popisky stran ----------

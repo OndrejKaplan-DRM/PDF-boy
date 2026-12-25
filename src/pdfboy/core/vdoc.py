@@ -430,14 +430,16 @@ class VDoc:
         whole = rows is None
         base = 0 if whole and not self.sources[0].synthetic else refs[0].src
         out = self._clone(self.sources[base])
+        if not whole:
+            catalog.unsign(out)
+            catalog.drop_xfa(out)
         order, foreign = self._gather(out, base, refs)
         catalog.mend_form(out)
         if order != list(range(out.page_count)):
-            keep = catalog.take(out) if whole else None
+            keep = catalog.take(out, whole)
             labels = self._labels(refs) if whole else []
             out.select(order)
-            if keep is not None:
-                catalog.put_back(out, keep, labels)
+            catalog.put_back(out, keep, labels)
         if foreign:
             self._merge_toc(out, refs, base)
             if whole:
@@ -470,8 +472,9 @@ class VDoc:
             seen.add((r.src, r.index))
         for s, want in extra.items():
             doc, copy = self.sources[s].doc, None
-            if doc.is_form_pdf:                                    # insert_pdf zasahuje do polí ve zdroji, proto bere z kopie
-                doc = copy = self._clone(self.sources[s])
+            if doc.is_form_pdf or catalog.has_widgets(doc, {i for i, _n in want}):
+                doc = copy = self._clone(self.sources[s])          # insert_pdf zasahuje do polí ve zdroji, proto bere z kopie
+                catalog.unsign(copy)
                 catalog.mend_form(copy)
             first: dict[int, int] = {}                             # první výskyt každé strany; další jsou zdvojené
             again: list[tuple[int, int]] = []

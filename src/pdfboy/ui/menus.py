@@ -16,7 +16,7 @@ FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hl
 READ_MORE = ["tool.read_page", "tool.read_full", None, "tool.ocr", "tool.ocr_trial"]
 
 MENUS = [
-    ("&Soubor", ["file.open", "file.explorer", "@recent", "file.merge", "file.merge_open", None, "file.save_over", "file.save_copy", None,
+    ("&Soubor", ["file.open", "file.explorer", "@recent", "file.merge", "file.merge_open", None, "file.save_over", "file.save_copy", "file.save_flat", None,
                  ("Exportovat", ["file.export_images", "file.export_text"]), "file.print", "file.print_preview", None,
                  "file.info", "file.reveal", "file.copy_path", "@open_in", None, "file.close", "file.quit"]),
     ("Ú&pravy", ["edit.undo", "edit.redo", None, "edit.copy", "edit.copy_lines", "edit.cut", "edit.paste", "edit.select_all", "edit.copy_page_image", None,
@@ -46,7 +46,7 @@ TASKS = [
                              "annot.note", "annot.typewriter", "annot.image", "annot.stamp", None,
                              "annot.draw_pen", "annot.draw_line", "annot.draw_arrow", "annot.draw_rect", "annot.draw_ellipse", "annot.draw_style",
                              None, "annot.panel"]),
-    ("Vyplnit a podepsat", ["form.fill", "annot.typewriter", "annot.image", "annot.stamp", None, "sig.verify"]),
+    ("Vyplnit a podepsat", ["form.fill", "annot.typewriter", "annot.image", "annot.stamp", None, "file.save_flat", None, "sig.verify"]),
     ("Začernit citlivé údaje", ["redact.selection", "redact.area", "redact.hits"]),
     ("Text ze skenu", ["tool.read", "tool.read_page", "tool.read_full", None, "tool.ocr", "tool.ocr_trial", None, "tool.convert"]),
     ("Heslo a metadata", ["tool.password", "tool.unlock", None, "tool.meta", "tool.meta_clean"]),

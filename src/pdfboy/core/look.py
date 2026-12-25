@@ -6,8 +6,11 @@ Helvetica) se vloží do souboru jednou a vzhled na ně jen odkazuje (D-070)."""
 from __future__ import annotations
 
 import functools
+from contextlib import contextmanager
 
 import pymupdf
+
+from . import catalog
 
 mu = pymupdf.mupdf
 FALLBACK = "zalozni"                                    # Droid Sans Fallback: ostatní abecedy a značky
@@ -114,11 +117,11 @@ class Canvas:
         pen = f"{rgb(stroke).replace('rg', 'RG').replace(' g', ' G').replace(' k', ' K')} {line:.3g} w " if stroke and line else ""
         self.ops.append(f"q {rgb(fill) + ' ' if fill else ''}{pen}{x0:.3f} {y0:.3f} {x1 - x0:.3f} {y1 - y0:.3f} re {paint} Q")
 
-    def picture(self, xref: int, box=None) -> None:
-        """Obrázek (číslo objektu) přes celou plochu nebo do obdélníku (x0, y0, x1, y1)."""
+    def picture(self, xref: int, box=None, clear: bool = False) -> None:
+        """Obrázek (číslo objektu) přes celou plochu nebo do obdélníku (x0, y0, x1, y1); clear = bílá je průhledná (násobení)."""
         x0, y0, x1, y1 = box or (0, 0, self.w, self.h)
-        self.extra += f"/XObject<</Im {xref} 0 R>>"
-        self.ops.append(f"q {x1 - x0:.3f} 0 0 {y1 - y0:.3f} {x0:.3f} {y0:.3f} cm /Im Do Q")
+        self.extra += f"/XObject<</Im {xref} 0 R>>" + ("/ExtGState<</Mul<</Type/ExtGState/BM/Multiply/AIS false>>>>" if clear else "")
+        self.ops.append(f"q {'/Mul gs ' if clear else ''}{x1 - x0:.3f} 0 0 {y1 - y0:.3f} {x0:.3f} {y0:.3f} cm /Im Do Q")
 
     def form(self, turn: int = 0, group: bool = False) -> int:
         """Hotový vzhled jako objekt dokumentu (Form XObject); `turn` ho otočí, aby na otočené straně stál rovně."""
@@ -219,3 +222,21 @@ def text_field(doc, widget, text: str) -> int:
         cv.text({0: pad, 1: free / 2, 2: free - pad}.get(align, pad), mid, one, size, color, name)
     cv.ops += ["Q", "EMC"]
     return cv.form(turn)
+
+
+# ---------- štítek SIGN ----------
+@contextmanager
+def plain(page):
+    """Strana bez oranžového štítku „SIGN“, který MuPDF kreslí u nepodepsaného pole pro podpis. V dokumentu není a jiné
+    programy ho neukazují, ale vytiskl by se i na úřední formulář. Po dobu kreslení je pole skryté, pak se vrátí jeho stav."""
+    doc, held = page.parent, []
+    for x, kind, _name in page.annot_xrefs():
+        if kind != pymupdf.PDF_ANNOT_WIDGET or not catalog.unsigned(doc, x):
+            continue
+        held.append((x, doc.xref_get_key(x, "F")[1]))
+        doc.xref_set_key(x, "F", "2")
+    try:
+        yield page
+    finally:
+        for x, flags in held:
+            doc.xref_set_key(x, "F", flags)

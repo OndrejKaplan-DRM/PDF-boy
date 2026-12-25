@@ -8,7 +8,7 @@ import subprocess
 
 import pymupdf
 
-from . import ranges, safeio, textfix
+from . import look, ranges, safeio, textfix
 from .vdoc import VDoc, is_encrypted
 
 # ---------- zmenšení ----------
@@ -124,8 +124,8 @@ def export_images(vdoc: VDoc, rows, folder: str, base: str, fmt: str = "png", dp
             break
         ref = vdoc.pages[r]
         m = pymupdf.Matrix(dpi / 72, dpi / 72).prerotate(ref.rot)
-        pix = vdoc.load(r).get_pixmap(matrix=m, alpha=False,
-                                      colorspace=pymupdf.csGRAY if gray else pymupdf.csRGB)
+        with look.plain(vdoc.load(r)) as page:
+            pix = page.get_pixmap(matrix=m, alpha=False, colorspace=pymupdf.csGRAY if gray else pymupdf.csRGB)
         pix.set_dpi(dpi, dpi)
         path = safeio.unique_path(os.path.join(folder, f"{base}_{r + 1:0{width}d}.{fmt}"))
         if fmt == "jpg":

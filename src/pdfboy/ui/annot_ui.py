@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pymupdf
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QInputDialog,
                                QLabel, QListWidget, QListWidgetItem, QPushButton, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
@@ -77,7 +77,7 @@ def on_tool(win, tab, kind: str, i: int, data):
             if text:
                 annots.note(tab.vdoc, i, data, text)
         elif name == "image" and kind == "rect":
-            annots.image(tab.vdoc, i, data, tab.image_path)
+            annots.image(tab.vdoc, i, data, tab.image_path, clear=bool(win.cfg.state.get("image_clear", True)))
             set_tool(win, None)
         elif name == "redact" and kind == "rect":
             annots.redact_mark(tab.vdoc, i, [data])
@@ -132,18 +132,8 @@ def highlight_or_marker(win):
 
 
 def pick_image(win, path: str | None = None):
-    tab = win.tab()
-    if not tab:
-        return
-    if path is None:
-        last = win.cfg.state.get("last_image", "")
-        path, _ = QFileDialog.getOpenFileName(win, "Obrázek k vložení (podpis, razítko)", last,
-                                              "Obrázky (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)")
-        if not path:
-            return
-    win.cfg.state["last_image"] = path
-    tab.image_path = path
-    set_tool(win, "image")
+    from . import sign_ui
+    sign_ui.pick_image(win, path)
 
 
 def delete_at_cursor(win):
@@ -218,6 +208,10 @@ class AnnotPanel(QWidget):
 
 
 # ---------- formulář ----------
+def _as_text(value) -> str:
+    return ", ".join(map(str, value)) if isinstance(value, (list, tuple)) else str(value or "")
+
+
 def fill_form(win, values: dict | None = None):
     tab = win.tab()
     if not tab:
@@ -253,13 +247,13 @@ def fill_form(win, values: dict | None = None):
                 ed.setChecked(f["value"] not in (False, "Off", "", None))
                 table.setCellWidget(r, 2, ed)
             elif f["choices"]:
-                ed = QComboBox()
-                ed.addItems([c if isinstance(c, str) else c[1] for c in f["choices"]])
-                ed.setCurrentText(str(f["value"] or ""))
+                ed, now = QComboBox(), _as_text(f["value"])
+                ed.addItems([now, *f["choices"]] if now not in f["choices"] else f["choices"])     # nevybráno zůstane nevybráno
+                ed.setCurrentText(now)
                 table.setCellWidget(r, 2, ed)
             else:
                 ed = None
-                table.setItem(r, 2, QTableWidgetItem(str(f["value"] or "")))
+                table.setItem(r, 2, QTableWidgetItem(_as_text(f["value"])))
             editors.append(ed)
         table.resizeColumnToContents(0)
         table.horizontalHeader().setStretchLastSection(True)
@@ -279,8 +273,12 @@ def fill_form(win, values: dict | None = None):
                 if ed.currentData() is not None:
                     values[(next(x["row"] for x in every if x["xref"] == ed.currentData()), ed.currentData())] = True
                 continue
-            val = ed.isChecked() if isinstance(ed, QCheckBox) else ed.currentText() if isinstance(ed, QComboBox) else table.item(r, 2).text()
-            values[(f["row"], f["xref"])] = val
+            if isinstance(ed, QCheckBox):
+                val, was = ed.isChecked(), f["value"] not in (False, "Off", "", None)
+            else:
+                val, was = ed.currentText() if ed else table.item(r, 2).text(), _as_text(f["value"])
+            if val != was:                                         # čeho se člověk nedotkl, to se nepřepisuje
+                values[(f["row"], f["xref"])] = val
     n = annots.set_fields(tab.vdoc, values)
     _after_edit(win, tab)
     _msg(win, f"Změněno polí: {n}. Ulož kopii (F2).")
@@ -306,6 +304,11 @@ def verify_signatures(win):
     return results
 
 
+def _save_flat(win):
+    from . import sign_ui
+    return sign_ui.save_flat(win)
+
+
 # ---------- registrace ----------
 def register(win):
     c = win.cmd.add
@@ -319,6 +322,7 @@ def register(win):
     c("annot.typewriter", "Psací stroj (text na stránku)", lambda: set_tool(win, "typewriter"), "T", group=g)
     c("annot.note", "Komentář", lambda: set_tool(win, "note"), "N", group=g)
     c("annot.image", "Vložit obrázek / podpis / razítko…", lambda: pick_image(win), "I", group=g)
+    c("file.save_flat", "Uložit kopii s podpisem napevno…", lambda: _save_flat(win), group="Soubor")
     c("annot.delete", "Smazat poznámku pod kurzorem", lambda: delete_at_cursor(win), group=g)
     c("annot.panel", "Seznam poznámek", lambda: show_panel(win), group=g)
     c("form.fill", "Vyplnit formulář (tabulka polí)…", lambda: fill_form(win), group="Formulář")

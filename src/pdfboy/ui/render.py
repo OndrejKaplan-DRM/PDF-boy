@@ -8,6 +8,7 @@ import pymupdf
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 
+from ..core import look
 from ..core.vdoc import page_matrix
 
 TILE = 1024                       # hrana dlaždice v pixelech obrazovky
@@ -99,7 +100,8 @@ class Renderer(QObject):
         key = (self._sid(src), index)
         dl = self._dls.get(key)
         if dl is None:
-            dl = src.doc[index].get_displaylist()
+            with look.plain(src.doc[index]) as page:
+                dl = page.get_displaylist()
             self._dls[key] = dl
             while len(self._dls) > 8:
                 self._dls.popitem(last=False)
@@ -135,7 +137,8 @@ class Renderer(QObject):
         if rot in (90, 270):
             w, h = h, w
         s = size / max(w, h, 1)
-        pix = page.get_pixmap(matrix=pymupdf.Matrix(s, s).prerotate(rot), alpha=False)
+        with look.plain(page):
+            pix = page.get_pixmap(matrix=pymupdf.Matrix(s, s).prerotate(rot), alpha=False)
         pm = to_qpixmap(pix, self.mode)
         p = QPainter(pm)                               # tenký rámeček, aby bílá strana nesplývala s pozadím
         p.setPen(QColor(0x80, 0x80, 0x80))

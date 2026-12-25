@@ -9,7 +9,7 @@ import time
 
 import pymupdf
 
-from . import look, snap
+from . import catalog, look, snap
 
 STAMPS = {"SCHVÁLENO": (0.05, 0.5, 0.15), "ZAPLACENO": (0.05, 0.5, 0.15), "KOPIE": (0.1, 0.3, 0.7), "VZOR": (0.1, 0.3, 0.7),
           "KONCEPT": (0.45, 0.45, 0.45), "DŮVĚRNÉ": (0.8, 0.1, 0.1), "NEPLATNÉ": (0.8, 0.1, 0.1), "OVĚŘENO": (0.05, 0.5, 0.15)}
@@ -204,3 +204,44 @@ def place_annot(vdoc, row: int, xref: int, rect) -> bool:
                 doc.xref_set_key(xref, "InkList", "[" + "".join("[" + " ".join(f"{v:.3f}" for v in s) + "]" for s in strokes) + "]")
             doc.xref_set_key(xref, "Rect", f"[{to.x0:.3f} {to.y0:.3f} {to.x1:.3f} {to.y1:.3f}]")
     return ed.result is not None
+
+
+# ---------- napevno ----------
+LOOSE = ("Text", "Popup", "FileAttachment", "Link")                # napevno by z nich byla jen ikona bez obsahu
+
+
+def flatten(doc) -> tuple[int, int]:
+    """Poznámky, razítka, podpis z obrázku a vyplněná pole udělá v hotovém dokumentu součástí strany. Lístky s komentářem,
+    přílohy a odkazy zůstanou, jak jsou. Vrací (kolik prvků je napevno, kolik zůstalo lístků)."""
+    mu = pymupdf.mupdf
+    pdf = pymupdf._as_pdf_document(doc)
+    name = mu.pdf_new_name
+
+    def put(page, items: list) -> None:
+        arr = mu.pdf_new_array(pdf, len(items) + 1)
+        for o in items:
+            mu.pdf_array_push(arr, o)
+        mu.pdf_dict_put(page, name("Annots"), arr)
+
+    done = notes = 0
+    aside: dict[int, list] = {}
+    for i in range(doc.page_count):
+        page = mu.pdf_lookup_page_obj(pdf, i)
+        have = mu.pdf_dict_get(page, name("Annots"))
+        every = [mu.pdf_array_get(have, k) for k in range(mu.pdf_array_len(have))]
+        if not every:
+            continue
+        kinds = [mu.pdf_to_name(mu.pdf_dict_get(o, name("Subtype"))) for o in every]
+        texts = {mu.pdf_to_num(o) for o, k in zip(every, kinds) if k == "Text"}
+        # bublina patří ke své poznámce: když je poznámka napevno, bublina s ní končí
+        aside[i] = [o for o, k in zip(every, kinds) if k in LOOSE
+                    and (k != "Popup" or mu.pdf_to_num(mu.pdf_dict_get(o, name("Parent"))) in texts)]
+        firm = [o for o, k in zip(every, kinds) if k not in LOOSE and not (k == "Widget" and catalog.unsigned(doc, mu.pdf_to_num(o)))]
+        notes += len(texts)
+        done += len(firm)
+        put(page, firm)
+    if done:
+        doc.bake(annots=True, widgets=True)
+    for i, loose in aside.items():
+        put(mu.pdf_lookup_page_obj(pdf, i), loose)
+    return done, notes

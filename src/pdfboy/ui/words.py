@@ -13,6 +13,7 @@ WORDS = {
     "file.merge": "dát spojování spojit spojení sloučení sloučit dohromady kombinovat pdf merge combine join přidat více souborů",
     "file.merge_open": "spojování spojit spojení sloučení otevřené záložky dohromady pdf merge combine",
     "file.save_copy": "uložit jako save as kopie jiný název jinam",
+    "file.save_flat": "podpis natrvalo sloučit poznámky se stránkou zploštit zamknout nesmazatelné flatten uložit jako formulář needitovatelný",
     "file.save_over": "uložení save přepsat původní",
     "file.export_images": "uložit jako jpg jpeg png tiff obrázek obrázky fotka převést převod export image",
     "file.export_text": "uložit jako txt převést převod vytáhnout text export",

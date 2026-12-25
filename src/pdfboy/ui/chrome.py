@@ -276,7 +276,7 @@ def update_status(win):
         return
     v, vd = tab.view, tab.vdoc
     n = vd.page_count
-    cur = v.current
+    cur = min(v.current, max(0, n - 1))                             # po kroku zpět může být strana už za koncem
     win.lbl["page"].setText(f"Strana {cur + 1} / {n}")
     win.lbl["zoom"].setText(f"{v.zoom * 100:.0f} %" + ({"width": " (šířka)", "page": " (strana)"}.get(v.fit or "", "")))
     if n:

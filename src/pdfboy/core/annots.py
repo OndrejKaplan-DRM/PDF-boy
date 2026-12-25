@@ -9,7 +9,7 @@ import random
 
 import pymupdf
 
-from . import look, snap
+from . import catalog, look, snap
 
 COLORS = {"žlutá": (1, 0.92, 0.23), "zelená": (0.55, 0.93, 0.55), "růžová": (1, 0.6, 0.8), "modrá": (0.55, 0.8, 1)}
 KINDS = {"highlight": "Zvýraznění", "underline": "Podtržení", "strikeout": "Přeškrtnutí"}
@@ -128,8 +128,9 @@ def note(vdoc, row: int, point, text: str) -> snap.PageEdit:
     return _add(vdoc, row, "Komentář", make)
 
 
-def image(vdoc, row: int, rect, path: str) -> snap.PageEdit:
-    """Obrázek (podpis, razítko) jako razítková poznámka – jde přesunout, smazat i vrátit. Stojí rovně tak, jak je strana vidět."""
+def image(vdoc, row: int, rect, path: str, clear: bool = False) -> snap.PageEdit:
+    """Obrázek (podpis, razítko) jako razítková poznámka – jde přesunout, smazat i vrátit. Stojí rovně tak, jak je strana vidět.
+    clear: bílý papír obrázku je průhledný (barvy se násobí se stranou jako u fixy), text pod podpisem zůstane vidět."""
     pix = pymupdf.Pixmap(path)
     view, turn = vdoc.to_view(row), vdoc.turn(row)
     box = (pymupdf.Rect(rect) * view).normalize()
@@ -146,8 +147,8 @@ def image(vdoc, row: int, rect, path: str) -> snap.PageEdit:
         doc = page.parent
         old = int(doc.xref_get_key(a.xref, "AP/N")[1].split()[0])
         cv = look.Canvas(doc, box.width, box.height)
-        cv.picture(int(doc.xref_get_key(old, "Resources/XObject/I")[1].split()[0]))
-        look.set_look(doc, a.xref, cv.form(turn))
+        cv.picture(int(doc.xref_get_key(old, "Resources/XObject/I")[1].split()[0]), clear=clear)
+        look.set_look(doc, a.xref, cv.form(turn, group=clear))
         return a
     return _add(vdoc, row, "Vložení obrázku", make)
 
@@ -210,6 +211,27 @@ def delete_annot(vdoc, row: int, xref: int) -> bool:
 TEXT_FIELDS = (pymupdf.PDF_WIDGET_TYPE_TEXT, pymupdf.PDF_WIDGET_TYPE_COMBOBOX)
 
 
+def _choices(w) -> list[tuple[str, str]]:
+    """Možnosti výběru jako (co se ukládá, co se ukazuje); formuláře ukládají třeba „CZ“ a ukazují „Česko“."""
+    return [(c, c) if isinstance(c, str) else (c[0], c[1]) for c in w.choice_values or ()]
+
+
+def _shown(w):
+    """Hodnota pole tak, jak ji člověk vidí."""
+    return next((show for keep, show in _choices(w) if keep == w.field_value), w.field_value)
+
+
+def _keep_code(doc, w, code: str) -> None:
+    """Do hodnoty výběru zapíše kód možnosti; na straně zůstane napsaný její text."""
+    x = w.xref
+    for _ in range(20):
+        kind, up = doc.xref_get_key(x, "Parent")
+        if doc.xref_get_key(x, "V")[0] != "null" or kind != "xref":
+            break
+        x = int(up.split()[0])
+    doc.xref_set_key(x, "V", pymupdf.get_pdf_str(code))
+
+
 def form_fields(vdoc) -> list[dict]:
     out = []
     for row in range(vdoc.page_count):
@@ -218,7 +240,7 @@ def form_fields(vdoc) -> list[dict]:
                 if w.field_type == pymupdf.PDF_WIDGET_TYPE_SIGNATURE or w.field_type == pymupdf.PDF_WIDGET_TYPE_BUTTON:
                     continue
                 out.append({"row": row, "xref": w.xref, "name": w.field_name or "", "type": w.field_type_string,
-                            "value": w.field_value, "choices": list(w.choice_values or []) if w.choice_values else [],
+                            "value": _shown(w), "choices": [show for _keep, show in _choices(w)],
                             "label": w.field_label or "", "rect": pymupdf.Rect(w.rect)})
         except Exception:
             continue
@@ -275,8 +297,8 @@ def field(vdoc, row: int, xref: int) -> dict | None:
     for w in page.widgets() or ():
         if w.xref == xref:
             flags = w.field_flags or 0
-            return {"xref": xref, "type": w.field_type_string, "value": w.field_value, "on": w.field_value not in (False, "Off", "", None),
-                    "choices": [c if isinstance(c, str) else c[1] for c in w.choice_values or ()], "multiline": bool(flags & 4096),
+            return {"xref": xref, "type": w.field_type_string, "value": _shown(w), "on": w.field_value not in (False, "Off", "", None),
+                    "choices": [show for _keep, show in _choices(w)], "multiline": bool(flags & 4096),
                     "limit": max(0, w.text_maxlen or 0)}
     return None
 
@@ -294,12 +316,17 @@ def set_fields(vdoc, values: dict) -> int:
                     new = bool(new) if not isinstance(new, str) else new.strip().lower() in ("1", "ano", "true", "yes", "x")
                 if w.field_type == pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON and (not new or w.field_value not in (False, "Off", "", None)):
                     continue                                       # přepínač jde jen zapnout; ostatní ve skupině zhasnou samy
-                if w.field_value != new:
+                if _shown(w) != new:
+                    code = next((keep for keep, show in _choices(w) if show == new), new)
                     w.field_value = new
                     w.update()
+                    if code != new:
+                        _keep_code(page.parent, w, code)
                     if w.field_type == pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON:
                         _name_state(page.parent, w)
                     if w.field_type in TEXT_FIELDS and isinstance(new, str) and look.needs_own(new):
                         look.set_look(page.parent, w.xref, look.text_field(page.parent, w, new))
                     changed += 1
+            if changed:
+                catalog.drop_xfa(page.parent)
     return changed

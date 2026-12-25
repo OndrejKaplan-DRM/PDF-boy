@@ -9,8 +9,11 @@ import difflib
 
 import pymupdf
 
-from . import snap
+from . import leading, snap
 from .faces import Blank, Faces, plain_name
+
+
+FLAGS = pymupdf.TEXTFLAGS_TEXT & ~pymupdf.TEXT_PRESERVE_LIGATURES
 
 
 def _level(d) -> pymupdf.Matrix:
@@ -28,16 +31,30 @@ def text_at(vdoc, row: int, rects: list) -> dict | None:
     """Řádky pod výběrem připravené k opravě (celé, i s kusy v jiném písmu). None = text tu není."""
     page = vdoc.load(row)
     lines = []
-    for block in page.get_text("rawdict", flags=pymupdf.TEXTFLAGS_TEXT & ~pymupdf.TEXT_PRESERVE_LIGATURES)["blocks"]:
+    for block in page.get_text("rawdict", flags=FLAGS)["blocks"]:
         for ln in block.get("lines", ()):
             level = _level(ln["dir"])
             box = (pymupdf.Rect(ln["bbox"]) * level).normalize()
-            if not any(_touches(box, (pymupdf.Rect(r) * level).normalize()) for r in rects):
+            if min(map(abs, ln["dir"])) > 0.02:                    # šikmý nápis: jen když výběr leží středem na něm
+                box = _bounds(ln, level)
+                if not any(box.contains(((pymupdf.Rect(r).tl + pymupdf.Rect(r).br) / 2) * level) for r in rects):
+                    continue
+            elif not any(_touches(box, (pymupdf.Rect(r) * level).normalize()) for r in rects):
                 continue
             words = _split(ln, level)
             if words:
                 lines.append({"text": " ".join(w["text"] for w in words), "words": words, "dir": ln["dir"]})
     return {"row": row, "lines": lines, "text": "\n".join(ln["text"] for ln in lines)} if lines else None
+
+
+def _bounds(ln: dict, level) -> pymupdf.Rect:
+    """Obrys šikmého řádku v jeho vlastním směru (obal rovnoběžný se stranou je mnohem větší než nápis)."""
+    out = pymupdf.Rect(pymupdf.EMPTY_RECT())
+    for s in ln["spans"]:
+        for c in s["chars"]:
+            at = pymupdf.Point(c["origin"]) * level
+            out |= pymupdf.Rect(at.x, at.y - s["size"], at.x + 0.6 * s["size"], at.y + 0.25 * s["size"])
+    return out
 
 
 def _split(ln: dict, level) -> list[dict]:
@@ -100,15 +117,8 @@ def _replace(vdoc, found: dict, new: str, blank: set) -> dict:
             for extra in range(len(old), len(fresh)):              # řádky navíc pod posledním
                 if fresh[extra]:
                     jobs.append((old[-1]["dir"], [], _below(old[-1], fresh[extra], extra - len(old) + 1, faces, notes)))
-            for d, gone, _put in jobs:
-                level = _level(d)
-                for w in gone:                                     # úzký pruh kolem účaří: sousedních řádků se nesmí dotknout
-                    h = w["y1"] - w["y0"]
-                    strip = pymupdf.Rect(w["x0"] + 0.1, w["y0"] + h * 0.3, w["x1"] - 0.1, w["y1"] - h * 0.3)
-                    if strip.width > 0:
-                        page.add_redact_annot((strip * ~level).normalize(), fill=False, cross_out=False)
-            page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
-                                  text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+            leading.mend(page)
+            _remove(page, [(d, w) for d, gone, _put in jobs for w in gone])
             for d, _gone, put in jobs:
                 for run, at, size, color in put:
                     spots = [_spot(page, at, d, size, x, wide) for _c, x, wide in run.doubt]
@@ -118,6 +128,61 @@ def _replace(vdoc, found: dict, new: str, blank: set) -> dict:
                         if page.get_pixmap(clip=s, dpi=200).samples == was:
                             raise Blank(letter)
     return {"pozn": " ".join(dict.fromkeys(notes)), "zmena": ed.result is not None}
+
+
+def _remove(page, words: list[tuple]) -> None:
+    """Odstraní ze strany slova [(směr, slovo)] a ověří, že zmizela právě ona. Maže se co nejužším pruhem v půli výšky písma:
+    MuPDF bere každé písmeno, jehož obdélníku se pruh dotkne, i když patří jinému řádku. Širší pruh jen na to, co zbylo."""
+    before = _glyphs(page)
+    for cut in (0.46, 0.3):
+        there = _glyphs(page)
+        rest = [(d, w) for d, w in words if any(_take(there.get(c, []), at) for c, at in w["chars"])]
+        if not rest:
+            break
+        for d, w in rest:
+            h = w["y1"] - w["y0"]
+            strip = pymupdf.Rect(w["x0"] + 0.1, w["y0"] + h * cut, w["x1"] - 0.1, w["y1"] - h * cut)
+            if strip.width > 0:
+                page.add_redact_annot((strip * ~_level(d)).normalize(), fill=False, cross_out=False)
+        page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
+                              text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+    _only_ours_gone(before, _glyphs(page), [c for _d, w in words for c in w["chars"]])
+
+
+class Disturbed(ValueError):
+    """Oprava by na straně změnila i něco, na co nikdo nesáhl."""
+
+
+def _glyphs(page) -> dict[str, list]:
+    """Kde na straně stojí která písmena: znak → [(x, y)]."""
+    out: dict[str, list] = {}
+    for block in page.get_text("rawdict", flags=FLAGS)["blocks"]:
+        for ln in block.get("lines", ()):
+            for s in ln["spans"]:
+                for c in s["chars"]:
+                    if not c["c"].isspace():
+                        out.setdefault(c["c"], []).append(c["origin"])
+    return out
+
+
+def _take(have: list, at) -> bool:
+    """Odebere ze seznamu písmeno, které stojí na místě at. Vrací, jestli tam bylo."""
+    k = next((k for k, p in enumerate(have) if abs(p[0] - at[0]) < 0.3 and abs(p[1] - at[1]) < 0.3), None)
+    if k is not None:
+        have.pop(k)
+    return k is not None
+
+
+def _only_ours_gone(before: dict, after: dict, ours: list) -> None:
+    """Ze strany směla zmizet jen písmena opravovaných slov (`ours`: znak, místo); všechna ostatní musí stát, kde stála."""
+    left = {c: list(spots) for c, spots in after.items()}
+    lost = [(c, p) for c, spots in before.items() for p in spots if not _take(left.setdefault(c, []), p)]
+    mine: dict[str, list] = {}
+    for c, p in ours:
+        mine.setdefault(c, []).append(p)
+    if any(not _take(mine.get(c, []), p) for c, p in lost) or any(left.values()):
+        raise Disturbed("Oprava by na straně změnila i jiný text (třeba nápis, který vede přes tenhle řádek). Nic jsem nezměnila; "
+                        "místo opravy můžeš text zakrýt a napsat znovu psacím strojem (T).")
 
 
 def _spot(page, at, d, size: float, x: float, wide: float) -> pymupdf.Rect:
@@ -174,7 +239,7 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
     while behind < len(parts) and parts[behind][0] is None:
         behind += 1
     rest = [p[0] for p in parts[behind:]]
-    if rest and all(p is w for p, w in zip(rest, old[-len(rest):])) and not old[-len(rest) - 1]["tight"]:
+    if 0 < len(rest) < len(old) and all(p is w for p, w in zip(rest, old[-len(rest):])) and not old[-len(rest) - 1]["tight"]:
         room = rest[0]["x0"] - start - sum(p[4] for p in parts[same:behind]) - usual * (behind - same - 1)
         if behind > same and 0.5 * usual <= room <= 1.7 * usual:   # vejde se na místo starého: zbytek řádku se nehne
             parts, old = parts[:behind], old[:-len(rest)]

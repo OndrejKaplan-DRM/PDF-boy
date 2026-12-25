@@ -12,6 +12,8 @@ import re
 
 import pymupdf
 
+from . import leading
+
 COVER = 0.15        # písmeno se odstraní, když pruh zakrývá aspoň tuhle část jeho viditelné plochy
 CORNERS = 4         # kolik konců čar a rohů obdélníků smí pod pruhem být, aby šlo jen o rámeček nebo linku
 
@@ -111,6 +113,10 @@ def _unspeak(doc, pages: set[int]) -> None:
         return
     own = {f"{doc[n].xref} 0 R" for n in pages}
     for x in range(1, doc.xref_length()):
+        try:
+            doc.xref_get_key(x, "Type")
+        except Exception:                                      # díra v číslování objektů (poškozený nebo dvakrát sloučený soubor)
+            continue
         for key in SPOKEN:
             if doc.xref_get_key(x, key)[0] == "string":
                 at = doc.xref_get_key(x, "Pg")
@@ -141,12 +147,14 @@ def finalize_redactions(doc: pymupdf.Document) -> int:
                 page.delete_link(ln)
         # 2) text strany: jen písmena, která pruh opravdu zakrývá
         cores = _covered(page, bars)
+        leading.mend(page)
         if cores:
             for c in cores:
                 page.add_redact_annot(c.quad, fill=False, cross_out=False)
             page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
                                   text=pymupdf.PDF_REDACT_TEXT_REMOVE)
         # 3) obraz a kresba pod celým pruhem, pak černá plocha
+        leading.mend(page)
         paths = page.get_drawings()
         secret = any(_hides(paths, r) for r in bars)
         for r in bars:

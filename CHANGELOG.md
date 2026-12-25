@@ -1,5 +1,33 @@
 # Změny
 
+## 0.14.1 – 2026-12-25 (podpis po ruce, nic se neztratí ani cestou přes schránku)
+
+**Vyplněná pole přežijí i vytažení a schránku** (opravená závažná chyba 0.14.0 a starších). Strana vytažená z formuláře měla pole na
+sobě, ale dokument o nich nevěděl; po vložení do jiného dokumentu se v uloženém souboru **tiše ztratila i s vyplněnými hodnotami**.
+Opraví se i soubory, které takhle vytáhla starší verze nebo jiný program. **Výtahy z vyplněných formulářů vložené jinam zkontroluj.**
+
+**Podpis a razítko z obrázku po ruce**: klávesa I nabídne naposledy použité obrázky s náhledem. Bílý papír naskenovaného podpisu je
+průhledný, takže text pod ním zůstane vidět (v nabídce to jde vypnout).
+
+**Uložit kopii s podpisem napevno** (Soubor, i Nástroje → Vyplnit a podepsat): poznámky, razítka, podpis a vyplněná pole se stanou
+součástí strany, takže je příjemce uvidí v každém programu a nejdou posunout ani smazat. Lístky s komentářem zůstanou lístky.
+
+**Elektronický podpis ve výtahu a ve sloučeném dokumentu** zůstane jako obrázek. Platit tam stejně nemůže a Acrobat dřív hlásil
+neplatný podpis, jako by s dokumentem někdo hýbal. Celý dokument uložený z okna si podpisové pole nechá a program na ztrátu
+platnosti upozorní jako dřív.
+
+**Tisk si pamatuje** tiskárnu, papír, oboustranný a černobílý tisk. Oranžový štítek „SIGN“ u prázdného pole pro podpis se už
+nekreslí ani netiskne. Po vyplnění formuláře z Adobe LiveCycle neukáže Acrobat staré hodnoty.
+
+**Začernění a oprava textu nepohnou ničím jiným na straně** (opravená chyba 0.14.0 a starších). U souborů z Ghostscriptu (běžné
+výstupy tiskáren do PDF) se po uložení posunuly řádky, kterých se začernění netýkalo, až o 8 bodů. Oprava textu si teď před zápisem
+ověří, že ze strany zmizela jen opravovaná slova; když by ubrala třeba z vodoznaku přes stranu, nic nezmění a řekne proč.
+
+**Tabulka „Vyplnit formulář“ zapisuje jen to, čeho ses dotkl.** Dřív po OK vyplnila i nevybrané rozbalovací seznamy jejich první
+možností. Seznamy, které ukazují „Česko“ a ukládají „CZ“, teď ukládají správně kód.
+
+Opraveno: slovo přidané na začátek řádku; začernění šlo zastavit chybou u souborů s dírou v číslování objektů; pád stavového řádku po kroku zpět přes zdvojení strany.
+
 ## 0.14.0 – 2026-12-25 (úpravy přímo v PDF)
 
 **Začernění odstraní i skryté kopie** (D-074, opravená závažná chyba verzí do 0.13.0). Pod pruhem zůstával v souboru text a autor

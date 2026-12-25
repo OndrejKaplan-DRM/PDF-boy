@@ -230,3 +230,30 @@ def test_welcome_sheet_lists_recent_files(make_win, app, pdfs):
     assert item.data(Qt.ItemDataRole.UserRole) == pdfs["text"]
     win.welcome.itemClicked.emit(item)
     assert win.tab() is not None and win.tab().path == pdfs["text"]
+
+
+def test_unsigned_signature_field_has_no_orange_label(make_win, app, pdfs, tmp_path):
+    """Štítek „SIGN“ kreslí u nepodepsaného pole sám MuPDF; v dokumentu není a nesmí být v okně, exportu ani po něm v souboru."""
+    import pymupdf
+    from PySide6.QtGui import QImage
+
+    from pdfboy.core import look, tools
+    from pdfboy.core.vdoc import VDoc
+
+    def orange(samples) -> int:
+        return sum(1 for k in range(0, len(samples) - 2, 3) if samples[k] > 200 and 90 < samples[k + 1] < 200 and samples[k + 2] < 90)
+    v = VDoc.open(pdfs["formular"])
+    page = v.load(0)
+    flags = {x: v.sources[0].doc.xref_get_key(x, "F") for x, *_ in page.annot_xrefs()}
+    assert orange(page.get_pixmap(alpha=False).samples) > 10, "bez opravy tam štítek je (jinak zkouška nic neměří)"
+    with look.plain(page):
+        assert orange(page.get_pixmap(alpha=False).samples) == 0
+    assert flags == {x: v.sources[0].doc.xref_get_key(x, "F") for x, *_ in v.load(0).annot_xrefs()}
+    (png,) = tools.export_images(v, [0], str(tmp_path), "strana")
+    assert orange(pymupdf.Pixmap(png).samples) == 0
+    win = make_win()
+    win.open_path(pdfs["formular"])
+    settle(win, app)
+    img = win.tab().view.grab().toImage().convertToFormat(QImage.Format.Format_RGB888)
+    rows = [bytes(img.constScanLine(y))[:img.width() * 3] for y in range(img.height())]
+    assert sum(orange(r) for r in rows) == 0

@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import pymupdf
 from PySide6.QtCore import QRect
-from PySide6.QtGui import QImage, QPainter
-from PySide6.QtPrintSupport import QPrintDialog, QPrinter, QPrintPreviewDialog
+from PySide6.QtGui import QImage, QPageSize, QPainter
+from PySide6.QtPrintSupport import QPrintDialog, QPrinter, QPrinterInfo, QPrintPreviewDialog
 
+from ..core import look
 from . import dialogs
 
 MAX_PIXELS = 40_000_000        # strop na jednu vykreslenou stranu (A0 ve 300 DPI by nešlo do paměti)
@@ -34,7 +35,8 @@ def paint_pages(printer: QPrinter, vdoc, rows: list[int], dpi: int = 300, fit: b
             if (w_pt * use_dpi / 72) * (h_pt * use_dpi / 72) > MAX_PIXELS:
                 use_dpi = int(72 * (MAX_PIXELS / (w_pt * h_pt)) ** 0.5)
             m = pymupdf.Matrix(use_dpi / 72, use_dpi / 72).prerotate((ref.rot + (90 if turn else 0)) % 360)
-            pix = vdoc.load(row).get_pixmap(matrix=m, alpha=False)
+            with look.plain(vdoc.load(row)) as page:
+                pix = page.get_pixmap(matrix=m, alpha=False)
             img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888)
             tw, th = round(pw * scale), round(ph * scale)
             x = area.x() + max(0, (area.width() - tw) // 2)
@@ -58,11 +60,33 @@ def _rows(printer: QPrinter, tab) -> list[int]:
     return list(range(n))
 
 
+def setup(printer: QPrinter) -> dict:
+    """Volby tisku, které se mají příště nabídnout znovu (bez počtu kopií a rozsahu stran: ty patří jen k tomuhle tisku)."""
+    return {"printer": printer.printerName(), "paper": printer.pageLayout().pageSize().id().value,
+            "duplex": printer.duplex().value, "color": printer.colorMode().value, "tray": printer.paperSource().value}
+
+
+def recall(printer: QPrinter, saved: dict) -> None:
+    """Nastaví tiskárnu podle minula. Tiskárna, která tu už není, se přeskočí a nabídne se výchozí."""
+    if not saved or saved.get("printer") and QPrinterInfo.printerInfo(saved["printer"]).isNull():
+        return
+    try:
+        if saved.get("printer"):
+            printer.setPrinterName(saved["printer"])
+        printer.setPageSize(QPageSize(QPageSize.PageSizeId(saved["paper"])))
+        printer.setDuplex(QPrinter.DuplexMode(saved["duplex"]))
+        printer.setColorMode(QPrinter.ColorMode(saved["color"]))
+        printer.setPaperSource(QPrinter.PaperSource(saved["tray"]))
+    except (KeyError, TypeError, ValueError):
+        return                                                     # poškozené nastavení nesmí zabránit tisku
+
+
 def print_dialog(win):
     tab = win.tab()
     if not tab:
         return
     printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+    recall(printer, win.cfg.state.get("print", {}))
     printer.setDocName(tab.vdoc.name)
     dlg = QPrintDialog(printer, win)
     dlg.setOption(QPrintDialog.PrintDialogOption.PrintPageRange, True)
@@ -72,6 +96,7 @@ def print_dialog(win):
     dlg.setMinMax(1, tab.vdoc.page_count)
     if dlg.exec() != QPrintDialog.DialogCode.Accepted:
         return
+    win.cfg.state["print"] = setup(printer)
     rows = _rows(printer, tab)
     prog = dialogs.Progress(win, "Tisknu…", len(rows))
     try:

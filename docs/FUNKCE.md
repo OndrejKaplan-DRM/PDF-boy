@@ -109,9 +109,11 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Vodoznak, čísla stran, záhlaví a pata, ořez a zrušení ořezu | ✔ (0.14.0) |
 | Hledání bez háčků a čárek, přes konec řádku, proložený text, částky s mezerami; kopírování po odstavcích, Ctrl+Shift+C po řádcích | ✔ (0.14.0, D-075) |
 | Začernit všechny nálezy hledání | ✔ (0.14.0) |
+| Podpis a razítko z obrázku: poslední obrázky po ruce (I), bílý papír průhledný; uložit kopii s podpisem, poznámkami a poli napevno | ✔ (0.14.1, D-080) |
+| Pole formuláře a vzhled podpisů přežijí vytažení, schránku a sloučení | ✔ (0.14.1, D-079) |
 | Záchrana neuložené práce po pádu programu nebo počítače | ✔ (0.13.0, D-071) |
 | Průzkumník: strom složek a náhledy PDF | ✔ (0.12.0, D-067) |
-| Tisk a náhled tisku; samočinné otočení na šířku; strop rozlišení pro obří formáty | ◐ – cesta testována tiskem do PDF, skutečná tiskárna ne |
+| Tisk a náhled tisku; samočinné otočení na šířku; strop rozlišení pro obří formáty; pamatuje si tiskárnu, papír a oboustranný tisk (0.14.1) | ◐ – cesta testována tiskem do PDF, skutečná tiskárna ne |
 | Paleta příkazů (F10), přemapování zkratek, lišta funkčních kláves, klasický vzhled | ✔ |
 | Moderní vzhled (výchozí od 0.3.0, od 0.4.0 o 30 % k PicsVieweru a Total Commanderu): řádek nabídek Soubor, Úpravy… vždy dostupný (☰ jen když ho uživatel schová), horní lišta s popisky (Otevřít, Uložit, Tisk, Zpět, Znovu, Export ▾, Strany, OCR), lišta F2–F10 vidět, pole „Co chceš udělat?“ | ✔ – na Windows ověřeno snímky z CI, Ondřej schválil 2026-12-08 |
 | Levý pruh nástrojů: výběr, komentář, fixa (tažením, klávesa H), text, obrázek nebo podpis, začernění; „Všechny nástroje“ podle úkolu | ✔ |

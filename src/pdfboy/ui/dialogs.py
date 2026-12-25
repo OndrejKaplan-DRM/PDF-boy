@@ -68,6 +68,7 @@ class Form(QDialog):
             elif kind == "text":
                 w = QPlainTextEdit(str(f.get("default", "")))
                 w.setMinimumHeight(70)
+                w.setMaximumHeight(120)                            # bez meze má 192 bodů a okno s jedním řádkem textu vypadá prázdné
             elif kind in ("open", "save", "folder"):
                 w = QWidget()
                 h = QHBoxLayout(w)

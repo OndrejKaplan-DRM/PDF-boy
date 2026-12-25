@@ -5,6 +5,8 @@ import pymupdf
 from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QCursor, QGuiApplication, QImage
 
+from ..core import look
+
 
 class InputMixin:
     """Přimíchává se do PageView; používá jeho stav (vdoc, tool, sel, _drag, _band) a převody souřadnic."""
@@ -224,7 +226,8 @@ class InputMixin:
         scale = (dpi / 72) if dpi else min(max(self.scale() * 2, 150 / 72), 300 / 72)
         m = pymupdf.Matrix(scale, scale).prerotate(ref.rot)
         try:
-            pix = page.get_pixmap(matrix=m, clip=clip, alpha=False)
+            with look.plain(page):
+                pix = page.get_pixmap(matrix=m, clip=clip, alpha=False)
         except Exception:
             return None
         return QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888).copy()
