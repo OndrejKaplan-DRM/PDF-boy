@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
 
 import pymupdf
 
@@ -14,6 +15,15 @@ NUM = r"-?\d*\.?\d+"
 def plain_name(full: str) -> str:
     """Jméno písma k porovnání: bez značky výřezu, mezer a slova Regular (strana a písmo ho píšou různě)."""
     return re.sub(r"[\s,_-]|Regular$", "", re.sub(r"^[A-Z]{6}\+", "", full).replace("#20", ""))
+
+
+def model(words: list[dict], k: int) -> dict:
+    """Slovo, jehož písmem se píše text vložený před k-té: to předchozí. Horní index (m², odkaz na poznámku) vzorem být nemá."""
+    sizes = Counter()
+    for w in words:
+        sizes[round(w["style"]["size"], 1)] += len(w["text"])
+    usual, before, after = sizes.most_common(1)[0][0], words[max(0, k - 1)], words[min(k, len(words) - 1)]
+    return after if before["style"]["size"] < 0.85 * usual <= after["style"]["size"] else before
 
 
 class CodeFace:

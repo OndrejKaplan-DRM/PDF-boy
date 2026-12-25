@@ -11,10 +11,12 @@ from statistics import median
 
 import pymupdf
 
+from .faces import model
 from .flow import HYPHENS, ITEM
 
 DEEP = re.compile(r"\d{1,3}(\.\d{1,3})+\.?$")                       # číslo podrobnějšího bodu (2.1, 2.1.3.)
-LONE = set("kKsSvVzZoOuUaAiI")                                     # jednopísmenné slovo na konci řádku čeština nechce
+LONE = re.compile(r"[kKsSvVzZoOuUaAiI§]|(č|čl|odst|písm|str|p|tel|tj|tzv|cca)\.", re.I)      # tímhle řádek nekončí: patří to k dalšímu slovu
+UNIT = re.compile(r"(%|‰|°C|Kč|CZK|EUR|€|tis\.|mil\.|mld\.|ks|kg|g|km|m|cm|mm|ml|l|let|dnů|dní|hod\.|h|min\.)[.,;:)]*")      # tímhle nezačíná, stojí-li před tím číslo
 SQUEEZE = ((1.0, 1.0), (0.8, 1.0), (0.8, 0.97), (0.8, 0.94), (0.8, 0.91))      # (nejmenší mezera, velikost písma), když pod odstavcem není místo
 
 
@@ -56,8 +58,12 @@ def _below(rows: list[Row], a: Row) -> Row | None:
 
 
 def _in_table(rows: list[Row], a: Row) -> bool:
-    """Stojí vedle řádku krátký text (částka, další buňka)? Vedlejší sloupec novin je široký."""
-    return any(b is not a and abs(b.y - a.y) < 0.35 * a.size and b.wide() < 12 * a.size for b in rows)
+    """Je řádek z tabulky? Tedy: stojí vedle něj krátký text (částka, další buňka; vedlejší sloupec novin je široký), nebo je v něm
+    jedna mezera o hodně větší než ostatní a není to ta za číslem bodu."""
+    if any(b is not a and abs(b.y - a.y) < 0.35 * a.size and b.wide() < 12 * a.size for b in rows):
+        return True
+    gaps = a.gaps[_labelled(a):]
+    return len(gaps) > 0 and max(gaps) > max(a.size, 2.2 * median(gaps) if len(gaps) > 1 else 0)
 
 
 def _head(row: Row) -> float:
@@ -66,6 +72,11 @@ def _head(row: Row) -> float:
     while row.words[k]["tight"] and k + 1 < len(row.words):
         k += 1
     return row.words[k]["x1"] - row.x0
+
+
+def _glued(a: str, b: str) -> bool:
+    """Patří slova a b na jeden řádek? (předložka a slovo, číslo a jednotka, tisíce v čísle)"""
+    return bool(LONE.fullmatch(a) or a[-1:].isdigit() and (UNIT.fullmatch(b) or re.fullmatch(r"\d{1,3}", a) and re.fullmatch(r"\d{3}([.,;:)]|,\d+)?", b)))
 
 
 def _full(a: Row, b: Row, right: float) -> bool:
@@ -78,11 +89,17 @@ def _labelled(row: Row) -> bool:
     return bool(ITEM.match(first) or DEEP.match(first))
 
 
-def _chain(rows: list[Row], pick: Row) -> list[Row]:
-    """Řádky pod sebou ve stejném sloupci, písmu a řádkování, ke kterým patří pick."""
+def _ruled(a: Row, b: Row, rules: list) -> bool:
+    """Vede mezi řádky čára tabulky? Bývá po buňkách; podtržení leží blíž k účaří."""
+    thin = min(a, b, key=Row.wide)
+    return sum(max(0, min(r.x1, thin.x1) - max(r.x0, thin.x0)) for r in rules if a.y + 0.28 * a.size < r.y1 and r.y0 < b.y - 0.6 * b.size) > 0.6 * thin.wide()
+
+
+def _chain(rows: list[Row], pick: Row, rules: list) -> list[Row]:
+    """Řádky pod sebou ve stejném sloupci, písmu a řádkování, ke kterým patří pick. Čára mezi řádky je dělí."""
     def linked(a: Row | None, b: Row | None, step: float) -> bool:
         return (a is not None and b is not None and abs(a.size - b.size) <= 0.04 * a.size and not _in_table(rows, a) and not _in_table(rows, b)
-                and (not step or abs(b.y - a.y - step) <= 0.06 * step + 0.3))
+                and (not step or abs(b.y - a.y - step) <= 0.06 * step + 0.3) and not _ruled(a, b, rules))
     out, step = [pick], 0.0
     while len(out) < 300 and linked(out[-1], b := _below(rows, out[-1]), step):
         step = step or b.y - out[-1].y
@@ -93,9 +110,9 @@ def _chain(rows: list[Row], pick: Row) -> list[Row]:
     return out
 
 
-def paragraph(rows: list[Row], pick: Row) -> Paragraph | None:
-    """Odstavec, do kterého řádek patří, nebo None, když je sám nebo to jisté není."""
-    chain = _chain(rows, pick)
+def paragraph(rows: list[Row], pick: Row, rules: list = ()) -> Paragraph | None:
+    """Odstavec, do kterého řádek patří, nebo None, když je sám nebo to jisté není. `rules` = vodorovné čáry strany ve směru řádku."""
+    chain = _chain(rows, pick, rules)
     if len(chain) < 2:
         return None
     right, parts = max(r.x1 for r in chain), [[chain[0]]]
@@ -120,18 +137,26 @@ def paragraph(rows: list[Row], pick: Row) -> Paragraph | None:
     return Paragraph(mine, left, right, flush)
 
 
-def blocks(lines: list[dict], picked: list[dict], level_of) -> list:
+def blocks(page, lines: list[dict], picked: list[dict], level_of) -> list:
     """Vybrané řádky po odstavcích: `Paragraph`, nebo sám řádek, když odstavcem není. `level_of` vrací otočení pro směr řádku."""
-    out, rows = [], {}
+    out, rows, rules = [], {}, {}
     for ln in picked:
         d = ln["dir"]
         if d not in rows:
-            rows[d] = rows_of([x for x in lines if x["dir"] == d], level_of(d))
+            level = level_of(d)
+            rows[d] = rows_of([x for x in lines if x["dir"] == d], level)
+            boxes = [box for box in _drawn(page, level) if box.height < 4 and box.width > 20]
+            rules[d] = boxes
         if any(isinstance(b, Paragraph) and any(w is ln["words"][0] for r in b.rows for w in r.words) for b in out):
             continue
         row = next(r for r in rows[d] if any(w is ln["words"][0] for w in r.words))
-        out.append(paragraph(rows[d], row) or ln)
+        out.append(paragraph(rows[d], row, rules[d]) or ln)
     return out
+
+
+def _drawn(page, level) -> list[pymupdf.Rect]:
+    """Obrysy čar, ploch a obrázků na straně ve směru řádku."""
+    return [(pymupdf.Rect(box) * level).normalize() for kind, box in page.get_bboxlog() if "text" not in kind and "clip" not in kind]
 
 
 def share(texts: list[str], fresh: list[str]) -> list[list[str]]:
@@ -149,7 +174,7 @@ def floor(page, par: Paragraph, rows: list[dict]) -> float:
     out, top = ((page.rect * page.derotation_matrix).normalize() * level).normalize().y1 - 8, last.y1 - 0.02 * last.size
     things = [(pymupdf.Rect(ln["words"][0]["x0"], min(w["y0"] for w in ln["words"]), ln["words"][-1]["x1"], ln["words"][0]["y1"]), False)
               for ln in rows if ln["dir"] == last.dir]
-    things += [((pymupdf.Rect(box) * level).normalize(), True) for kind, box in page.get_bboxlog() if "text" not in kind and "clip" not in kind]
+    things += [(box, True) for box in _drawn(page, level)]
     for box, solid in things:
         if box.x0 < par.right - 1 and box.x1 > par.left + 1:
             if box.y0 >= top:
@@ -243,13 +268,16 @@ class Paragraph:
     def _items(self, segments: list[str]) -> list[Item]:
         """Nový text po slovech; slova, která se nezměnila, si drží svoje místo v dokumentu."""
         words = [w for s in segments for w in s.split()]
-        old, out = self.units, []
+        old, out, ends = self.units, [], [0]
+        for u in self.units:
+            ends.append(ends[-1] + sum(len(c.words) for c in u))   # kolik slov strany je před každým slovem textu
+        flat = [w for u in self.units for c in u for w in c.words]
         for op, a0, a1, b0, b1 in difflib.SequenceMatcher(None, [self.word(u) for u in old], words, autojunk=False).get_opcodes():
             for n in range(b1 - b0):
                 if op == "equal":
                     out.append(Item(old[a0 + n]))
                 else:
-                    near = old[min(a0 + n, a1 - 1)][0].words[0] if a1 > a0 else old[max(0, a0 - 1)][-1].words[-1]
+                    near = old[min(a0 + n, a1 - 1)][0].words[0] if a1 > a0 else model(flat, ends[a0])
                     out.append(Item(None, Chip([], words[b0 + n], near)))
         k = 0
         for s in segments:
@@ -296,9 +324,12 @@ class Paragraph:
                 line.chips.append(chip)
                 x += gap + chip.wide(faces) * k
                 last, i, part = item.end, i + 1, 0
-            if not last and i < len(items) and len(line.chips) > 1 and line.chips[-1].text in LONE and not part:
-                line.chips.pop()
-                i -= 1
+            back = 0
+            while not last and not part and i - back < len(items) and back < 3 and len(line.chips) > back + 2 and _glued(items[i - back - 1].text(), items[i - back].text()):
+                back += 1
+            if back:
+                del line.chips[-back:]
+                i -= back
             line.last = last or i >= len(items)
             fresh = last
             lines.append(line)
@@ -343,13 +374,20 @@ class Paragraph:
                     xs.append(b.words[0]["x0"])
                     continue
             xs.append(xs[-1] + w + (tab or self._gap(a, b)) * k)
-        end, loose = xs[-1] + wide[-1], sum(f is None for f in fixed)
-        if loose and (self.flush and not line.last and abs(end - self.right) > 0.5 or end > self.right + 0.1 * self.rows[0].size):
-            gap = (self.right - x0 - sum(wide) - sum(f * k for f in fixed if f is not None)) / loose
+        end, stay = xs[-1] + wide[-1], 0
+        if not (self.flush and not line.last and abs(end - self.right) > 0.5):
+            if end <= self.right + 0.1 * self.rows[0].size:
+                return xs
+            while stay + 1 < len(xs) and any(c is line.chips[stay + 1] for c in mine) and abs(xs[stay + 1] - line.chips[stay + 1].words[0]["x0"]) < 0.05:
+                stay += 1                                          # začátek řádku před opravou se nestahuje, zůstane, kde stojí
+        for at in dict.fromkeys((stay, 0)):
+            loose = sum(f is None for f in fixed[at:])
+            gap = (self.right - xs[at] - sum(wide[at:]) - sum(f * k for f in fixed[at:] if f is not None)) / loose if loose else 0
             if 0.5 * self.gap * k < gap < 3.5 * self.gap * k:
-                xs = [x0]
-                for w, f in zip(wide, fixed):
-                    xs.append(xs[-1] + w + (gap if f is None else f * k))
+                out = xs[:at + 1]
+                for w, f in zip(wide[at:], fixed[at:]):
+                    out.append(out[-1] + w + (gap if f is None else f * k))
+                return out
         return xs
 
     def _beside(self, a: Chip, b: Chip) -> tuple[Row, float] | None:
@@ -363,7 +401,8 @@ class Paragraph:
     def _tab(self, a: Chip, b: Chip) -> float | None:
         """Pevná mezera (tabulátor za číslem bodu): nenatahuje se ani nezužuje."""
         side = self._beside(a, b)
-        return side[1] if side and side[1] > 2.2 * max(self.gap, median(side[0].gaps)) else None
+        label = side and side[0] is self.rows[0] and a is self.chips[0][0] and _labelled(self.rows[0])
+        return side[1] if side and (label or side[1] > 2.2 * max(self.gap, median(side[0].gaps))) else None
 
     def _gap(self, a: Chip, b: Chip) -> float:
         side = None if self.flush else self._beside(a, b)
@@ -375,6 +414,9 @@ class Item:
 
     def __init__(self, unit: list[Chip] | None, chip: Chip | None = None):
         self.unit, self.chip, self.end = unit, chip, False
+
+    def text(self) -> str:
+        return Paragraph.word(self.unit) if self.unit else self.chip.text
 
     def whole(self) -> Chip:
         if self.chip is None:

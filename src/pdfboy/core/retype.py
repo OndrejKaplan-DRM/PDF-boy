@@ -6,11 +6,12 @@ když písmeno v písmu opravdu není, použije se podobné písmo a uživatel s
 from __future__ import annotations
 
 import difflib
+from statistics import median
 
 import pymupdf
 
 from . import leading, reflow, snap
-from .faces import Blank, Faces
+from .faces import Blank, Faces, model
 
 
 FLAGS = pymupdf.TEXTFLAGS_TEXT & ~pymupdf.TEXT_PRESERVE_LIGATURES
@@ -44,11 +45,12 @@ def lines(page) -> list[dict]:
 def text_at(vdoc, row: int, rects: list, whole: bool = False) -> dict | None:
     """Řádky pod výběrem připravené k opravě (celé, i s kusy v jiném písmu). None = text tu není. S `whole` jsou řádky, které patří
     k odstavci, spojené do celého odstavce bez zalomení."""
-    every = lines(vdoc.load(row))
+    page = vdoc.load(row)
+    every = lines(page)
     picked = [ln for ln in every if _hit(ln, rects)]
     if not picked:
         return None
-    parts = reflow.blocks(every, picked, _level) if whole else picked
+    parts = reflow.blocks(page, every, picked, _level) if whole else picked
     return {"row": row, "lines": picked, "blocks": parts, "text": "\n".join(p["text"] if isinstance(p, dict) else p.text for p in parts)}
 
 
@@ -249,17 +251,17 @@ def _below(ln: dict, text: str, down: int, faces: Faces, notes: list) -> list:
 
 def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes: list) -> tuple[list, list]:
     """Rozvrhne změněný řádek. Vrací (slova ke smazání, [(slovo, bod, velikost, barva)])."""
-    old, (dx, dy) = ln["words"], ln["dir"]
-    parts: list[list] = []                                         # [původní slovo | None, text, styl, slovo k zápisu | None, šířka]
+    old, level = ln["words"], _level(ln["dir"])
+    parts: list[list] = []                                         # [původní slovo | None, vzor písma a účaří, slovo k zápisu | None, šířka]
     for op, a0, a1, b0, b1 in difflib.SequenceMatcher(None, [w["text"] for w in old], fresh, autojunk=False).get_opcodes():
         if op == "equal":
-            parts += [[old[a0 + k], fresh[b0 + k], old[a0 + k]["style"], None, old[a0 + k]["x1"] - old[a0 + k]["x0"]] for k in range(a1 - a0)]
+            parts += [[w, w, None, w["x1"] - w["x0"]] for w in old[a0:a1]]
             continue
         for k in range(b1 - b0):
-            near = old[min(a0 + k, a1 - 1)] if a1 > a0 else old[max(0, a0 - 1)]
+            near = old[min(a0 + k, a1 - 1)] if a1 > a0 else model(old, a0)
             run, label = faces.pick(near, fresh[b0 + k])
             faces.tell(notes, near["style"], fresh[b0 + k], label)
-            parts.append([None, fresh[b0 + k], near["style"], run, run.length(near["style"]["size"])])
+            parts.append([None, near, run, run.length(near["style"]["size"])])
     same = 0
     while same < min(len(parts), len(old)) and parts[same][0] is old[same]:
         same += 1
@@ -274,7 +276,7 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
         behind += 1
     rest = [p[0] for p in parts[behind:]]
     if 0 < len(rest) < len(old) and all(p is w for p, w in zip(rest, old[-len(rest):])) and not old[-len(rest) - 1]["tight"]:
-        room = rest[0]["x0"] - start - sum(p[4] for p in parts[same:behind]) - usual * (behind - same - 1)
+        room = rest[0]["x0"] - start - sum(p[3] for p in parts[same:behind]) - usual * (behind - same - 1)
         if behind > same and 0.5 * usual <= room <= 1.7 * usual:   # vejde se na místo starého: zbytek řádku se nehne
             parts, old = parts[:behind], old[:-len(rest)]
 
@@ -284,9 +286,8 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
             return b["x0"] - a["x1"]
         return usual
     space = [gap(k) for k in range(same + 1, len(parts))]
-    width = sum(p[4] for p in parts[same:])
+    width = sum(p[3] for p in parts[same:])
     end, height = old[-1]["x1"], old[0]["y1"] - old[0]["y0"]
-    level, right = _level(ln["dir"]), None
     right = (sheet * level).normalize().x1 - 8
     mid = (old[-1]["y0"] + old[-1]["y1"]) / 2
     for w in others:
@@ -308,9 +309,8 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
         if start + total * k > right + 1:
             notes.append("Nový text je delší než volné místo na řádku, zasahuje do dalšího textu nebo za okraj.")
     put, gone, x = [], [w for w in old[same:] if not any(p[0] is w for p in parts)], start
-    base = old[same]["origin"] if same < len(old) else old[-1]["origin"]
-    base_x = (base * level).x
-    for n, (word, text, style, run, wide) in enumerate(parts[same:]):
+    base, back = median((w["origin"] * level).y for w in ln["words"]), ~level
+    for n, (word, near, run, wide) in enumerate(parts[same:]):
         if n:
             x += space[n - 1] * k
         if word is not None and abs(x - word["x0"]) < 0.05 and k == 1:
@@ -318,9 +318,9 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
             continue
         if word is not None:
             run, label = faces.again(word)
-            faces.tell(notes, style, "", label)
+            faces.tell(notes, near["style"], "", label)
             gone.append(word)
-        shift = x - base_x
-        put.append((run, pymupdf.Point(base.x + dx * shift, base.y + dy * shift), style["size"] * k, pymupdf.sRGB_to_pdf(style["color"])))
+        y = base + ((near["origin"] * level).y - base) * k         # horní a dolní index zůstanou nad řádkem a pod ním
+        put.append((run, pymupdf.Point(x, y) * back, near["style"]["size"] * k, pymupdf.sRGB_to_pdf(near["style"]["color"])))
         x += wide * k
     return gone, put
