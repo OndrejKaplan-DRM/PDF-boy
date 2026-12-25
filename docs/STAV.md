@@ -179,9 +179,9 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
    chovala jako jedno (D-108, tichá ztráta práce, je i ve vydané 0.16.2; oprava v druhé, opravené podobě od vlákna rešerše).
    **Hotové kontroly:** celá sada bez písem 1 047 prošlo, 0 selhalo (před poslední malou změnou `owners.py`/`snap.py`, po ní 75 testů
    okolo), `--selftest` 21 kroků bez chyby, náhodná práce s oknem 8 × 60 s s novými funkcemi a porovnáním uložených souborů, `unik.py`
-   čisté. Vybrané testy okna s písmy se nedoběhly (časový limit 280 s, výsledek není). `std.py check --ratchet` hlásí J2
-   (neúspěšný pokus v deníku bez podmínky, kdy to zkusit znovu).
-   **Zbývá:** pustit znovu jen `test_owners`, `test_snap` a testy okna s písmy po částech, datum do nadpisu 0.17.0 v `CHANGELOG.md`,
+   čisté. Testy okna a jádra, kterých se změny týkají, prošly i s písmy (14 souborů, 261 testů); vlákno rešerše ověřilo
+   `df84719` nezávisle (396 začerněných stran, 153 náhodných běhů, 168 cizích souborů) a nic nebrání vydání.
+   **Zbývá:** datum do nadpisu 0.17.0 v `CHANGELOG.md`,
    `git push origin HEAD:main`, ověřit `ci-results` a dát vědět vláknu rešerše číslo verze (čeká na něj v přehledu).
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
    záložek a odkazů. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.
