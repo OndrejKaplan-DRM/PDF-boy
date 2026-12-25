@@ -6,6 +6,8 @@ import unicodedata
 
 import pymupdf
 
+from . import paper
+
 NUM = r"-?\d*\.?\d+"
 
 
@@ -138,13 +140,11 @@ class CodeFace:
         """Zapíše kódy znaků od bodu at; d = směr řádku v souřadnicích strany (y dolů), sx = zúžení písma, tc = proložení."""
         key = f"Pb{self.xref}"
         _font_resource(page, key, self.xref)
-        to_pdf = ~page.transformation_matrix
-        p = pymupdf.Point(at) * to_pdf
+        p = pymupdf.Point(at) * paper.to_pdf(page)
         hexa = "".join(f"{c:0{2 * self.bytes}X}" for c in codes)
         ops = ["q", " ".join(f"{v:.4g}" for v in color) + " rg BT", f"/{key} {size:.4f} Tf {tc / sx:.4f} Tc",
                f"{d[0] * sx:.5f} {-d[1] * sx:.5f} {d[1]:.5f} {d[0]:.5f} {p.x:.3f} {p.y:.3f} Tm <{hexa}> Tj", "ET", "Q"]
-        page.wrap_contents()
-        pymupdf.TOOLS._insert_contents(page, ("\n".join(ops) + "\n").encode("latin-1"), 1)
+        paper.add_content(page, "\n".join(ops))
 
 
 class FreeFace:
@@ -157,10 +157,11 @@ class FreeFace:
         return self.font.text_length(text, size)
 
     def put(self, page, at, text: str, size: float, color, d, sx: float = 1, tc: float = 0) -> None:
+        at = pymupdf.Point(at) + paper.slip(page)
         tw = pymupdf.TextWriter(page.rect, color=color)
         tw.append(at, text, font=self.font, fontsize=size)
         plain = d[0] > 0.9999 and sx == 1
-        tw.write_text(page, morph=None if plain else (pymupdf.Point(at), pymupdf.Matrix(d[0] * sx, -d[1] * sx, d[1], d[0], 0, 0)))
+        tw.write_text(page, morph=None if plain else (at, pymupdf.Matrix(d[0] * sx, -d[1] * sx, d[1], d[0], 0, 0)))
 
 
 class Run:

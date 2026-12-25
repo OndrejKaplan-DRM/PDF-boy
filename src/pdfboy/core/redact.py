@@ -4,17 +4,22 @@
    podpis nebo čárový kód z čar se odstraní vždy celé.
 2. Text: rozhoduje viditelná část písmene, ne jeho rámeček, takže nezmizí písmena na sousedním řádku.
 3. Psaný text, vyplněná pole, poznámky (i s textem a autorem) a odkazy pod pruhem se odstraní také.
-4. Skryté kopie obsahu: náhradní text značkovaného PDF, uložený náhled strany a soukromá data programu, který PDF vyrobil.
-Nakonec se ověří, že pod pruhem nezbylo žádné písmeno; když ano, soubor se neuloží."""
+4. Skryté kopie obsahu: náhradní text značkovaného PDF, hodnoty formuláře v datech XFA, uložený náhled strany a soukromá data
+   programu, který PDF vyrobil.
+Měří se na kopii strany se všemi vrstvami, i vypnutými nebo jen pro tisk. Než se pruh nakreslí, ověří se, že pod ním nezbylo žádné
+písmeno, žádná celá kresba, pole ani poznámka. Co po částech odstranit nejde (výplň vzorkem), odstraní se nahrazením celé strany
+jejím obrazem; když nepomůže ani to, soubor se neuloží (D-091)."""
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
 
 import pymupdf
 
-from . import leading
+from . import catalog, leading, paper
 
 COVER = 0.15        # písmeno se odstraní, když pruh zakrývá aspoň tuhle část jeho viditelné plochy
+UNKNOWN = "\ufffd"  # znak, ke kterému písmo nemá převod na text
 CORNERS = 4         # kolik konců čar a rohů obdélníků smí pod pruhem být, aby šlo jen o rámeček nebo linku
 
 
@@ -38,28 +43,67 @@ def _glyph(ch, size, d):
     return pymupdf.Rect(cx - a, cy - a, cx + a, cy + a) & b, pymupdf.Rect(cx - c, cy - c, cx + c, cy + c)
 
 
-def _covered(page, bars, spaces=True):
-    """Plošky uvnitř písmen, která některý pruh zakrývá: podle viditelné části, a pro jistotu i podle půlky rámečku
-    (písmo s chybnou velikostí). Mezery se berou jen při mazání, vadné písmo se za ně umí vydávat; MuPDF si je i domýšlí."""
+@contextmanager
+def _bare(page):
+    """Kopie strany k měření: jen její vlastní obsah (bez poznámek a polí), zato se všemi vrstvami. Není otočená, takže text,
+    kresby i výřezy obrazu jsou ve stejných souřadnicích jako pruhy."""
+    copy = pymupdf.open()                                    # prázdný dokument nemá seznam vrstev, takže je vidět i vypnutá
+    try:
+        copy.insert_pdf(page.parent, from_page=page.number, to_page=page.number, links=False, annots=False, widgets=False)
+        page = copy[0]
+        page.set_rotation(0)
+        yield page
+    finally:
+        copy.close()
+
+
+def _covered(page, bars) -> list[tuple]:
+    """Písmena, která některý pruh zakrývá, jako (ploška uvnitř písmene, písmeno): podle viditelné části, a pro jistotu
+    i podle půlky rámečku (písmo s chybnou velikostí). Mezery patří mezi ně, vadné písmo se za ně umí vydávat."""
     out = []
     for block in page.get_text("rawdict", flags=pymupdf.TEXT_PRESERVE_WHITESPACE)["blocks"]:
         for line in block.get("lines", ()):
+            x0, y0, x1, y1 = line["bbox"]
+            edge = max((s["size"] for s in line["spans"]), default=0)          # viditelná část písmene smí přesahovat řádek
+            near = [r for r in bars if r.x0 < x1 + edge and r.x1 > x0 - edge and r.y0 < y1 + edge and r.y1 > y0 - edge]
+            if not near:
+                continue
             for span in line["spans"]:
                 for ch in span["chars"]:
-                    box = pymupdf.Rect(ch["bbox"])
+                    (x0, y0, x1, y1), (ox, oy), h = ch["bbox"], ch["origin"], span["size"]
+                    if not any(r.x0 < max(x1, ox) + h and r.x1 > min(x0, ox) - h and r.y0 < max(y1, oy) + h
+                               and r.y1 > min(y0, oy) - h for r in near):      # písmena daleko od pruhu jen rychle přeskočit
+                        continue
+                    box = pymupdf.Rect(x0, y0, x1, y1)
                     if box.is_empty and ch["c"].strip():     # písmo bez rozměrů: rozhoduje bod na účaří
                         p = pymupdf.Point(ch["origin"])
-                        if any(p in r for r in bars):
-                            out.append(pymupdf.Rect(p.x - 0.5, p.y - 0.5, p.x + 0.5, p.y + 0.5))
+                        if any(p in r for r in near):
+                            out.append((pymupdf.Rect(p.x - 0.5, p.y - 0.5, p.x + 0.5, p.y + 0.5), ch))
                         continue
-                    if box.is_empty or (not spaces and ch["c"] in " \u00a0"):
+                    if box.is_empty:
                         continue
                     ink, core = _glyph(ch, span["size"], line["dir"])
                     if any((not ink.is_empty and abs(ink & r) > COVER * abs(ink)) or abs(box & r) > 0.5 * abs(box)
-                           for r in bars if box.intersects(r) or ink.intersects(r)):
+                           for r in near if box.intersects(r) or ink.intersects(r)):
                         mid = pymupdf.Rect(box.x0 + 0.4 * box.width, box.y0 + 0.4 * box.height, box.x1 - 0.4 * box.width, box.y1 - 0.4 * box.height)
-                        out.append(core if box.contains(core) else mid)
+                        out.append((core if box.contains(core) else mid, ch))
     return out
+
+
+def _legible(copy, letters) -> list:
+    """Písmena, ze kterých jde něco vyčíst: bez mezer (MuPDF si je i domýšlí) a bez neznámých znaků, které v písmu nemají
+    šířku ani tvar. To bývá mezera ořezaná z vloženého písma; MuPDF ji smazat neumí, ale nic neukazuje."""
+    letters = [ch for ch in letters if ch["c"] not in " \u00a0"]
+    if not any(ch["c"] == UNKNOWN for ch in letters):
+        return letters
+    flat = [at for span in copy.get_texttrace() if span["type"] != 3          # 3 = neviditelné písmo, tvar ověřit nejde
+            for code, _gid, at, box in span["chars"] if code == ord(UNKNOWN) and pymupdf.Rect(box).is_empty]
+
+    def nothing(ch):
+        (x, y), box = ch["origin"], pymupdf.Rect(ch["bbox"])
+        return ch["c"] == UNKNOWN and any(abs(x - a) < 0.1 and abs(y - b) < 0.1 for a, b in flat) \
+            and copy.get_pixmap(clip=box + (-0.5, -0.5, 0.5, 0.5) if box.is_empty else box, dpi=200).is_unicolor
+    return [ch for ch in letters if not nothing(ch)]
 
 
 def _hides(paths, r):
@@ -86,9 +130,85 @@ def _hides(paths, r):
     return False
 
 
+def _within(a, r, spare=0.0) -> bool:
+    """Leží obdélník (i úplně plochý) celý v pruhu, a to s danou rezervou?"""
+    return a.x0 - spare >= r.x0 and a.y0 - spare >= r.y0 and a.x1 + spare <= r.x1 and a.y1 + spare <= r.y1
+
+
+def _strokes(paths, bars) -> list:
+    """Místa čar, které leží celé pod pruhem, ale MuPDF je počítá širší (špičky rohů), takže by je tam nechal."""
+    out = []
+    for path in paths:
+        wide = path.get("width") or 1
+        if path["type"] != "f" and any(_within(path["rect"], r) for r in bars) and not any(_within(path["rect"], r, 11 * wide) for r in bars):
+            out.append(path["rect"] + (-wide - 1, -wide - 1, wide + 1, wide + 1))
+    return out
+
+
 def _over(a, bars):
     """Zasahuje obdélník pod některý pruh víc než o bod? (dotek na hraně se nepočítá)"""
     return any(min(a.x1, r.x1) - max(a.x0, r.x0) > 1 and min(a.y1, r.y1) - max(a.y0, r.y0) > 1 for r in bars)
+
+
+TEXT_MARKS = (pymupdf.PDF_ANNOT_HIGHLIGHT, pymupdf.PDF_ANNOT_UNDERLINE, pymupdf.PDF_ANNOT_SQUIGGLY, pymupdf.PDF_ANNOT_STRIKE_OUT)
+
+
+def _passes(p, q, r) -> bool:
+    """Vede úsečka p–q obdélníkem r?"""
+    start, end = 0.0, 1.0
+    for a, b, lo, hi in ((p[0], q[0], r.x0, r.x1), (p[1], q[1], r.y0, r.y1)):
+        if a == b:
+            if not lo < a < hi:
+                return False
+            continue
+        near, far = sorted(((lo - a) / (b - a), (hi - a) / (b - a)))
+        start, end = max(start, near), min(end, far)
+    return start < end
+
+
+def _note_goes(a, bars, gone) -> bool:
+    """Zmizí poznámka spolu s textem pod pruhem? Rámečky dvou sousedních řádků se o pár bodů překrývají vždycky, takže zvýrazněním
+    a tahem fixy na vedlejším řádku pruh jen hne o okraj. Zvýraznění a podtržení mizí, když mizí písmeno, na kterém leží, nebo
+    když pruh zakrývá aspoň třetinu výšky i šířky některého jeho řádku. Tah perem nebo fixou, když pod pruhem vede jeho osa.
+    Ostatní poznámky, jakmile pod pruh zasahují víc než o bod."""
+    if not _over(a.rect, bars):
+        return False
+    pts = a.vertices or []
+    if a.type[0] in TEXT_MARKS and len(pts) >= 4:
+        for k in range(0, len(pts) - 3, 4):
+            part = pymupdf.Quad(pts[k:k + 4]).rect
+            if any(part.intersects(c) for c in gone):
+                return True
+            for r in bars:
+                w, h = min(part.x1, r.x1) - max(part.x0, r.x0), min(part.y1, r.y1) - max(part.y0, r.y0)
+                if w > max(1, min(part.width, r.width) / 3) and h > max(1, min(part.height, r.height) / 3):
+                    return True
+        return False
+    if a.type[0] == pymupdf.PDF_ANNOT_INK and pts:
+        return any(_passes(p, q, r) for line in pts for p, q in zip(line, line[1:] or line) for r in bars)
+    return True
+
+
+def _goes_too(page, bars, gone) -> tuple[list, list]:
+    """Co zmizí spolu s písmeny pod pruhy (`gone`): (pole formuláře, poznámky)."""
+    return ([w for w in list(page.widgets() or []) if _over(w.rect, bars)],
+            [a for a in list(page.annots() or []) if a.type[0] != pymupdf.PDF_ANNOT_REDACT and _note_goes(a, bars, gone)])
+
+
+def losses(vdoc) -> tuple[int, int]:
+    """Kolik polí formuláře a poznámek uložení se začerněním odstraní; dialog to řekne předem."""
+    fields = notes = 0
+    for row in range(vdoc.page_count):
+        page = vdoc.load(row)
+        bars = [pymupdf.Rect(a.rect) for a in page.annots(types=[pymupdf.PDF_ANNOT_REDACT])]
+        if bars:
+            gone = []
+            if any(_over(a.rect, bars) for a in page.annots(types=TEXT_MARKS)):          # jen tam rozhodují písmena
+                with _bare(page) as copy:
+                    gone = [core for core, _ch in _covered(copy, bars)]
+            w, a = _goes_too(page, bars, gone)
+            fields, notes = fields + len(w), notes + len(a)
+    return fields, notes
 
 
 SPOKEN = ("ActualText", "Alt", "E")                          # náhradní text značkovaného PDF: stejný obsah podruhé, pro předčítání
@@ -124,56 +244,158 @@ def _unspeak(doc, pages: set[int]) -> None:
                     doc.xref_set_key(x, key, "null")
 
 
-def finalize_redactions(doc: pymupdf.Document) -> int:
-    """Nevratně odstraní obsah pod značkami začernění a ověří, že pod nimi nic nezbylo.
-    Vrací počet začerněných oblastí; při neúspěšném ověření vyhodí chybu (soubor se pak neuloží)."""
+def _sweep(page, rects, **what) -> None:
+    """Odstraní obsah pod ploškami. Všechny jsou v jedné značce začernění: PyMuPDF prochází při založení každé značky všechny
+    dosavadní, takže po jedné trvalo začernění strany s 3 500 písmeny dvě minuty místo vteřiny (D-091)."""
+    seen = page.rotation_matrix                              # plošky se zapisují v souřadnicích strany, jak je vidět
+    mark = page.add_redact_annot(pymupdf.Rect(rects[0]).quad, fill=False, cross_out=False)
+    for r in rects:                                          # i první: jakmile má značka plošky, její vlastní obdélník neplatí
+        pymupdf.mupdf.pdf_add_annot_quad_point(mark.this, pymupdf.JM_quad_from_py(pymupdf.Rect(r).quad * seen))
+    page.apply_redactions(**what)
+
+
+def _clear_notes(page, bars, gone) -> None:
+    """Psaný text, pole formuláře, poznámky a odkazy pod pruhem."""
+    for kind in _goes_too(page, bars, gone):
+        for a in kind:
+            page.delete_widget(a) if isinstance(a, pymupdf.Widget) else page.delete_annot(a)
+    for ln in page.get_links():
+        if _over((pymupdf.Rect(ln["from"]) * page.derotation_matrix).normalize(), bars):       # odkazy jsou v otočené straně
+            page.delete_link(ln)
+    if any(_goes_too(page, bars, gone)):
+        raise RuntimeError(f"Začernění na straně {page.number + 1} se nepodařilo ověřit: pod pruhem zbyla poznámka nebo pole.")
+
+
+def _tidy(page) -> None:
+    """Vyřadí z prostředků strany vzory, masky a obrázky, které už její obsah nepoužívá; jinak by v souboru zůstaly."""
+    leading.mend(page)
+    page.clean_contents()
+
+
+def _clear_drawings(page, bars, paths) -> None:
+    """Obraz a kresba pod celým pruhem."""
+    secret, strokes = any(_hides(paths, r) for r in bars), _strokes(paths, bars)
+    _sweep(page, bars, images=pymupdf.PDF_REDACT_IMAGE_PIXELS, text=pymupdf.PDF_REDACT_TEXT_NONE,
+           graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED if secret else pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED)
+    if strokes and not secret:
+        with leading.blunt_corners(page):
+            _sweep(page, strokes, images=pymupdf.PDF_REDACT_IMAGE_NONE, text=pymupdf.PDF_REDACT_TEXT_NONE,
+                   graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED)
+
+
+_GROUP = re.compile(r"/G (\d+) 0 R")                          # tvar průhlednosti; její slovník bývá zapsaný přímo ve stránce
+
+
+def _masks(copy) -> int:
+    """Kolik má strana průhledností (ExtGState, SMask), jejichž tvar dává obrázek nebo text. MuPDF do nich při začernění nesahá a
+    v obrazu strany zbytek vidět být nemusí, proto stačí, že tam jsou."""
+    doc = copy.parent                                        # kopie jediné strany, objektů je pár
+    groups = {int(m) for x in range(1, doc.xref_length()) for m in _GROUP.findall(doc.xref_object(x, compressed=True))}
+    return sum(doc.xref_get_key(g, "Subtype")[1] == "/Form" and (b"BI" in (doc.xref_stream(g) or b"")
+               or any(doc.xref_get_key(g, f"Resources/{k}")[0] != "null" for k in ("XObject", "Font"))) for g in groups)
+
+
+def _pattern_pictures(copy, bars) -> int:
+    """Kolik obrázků ve výplni vzorkem je pod pruhy pořád vidět (ani do vzorků MuPDF nesahá)."""
+    doc = copy.parent                                        # kopie jediné strany, objektů je pár
+    if not any(doc.xref_get_key(x, "PatternType")[1] == "1" for x in range(1, doc.xref_length())):
+        return 0
+    n = 0
+    for im in copy.get_image_info(xrefs=True):
+        for r in bars if not im["xref"] else ():             # obrázek ze seznamu strany už je pod pruhem vymazaný
+            part = (pymupdf.Rect(im["bbox"]) & r) + (0.5, 0.5, -0.5, -0.5)
+            if part.width > 1 and part.height > 1:
+                n += not copy.get_pixmap(clip=part, dpi=100).is_unicolor
+    return n
+
+
+def _left(page, bars) -> str:
+    """Co pod pruhy ještě zbylo (prázdné = nic)."""
+    with _bare(page) as copy:
+        found = {"písmen": len(_legible(copy, [ch for _core, ch in _covered(copy, bars)])),
+                 "kreseb": sum(any(_within(p["rect"], r) for r in bars) for p in copy.get_drawings()),
+                 "obrázků": _pattern_pictures(copy, bars), "masek": _masks(copy)}
+    return ", ".join(f"{name}: {n}" for name, n in found.items() if n)
+
+
+def _as_picture(page, bars) -> None:
+    """Obsah strany nahradí jejím obrazem (300 DPI) s vymazanými místy pod pruhy."""
+    turned, doc = page.rotation, page.parent
+    page.set_rotation(0)                                     # insert_image na otočené straně s výřezem neumí mířit
+    try:
+        pix = page.get_pixmap(dpi=300, annots=False)
+        for r in bars:
+            pix.set_rect((r * pymupdf.Matrix(300 / 72, 300 / 72)).irect, (0, 0, 0))
+        doc.xref_set_key(page.xref, "Contents", "null")
+        doc.xref_set_key(page.xref, "Resources", "<<>>")
+        page.insert_image(page.rect, stream=pix.tobytes("jpg", jpg_quality=90))
+    finally:
+        page.set_rotation(turned)
+
+
+def _verify(page, bars) -> bool:
+    """Pod pruhem nesmí nic zbýt. Co zbylo, smaže podruhé a přísněji, zbytek odstraní převodem strany na obraz (vrací True)."""
+    if not _left(page, bars):
+        return False
+    with _bare(page) as copy:                                # písmena nakreslená přes sebe se při čtení strany ukazují jen jednou
+        letters = [core for core, _ch in _covered(copy, bars)]
+        shapes = [p["rect"] + (-0.5, -0.5, 0.5, 0.5) for p in copy.get_drawings() if any(_within(p["rect"], r) for r in bars)]
+    if letters:
+        _sweep(page, letters, images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
+               text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+    if shapes:                                               # jen v místě zbylé kresby, ať nezmizí rámečky a pozadí kolem pruhu
+        _sweep(page, shapes, images=pymupdf.PDF_REDACT_IMAGE_NONE, text=pymupdf.PDF_REDACT_TEXT_NONE,
+               graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED)
+    _tidy(page)
+    if not _left(page, bars):
+        return False
+    _as_picture(page, bars)
+    if left := _left(page, bars):
+        raise RuntimeError(f"Začernění na straně {page.number + 1} se nepodařilo ověřit: pod pruhem zbylo {left}.")
+    return True
+
+
+def _finalize_page(page) -> tuple[int, bool]:
+    """Vrací (počet pruhů, převedla se strana na obraz)."""
+    marks = list(page.annots(types=[pymupdf.PDF_ANNOT_REDACT]))
+    bars = [pymupdf.Rect(a.rect) for a in marks]
+    if not bars:
+        return 0, False
+    for a in marks:
+        page.delete_annot(a)
+    with _bare(page) as copy:
+        letters, paths = [core for core, _ch in _covered(copy, bars)], copy.get_drawings()
+    _clear_notes(page, bars, letters)
+    leading.mend(page)
+    if letters:                                              # jen písmena, která pruh opravdu zakrývá
+        _sweep(page, letters, images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
+               text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+        leading.mend(page)
+    _clear_drawings(page, bars, paths)
+    _tidy(page)
+    # kopie obsahu mimo stranu: uložený náhled a soukromá data programu, který PDF vyrobil (Illustrator tam má celý originál)
+    for key in ("Thumb", "PieceInfo"):
+        if page.parent.xref_get_key(page.xref, key)[0] != "null":
+            page.parent.xref_set_key(page.xref, key, "null")
+    picture = _verify(page, bars)
+    paper.blacken(page, bars)
+    return len(bars), picture
+
+
+def finalize_redactions(doc: pymupdf.Document, pictures: list | None = None) -> int:
+    """Nevratně odstraní obsah pod značkami začernění a ověří, že pod nimi nic nezbylo. Vrací počet začerněných oblastí, do
+    `pictures` přidá čísla stran převedených na obraz; při neúspěšném ověření vyhodí chybu (soubor se pak neuloží)."""
     total, done = 0, set()
     for page in doc:
-        marks = list(page.annots(types=[pymupdf.PDF_ANNOT_REDACT]))
-        bars = [pymupdf.Rect(a.rect) for a in marks]
-        if not bars:
-            continue
-        for a in marks:
-            page.delete_annot(a)
-        # 1) psaný text, pole formuláře, poznámky a odkazy pod pruhem
-        for w in list(page.widgets() or []):
-            if _over(w.rect, bars):
-                page.delete_widget(w)
-        for a in list(page.annots() or []):
-            if _over(a.rect, bars):
-                page.delete_annot(a)
-        for ln in page.get_links():
-            if _over((pymupdf.Rect(ln["from"]) * page.derotation_matrix).normalize(), bars):   # odkazy jsou v otočené straně
-                page.delete_link(ln)
-        # 2) text strany: jen písmena, která pruh opravdu zakrývá
-        cores = _covered(page, bars)
-        leading.mend(page)
-        if cores:
-            for c in cores:
-                page.add_redact_annot(c.quad, fill=False, cross_out=False)
-            page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
-                                  text=pymupdf.PDF_REDACT_TEXT_REMOVE)
-        # 3) obraz a kresba pod celým pruhem, pak černá plocha
-        leading.mend(page)
-        paths = page.get_drawings()
-        secret = any(_hides(paths, r) for r in bars)
-        for r in bars:
-            page.add_redact_annot(r.quad, fill=(0, 0, 0), cross_out=False)
-        page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_PIXELS, text=pymupdf.PDF_REDACT_TEXT_NONE,
-                              graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED if secret
-                              else pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED)
-        # 4) kopie obsahu mimo stranu: uložený náhled a soukromá data programu, který PDF vyrobil (Illustrator tam má celý originál)
-        for key in ("Thumb", "PieceInfo"):
-            if doc.xref_get_key(page.xref, key)[0] != "null":
-                doc.xref_set_key(page.xref, key, "null")
-        # 5) kontrola
-        left = _covered(page, bars, spaces=False)
-        if left:
-            raise RuntimeError(f"Začernění na straně {page.number + 1} se nepodařilo ověřit: pod pruhem zbylo písmen: {len(left)}.")
-        total += len(bars)
-        done.add(page.number)
+        n, picture = _finalize_page(page)
+        if n:
+            total += n
+            done.add(page.number)
+        if picture and pictures is not None:
+            pictures.append(page.number)
     if done:
         _unspeak(doc, done)
+        catalog.drop_xfa(doc)
         if doc.xref_get_key(doc.pdf_catalog(), "PieceInfo")[0] != "null":
             doc.xref_set_key(doc.pdf_catalog(), "PieceInfo", "null")
     return total

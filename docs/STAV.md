@@ -16,7 +16,20 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
 - **0.14.2** (`9019ae1`, běh 51715084474): 534 testů ve Windows, start 737 ms první, další 476 až 496 ms, zip 111 MB.
 - **0.14.3** (`e043352`, běh 51745826984, 2026-12-25 07:23 UTC, zip 111 MB (116 228 078 B), sha256
   `2067060bce1e04e7ad2eb186a557138c4cdc2f11b16b2f89d6c8b7a05f61ec4b`): 552 testů ve Windows (236 s), start 1021 ms první, další 662 až 672 ms.
-- **0.14.4**: níže; čísla posledního sestavení jsou ve větvi `ci-results` („prubezne“ se přepisuje).
+- **0.14.4** (`a4319a7`, běh 51748872371, zip 111 MB, sha256 `4610651616b5fda35148fa0c081cdb1ae8ae50fe38d52355dbaceb33218c6d86`):
+  571 testů ve Windows, start 873 ms první, další 537 až 554 ms.
+- **0.14.5**: níže; čísla posledního sestavení jsou ve větvi `ci-results` („prubezne“ se přepisuje).
+
+## Verze 0.14.5 – začernění až do posledního tahu, zaheslované dokumenty (2026-12-25)
+
+Co se změnilo: `CHANGELOG.md`, proč takhle: D-089 až D-091. Nálezy a část kódu přišly z vláken rešerše (čáry, vrstvy, XFA, oříznuté
+strany) a standardů (zaheslovaný dokument, poznámky na vedlejším řádku). Nový modul `core/paper.py` (umístění na stranu), testy
+`test_redact_strokes.py`, `test_redact_leftovers.py`, `test_paper.py`, `test_second_round.py` a náhodná práce `test_random_work.py`
+(`NAHODA=0:300` pro delší běh). Měřeno na 173 skutečných veřejných souborech, 435 začerněných stran: žádná se nepřevedla na obraz,
+vedle pruhů vypadají všechny stejně jako dřív, uložit jde i 5 souborů, které 0.14.4 odmítla.
+
+**Meze začernění:** přílohy, záložky, název a XMP souboru se nemění (dialog na přílohy upozorní); mezera ořezaná z písma pod pruhem zůstane
+jako neviditelný kód, takže jde poznat, kde bylo mezi slovy; délku smazaného textu prozradí i poloha textu za pruhem (jako u Acrobatu).
 
 ## Verze 0.14.3 a 0.14.4 – začernění nálezů, samostatné kopie, tabulky ze skenů (2026-12-25)
 

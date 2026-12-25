@@ -20,7 +20,7 @@ GRADES = {"zelená": "text je spolehlivý ke čtení a hledání; čísla ověř
 
 def strip_text(page: pymupdf.Page):
     """Odstraní ze stránky textovou vrstvu; obraz skenu, kresby a poznámky zůstanou."""
-    page.add_redact_annot(page.rect)
+    page.add_redact_annot((page.rect * page.derotation_matrix).normalize())      # značka je v souřadnicích neotočené strany
     page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
                           text=pymupdf.PDF_REDACT_TEXT_REMOVE)
 

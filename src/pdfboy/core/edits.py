@@ -9,7 +9,7 @@ import time
 
 import pymupdf
 
-from . import catalog, look, snap
+from . import catalog, look, paper, snap
 
 STAMPS = {"SCHVÁLENO": (0.05, 0.5, 0.15), "ZAPLACENO": (0.05, 0.5, 0.15), "KOPIE": (0.1, 0.3, 0.7), "VZOR": (0.1, 0.3, 0.7),
           "KONCEPT": (0.45, 0.45, 0.45), "DŮVĚRNÉ": (0.8, 0.1, 0.1), "NEPLATNÉ": (0.8, 0.1, 0.1), "OVĚŘENO": (0.05, 0.5, 0.15)}
@@ -172,7 +172,7 @@ def shape(vdoc, row: int, kind: str, points: list, color=(0.85, 0.1, 0.1), width
 # ---------- přesun a změna velikosti poznámek ----------
 def _rect_pdf(page, r) -> str:
     """Obdélník v souřadnicích strany (nahoře vlevo) → zápis do PDF (dole vlevo)."""
-    q = (pymupdf.Rect(r) * ~page.transformation_matrix).normalize()
+    q = (pymupdf.Rect(r) * paper.to_pdf(page)).normalize()
     return f"[{q.x0:.3f} {q.y0:.3f} {q.x1:.3f} {q.y1:.3f}]"
 
 
@@ -191,7 +191,7 @@ def place_annot(vdoc, row: int, xref: int, rect) -> bool:
             if len(old) != 4 or new.width < 3 or new.height < 3:
                 return False
             box = pymupdf.Rect(min(old[0], old[2]), min(old[1], old[3]), max(old[0], old[2]), max(old[1], old[3]))
-            to = (new * ~page.transformation_matrix).normalize()
+            to = (new * paper.to_pdf(page)).normalize()
             kx, ky = to.width / max(0.01, box.width), to.height / max(0.01, box.height)
 
             def move(vals):

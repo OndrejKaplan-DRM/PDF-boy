@@ -27,13 +27,20 @@ def _blocks(rows: list[int], slack: int = 4) -> list[tuple[int, int]]:
     return [(a, b) for a, b in out]
 
 
-def clone(src: Source) -> pymupdf.Document:
-    """Samostatná kopie zdroje, do které smíme zasahovat."""
+def clone(src: Source, locked: bool = True) -> pymupdf.Document:
+    """Samostatná kopie zdroje, do které smíme zasahovat. Zaheslovaný zdroj se kopíruje i s heslem: uložení bez hesla totiž maže
+    klíč přímo v otevřeném dokumentu a každý další záchranný otisk by byl nečitelný. Zůstanou tak i práva a heslo majitele (D-090).
+    locked=False: kopie bez hesla (strany z cizího zaheslovaného souboru se řídí heslem dokumentu, do kterého přišly)."""
     if src.modified or (src.data is None and src.synthetic):
-        return pymupdf.open("pdf", src.doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_NONE))
-    doc = pymupdf.open(stream=src.data, filetype="pdf") if src.data is not None else pymupdf.open(src.path)
+        keep = pymupdf.PDF_ENCRYPT_KEEP if src.encrypted else pymupdf.PDF_ENCRYPT_NONE
+        doc = pymupdf.open("pdf", src.doc.tobytes(encryption=keep))
+    else:
+        doc = pymupdf.open(stream=src.data, filetype="pdf") if src.data is not None else pymupdf.open(src.path)
     if doc.needs_pass:
         doc.authenticate(src.password or "")
+    if src.encrypted and not locked:
+        whole, doc = doc, pymupdf.open("pdf", doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_NONE))
+        whole.close()
     return doc
 
 
@@ -42,7 +49,7 @@ def build(vdoc, refs: list, whole: bool) -> pymupdf.Document:
     if not refs:
         raise ValueError("Dokument by neměl žádnou stránku.")
     base = 0 if whole and not vdoc.sources[0].synthetic else refs[0].src
-    out = clone(vdoc.sources[base])
+    out = clone(vdoc.sources[base], base == 0)
     if not whole:
         catalog.unsign(out)
         catalog.drop_xfa(out)
@@ -61,6 +68,10 @@ def build(vdoc, refs: list, whole: bool) -> pymupdf.Document:
         if whole:
             for s in sorted(foreign):
                 catalog.copy_attachments(vdoc.sources[s].doc, out)
+    vdoc.redact_pictures = []
+    if vdoc.redact_pending > 0:                                    # před otočením: ikonka komentáře na otočené straně mění místo
+        from .redact import finalize_redactions
+        finalize_redactions(out, vdoc.redact_pictures)
     for n, r in enumerate(refs):
         if r.rot:
             pg = out[n]
@@ -69,9 +80,6 @@ def build(vdoc, refs: list, whole: bool) -> pymupdf.Document:
         out.set_metadata(vdoc.meta_override)
     if vdoc.strip_xmp:
         out.del_xml_metadata()
-    if vdoc.redact_pending > 0:
-        from .redact import finalize_redactions
-        finalize_redactions(out)
     return out
 
 

@@ -46,9 +46,23 @@ def _redact_ok(win, tab) -> bool:
     n = tab.vdoc.redact_pending
     if n <= 0:
         return True
-    return dialogs.confirm(win, "Začernění",
-                           f"V ukládaném souboru bude nevratně začerněno oblastí: {n}.\nObsah pod nimi (text i obraz) se odstraní "
-                           "a po uložení ověřím, že tam žádný text nezbyl.\n\nPokračovat?", "Začernit a uložit", "Storno", danger=True)
+    from ..core import catalog, redact
+    fields, notes = redact.losses(tab.vdoc)
+    text = f"V ukládaném souboru bude nevratně začerněno oblastí: {n}.\nObsah pod nimi (text i obraz) se odstraní a ověřím, že tam nic nezbylo."
+    gone = [f"{what}: {k}" for what, k in (("poznámky", notes), ("pole formuláře", fields)) if k]
+    if gone:
+        text += f"\n\nS obsahem zmizí i to, co na něm leží ({', '.join(gone)})."
+    if attached := catalog.attachments(tab.vdoc):
+        text += f"\n\nSoubor má v sobě přílohy ({attached}). Těch se začernění netýká, zkontroluj, co v nich je."
+    return dialogs.confirm(win, "Začernění", text + "\n\nPokračovat?", "Začernit a uložit", "Storno", danger=True)
+
+
+def _tell_pictures(win, rows: list[int]) -> None:
+    """Po uložení řekne, které strany se při začernění musely nahradit svým obrazem a co to znamená."""
+    where = ("Strana " if len(rows) == 1 else "Strany ") + ", ".join(str(r + 1) for r in rows)
+    dialogs.info(win, "Začerněná strana je teď obrázek", f"{where}: pod pruhem byl obsah, který z PDF nejde vyjmout po částech (výplň "
+                 "vzorkem nebo maska). Aby tam nic nezůstalo, je místo něj uložený obraz celé strany.\n\nVypadá stejně, ale text na ní "
+                 "nejde označit ani hledat. Vrátí ho „Přečíst sken“.")
 
 
 class SavedBeside(OSError):
@@ -107,6 +121,8 @@ def _write(win, tab, path: str, again: bool = True) -> bool:
         return _save_failed(win, tab, path, e, again)
     QGuiApplication.restoreOverrideCursor()
     _msg(win, f"Uloženo: {path} ({safeio.human_size(os.path.getsize(path))})", 8000)
+    if vdoc.redact_pictures:
+        _tell_pictures(win, vdoc.redact_pictures)
     return True
 
 
@@ -121,7 +137,9 @@ def _save_failed(win, tab, path: str, e: Exception, again: bool) -> bool:
         why = "Soubor má otevřený jiný program (třeba Acrobat nebo Word), nebo je jen pro čtení."
     elif isinstance(e, OSError) and e.strerror:
         why = {13: "Do té složky nejde zapisovat.", 28: "Na disku není místo."}.get(e.errno, e.strerror)
-    text = f"{path}\n\n{why}\n\nOriginál zůstal beze změny a tvoje úpravy jsou dál v okně."
+    was = "Původní soubor už je vyměněný a nový na disku není celý. Tvoje úpravy jsou dál v okně, ulož je hned na jiný disk." \
+        if isinstance(e, safeio.Incomplete) else "Originál zůstal beze změny a tvoje úpravy jsou dál v okně."
+    text = f"{path}\n\n{why}\n\n{was}"
     beside = safeio.unique_path(path)
     if not again:
         dialogs.error(win, "Uložení se nepodařilo", text)

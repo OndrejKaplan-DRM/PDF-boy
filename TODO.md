@@ -22,6 +22,7 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 
 - [ ] U9 Klasický vzhled nemá tlačítko „Přečíst sken“ na liště (jen nabídka a žlutý pruh dole) – rozhodnout s Ondřejem.
 - [ ] `tests/test_ui.py` a `tests/test_core.py` (kolem 500 řádků) dělit, až se do nich bude přidávat.
+- [ ] `tests/` má 65 souborů (standard A4 je 50): měření (`*_bench.py`, `shots.py`, případy) dát do podsložky, zkoušky začernění spojit.
 
 ## Prověřit z minulé práce (stav 2026-12-24)
 

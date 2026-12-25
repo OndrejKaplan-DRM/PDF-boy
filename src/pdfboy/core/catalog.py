@@ -276,6 +276,12 @@ def adopt_layers(doc, since: int, states: dict[str, bool]) -> None:
         doc.xref_set_key(at, prefix + key, "[" + old + " " + " ".join(f"{x} 0 R" for x in more) + "]")
 
 
+def attachments(vdoc) -> int:
+    """Kolik souborů je přiložených v dokumentu, i s těmi, které přijdou se stranami z jiných souborů."""
+    docs = [vdoc.sources[s].doc for s in {p.src for p in vdoc.pages} | {0}]
+    return sum(d.embfile_count() for d in docs if d.is_pdf)
+
+
 def copy_attachments(src, out) -> int:
     """Přílohy vloženého souboru přenese do výsledku (stejné jméno dostane pořadové číslo). Vrací jejich počet."""
     n = 0

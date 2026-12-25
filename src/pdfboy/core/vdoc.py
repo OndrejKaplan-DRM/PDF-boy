@@ -71,6 +71,7 @@ class VDoc:
         self.encrypt: dict | None = None          # None = ponechat; {"mode": "none"} | {"mode": "aes", "user":…, "owner":…, "perm":…}
         self.rev = 0                              # roste s každou změnou seznamu stránek
         self.redact_pending = 0                   # počet oblastí označených k začernění (odstraní se při uložení)
+        self.redact_pictures: list[int] = []      # strany, které se při začernění musely převést na obraz (poslední sestavení)
         self._undo: list[tuple] = []              # (popis, seznam stran | None, úprava poznámek | None)
         self._redo: list[tuple] = []
         self._branch: tuple | None = None         # (hloubka rozvětvení, odložené kroky „znovu“)

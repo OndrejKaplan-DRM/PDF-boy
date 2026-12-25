@@ -1,5 +1,28 @@
 # Změny
 
+## 0.14.5 – 2026-12-25 (začernění až do posledního tahu, zaheslované dokumenty)
+
+**Začernění odstraní i to, co pod pruhem dřív zůstávalo v souboru** (opravené závažné chyby 0.14.4 a starších). Na straně nebylo nic
+vidět, ale ze souboru to šlo vytáhnout: podpis a písmo nakreslené z čar těsně pod úzkým pruhem, obsah ve vypnuté vrstvě nebo ve vrstvě
+jen pro tisk, text a obrázek ve výplni vzorkem a v masce průhlednosti, druhá kopie vyplněných hodnot ve formulářích z Adobe LiveCycle
+(XFA). **Soubory, které něco z toho měly pod pruhem, začerni znovu z originálu.** Co z PDF nejde vyjmout po částech, nahradí se obrazem
+celé strany a program to po uložení řekne.
+
+**Začernění nebere, co pod pruhem není.** Zvýraznění a podtržení na vedlejším řádku a poznámka vedle pruhu na otočené straně zůstanou.
+Dialog předem řekne, kolik poznámek a polí formuláře zmizí s obsahem, a upozorní na přílohy, kterých se začernění netýká.
+
+**Velké začernění je rychlé**: 500 míst na 100 stranách se uloží za 4 s místo 57 s, čtvrtina hustě popsané strany za vteřinu místo 23 s.
+Písmo s ořezanou mezerou už uložení nezablokuje (dřív 5 ze 173 skutečných souborů).
+
+**Zaheslovaný dokument přežije pád i uložení** (opravená závažná chyba 0.14.4 a starších). Po uložení nebo tisku s úpravou ztratil otevřený
+dokument klíč, takže záchranná kopie po pádu nešla přečíst, a uložený soubor přišel o heslo majitele i o omezení. Strany vložené z jiného
+souboru jdou vytáhnout, i když je zaheslovaný jen jeden z nich.
+
+**Oříznuté strany**: opravené slovo, textová vrstva po přečtení, pruh začernění, razítko i obrázek leží přesně na svém místě, i když je strana
+zároveň otočená (dřív posunuté o šířku ořezu).
+
+Když síťový disk selže až po výměně souboru, program už netvrdí, že originál zůstal beze změny, a poradí uložit jinam.
+
 ## 0.14.4 – 2026-12-25 (tabulky ze skenů, samostatné kopie stran)
 
 **Tabulky ze skenů ve Wordu a Excelu mají čísla ve správných řádcích** (závažná chyba 0.14.3 a starších). U skenu nakřivo a u čísel

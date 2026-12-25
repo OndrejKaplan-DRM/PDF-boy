@@ -16,7 +16,7 @@ import time
 
 import pymupdf
 
-from . import docinfo, ocrboy
+from . import docinfo, ocrboy, paper
 from . import ocrboy_geo as geo
 from . import ocrboy_page as bpage
 from .ocr_common import GRADES, RED_UNCERTAIN, csv_body, save_copy, strip_text, write_csv, write_text
@@ -107,6 +107,7 @@ def add_layer(page: pymupdf.Page, bp: bpage.Page, font: pymupdf.Font | None = No
         return 0
     font = font or pymupdf.Font("helv")
     back = page.derotation_matrix                                   # TextWriter píše v souřadnicích neotočené stránky
+    slip = paper.slip(page)
     n = 0
     for ln in bp.lines:
         if not 2.0 <= ln.size <= 400.0:
@@ -122,7 +123,7 @@ def add_layer(page: pymupdf.Page, bp: bpage.Page, font: pymupdf.Font | None = No
             if natural <= 0 or t1 - t0 <= 0:
                 continue
             sx = min(3.0, max(0.3, (t1 - t0) / natural))
-            org = pymupdf.Point(b0.x + dx * t0, b0.y + dy * t0)
+            org = pymupdf.Point(b0.x + dx * t0, b0.y + dy * t0) + slip
             tw = pymupdf.TextWriter(page.rect)
             tw.append(org, w.text, font=font, fontsize=ln.size)
             tw.write_text(page, render_mode=3, morph=(org, pymupdf.Matrix(dx * sx, -dy * sx, dy, dx, 0, 0)))   # y nahoru

@@ -12,6 +12,10 @@ class TargetBusy(OSError):
     """Cílový soubor drží jiný program (nebo je jen pro čtení), takže ho nejde vyměnit. Nic se nezměnilo."""
 
 
+class Incomplete(OSError):
+    """Výměna už proběhla, ale soubor na disku není celý (síťový disk). Původní soubor je pryč, práci je potřeba uložit jinam."""
+
+
 def unique_path(path: str) -> str:
     """Vrátí cestu, která ještě neexistuje (přidá " (2)", " (3)" …)."""
     if not os.path.exists(path):
@@ -77,9 +81,22 @@ def swap(tmp: str, path: str, tries: int = 6, pause_s: float = 0.15) -> None:
             time.sleep(pause_s)
 
 
+def _whole(path: str, size: int, tries: int = 5, pause_s: float = 0.2) -> bool:
+    """Má soubor po výměně správnou velikost? Síťový disk ji umí chvilku hlásit starou, proto několik pohledů."""
+    for k in range(tries):
+        if k:
+            time.sleep(pause_s)
+        try:
+            if os.path.getsize(path) == size:
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def atomic_write(path: str, write_fn, verify=None) -> None:
     """write_fn(tmp_path) zapíše soubor vedle cíle; verify(tmp_path) ho zkontroluje (vyhodí výjimku, když nesedí) a teprve
-    ověřený soubor vystřídá cíl. Ať selže cokoli, cíl zůstane beze změny."""
+    ověřený soubor vystřídá cíl. Cokoli selže před výměnou, nechá cíl beze změny; Incomplete říká, že selhal disk po ní."""
     folder = os.path.dirname(os.path.abspath(path))
     os.makedirs(folder, exist_ok=True)
     tmp = os.path.join(folder, f".~{os.path.basename(path)}.{os.getpid()}.tmp")
@@ -92,8 +109,8 @@ def atomic_write(path: str, write_fn, verify=None) -> None:
             verify(tmp)
         size = os.path.getsize(tmp)
         swap(tmp, path)
-        if os.path.getsize(path) != size:                          # síťový disk: výměna prošla, ale data ne
-            raise OSError("soubor na disku má po uložení jinou velikost, než jakou měl zapsaný soubor")
+        if not _whole(path, size):
+            raise Incomplete("Soubor na disku má po uložení jinou velikost, než jakou měl zapsaný soubor.")
     finally:
         _discard(tmp)
 
