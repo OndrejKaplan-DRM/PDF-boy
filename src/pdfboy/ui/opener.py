@@ -13,7 +13,7 @@ def url(target: QUrl | str) -> bool:
     """Otevře adresu výchozím programem. PDF-boy sám nic nestahuje."""
     target = QUrl(target)
     if hook is not None:
-        return bool(hook(target.toLocalFile() or target.toString()))
+        return bool(hook(os.path.normpath(target.toLocalFile()) if target.isLocalFile() else target.toString()))      # Qt píše cestu i ve Windows s „/“
     if os.environ.get("PDFBOY_NO_OPEN"):
         return False
     with outside.clean():
