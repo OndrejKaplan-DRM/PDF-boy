@@ -9,8 +9,8 @@ import difflib
 
 import pymupdf
 
-from . import leading, snap
-from .faces import Blank, Faces, plain_name
+from . import leading, reflow, snap
+from .faces import Blank, Faces
 
 
 FLAGS = pymupdf.TEXTFLAGS_TEXT & ~pymupdf.TEXT_PRESERVE_LIGATURES
@@ -27,24 +27,36 @@ def _touches(line: pymupdf.Rect, pick: pymupdf.Rect) -> bool:
             and min(line.x1, pick.x1) - max(line.x0, pick.x0) > 0.5)
 
 
-def text_at(vdoc, row: int, rects: list) -> dict | None:
-    """Řádky pod výběrem připravené k opravě (celé, i s kusy v jiném písmu). None = text tu není."""
-    page = vdoc.load(row)
-    lines = []
+def lines(page) -> list[dict]:
+    """Všechny řádky strany: text, slova, směr, blok a rámeček ve směru řádku."""
+    out = []
     for block in page.get_text("rawdict", flags=FLAGS)["blocks"]:
         for ln in block.get("lines", ()):
             level = _level(ln["dir"])
-            box = (pymupdf.Rect(ln["bbox"]) * level).normalize()
-            if min(map(abs, ln["dir"])) > 0.02:                    # šikmý nápis: jen když výběr leží středem na něm
-                box = _bounds(ln, level)
-                if not any(box.contains(((pymupdf.Rect(r).tl + pymupdf.Rect(r).br) / 2) * level) for r in rects):
-                    continue
-            elif not any(_touches(box, (pymupdf.Rect(r) * level).normalize()) for r in rects):
-                continue
             words = _split(ln, level)
             if words:
-                lines.append({"text": " ".join(w["text"] for w in words), "words": words, "dir": ln["dir"]})
-    return {"row": row, "lines": lines, "text": "\n".join(ln["text"] for ln in lines)} if lines else None
+                skew = min(map(abs, ln["dir"])) > 0.02
+                box = _bounds(ln, level) if skew else (pymupdf.Rect(ln["bbox"]) * level).normalize()
+                out.append({"text": " ".join(w["text"] for w in words), "words": words, "dir": ln["dir"], "block": block["number"], "box": box, "skew": skew})
+    return out
+
+
+def text_at(vdoc, row: int, rects: list, whole: bool = False) -> dict | None:
+    """Řádky pod výběrem připravené k opravě (celé, i s kusy v jiném písmu). None = text tu není. S `whole` jsou řádky, které patří
+    k odstavci, spojené do celého odstavce bez zalomení."""
+    every = lines(vdoc.load(row))
+    picked = [ln for ln in every if _hit(ln, rects)]
+    if not picked:
+        return None
+    parts = reflow.blocks(every, picked, _level) if whole else picked
+    return {"row": row, "lines": picked, "blocks": parts, "text": "\n".join(p["text"] if isinstance(p, dict) else p.text for p in parts)}
+
+
+def _hit(ln: dict, rects: list) -> bool:
+    level = _level(ln["dir"])
+    if ln["skew"]:                                                 # šikmý nápis: jen když výběr leží středem na něm
+        return any(ln["box"].contains(((pymupdf.Rect(r).tl + pymupdf.Rect(r).br) / 2) * level) for r in rects)
+    return any(_touches(ln["box"], (pymupdf.Rect(r) * level).normalize()) for r in rects)
 
 
 def _bounds(ln: dict, level) -> pymupdf.Rect:
@@ -101,7 +113,7 @@ def replace_text(vdoc, found: dict, new: str) -> dict:
 
 
 def _replace(vdoc, found: dict, new: str, blank: set) -> dict:
-    row, old = found["row"], found["lines"]
+    row, old = found["row"], found["blocks"]
     fresh = [" ".join(ln.split()) for ln in new.replace("\r\n", "\n").split("\n")]
     notes: list[str] = []
     with snap.edit(vdoc, "Oprava textu", [row]) as ed:
@@ -110,13 +122,16 @@ def _replace(vdoc, found: dict, new: str, blank: set) -> dict:
             others = [pymupdf.Rect(w[:4]) for w in page.get_text("words")]
             sheet = (page.rect * page.derotation_matrix).normalize()
             jobs = []
-            for k, ln in enumerate(old):
-                text = fresh[k] if k < len(fresh) else ""
-                if text != ln["text"]:
-                    jobs.append((ln["dir"], *_layout(ln, text.split(), faces, others, sheet, notes)))
-            for extra in range(len(old), len(fresh)):              # řádky navíc pod posledním
-                if fresh[extra]:
-                    jobs.append((old[-1]["dir"], [], _below(old[-1], fresh[extra], extra - len(old) + 1, faces, notes)))
+            if any(isinstance(b, reflow.Paragraph) for b in old):
+                every = lines(page)
+                for b, texts in zip(old, reflow.share([b["text"] if isinstance(b, dict) else b.text for b in old], fresh)):
+                    if isinstance(b, dict):
+                        jobs += _line_jobs([b], texts or [""], faces, others, sheet, notes)
+                    else:
+                        d = b.rows[0].dir
+                        jobs.append((d, *b.repair(texts, faces, (sheet * _level(d)).normalize(), reflow.floor(page, b, every), notes)))
+            else:
+                jobs = _line_jobs(old, fresh, faces, others, sheet, notes)
             leading.mend(page)
             _remove(page, [(d, w) for d, gone, _put in jobs for w in gone])
             for d, _gone, put in jobs:
@@ -128,6 +143,19 @@ def _replace(vdoc, found: dict, new: str, blank: set) -> dict:
                         if page.get_pixmap(clip=s, dpi=200).samples == was:
                             raise Blank(letter)
     return {"pozn": " ".join(dict.fromkeys(notes)), "zmena": ed.result is not None}
+
+
+def _line_jobs(old: list[dict], fresh: list[str], faces: Faces, others: list, sheet, notes: list) -> list[tuple]:
+    """Rozvrhne opravu řádek po řádku: [(směr, slova ke smazání, slova k zápisu)]. Řádky navíc přijdou pod poslední."""
+    jobs = []
+    for k, ln in enumerate(old):
+        text = fresh[k] if k < len(fresh) else ""
+        if text != ln["text"]:
+            jobs.append((ln["dir"], *_layout(ln, text.split(), faces, others, sheet, notes)))
+    for extra in range(len(old), len(fresh)):
+        if fresh[extra]:
+            jobs.append((old[-1]["dir"], [], _below(old[-1], fresh[extra], extra - len(old) + 1, faces, notes)))
+    return jobs
 
 
 def _remove(page, words: list[tuple]) -> None:
@@ -202,15 +230,10 @@ def _below(ln: dict, text: str, down: int, faces: Faces, notes: list) -> list:
     out, x = [], 0.0
     for part in text.split():
         run, label = faces.pick(first, part)
-        _tell(notes, style, part, label)
+        faces.tell(notes, style, part, label)
         out.append((run, pymupdf.Point(at.x + dx * x, at.y + dy * x), style["size"], pymupdf.sRGB_to_pdf(style["color"])))
         x += run.length(style["size"]) + 0.28 * style["size"]
     return out
-
-
-def _tell(notes: list, style: dict, word: str, label: str) -> None:
-    if label:
-        notes.append(f"Písmo dokumentu ({plain_name(style['font'])}) neobsahuje všechna písmena slova „{word}“, použije se podobné ({label}).")
 
 
 def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes: list) -> tuple[list, list]:
@@ -224,7 +247,7 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
         for k in range(b1 - b0):
             near = old[min(a0 + k, a1 - 1)] if a1 > a0 else old[max(0, a0 - 1)]
             run, label = faces.pick(near, fresh[b0 + k])
-            _tell(notes, near["style"], fresh[b0 + k], label)
+            faces.tell(notes, near["style"], fresh[b0 + k], label)
             parts.append([None, fresh[b0 + k], near["style"], run, run.length(near["style"]["size"])])
     same = 0
     while same < min(len(parts), len(old)) and parts[same][0] is old[same]:
@@ -284,8 +307,7 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
             continue
         if word is not None:
             run, label = faces.again(word)
-            if label:
-                notes.append(f"Písmo dokumentu ({plain_name(style['font'])}) nejde použít znovu, posunutá slova jsou podobným písmem ({label}).")
+            faces.tell(notes, style, "", label)
             gone.append(word)
         shift = x - base_x
         put.append((run, pymupdf.Point(base.x + dx * shift, base.y + dy * shift), style["size"] * k, pymupdf.sRGB_to_pdf(style["color"])))

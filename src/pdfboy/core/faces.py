@@ -312,6 +312,14 @@ class Faces:
                     self.known[name].append(face)
         return self.known[name]
 
+    @staticmethod
+    def tell(notes: list, style: dict, word: str, label: str) -> None:
+        """Doplní vysvětlení, když se místo písma dokumentu použilo podobné; prázdné slovo = nic nového, jen se posouvalo."""
+        if label:
+            name = plain_name(style["font"])
+            notes.append(f"Písmo dokumentu ({name}) neobsahuje všechna písmena slova „{word}“, použije se podobné ({label})." if word else
+                         f"Písmo dokumentu ({name}) nejde použít znovu, posunutá slova jsou podobným písmem ({label}).")
+
     def pick(self, near: dict, text: str) -> tuple[Run, str]:
         """(slovo k zápisu, jméno podobného písma nebo "") pro nový text; písmo, velikost i zúžení má od slova near."""
         style = near["style"]
