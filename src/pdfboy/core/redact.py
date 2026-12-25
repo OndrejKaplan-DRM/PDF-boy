@@ -16,7 +16,7 @@ from contextlib import contextmanager
 
 import pymupdf
 
-from . import catalog, leading, paper
+from . import catalog, cut, leading, paper
 
 COVER = 0.15        # písmeno se odstraní, když pruh zakrývá aspoň tuhle část jeho viditelné plochy
 UNKNOWN = "\ufffd"  # znak, ke kterému písmo nemá převod na text
@@ -59,7 +59,8 @@ def _bare(page):
 
 def _covered(page, bars) -> list[tuple]:
     """Písmena, která některý pruh zakrývá, jako (ploška uvnitř písmene, písmeno): podle viditelné části, a pro jistotu
-    i podle půlky rámečku (písmo s chybnou velikostí). Mezery patří mezi ně, vadné písmo se za ně umí vydávat."""
+    i podle půlky rámečku (písmo s chybnou velikostí). Mezery patří mezi ně, vadné písmo se za ně umí vydávat. Háčky a čárky
+    píše Word v písmu Cambria jako znaky bez šířky, které se hlásí jako mezera, a po začernění by nad slovem zůstaly (D-095)."""
     out = []
     for block in page.get_text("rawdict", flags=pymupdf.TEXT_PRESERVE_WHITESPACE)["blocks"]:
         for line in block.get("lines", ()):
@@ -68,6 +69,7 @@ def _covered(page, bars) -> list[tuple]:
             near = [r for r in bars if r.x0 < x1 + edge and r.x1 > x0 - edge and r.y0 < y1 + edge and r.y1 > y0 - edge]
             if not near:
                 continue
+            taken = False
             for span in line["spans"]:
                 for ch in span["chars"]:
                     (x0, y0, x1, y1), (ox, oy), h = ch["bbox"], ch["origin"], span["size"]
@@ -75,16 +77,15 @@ def _covered(page, bars) -> list[tuple]:
                                and r.y1 > min(y0, oy) - h for r in near):      # písmena daleko od pruhu jen rychle přeskočit
                         continue
                     box = pymupdf.Rect(x0, y0, x1, y1)
-                    if box.is_empty and ch["c"].strip():     # písmo bez rozměrů: rozhoduje bod na účaří
+                    if box.is_empty:                         # rozhoduje bod na účaří, u háčku i písmeno, ke kterému patří
                         p = pymupdf.Point(ch["origin"])
-                        if any(p in r for r in near):
-                            out.append((pymupdf.Rect(p.x - 0.5, p.y - 0.5, p.x + 0.5, p.y + 0.5), ch))
-                        continue
-                    if box.is_empty:
+                        if any(p in r for r in near) or (taken and not ch["c"].strip()):
+                            out.append((pymupdf.Rect(p.x - 0.2, p.y - 0.2, p.x + 0.2, p.y + 0.2), ch))
                         continue
                     ink, core = _glyph(ch, span["size"], line["dir"])
-                    if any((not ink.is_empty and abs(ink & r) > COVER * abs(ink)) or abs(box & r) > 0.5 * abs(box)
-                           for r in near if box.intersects(r) or ink.intersects(r)):
+                    taken = any((not ink.is_empty and abs(ink & r) > COVER * abs(ink)) or abs(box & r) > 0.5 * abs(box)
+                                for r in near if box.intersects(r) or ink.intersects(r))
+                    if taken:
                         mid = pymupdf.Rect(box.x0 + 0.4 * box.width, box.y0 + 0.4 * box.height, box.x1 - 0.4 * box.width, box.y1 - 0.4 * box.height)
                         out.append((_spot(core if box.contains(core) else mid, box, near), ch))
     return out
@@ -106,9 +107,9 @@ def _spot(core, box, bars):
 
 
 def _legible(copy, letters) -> list:
-    """Písmena, ze kterých jde něco vyčíst: bez mezer (MuPDF si je i domýšlí) a bez neznámých znaků, které v písmu nemají
-    šířku ani tvar. To bývá mezera ořezaná z vloženého písma; MuPDF ji smazat neumí, ale nic neukazuje."""
-    letters = [ch for ch in letters if ch["c"] not in " \u00a0"]
+    """Písmena, ze kterých jde něco vyčíst: bez mezer (MuPDF si je i domýšlí; ta bez šířky ale bývá háček) a bez neznámých znaků,
+    které v písmu nemají šířku ani tvar. To bývá mezera ořezaná z vloženého písma; MuPDF ji smazat neumí, ale nic neukazuje."""
+    letters = [ch for ch in letters if ch["c"] not in " \u00a0" or pymupdf.Rect(ch["bbox"]).is_empty]
     if not any(ch["c"] == UNKNOWN for ch in letters):
         return letters
     flat = [at for span in copy.get_texttrace() if span["type"] != 3          # 3 = neviditelné písmo, tvar ověřit nejde
@@ -121,22 +122,6 @@ def _legible(copy, letters) -> list:
     return [ch for ch in letters if not nothing(ch)]
 
 
-def _rounded(path) -> bool:
-    """Rámeček se zaoblenými rohy (políčka daňových tiskopisů): čtyři oblouky v rozích a mezi nimi strany."""
-    kinds = [it[0] for it in path["items"]]
-    if kinds.count("c") != 4 or not 2 <= kinds.count("l") <= 4 or len(kinds) > 8:
-        return False
-    b = path["rect"]
-
-    def side(p):
-        return min(abs(p.x - b.x0), abs(p.x - b.x1)) < 0.5, min(abs(p.y - b.y0), abs(p.y - b.y1)) < 0.5
-    for it in path["items"]:
-        (ax, ay), (bx, by) = side(it[1]), side(it[-1])
-        if not (ax or ay) or not (bx or by) or (it[0] == "l" and not (ax and bx or ay and by)):
-            return False                                     # konec mimo obvod nebo úhlopříčka
-    return True
-
-
 def _hides(paths, r):
     """Mají kresby, které pruh jen protíná, pod ním vlastní tvar, ze kterého by šlo něco vyčíst? (křivka, nebo víc konců čar
     a rohů dohromady: sloupce grafu, písmena z čar). Čára, která pruhem jen prochází, je vidět po obou stranách a nic neprozradí."""
@@ -144,7 +129,7 @@ def _hides(paths, r):
     for path in paths:
         if not path["rect"].intersects(r) or r.contains(path["rect"]):
             continue
-        for it in [("re", path["rect"])] if _rounded(path) else path["items"]:
+        for it in [("re", path["rect"])] if cut.rounded(path["items"], path["rect"]) else path["items"]:
             if it[0] == "c":
                 xs, ys = [p.x for p in it[1:5]], [p.y for p in it[1:5]]
                 if min(xs) < r.x1 and max(xs) > r.x0 and min(ys) < r.y1 and max(ys) > r.y0:
@@ -317,8 +302,16 @@ def _clear_drawings(page, bars, paths) -> None:
         _sweep(page, plain, images=pymupdf.PDF_REDACT_IMAGE_PIXELS, text=pymupdf.PDF_REDACT_TEXT_NONE,
                graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED)
     if secret:
-        _sweep(page, secret, images=pymupdf.PDF_REDACT_IMAGE_PIXELS, text=pymupdf.PDF_REDACT_TEXT_NONE,
-               graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED)
+        shapes, look, touch = cut.drawings(page), cut.look(page, bars), secret
+        for _turn in range(2):                               # podruhé jen kvůli vnitřkům rámečků, ze kterých zmizel obrys
+            with leading.blunt_corners(page):                # jinak by zmizelo i to, co je od pruhu na deset tlouštěk čáry
+                _sweep(page, touch, images=pymupdf.PDF_REDACT_IMAGE_PIXELS if touch is secret else pymupdf.PDF_REDACT_IMAGE_NONE,
+                       text=pymupdf.PDF_REDACT_TEXT_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED)
+            gone, touch = cut.lost(shapes, cut.drawings(page))
+            if not touch:
+                break
+            touch = cut.spots(touch, shapes)
+        cut.put_back(page, gone, bars, look)
     if strokes:
         with leading.blunt_corners(page):
             _sweep(page, strokes, images=pymupdf.PDF_REDACT_IMAGE_NONE, text=pymupdf.PDF_REDACT_TEXT_NONE,

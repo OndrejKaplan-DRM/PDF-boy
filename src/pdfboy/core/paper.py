@@ -30,6 +30,11 @@ def add_content(page, ops: str) -> None:
     pymupdf.TOOLS._insert_contents(page, (ops + "\n").encode("latin-1"), 1)
 
 
+def add_below(page, ops: str) -> None:
+    """Totéž pod dosavadní obsah."""
+    pymupdf.TOOLS._insert_contents(page, ("q\n" + ops + "\nQ\n").encode("latin-1"), 0)
+
+
 def blacken(page, rects) -> None:
     """Černé plochy přes vše, co na straně je."""
     back = to_pdf(page)
