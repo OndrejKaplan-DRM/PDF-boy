@@ -30,8 +30,9 @@ def _touches(line: pymupdf.Rect, pick: pymupdf.Rect) -> bool:
 
 def lines(page) -> list[dict]:
     """Všechny řádky strany: text, slova, směr, blok a rámeček ve směru řádku. Kusy téhož řádku jsou spojené."""
-    out = []
-    for block in page.get_text("rawdict", flags=FLAGS)["blocks"]:
+    out, blocks = [], page.get_text("rawdict", flags=FLAGS)["blocks"]
+    _exact(page, blocks)
+    for block in blocks:
         for ln in block.get("lines", ()):
             level = _level(ln["dir"])
             words = _split(ln, level)
@@ -43,6 +44,37 @@ def lines(page) -> list[dict]:
     for ln in out:
         ln["text"] = " ".join(w["text"] for w in ln["words"])
     return out
+
+
+def _exact(page, blocks: list) -> None:
+    """Opraví, co se při čtení písmen ztrácí; poznat to jde z jejich rámečků, dokud je PyMuPDF neupraví.
+    Velikost: u zúženého textu ji MuPDF počítá z plochy písmene, a vychází proto menší. Opravená slova by byla nižší než jejich
+    okolí a řádek s nimi by se nepoznal jako část odstavce (D-132).
+    Slitky (ﬁ, ﬀ, v Calibri i ti): jeden obrys, který strana hlásí jako víc písmen; ta další mají nulovou šířku a místo až za obrysem,
+    a při posunutí slova by se napsala přes jeho pokračování. Patří proto k prvnímu (D-134)."""
+    pymupdf.TOOLS.unset_quad_corrections(True)
+    try:
+        bare = page.get_text("rawdict", flags=FLAGS)["blocks"]
+    finally:
+        pymupdf.TOOLS.unset_quad_corrections(False)
+    for block, twin in zip(blocks, bare):
+        for ln, same in zip(block.get("lines", ()), twin.get("lines", ())):
+            if min(map(abs, ln["dir"])) > 0.02:
+                continue
+            level = _level(ln["dir"])
+            for s, t in zip(ln["spans"], same["spans"]):
+                tall = (pymupdf.Rect(t["bbox"]) * level).normalize().height / max(1e-6, s["ascender"] - s["descender"])
+                if 0.01 < abs(tall / s["size"] - 1) < 0.6:
+                    s["size"] = round(tall, 3)
+                whole: list[dict] = []
+                for c, real in zip(s["chars"], t["chars"]):
+                    c["raw"] = [(c["c"], pymupdf.Point(c["origin"]))]
+                    if whole and c["c"].isalpha() and whole[-1]["c"][-1:].isalpha() and (pymupdf.Rect(real["bbox"]) * level).normalize().width < 1e-3:
+                        whole[-1]["c"] += c["c"]
+                        whole[-1]["raw"] += c["raw"]
+                    else:
+                        whole.append(c)
+                s["chars"] = whole
 
 
 def _mend_lines(page, pieces: list[dict]) -> None:
@@ -123,8 +155,10 @@ def _letters(block) -> list[list[tuple]]:
             if k:
                 word.pop()                                         # rozdělovník na konci řádku v textu odstavce není
             for w in piece:
-                xs = [(p * level).x for c, p in w["chars"] if not c.isspace()] + [w["x1"]]
-                word += [(pymupdf.Rect(a, w["y0"], max(a, b), w["y1"]), ~level) for a, b in zip(xs, xs[1:])]
+                marks = [(len(c), (p * level).x) for c, p in w["chars"] if not c.isspace()] + [(0, w["x1"])]
+                for (n, a), (_n, b) in zip(marks, marks[1:]):      # slitek písmen má jeden obrys, dělí se rovným dílem
+                    step = max(0.0, b - a) / n
+                    word += [(pymupdf.Rect(a + step * i, w["y0"], a + step * (i + 1), w["y1"]), ~level) for i in range(n)]
         out.append(word)
     return out
 
@@ -185,13 +219,15 @@ def _split(ln: dict, level) -> list[dict]:
                 words[-1]["tight"] = True
             if not open_word and not glued:
                 words.append({"text": "", "style": s, "origin": at, "x0": box.x0, "x1": box.x1, "y0": box.y0, "y1": box.y1,
-                              "chars": [], "tight": False})
+                              "chars": [], "raw": [], "tight": False})
             w = words[-1]
             if not open_word and glued:                            # „mezera“ uvnitř slova bývá háček kreslený zvlášť
                 w["chars"] += blank
+                w["raw"] += blank
             open_word, blank = True, []
             w["text"] += c["c"]
             w["chars"].append((c["c"], at))
+            w["raw"] += c.get("raw") or [(c["c"], at)]
             w["x1"], w["y0"], w["y1"] = max(w["x1"], box.x1), min(w["y0"], box.y0), max(w["y1"], box.y1)
     return words
 
@@ -255,13 +291,13 @@ def _line_jobs(old: list[dict], fresh: list[str], faces: Faces, others: list, sh
 def _remove(page, words: list[tuple]) -> None:
     """Odstraní ze strany slova [(směr, slovo)] a ověří, že zmizela právě ona. Maže se co nejužším pruhem v půli výšky písma:
     MuPDF bere každé písmeno, jehož obdélníku se pruh dotkne, i když patří jinému řádku. Širší pruh jen na to, co zbylo."""
-    before, ours = _glyphs(page), [c for _d, w in words for c in w["chars"]]
+    before, ours = _glyphs(page), [c for _d, w in words for c in w["raw"]]
     with owners.aside(page) as bars:
         if bars:
             _not_marked(page, bars, ours)
         for cut in (0.46, 0.3):
             there = _glyphs(page)
-            rest = [(d, w) for d, w in words if any(_take(there.get(c, []), at) for c, at in w["chars"])]
+            rest = [(d, w) for d, w in words if any(_take(there.get(c, []), at) for c, at in w["raw"])]
             if not rest:
                 break
             for d, w in rest:
@@ -331,10 +367,10 @@ def _prove(page, run, at, size: float, color, d) -> None:
     doc = page.parent
     for face, letter in run.doubt:
         code = [face.codes[letter]]
-        spot = _spot(page, at, d, size * run.grow, run.sx * face.length(code, 1))
+        spot = _spot(page, at, d, size, run.sx * face.length(code, 1))
         page.wrap_contents()
         was, before = snap.PageState(doc, page.number), page.get_pixmap(clip=spot, dpi=200).samples
-        face.put(page, at, code, size * run.grow, color, d, run.sx)
+        face.put(page, at, code, size, color, d, run.sx)
         seen = page.get_pixmap(clip=spot, dpi=200).samples != before
         was.restore(doc, snap.PageState(doc, page.number))
         if not seen:
