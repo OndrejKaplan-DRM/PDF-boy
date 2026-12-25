@@ -76,15 +76,17 @@ class SearchState:
     def __init__(self, vdoc):
         self.vdoc = vdoc
         self.needle = ""
-        self.opts = {"case": False, "whole": False, "accents": False}
+        self.opts = {"case": False, "whole": False, "accents": True}
         self.cache: dict[int, list] = {}
         self.current: tuple[int, int] | None = None
         self.rev = vdoc.rev
+        self.blank: set[int] = set()             # prohledané strany, na kterých žádný text není (skeny)
 
     def set(self, needle: str, **opts):
         self.needle = needle.strip()
         self.opts.update(opts)
         self.cache.clear()
+        self.blank.clear()
         self.current = None
         self.rev = self.vdoc.rev
 
@@ -98,7 +100,10 @@ class SearchState:
         h = self.cache.get(i)
         if h is None:
             try:
-                h = csearch.find_on_page(self.vdoc.load(i), self.needle, **self.opts)
+                page = self.vdoc.load(i)
+                h = csearch.find_on_page(page, self.needle, **self.opts)
+                if not h and not page.get_text("text").strip() and page.get_images():
+                    self.blank.add(i)
             except Exception:
                 h = []
             self.cache[i] = h
@@ -142,7 +147,8 @@ class FindBar(QWidget):
         lay.addWidget(self.b_next)
         self.c_case = QCheckBox("Velikost písmen")
         self.c_whole = QCheckBox("Celá slova")
-        self.c_acc = QCheckBox("Bez diakritiky")
+        self.c_acc = QCheckBox("Rozlišovat háčky a čárky")
+        self.c_acc.setToolTip("Běžně „smlouva o dilo“ najde i „smlouva o dílo“. Zapni, když má sedět i diakritika.")
         for c in (self.c_case, self.c_whole, self.c_acc):
             lay.addWidget(c)
             c.toggled.connect(lambda _v: self.changed.emit())
@@ -163,7 +169,7 @@ class FindBar(QWidget):
         b_close.clicked.connect(self.close_bar)
 
     def opts(self) -> dict:
-        return {"case": self.c_case.isChecked(), "whole": self.c_whole.isChecked(), "accents": self.c_acc.isChecked()}
+        return {"case": self.c_case.isChecked(), "whole": self.c_whole.isChecked(), "accents": not self.c_acc.isChecked()}
 
     def open_bar(self, text: str = ""):
         self.show()

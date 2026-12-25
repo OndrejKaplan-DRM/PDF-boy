@@ -5,7 +5,7 @@ from collections import OrderedDict
 
 import pymupdf
 
-from ..core import textfix
+from ..core import flow, textfix
 
 
 class TextMixin:
@@ -94,7 +94,8 @@ class TextMixin:
                 last = key
         return out
 
-    def selected_text(self) -> str:
+    def selected_text(self, lines: bool = True) -> str:
+        """Označený text; lines=False spojí řádky do odstavců (kopírování do Wordu a mailu)."""
         rng = self.sel_range()
         if not rng:
             return ""
@@ -103,9 +104,13 @@ class TextMixin:
             words = self.words(i)
             lo = rng[0][1] if i == rng[0][0] else 0
             hi = rng[1][1] if i == rng[1][0] else len(words) - 1
+            chosen = words[lo:hi + 1]
+            if not lines and self.vdoc.turn(i) == 0:
+                parts.append(flow.paragraphs(chosen) + "\n")
+                continue
             last = None
             line: list[str] = []
-            for w in words[lo:hi + 1]:
+            for w in chosen:
                 key = (w[5], w[6])
                 if last is not None and key != last:
                     parts.append(" ".join(line) + ("\n\n" if key[0] != last[0] else "\n"))

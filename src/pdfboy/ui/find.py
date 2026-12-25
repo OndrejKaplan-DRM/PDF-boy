@@ -66,11 +66,13 @@ class FindMixin:
                     job["first"] = False
                     self._show_hit(tab, (i, 0))
         done = job["pos"] >= len(order)
-        self.findbar.info.setText(f"{job['total']} nálezů" + ("" if done else f" … (prohledáno {job['pos']} z {len(order)} stran)"))
+        blank = len(tab.search.blank)
+        scans = f" · {blank} stran je sken bez textu, v nich hledat nejde" if done and blank else ""
+        self.findbar.info.setText(f"{job['total']} nálezů" + scans + ("" if done else f" … (prohledáno {job['pos']} z {len(order)} stran)"))
         if done:
             self.results.head.setText(f"„{tab.search.needle}“: {job['total']} nálezů")
             if job["total"] == 0:
-                self.findbar.info.setText("Nenalezeno")
+                self.findbar.info.setText("Nenalezeno" + scans)
             self._find_stop()
 
     def _find_stop(self):

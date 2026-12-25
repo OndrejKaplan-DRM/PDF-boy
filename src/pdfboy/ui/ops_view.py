@@ -16,7 +16,8 @@ from . import dialogs
 from .ops import _msg
 
 
-def copy(win):
+def copy(win, lines: bool = False):
+    """Označený text do schránky: běžně po odstavcích, lines=True přesně po řádcích, jak jsou na straně."""
     tab = win.tab()
     if not tab:
         return
@@ -24,10 +25,10 @@ def copy(win):
     if ops_tabs.on_pages(win, tab):                                # v organizéru a v náhledech se kopírují strany (D-063)
         ops_tabs.copy_pages(win)
         return
-    text = tab.view.selected_text()
+    text = tab.view.selected_text(lines=lines)
     if text:
         QGuiApplication.clipboard().setText(text)
-        _msg(win, f"Zkopírováno {len(text)} znaků.", 2500)
+        _msg(win, f"Zkopírováno {len(text)} znaků" + ("." if lines else " po odstavcích; po řádcích Ctrl+Shift+C."), 3500)
         from . import ocr_ui
         ocr_ui.hint(win, "copy")                                   # rozbitá vrstva skenu → nabídnout rozpoznat znovu (D-039)
     else:

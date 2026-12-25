@@ -82,11 +82,14 @@ def test_search(win, app, pdfs, tmp_path):
     assert tab.search.current != first
     win.find_next(-1)
     assert tab.search.current == first
-    win.findbar.c_acc.setChecked(True)
-    win.findbar.edit.setText("zlutoucky")
+    win.findbar.edit.setText("zlutoucky")                         # bez háčků najde i slova s háčky
     win.find_start()
     settle(win, app)
     assert tab.search.current is not None
+    win.findbar.c_acc.setChecked(True)                             # „Rozlišovat háčky a čárky“
+    win.find_start()
+    settle(win, app)
+    assert win.findbar.info.text() == "Nenalezeno"
     win.findbar.edit.setText("tohlevdokumentuneni")
     win.find_start()
     settle(win, app)

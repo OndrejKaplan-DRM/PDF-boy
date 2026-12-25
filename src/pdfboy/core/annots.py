@@ -2,7 +2,7 @@
 
 Každá úprava jde vrátit krokem zpět (core/snap.py). Zapisuje se do zdrojového dokumentu v paměti;
 na disk se dostane až uložením. Začernění se jen označí – obsah se nevratně
-odstraní při sestavení ukládané kopie (finalize_redactions)."""
+odstraní při sestavení ukládané kopie (core/redact.py)."""
 from __future__ import annotations
 
 import random
@@ -161,26 +161,6 @@ def redact_mark(vdoc, row: int, rects: list) -> snap.PageEdit | None:
                 page.add_redact_annot(b.quad, fill=(0, 0, 0), cross_out=False).update()
         ed.redact = len(boxes)
     return ed.result
-
-
-def finalize_redactions(doc: pymupdf.Document) -> int:
-    """Nevratně odstraní obsah pod značkami začernění a ověří, že pod nimi nezbyl žádný text.
-    Vrací počet začerněných oblastí; při neúspěšném ověření vyhodí chybu (soubor se pak neuloží)."""
-    total = 0
-    for page in doc:
-        rects = [a.rect for a in page.annots(types=[pymupdf.PDF_ANNOT_REDACT])]
-        if not rects:
-            continue
-        page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_PIXELS, graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED,
-                              text=pymupdf.PDF_REDACT_TEXT_REMOVE)
-        for r in rects:
-            inner = pymupdf.Rect(r.x0 + 1, r.y0 + 1, r.x1 - 1, r.y1 - 1)
-            for w in page.get_text("words", clip=inner):
-                wr = pymupdf.Rect(w[:4])
-                if abs(wr & inner) > 0.5 * abs(wr):
-                    raise RuntimeError(f"Začernění na straně {page.number + 1} se nepodařilo ověřit: pod značkou zůstal text „{w[4]}“.")
-        total += len(rects)
-    return total
 
 
 def list_annots(vdoc, limit_pages: int = 3000) -> list[dict]:

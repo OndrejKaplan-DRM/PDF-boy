@@ -530,7 +530,7 @@ class VDoc:
         if self.strip_xmp:
             out.del_xml_metadata()
         if self.redact_pending > 0:
-            from .annots import finalize_redactions
+            from .redact import finalize_redactions
             finalize_redactions(out)
         return out
 
