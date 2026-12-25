@@ -156,7 +156,7 @@ def build_side(win):
 
 def build_status(win):
     sb = win.statusBar()
-    win.lbl = {k: QLabel("") for k in ("time", "notes", "page", "zoom", "size", "fsize", "ver", "flags")}
+    win.lbl = {k: narrow.Part("") for k in ("time", "notes", "page", "zoom", "size", "fsize", "ver", "flags")}
     win.lbl["flags"].setObjectName("priznaky")
     win.lbl["notes"].setObjectName("komentare")
     win.lbl["notes"].setToolTip("Komentáře a zvýraznění v dokumentu: klikni a otevře se jejich seznam")
@@ -165,6 +165,7 @@ def build_status(win):
     win.lbl["time"].setToolTip("Jak dlouho trval start aplikace a otevření posledního dokumentu (cíl: do 2 s)")
     for k in ("flags", "notes", "time", "ver", "fsize", "size", "zoom", "page"):
         sb.addPermanentWidget(win.lbl[k])
+    win.status_fit = narrow.Status(win)
 
 
 def _show_notes(win):
@@ -192,6 +193,7 @@ def show_times(win):
     if getattr(win, "open_ms", None) is not None:
         parts.append(f"otevření {win.open_ms / 1000:.2f} s")
     win.lbl["time"].setText(" · ".join(parts).replace(".", ","))
+    win.status_fit.fit()
 
 
 def ensure_reachable(win):
@@ -295,6 +297,7 @@ def update_status(win):
     if not tab:
         for lab in win.lbl.values():
             lab.setText("")
+        win.status_fit.fit()
         win.page_edit.setText("")
         win.page_total.setText(" / 0 ")
         win.zoom_box.setEditText("")
@@ -326,12 +329,11 @@ def update_status(win):
     if vd.redact_pending:
         flags.append(f"k začernění: {vd.redact_pending}")
     win.lbl["flags"].setText(" · ".join(flags))
-    win.lbl["flags"].setVisible(bool(flags))
     n_notes = notes_count(tab)
     word = _plural(n_notes or 0, "komentář", "komentáře", "komentářů")
     win.lbl["notes"].setText(f'<a href="k" style="color:{theme.c["accent"]}; text-decoration:none;">{n_notes} {word}</a>'
                              if n_notes else "")
-    win.lbl["notes"].setVisible(bool(n_notes))
+    win.status_fit.fit()
     if not win.page_edit.hasFocus():
         win.page_edit.setText(str(cur + 1))
     win.page_total.setText(f" / {n} ")

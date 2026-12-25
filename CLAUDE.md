@@ -102,6 +102,8 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 - Výchozí místní nabídka `QMainWindow` schová lišty natrvalo přes uložené rozložení → v moderním vzhledu je vypnutá.
 - Snímky z Windows jen ve skutečném okně (offscreen tam nemá písma); tučné písmo `bold`, ne 600; ikony kreslit `velikost × měřítko`.
 - `--selftest` běží v CI jen nad sestavenou aplikací: před sloučením do `main` ho pusť místně (`python spustit.py --selftest SLOŽKA`).
+- Testy okna běží ve Windows bez písem (každý znak je široký jako vysoký). Změna rozložení nebo popisků → před pushem i
+  `python packaging/testy.py --bez-pisem [soubory]`; skutečné šířky ve Windows ověřuje jen `--selftest`.
 - Stav běhů CI: `curl https://api.github.com/repos/OndrejKaplan-DRM/PDF-boy/actions/runs` (token `gh` v sandboxu neplatí). Push jen
   dokumentů (`docs/`, `*.md`, `.std/`) sestavení nespustí (filtr `paths` v `build.yml`). Konflikt v `docs/MAP.md` → znovu `std.py map`.
 - Ikony Acrobatu nekopírovat (patří Adobe, repo je veřejné): vlastní tahy v `ui/glyphs.py` v podobném stylu.

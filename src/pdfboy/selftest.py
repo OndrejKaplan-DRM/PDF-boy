@@ -340,6 +340,32 @@ def _beside_step(app, win, out: str, step, shot, settle) -> None:
         dialogs.path_hook = None
 
 
+def _narrow_step(app, win, step, shot, settle) -> None:
+    """Okno na půl obrazovky (0.16), v opravdovém okně s opravdovým písmem: 768 bodů je polovina Full HD při měřítku 125 %."""
+    before = win.size()
+    try:
+        got = []
+        for name, on, off in (("čtení", lambda: None, lambda: None), ("hledání", win.find_open, win.findbar.close_bar),
+                              ("boční panel", win.dock.show, win.dock.hide)):
+            on()
+            win.resize(1100, before.height())
+            settle()
+            win.resize(768, before.height())
+            settle()
+            app.processEvents()
+            find = win.toolbar.widgetForAction(win.cmd["edit.find"])
+            got.append((name, win.width(), find is not None and find.isVisible()))
+            shot(f"12_pul_obrazovky_{len(got)}.png")
+            off()
+        step("okno na půl obrazovky: jde zúžit na 768 bodů i s hledáním a panelem, hledání zůstane na liště",
+             all(w == 768 and seen for _n, w, seen in got), str(got))
+    except Exception as e:
+        step("okno na půl obrazovky", False, f"{type(e).__name__}: {e}")
+    finally:
+        win.resize(before)
+        settle()
+
+
 def run(app, win, out: str) -> int:
     from .ui import dialogs, ops, printing, tools_ui
     os.makedirs(out, exist_ok=True)
@@ -425,6 +451,7 @@ def run(app, win, out: str) -> int:
         _pages_step(app, win, out, step, shot)
         _explorer_step(app, win, out, step, shot)
         _beside_step(app, win, out, step, shot, settle)
+        _narrow_step(app, win, step, shot, settle)
         win.save_session()
         step("nastavení ve vlastní složce", os.path.isfile(os.path.join(win.cfg.folder, "stav.json")), win.cfg.folder)
         res["ok"] = not res["errors"]

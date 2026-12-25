@@ -4,12 +4,13 @@ from __future__ import annotations
 import os
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
                                QPushButton, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from ..core import search as csearch
 from ..core.safeio import human_size
 from ..core.source import COPY
+from .narrow import Part
 
 
 class OutlinePanel(QTreeWidget):
@@ -132,6 +133,7 @@ class SearchState:
 
 
 class FindBar(QWidget):
+    """Lišta hledání. Když se do okna nevejde (půl obrazovky), schovají se volby pod tlačítko; okno kvůli ní nesmí poskočit do šířky."""
     changed = Signal()          # text nebo volby se změnily
     next = Signal(int)          # +1 / -1
     closed = Signal()
@@ -140,9 +142,9 @@ class FindBar(QWidget):
         super().__init__(parent)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(4, 2, 4, 2)
-        lay.addWidget(QLabel("Hledat:"))
+        self.head = QLabel("Hledat:")
+        lay.addWidget(self.head)
         self.edit = QLineEdit()
-        self.edit.setMinimumWidth(220)
         self.edit.setClearButtonEnabled(True)
         lay.addWidget(self.edit)
         self.b_prev, self.b_next = QToolButton(), QToolButton()
@@ -154,10 +156,19 @@ class FindBar(QWidget):
         self.c_whole = QCheckBox("Celá slova")
         self.c_acc = QCheckBox("Rozlišovat háčky a čárky")
         self.c_acc.setToolTip("Běžně „smlouva o dilo“ najde i „smlouva o dílo“. Zapni, když má sedět i diakritika.")
-        for c in (self.c_case, self.c_whole, self.c_acc):
+        self.b_opts = QToolButton()
+        self.b_opts.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.b_opts.setMenu(QMenu(self.b_opts))
+        self.checks = (self.c_case, self.c_whole, self.c_acc)
+        for c in self.checks:
             lay.addWidget(c)
-            c.toggled.connect(lambda _v: self.changed.emit())
-        self.info = QLabel("")
+            act = self.b_opts.menu().addAction(c.text())
+            act.setCheckable(True)
+            act.toggled.connect(c.setChecked)
+            c.toggled.connect(act.setChecked)
+            c.toggled.connect(self._changed)
+        lay.addWidget(self.b_opts)
+        self.info = Part("")
         lay.addWidget(self.info, 1)
         self.b_close = b_close = QToolButton()
         b_close.setText("✕")
@@ -172,6 +183,35 @@ class FindBar(QWidget):
         self.b_next.clicked.connect(lambda: self.next.emit(1))
         self.b_prev.clicked.connect(lambda: self.next.emit(-1))
         b_close.clicked.connect(self.close_bar)
+        self.wide_field = 220                                      # nejmenší šířka hledaného textu, když je místa dost
+        self._fit(False)
+
+    def _changed(self, _on: bool):
+        self.b_opts.setText("Volby •" if any(c.isChecked() for c in self.checks) else "Volby")
+        self.changed.emit()
+
+    def _fit(self, tight: bool):
+        for w in (self.head, *self.checks):
+            w.setVisible(not tight)
+        self.b_opts.setVisible(tight)
+        self.b_opts.setText("Volby •" if any(c.isChecked() for c in self.checks) else "Volby")
+        self.edit.setMinimumWidth(150 if tight else self.wide_field)
+
+    def _need(self, tight: bool) -> int:
+        """Kolik bodů lišta potřebuje, aby zbylo místo i na počet nálezů."""
+        parts = [self.b_prev, self.b_next, self.b_close, *([self.b_opts] if tight else [self.head, *self.checks])]
+        gap, sides = self.layout().spacing(), self.layout().contentsMargins()
+        return (sum(w.sizeHint().width() + gap for w in parts) + (150 if tight else self.wide_field) + 2 * gap
+                + sides.left() + sides.right() + (60 if tight else 110))
+
+    def minimumSizeHint(self):
+        size = super().minimumSizeHint()
+        size.setWidth(self._need(True))
+        return size
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._fit(self.width() < self._need(False))
 
     def opts(self) -> dict:
         return {"case": self.c_case.isChecked(), "whole": self.c_whole.isChecked(), "accents": not self.c_acc.isChecked()}

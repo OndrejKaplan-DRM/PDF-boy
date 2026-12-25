@@ -12,7 +12,8 @@ začerní přeškrtnutý text, zmizí s ním i jeho nové znění.
 zůstane, jak je. Soubor, tisk ani vyexportované obrázky se nemění.
 
 **Okno jde zúžit na půl obrazovky.** Lišta postupně schová popisky, zúží pole příkazů a vynechá mezery, hledání a příkazy zůstanou
-vidět pořád; po roztažení se všechno vrátí. Dřív řádek kláves dole držel okno na 951 bodech a hledání mizelo pod šipkou.
+vidět pořád; po roztažení se všechno vrátí. Platí to i s otevřeným hledáním (volby se schovají pod tlačítko) a s bočním panelem. Údaje
+dole ustoupí, když program něco píše, aby se zpráva vešla celá. Dřív řádek kláves dole držel okno na 951 bodech a hledání mizelo pod šipkou.
 
 **Sjednotit velikost stran** (Stránky → Sjednotit velikost stran): všechny strany na A4, A3, A5, Letter nebo jako otevřená strana.
 Obsah se zmenší nebo zvětší, nic se neořízne, text jde dál hledat a poznámky, odkazy i pole formuláře sedí. Strany na šířku zůstanou

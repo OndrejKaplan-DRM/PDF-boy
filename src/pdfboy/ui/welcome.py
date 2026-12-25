@@ -92,6 +92,8 @@ def build(win) -> QWidget:
     win.welcome.setFrameShape(QFrame.Shape.NoFrame)
     win.welcome_empty = QLabel("Otevřené soubory se tu budou objevovat, ať se k nim rychle vrátíš.")
     foot = QLabel(f"Všechno ostatní najdeš pod F10: stačí napsat, co chceš udělat.   Verze {__version__}")
+    for w in (lead, win.welcome_empty, foot):                      # delší věta nesmí držet okno široké
+        w.setWordWrap(True)
     for w in (title, lead):
         lay.addWidget(w)
     lay.addSpacing(10)

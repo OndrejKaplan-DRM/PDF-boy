@@ -24,7 +24,6 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
 - **0.14.6** (`af085bd`, běh 51757227669, 2026-12-25 08:51 UTC, zip 111 MB, sha256
   `6d274dd8f555211ddca4cc56ec9cc6e386e3d2b823c3af6944fe8aa65d158aca`): začerněné pole formuláře (D-092), 674 testů ve Windows (256 s),
   start 1005 ms první, další 655 až 680 ms.
-- **0.15.0**: dva dokumenty vedle sebe (D-093), čísla ve větvi `ci-results`.
 - **0.15.0** (`91d8326`, běh 51759537215, 2026-12-25 09:10 UTC, zip 111 MB (116 402 878 B), sha256
   `e3684cc11da135f9292f35786882bcb413a87a97d362dd8d4da13d0721f99bee`): dva dokumenty vedle sebe. 712 testů ve Windows (284 s), start 1008 ms
   první, další 656 až 689 ms, zkouška sestavené aplikace 20 kroků (snímek `11_vedle_sebe.png` prohlédnutý). Napoprvé (4bcb69b) spadl krok
@@ -164,9 +163,11 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 12:05 UTC (po přerušení na limitu 9:20–12:02):** 0.15.1 je vydaná a ověřená ve Windows, 0.16.0 (návrhy rešerše 1–6
-   a oprava mizejících odpovědí na komentáře) jde do `main` a sestavuje se. Zbývá: ověřit ji (`ci-results`), čísla do „Vydané verze“,
-   novinky od 0.14.3 do dokumentu pro Ondřeje. Potom úprava odkazů (já) a návrhy 7 (odškrtávání a přepis komentáře) a 8 (záložky)
+0a. **Stav k 2026-12-25 12:25 UTC:** 0.15.1 je vydaná a ověřená ve Windows. 0.16.0 (návrhy rešerše 1–6 a oprava mizejících odpovědí na
+   komentáře) napoprvé ve Windows neprošla (běh 51782183746, 3 testy úzkého okna ze 824): testy tam běží bez písem a okno se opravdu
+   nedalo zúžit s otevřeným hledáním ani panelem. Opraveno, hlídá to `tests/test_narrow.py`, `--bez-pisem` a krok zkoušky sestavené
+   aplikace. Zbývá: ověřit vydání (`ci-results`), čísla do „Vydané verze“ a do dokumentu pro Ondřeje. Potom upozornění na začerněný údaj
+   jinde v souboru (`core/leftover.py`), přílohy v PDF, úprava odkazů (já) a návrhy 7 (odškrtávání a přepis komentáře) a 8 (záložky)
    od vlákna rešerše (`/mnt/project-files/reserse/zkousky_pdfboy/navrhy/`).
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
    záložek a odkazů. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.

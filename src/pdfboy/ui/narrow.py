@@ -1,10 +1,11 @@
 """Úzké okno, třeba na půl obrazovky: co se nevejde, zkrátí se. Horní lišta nejdřív schová popisky (od méně důležitých), pak zúží pole
 příkazů a nakonec vynechá mezery a tlačítka, která zastoupí kolečko myši a nabídka; hledání a příkazy zůstanou na očích.
-Spodní řádek kláves zkrátí popisky. Dřív řádek kláves držel okno na 951 bodech a hledání mizelo pod šipkou už pod 1 480 body."""
+Spodní řádek kláves zkrátí popisky a ze stavového řádku zmizí méně důležité údaje. Dřív řádek kláves držel okno na 951 bodech a hledání
+mizelo pod šipkou už pod 1 480 body."""
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtWidgets import QPushButton, QSizePolicy, QToolButton
+from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QToolButton
 
 FIRST = ("file.explorer", "file.print")                            # popisky, bez kterých se člověk obejde nejdřív
 SPARE = ("view.zoom_out", "view.zoom_in", "view.fit_page")         # zvětšení umí Ctrl+kolečko, pole s procenty a nabídka Zobrazení
@@ -20,16 +21,17 @@ class FKey(QPushButton):
         self.full = text
         self.setSizePolicy(QSizePolicy.Policy.Preferred, self.sizePolicy().verticalPolicy())     # smí se i zmenšit
 
-    def _hint(self, size, text: str):
-        fm = self.fontMetrics()
-        size.setWidth(size.width() - fm.horizontalAdvance(self.text()) + fm.horizontalAdvance(text))
+    def sizeHint(self):
+        """Podle celého popisku, i když je zrovna zkrácený."""
+        size, fm = super().sizeHint(), self.fontMetrics()
+        shown = self.text() or "XXXX"                              # tlačítko bez textu si Qt měří, jako by na něm bylo tohle
+        size.setWidth(size.width() - fm.horizontalAdvance(shown) + fm.horizontalAdvance(self.full))
         return size
 
-    def sizeHint(self):
-        return self._hint(super().sizeHint(), self.full)           # podle celého popisku, i když je zrovna zkrácený
-
     def minimumSizeHint(self):
-        return self._hint(super().minimumSizeHint(), self.full.split()[0] + " …")
+        size, fm = self.sizeHint(), self.fontMetrics()             # ne z předka: ten se ptá zpátky sizeHint a nejmenší šířka by rostla
+        size.setWidth(size.width() - fm.horizontalAdvance(self.full) + fm.horizontalAdvance(self.full.split()[0] + " …"))
+        return size
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -37,6 +39,44 @@ class FKey(QPushButton):
         room = self.width() - (self.sizeHint().width() - fm.horizontalAdvance(self.full))
         self.setText(fm.elidedText(self.full, Qt.TextElideMode.ElideRight, max(0, room)))
         self.setToolTip("" if self.text() == self.full else self.full)
+
+
+class Part(QLabel):
+    """Údaj ve stavovém řádku. Okno kvůli němu nesmí zůstat široké: co se nevejde, o tom rozhodne Status."""
+
+    def minimumSizeHint(self):
+        size = super().minimumSizeHint()
+        size.setWidth(0)
+        return size
+
+
+class Status(QObject):
+    """Stavový řádek: v úzkém okně a při delší zprávě programu ustoupí údaje od nejméně důležitých, číslo strany zůstane."""
+    ORDER = ("time", "ver", "fsize", "size", "zoom", "notes", "flags")
+    GAP = 6                                                        # mezera mezi údaji
+    EDGE = 24                                                      # úchyt v rohu okna a okraj
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.bar, self.lbl = win.statusBar(), win.lbl
+        self.bar.installEventFilter(self)
+        self.bar.messageChanged.connect(lambda _text: self.fit())
+
+    def eventFilter(self, _obj, e):
+        if e.type() == QEvent.Type.Resize:
+            self.fit()
+        return False
+
+    def fit(self):
+        text = self.bar.currentMessage()
+        room = self.bar.width() - self.EDGE - (self.bar.fontMetrics().horizontalAdvance(text) + 2 * self.GAP if text else 0)
+        wide = {k: lab.sizeHint().width() + self.GAP for k, lab in self.lbl.items() if lab.text()}
+        for k in self.ORDER:
+            if sum(wide.values()) <= room:
+                break
+            wide.pop(k, None)
+        for k, lab in self.lbl.items():
+            lab.setVisible(k in wide)
 
 
 class Fitter(QObject):

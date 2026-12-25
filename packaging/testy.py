@@ -1,9 +1,12 @@
 """Testy ve více procesech najednou: každý soubor testů je samostatný proces, nejdelší jdou první.
 
-    python packaging/testy.py [--procesy 4] [--vypis out/pytest.txt] [--jen výraz pro pytest -m]
+    python packaging/testy.py [--procesy 4] [--vypis out/pytest.txt] [--jen výraz pro pytest -m] [--bez-pisem] [soubory…]
 
 V jednom procesu trvala celá sada na serveru s Windows 20 minut (okna z předchozích testů zpomalovala další) a narážela na
-časový limit kroku. Co pod zátěží spadne, zkusí se na konci ještě jednou samo; když to projde, výpis to výslovně řekne."""
+časový limit kroku. Co pod zátěží spadne, zkusí se na konci ještě jednou samo; když to projde, výpis to výslovně řekne.
+
+--bez-pisem napodobí v Linuxu to, co mají testy oken ve Windows: žádné písmo a každý znak tak široký, jak je vysoký. Test, který počítá
+s šířkou popisků, tak spadne už tady (0.16.0 kvůli tomu ve Windows neprošla)."""
 from __future__ import annotations
 
 import argparse
@@ -42,6 +45,14 @@ def counts(text: str) -> dict[str, int]:
     return out
 
 
+def without_fonts(base: str) -> None:
+    """Nastaví prostředí, ve kterém Qt žádné písmo nenajde."""
+    conf = os.path.join(base, "fonts.conf")
+    with open(conf, "w", encoding="utf-8") as f:
+        f.write(f"<fontconfig><dir>{base}/zadna</dir><cachedir>{base}/pisma</cachedir></fontconfig>")
+    os.environ["FONTCONFIG_FILE"] = conf
+
+
 class Run:
     def __init__(self, targets: list[str], base: str, mark: str) -> None:
         self.targets, self.t0 = targets, time.monotonic()
@@ -63,13 +74,17 @@ def main() -> int:
     a.add_argument("--procesy", type=int, default=min(4, os.cpu_count() or 2))
     a.add_argument("--vypis", default="")
     a.add_argument("--jen", default="", metavar="VÝRAZ")
+    a.add_argument("--bez-pisem", action="store_true")
+    a.add_argument("soubory", nargs="*", help="jen tyhle soubory testů (jinak všechny)")
     opt = a.parse_args()
     sys.path.insert(0, os.path.join(ROOT, "tests"))
     import gen_pdfs
     gen_pdfs.make_all(os.path.join(ROOT, "tests", "_data"))                     # jednou předem, procesy by si je přepisovaly
     base = tempfile.mkdtemp(prefix="testy-")
+    if opt.bez_pisem:
+        without_fonts(base)
     folder = os.path.join(ROOT, "tests")
-    queue = order([os.path.join(folder, f) for f in os.listdir(folder) if re.fullmatch(r"test_\w+\.py", f)])
+    queue = order(opt.soubory or [os.path.join(folder, f) for f in os.listdir(folder) if re.fullmatch(r"test_\w+\.py", f)])
     out = open(opt.vypis, "w", encoding="utf-8") if opt.vypis else None
 
     def say(line: str) -> None:

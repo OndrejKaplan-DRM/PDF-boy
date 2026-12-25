@@ -119,7 +119,9 @@ def test_found_by_words(win, text):
 def test_arrow_to_hidden_buttons_is_visible(bar, app):
     """Do užšího okna se horní lišta nevejde. Šipka na jejím konci musí být vidět, jinak tlačítka vypadají jako ztracená."""
     win, _ = bar
-    win.resize(690, 600)                                           # na 768 (půl obrazovky) se moderní lišta ještě vejde
+    for k in range(5):                                             # samotná moderní lišta se vejde i na půl obrazovky
+        win.toolbar.addAction(f"Tlačítko navíc {k}")
+    win.resize(690, 600)
     uihelp.settle(win, app)
     more = win.toolbar.findChild(QToolButton, "qt_toolbar_ext_button")
     assert more.isVisible() and more.toolTip()

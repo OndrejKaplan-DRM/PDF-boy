@@ -264,8 +264,7 @@ def dress_findbar(bar):
     lay.setSpacing(8)
     lay.insertStretch(0, 1)
     lay.setStretchFactor(bar.info, 0)
-    bar.info.setMinimumWidth(110)
-    bar.edit.setMinimumWidth(260)
+    bar.wide_field = 260
 
 
 def tab_close_button(win, tab, index: int):
