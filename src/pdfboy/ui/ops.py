@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QFileDialog
 
-from ..core import safeio
+from ..core import catalog, safeio
 from ..core.vdoc import IMAGE_EXT, NeedsPassword, VDoc, WrongPassword
 from . import dialogs
 
@@ -305,6 +305,9 @@ def _insert_one(win, vdoc, at: int, path: str, fit_a4: bool, trouble: list[str])
             trouble.append(f"• {name}: nevložen, soubor je poškozený a nemá žádnou stranu")
         elif vdoc.sources[vdoc.pages[rows[0]].src].doc.is_repaired:
             trouble.append(f"• {name}: soubor je poškozený, podařilo se z něj načíst {plural(len(rows))}; zkontroluj, jestli nějaká nechybí")
+        elif catalog.reader_only(vdoc.sources[vdoc.pages[rows[0]].src].doc):
+            trouble.append(f"• {name}: formulář Adobe XFA, vložila se z něj jen strana se zprávou „Please wait…“. Otevři ho v Adobe "
+                           "Readeru, vytiskni do PDF a vlož výsledek.")
         return rows
 
 

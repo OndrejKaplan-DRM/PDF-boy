@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QLineEdit, QPlainTextEdit
 MOVABLE = {"FreeText": "text", "Stamp": "razítko nebo obrázek", "Ink": "kresba", "Line": "čára", "Square": "obdélník",
            "Circle": "elipsa", "Polygon": "tvar", "PolyLine": "tvar", "Text": "komentář", "Redact": "značka začernění"}
 SIZABLE = {"Stamp", "Ink", "Square", "Circle", "Redact", "FreeText"}
+KEEP_RATIO = {"Stamp", "Ink"}                                      # podpis, razítko a obrázek se rožkem nezkreslí (Shift = volně)
 EDGE_ONLY = {"Square", "Circle", "Polygon"}                        # uvnitř tvaru jde dál označovat text
 TOL = 6                                                            # jak blízko čáry stačí kliknout (obrazové body)
 HANDLE = 9
@@ -123,14 +124,19 @@ class ObjectsMixin:
         self.viewport().update()
         return True
 
-    def drag_object(self, pos: QPoint):
+    def drag_object(self, pos: QPoint, free: bool = False):
+        """Tažení vybrané poznámky nebo jejího rožku; `free` (Shift) = velikost bez ohledu na poměr stran."""
         _k, i, start, how = self._drag[:4]
         if how == "field" or not self.picked:
             return
         q, d = self.on_screen(i, self.picked["rect"]), pos - start
         if self._ghost is None and d.manhattanLength() < 4:
             return
-        self._ghost = q.translated(d) if how == "move" else QRect(q.topLeft(), QPoint(max(q.x() + 8, pos.x()), max(q.y() + 8, pos.y())))
+        w, h = max(8, pos.x() - q.x()), max(8, pos.y() - q.y())
+        if how == "size" and self.picked["type"] in KEEP_RATIO and not free:
+            k = max((w * q.width() + h * q.height()) / (q.width() ** 2 + q.height() ** 2), 8 / min(q.width(), q.height()))
+            w, h = round(k * q.width()), round(k * q.height())     # rožek jde po úhlopříčce, nejblíž k myši
+        self._ghost = q.translated(d) if how == "move" else QRect(q.x(), q.y(), w, h)
         self.viewport().update()
 
     def release_object(self, drag, pos: QPoint):
@@ -144,6 +150,7 @@ class ObjectsMixin:
             self.toolEvent.emit("move", i, (self.picked["xref"], r.normalize()))
         elif self.picked:
             size = ", rožkem vpravo dole změníš velikost" if self.picked["type"] in SIZABLE else ""
+            size += " (se Shiftem i poměr stran)" if self.picked["type"] in KEEP_RATIO else ""
             self.statusText.emit(f"Vybráno: {MOVABLE[self.picked['type']]}. Tažením přesuneš{size}, Delete smaže, Esc zruší výběr.")
         self.viewport().update()
 

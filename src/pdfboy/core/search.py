@@ -17,7 +17,8 @@ LOOSE = set("ˇ´¨˚˘¸˝")              # háčky a čárky uložené jako sa
 SOFT = "\u00ad"
 HYPHENS = ("-", "\u2010", SOFT)
 SAME_AS = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2212": "-",
-                         "\u2018": "'", "\u2019": "'", "\u201a": "'", "\u201c": '"', "\u201d": '"', "\u201e": '"', "\u00a0": " "})
+                         "\u2018": "'", "\u2019": "'", "\u201a": "'", "\u201c": '"', "\u201d": '"', "\u201e": '"', "\u00a0": " ",
+                         **dict.fromkeys("\u200b\u200c\u200d\u2060\ufeff")})   # znaky bez šířky se nehledají
 
 
 def fold(s: str, accents: bool = True, case: bool = False) -> str:
@@ -59,6 +60,8 @@ def stream(words: list, accents: bool = True, case: bool = False, hyphens: bool 
                 where.append((k, 0, 0))
         for i, ch in enumerate(text):
             for c in fold(ch, accents, case):
+                if c == " " and _glued(text[:i], text[i + 1:]):    # úzká mezera v čísle: MuPDF na ní slovo nerozdělí
+                    continue
                 if c != SOFT or i == len(text) - 1:
                     out.append(c)
                     where.append((k, i, len(text)))
@@ -95,15 +98,20 @@ def matches(words: list, needle: str, *, case: bool = False, whole: bool = False
     return sorted(out)
 
 
+def _parts(ch: str) -> bool:
+    """Dělí MuPDF na tomhle znaku slova? Na úzkých mezerách (bývají v číslech) ne, ty patří do slova."""
+    return ch <= " " or ch == "\u00a0" or "\u202a" <= ch <= "\u202e"
+
+
 def _letters(page: pymupdf.Page) -> dict[int, list]:
-    """Rámečky viditelných písmen strany s pořadím čtení, roztříděné po bodech výšky (ať se u slova neprochází celá strana)."""
+    """Rámečky písmen slov strany s pořadím čtení, roztříděné po bodech výšky (ať se u slova neprochází celá strana)."""
     rows: dict[int, list] = {}
     n = 0
     for block in page.get_text("rawdict", flags=pymupdf.TEXTFLAGS_WORDS)["blocks"]:
         for line in block.get("lines", ()):
             for span in line["spans"]:
                 for ch in span["chars"]:
-                    if not ch["c"].isspace():
+                    if not _parts(ch["c"]):
                         b, n = ch["bbox"], n + 1
                         rows.setdefault(math.floor((b[1] + b[3]) / 2), []).append((n, b))
     return rows

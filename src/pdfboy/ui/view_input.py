@@ -74,7 +74,7 @@ class InputMixin:
             self._path = [*self._path, pos] if self.tool == "ink" else [self._path[0], pos]
             self.viewport().update()
         elif kind == "object":
-            self.drag_object(pos)
+            self.drag_object(pos, bool(e.modifiers() & Qt.KeyboardModifier.ShiftModifier))
 
     def mouseReleaseEvent(self, e):
         if e.button() != Qt.MouseButton.LeftButton or self._drag is None:

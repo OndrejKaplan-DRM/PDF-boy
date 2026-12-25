@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QMainWindow
 
 from .. import APP_NAME
 from ..core.vdoc import NeedsPassword, VDoc, WrongPassword
-from . import chrome, dialogs, history_ui, job, menus, mybar, ocr_ui, ops, ops_pages, ops_tabs, ops_view, theme, welcome
+from . import chrome, dialogs, history_ui, job, menus, mybar, ocr_ui, ops, ops_pages, ops_tabs, ops_view, theme, welcome, xfa_ui
 from .commands import Commands, Palette
 from .doctab import DocTab
 from .find import FindMixin
@@ -151,7 +151,8 @@ class MainWindow(FindMixin, QMainWindow):
         if vdoc.main and vdoc.main.doc.is_repaired:
             self.statusBar().showMessage("Soubor byl poškozený, podařilo se ho načíst v opraveném stavu.", 8000)
         self.open_ms = round((time.perf_counter() - t0) * 1000)      # ukáže se ve stavovém řádku (chrome.show_times)
-        QTimer.singleShot(400, lambda: ocr_ui.hint(self, "open"))    # až po vykreslení: rozbitý sken? (bez odkazu na záložku)
+        # až po vykreslení (a bez odkazu na záložku): formulář jen pro Adobe Reader? rozbitý sken?
+        QTimer.singleShot(400, lambda: xfa_ui.hint(self) or ocr_ui.hint(self, "open"))
         chrome.show_times(self)
         self.update_ui()
         return tab

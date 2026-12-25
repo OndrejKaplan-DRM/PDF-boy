@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QPlainTextEd
 
 from .. import paths
 from ..core import docinfo, safeio
-from . import dialogs, job as jobs
+from . import dialogs, job as jobs, xfa_ui
 
 COLORS = {"zelená": "#2e7d32", "žlutá": "#b58900", "červená": "#c62828"}
 MEANING = {"zelená": "spolehlivé ke čtení a hledání; čísla ověřte namátkou",
@@ -111,6 +111,18 @@ class HintBar(QFrame):
         self.label.setWordWrap(True)
         self.action.setText(READ_TEXT + " znovu" if replace else READ_TEXT)   # rozbitou vrstvu nahradí nové čtení
         self.action.setToolTip(READ_TIP)
+        self.action.show()
+        self.show()
+
+    def note(self, text: str, button: str = "", run=None):
+        """Vysvětlení k otevřenému dokumentu, které se čtením textu nesouvisí; tlačítko jen s `run`."""
+        self.mode, self.run = "note", run
+        self.clock.stop()
+        self.label.setText(text)
+        self.label.setWordWrap(True)
+        self.action.setText(button)
+        self.action.setToolTip("")
+        self.action.setVisible(run is not None)
         self.show()
 
     def progress(self, text: str):
@@ -122,6 +134,7 @@ class HintBar(QFrame):
         self._tick()
         self.action.setText("Zrušit")
         self.action.setToolTip("Zastaví čtení. Nic se neuloží.")
+        self.action.show()
         self.show()
 
     def _tick(self):
@@ -137,6 +150,8 @@ class HintBar(QFrame):
     def _act(self):
         if self.mode == "job":
             jobs.cancel(self.win)
+        elif self.mode == "note":
+            self.run()
         else:
             from . import read_ui
             self.hide()
@@ -144,8 +159,8 @@ class HintBar(QFrame):
 
     def _dismiss(self):
         tab = self.win.tab()
-        if self.mode == "hint" and tab:
-            tab._ocr_dismissed = True
+        if self.mode in ("hint", "note") and tab:
+            setattr(tab, "_ocr_dismissed" if self.mode == "hint" else "_note_dismissed", True)
         self.hide()
 
 
@@ -207,6 +222,8 @@ def hint(win, why: str) -> bool:
 def tab_changed(win):
     if not jobs.running(win):
         win.ocr_bar.hide()
+        if hasattr(win.tab(), "_xfa"):                             # u nové záložky se zjistí až po vykreslení (mainwin.open_path)
+            xfa_ui.hint(win)
 
 
 def _ask(win, tab, who: str, boy, scans: list, mixed: list, bad: list, replace: bool) -> dict | None:

@@ -82,14 +82,29 @@ def unsigned(doc, xref: int) -> bool:
     return inherited(doc, xref, "FT") == "/Sig" and inherited(doc, xref, "V") == "null"
 
 
+def _xfa(doc) -> tuple[int, str] | None:
+    """Kde jsou data formuláře Adobe XFA (objekt, klíč), nebo None."""
+    kind, val = doc.xref_get_key(doc.pdf_catalog(), "AcroForm")
+    if kind not in ("xref", "dict"):
+        return None
+    at, key = (int(val.split()[0]), "XFA") if kind == "xref" else (doc.pdf_catalog(), "AcroForm/XFA")
+    return (at, key) if doc.xref_get_key(at, key)[0] != "null" else None
+
+
 def drop_xfa(doc) -> None:
     """Formulář z Adobe LiveCycle má hodnoty ještě podruhé (XFA) a Acrobat věří jim: po vyplnění by ukázal ty staré. Platit
-    mají pole na stranách, tak se druhá kopie zahodí."""
-    kind, val = doc.xref_get_key(doc.pdf_catalog(), "AcroForm")
-    if kind in ("xref", "dict"):
-        at, key = (int(val.split()[0]), "XFA") if kind == "xref" else (doc.pdf_catalog(), "AcroForm/XFA")
-        if doc.xref_get_key(at, key)[0] != "null":
-            doc.xref_set_key(at, key, "null")
+    mají pole na stranách, tak se druhá kopie zahodí. S ní i pokyn, ať si Acrobat strany vykreslí z XFA sám."""
+    found = _xfa(doc)
+    if found:
+        doc.xref_set_key(*found, "null")
+        if doc.xref_get_key(doc.pdf_catalog(), "NeedsRendering")[0] != "null":
+            doc.xref_set_key(doc.pdf_catalog(), "NeedsRendering", "null")
+
+
+def reader_only(doc) -> bool:
+    """Formulář Adobe XFA, který umí ukázat jen Adobe Reader: strana v souboru je náhradní („Please wait…“) a žádné pole na ní
+    není. Má-li formulář vedle XFA i obyčejná pole na stranách, jde číst i vyplnit jako každý jiný."""
+    return bool(doc.is_pdf and _xfa(doc) and not has_widgets(doc, range(min(doc.page_count, 50))))
 
 
 def unsign(doc) -> int:
