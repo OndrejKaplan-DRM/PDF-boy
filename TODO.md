@@ -5,11 +5,13 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 ## Po noci 2026-12-25 (co proti placenému Acrobatu ještě chybí; pořadí podle toho, jak často si o to lidé píšou)
 
 - [ ] Dva dokumenty vedle sebe se společným posunem.
-- [ ] Lišta podle sebe: vybrat, která tlačítka na ní jsou.
-- [ ] Knihovna podpisů a parafa (obrázek podpisu si pamatovat, i s průhledným pozadím).
+- [x] Vlastní tlačítka (0.14.2, levý pruh, D-082). Zbývá: skrýt výchozí tlačítka horní lišty po jednom.
+- [x] Paměť podpisů a razítek s průhledným papírem (0.14.1, D-080), i vyfocené mobilem (0.14.2). Zbývá: parafa na všechny strany naráz.
 - [ ] Úprava záložek (přejmenovat, přesunout, přidat z nadpisů) a odkazů.
 - [ ] Oprava textu přes celý odstavec s novým zalomením; oprava textu ve skenu (z přečteného textu).
 - [ ] Start pod 1 s i napoprvé po zapnutí počítače (dnes 1,0 s studený, 0,55 s teplý ve Windows na serveru; na T460 neměřeno).
+- [ ] Nepřečtená místa z OCR-boy (`strany[].neprectene`, od 0.9.0) ukázat v kontrole „Přečíst sken“.
+- [ ] Stejná velikost všech stran (A4) při slučování a tisku; záložka vytažená do vlastního okna; odškrtávání komentářů.
 - [ ] Zdvojená strana skenu ukládá obrázek dvakrát (soubor naroste).
 - [ ] Porovnání dvou verzí: vedle obrazu i seznam změn v textu.
 - [ ] Mrtvý kód podle kontroly standardů: `convert.body_size`, `sendto.link_path`, `suite.takes`, `tools.office_to_pdf`,

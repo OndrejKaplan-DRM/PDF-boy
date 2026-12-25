@@ -28,13 +28,19 @@ class Commands:
         if checkable:
             act.toggled.connect(fn)
         else:
-            act.triggered.connect(lambda _checked=False, f=fn: f())
+            act.triggered.connect(lambda _checked=False, f=fn: (self.finish_typing(), f()))
         self.win.addAction(act)
         self.actions[cid] = act
         self.groups[cid] = group
         if doc:
             self.needs_doc.add(cid)
         return act
+
+    def finish_typing(self):
+        """Rozepsané pole formuláře patří do dokumentu dřív, než příkaz cokoli udělá (uložení, tisk, zavření). Tlačítko na liště
+        ani nabídka políčku nevezmou klávesnici, takže by se o napsaném textu jinak nedozvěděly."""
+        for tab in self.win.all_tabs():
+            tab.view.close_field()
 
     def __getitem__(self, cid: str) -> QAction:
         return self.actions[cid]
@@ -59,15 +65,15 @@ class Commands:
 
 
 class Palette(QDialog):
-    """Paleta příkazů: píšu kus názvu, Enter spustí."""
+    """Paleta příkazů: píšu kus názvu, Enter spustí. S `pick` (nápověda do pole) se příkaz jen vybere, třeba na lištu."""
 
-    def __init__(self, cmds: Commands, parent=None):
+    def __init__(self, cmds: Commands, parent=None, pick: str = ""):
         super().__init__(parent, Qt.WindowType.Popup)
-        self.cmds = cmds
+        self.cmds, self.pick = cmds, bool(pick)
         self.chosen: str | None = None
         self.edit = QLineEdit(self)
         self.edit.setObjectName("palette")
-        self.edit.setPlaceholderText("Napiš, co chceš udělat…  (Enter spustí, Esc zavře)")
+        self.edit.setPlaceholderText(pick or "Napiš, co chceš udělat…  (Enter spustí, Esc zavře)")
         self.list = QListWidget(self)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(4, 4, 4, 4)
@@ -87,8 +93,9 @@ class Palette(QDialog):
         for n, (cid, act) in enumerate(self.cmds.actions.items()):
             title, group = act.text().replace("&", ""), self.cmds.groups.get(cid, "")
             score = rank(text, title, group, cid)
-            if score is not None and (act.isEnabled() or text.strip()):    # co teď nejde, se ukáže až při hledání
-                found.append((not act.isEnabled(), score, n, cid, title, group))
+            ready = act.isEnabled() or self.pick
+            if score is not None and (ready or text.strip()):          # co teď nejde, se ukáže až při hledání
+                found.append((not ready, score, n, cid, title, group))
         if any(f[1] < PARTLY for f in found):                                  # částečná shoda jen z nouze
             found = [f for f in found if f[1] < PARTLY]
         for off, _score, _n, cid, title, group in sorted(found):

@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QMainWindow
 
 from .. import APP_NAME
 from ..core.vdoc import NeedsPassword, VDoc, WrongPassword
-from . import chrome, dialogs, history_ui, job, menus, ocr_ui, ops, ops_pages, ops_tabs, ops_view, theme, welcome
+from . import chrome, dialogs, history_ui, job, menus, mybar, ocr_ui, ops, ops_pages, ops_tabs, ops_view, theme, welcome
 from .commands import Commands, Palette
 from .doctab import DocTab
 from .find import FindMixin
@@ -47,6 +47,7 @@ class MainWindow(FindMixin, QMainWindow):
         chrome.build_fkeys(self)
         chrome.build_rails(self)
         self.cmd.apply_keys(cfg.state.get("keys", {}))
+        mybar.attach(self)
         self.watcher = QFileSystemWatcher(self)
         self.watcher.fileChanged.connect(self._file_changed)
         self._reload_timer = QTimer(self)
@@ -183,6 +184,7 @@ class MainWindow(FindMixin, QMainWindow):
         if not isinstance(tab, DocTab):                            # Průzkumník: jen zavřít
             tab.shutdown()
             return self._drop_tab(index, tab)
+        tab.view.close_field()                                     # rozepsané pole patří do dokumentu
         if tab.vdoc.dirty and not force:
             self.tabs.setCurrentWidget(tab)
             answer = dialogs.save_changes(self, [tab.vdoc.name])       # vždy nabídne uložit (D-037)
@@ -472,6 +474,7 @@ class MainWindow(FindMixin, QMainWindow):
         self.cfg.save_state()
 
     def closeEvent(self, e):
+        self.cmd.finish_typing()                                   # rozepsané pole: napřed zapsat, pak se ptát na uložení
         dirty = [t for t in self.all_tabs() if t.vdoc.dirty]
         answer = dialogs.save_changes(self, [t.vdoc.name for t in dirty]) if dirty else "discard"
         if answer == "save":

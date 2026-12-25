@@ -372,6 +372,8 @@ def _read(tool, src: str, numbers: list[int], todo: list[int], seen, doc, mixed:
                 if k is None or todo[k] in results:
                     continue
                 bp = bpage.page_from_contract(todo[k], s)
+                if s.get("chyba"):                                 # OCR-boy 0.9+: jedna vadná strana nezastaví ostatní
+                    bp.notes.append(f"stranu se nepodařilo přečíst ({s['chyba']})")
                 size = s.get("rozmer") or []
                 r = seen[numbers[k]].rect
                 if len(size) == 2 and (abs(size[0] - r.width) > 2 or abs(size[1] - r.height) > 2):

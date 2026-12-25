@@ -322,3 +322,17 @@ def test_radio_buttons_in_the_form_window(win, app, work, monkeypatch):
     v = win.tab().vdoc
     (g,) = annots.radio_groups(v, annots.form_fields(v))
     assert g["value"] == g["choices"][1][0]
+
+
+@pytest.mark.parametrize("angle", [0, 45, 90])
+@pytest.mark.parametrize("text", ["DŮVĚRNÉ", "NEPLATNÉ", "Jen pro vnitřní potřebu"])
+def test_watermark_fits_on_the_page(pdfs, angle, text):
+    """Vodorovný nápis byl širší než strana a krajní písmena chyběla."""
+    v = VDoc.open(pdfs["druhy"])
+    edits.watermark(v, [0], text, angle=angle)
+    page = v.load(0)
+    spots = [c[2] for s in page.get_texttrace() for c in s["chars"] if s["size"] > 20]
+    assert len(spots) >= len(text.replace(" ", ""))
+    assert all(page.rect.contains(pymupdf.Point(p)) for p in spots)
+    words = page.get_text("words")
+    assert text.split()[0] in " ".join(w[4] for w in words)

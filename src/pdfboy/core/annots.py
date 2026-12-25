@@ -128,10 +128,33 @@ def note(vdoc, row: int, point, text: str) -> snap.PageEdit:
     return _add(vdoc, row, "Komentář", make)
 
 
+PHOTO = 2400                                                       # nejdelší strana fotky podpisu nebo razítka v bodech obrazu
+
+
+def _picture(path: str, clear: bool) -> pymupdf.Pixmap:
+    """Obrázek otočený tak, jak ho ukáže prohlížeč fotek (mobil ukládá fotku na výšku jen s poznámkou „otoč mě“). S clear se
+    papír dotáhne na bílou i přes stín, jinak by po vynásobení se stranou zůstal kolem podpisu šedý obdélník."""
+    from PIL import Image, ImageFilter, ImageOps                   # až při vkládání, start programu je nepotřebuje
+    with Image.open(path) as im:
+        turned = im.getexif().get(0x0112, 1) not in (0, 1)
+        seen_through = im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info
+        if seen_through or not (turned or clear):
+            return pymupdf.Pixmap(path)
+        im = ImageOps.exif_transpose(im).convert("RGB")
+    im.thumbnail((PHOTO, PHOTO))                                   # dvanáct milionů bodů by z podpisu udělalo desítky MB
+    if clear:
+        import numpy as np
+        small = im.resize((max(1, min(96, im.width)), max(1, min(96, im.height))), Image.Resampling.BOX)
+        paper = small.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(5)).resize(im.size, Image.Resampling.BICUBIC)
+        level = np.asarray(im, np.float32) * 255 / np.maximum(np.asarray(paper, np.float32) * 0.9, 1)
+        im = Image.fromarray(np.minimum(level, 255).astype(np.uint8))
+    return pymupdf.Pixmap(pymupdf.csRGB, im.width, im.height, im.tobytes(), False)
+
+
 def image(vdoc, row: int, rect, path: str, clear: bool = False) -> snap.PageEdit:
     """Obrázek (podpis, razítko) jako razítková poznámka – jde přesunout, smazat i vrátit. Stojí rovně tak, jak je strana vidět.
     clear: bílý papír obrázku je průhledný (barvy se násobí se stranou jako u fixy), text pod podpisem zůstane vidět."""
-    pix = pymupdf.Pixmap(path)
+    pix = _picture(path, clear)
     view, turn = vdoc.to_view(row), vdoc.turn(row)
     box = (pymupdf.Rect(rect) * view).normalize()
     if box.width > 0 and box.height > 0 and pix.width and pix.height:          # zachovat poměr stran obrázku
@@ -303,6 +326,14 @@ def field(vdoc, row: int, xref: int) -> dict | None:
     return None
 
 
+def _clear(doc: pymupdf.Document, w) -> None:
+    """Vymaže hodnotu pole. Prázdný text PyMuPDF při zápisu mlčky vynechá a v souboru by zůstala stará hodnota."""
+    mu, annot = pymupdf.mupdf, w._annot.this
+    mu.pdf_set_field_value(pymupdf._as_pdf_document(doc), mu.pdf_annot_obj(annot), "", 1)
+    mu.pdf_dirty_annot(annot)
+    mu.pdf_update_annot(annot)
+
+
 def set_fields(vdoc, values: dict) -> int:
     """values: {(řádek, xref): hodnota}. Vrací počet změněných polí; celé vyplnění je jeden krok zpět."""
     changed = 0
@@ -320,6 +351,8 @@ def set_fields(vdoc, values: dict) -> int:
                     code = next((keep for keep, show in _choices(w) if show == new), new)
                     w.field_value = new
                     w.update()
+                    if new == "":
+                        _clear(page.parent, w)
                     if code != new:
                         _keep_code(page.parent, w, code)
                     if w.field_type == pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON:

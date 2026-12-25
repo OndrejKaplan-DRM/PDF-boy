@@ -5,7 +5,7 @@ Ikona je seznam tahů na mřížce 24 × 24. Barvu tahu určuje stav tlačítka 
 from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QIconEngine, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QColor, QFont, QIcon, QIconEngine, QPainter, QPainterPath, QPen, QPixmap
 
 from . import theme
 
@@ -150,7 +150,15 @@ def draw(p: QPainter, rect: QRectF, name: str, color: QColor):
     p.translate(rect.x() + (rect.width() - side) / 2, rect.y() + (rect.height() - side) / 2)
     p.scale(k, k)
     pen = QPen(color, max(STROKE, 1.25 / k), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
-    _strokes(p, ICONS[name], pen)
+    if name.startswith("text:"):                                   # příkaz bez vlastní ikony: první písmena názvu
+        font = QFont(p.font())
+        font.setPixelSize(14)
+        font.setBold(True)
+        p.setFont(font)
+        p.setPen(color)
+        p.drawText(QRectF(0, 0, GRID, GRID), Qt.AlignmentFlag.AlignCenter, name[5:])
+    else:
+        _strokes(p, ICONS[name], pen)
     p.restore()
 
 

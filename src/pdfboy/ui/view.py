@@ -159,6 +159,7 @@ class PageView(InputMixin, TextMixin, PaintMixin, ObjectsMixin, QAbstractScrollA
             self.zoomChanged.emit()
         self._update_current()
         self.viewport().update()
+        self.place_field()
 
     def _anchor(self):
         ox, oy = self.horizontalScrollBar().value(), self.verticalScrollBar().value()

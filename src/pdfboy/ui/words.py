@@ -51,6 +51,7 @@ WORDS = {
     "view.organizer": "prohodit přesunout posunout strany změnit vybrat přeuspořádat seřadit pořadí přeházet přehled miniatury náhledy organize " + PAGE,
     "view.sidebar": "záložky osnova obsah náhledy miniatury přílohy poznámky postranní levý",
     "view.toolbar": "ikony tlačítka lišta horní",
+    "view.my_buttons": "přizpůsobit upravit lištu vlastní tlačítka připnout oblíbené příkazy customize toolbar pin",
     "view.fkeys": "spodní lišta",
     "view.menubar": "menu nabídka",
     "view.fullscreen": "prezentace promítat fullscreen přes celou obrazovku",

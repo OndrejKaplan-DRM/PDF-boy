@@ -205,7 +205,7 @@ def rails(win):
         win.rail_tools[name] = act
     gap = QWidget()
     gap.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
-    rail.addWidget(gap)
+    win.rail_gap = rail.addWidget(gap)                             # nad mezeru se přidávají vlastní tlačítka (ui/mybar.py)
     rail.addWidget(_menu_button("tools", "Všechny nástroje podle toho, co chceš udělat", _tasks_menu(win), RAIL_ICON))
     win.addToolBar(Qt.ToolBarArea.LeftToolBarArea, rail)
     win.tool_rail = rail

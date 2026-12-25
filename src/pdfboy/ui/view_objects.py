@@ -31,6 +31,8 @@ class ObjectsMixin:
         self._ghost: QRect | None = None                           # kam se právě táhne
         self._things: dict = {}                                    # strana → (verze dokumentu, poznámky, pole)
         self.field_edit = None                                     # otevřené políčko formuláře
+        for bar in (self.verticalScrollBar(), self.horizontalScrollBar()):
+            bar.valueChanged.connect(lambda _v: self.place_field())
         self.pen_color = "#d81a1a"
 
     # ---------- co je na straně ----------
@@ -180,9 +182,15 @@ class ObjectsMixin:
         """Otevře psaní přímo v poli; done(text, směr) se zavolá po Enteru, Tabu (směr 1/−1) nebo kliknutí jinam."""
         self.close_field()
         q = self.on_screen(field["row"], field["rect"])
+        self._field_spot = (field["row"], field["rect"])
         ed = FieldArea(self.viewport()) if multiline else FieldLine(self.viewport())
         ed.start(q.adjusted(-1, -1, 1, 1), text, done, limit)
         self.field_edit = ed
+
+    def place_field(self):
+        """Políčko drží na svém místě strany i při posunu a zvětšení."""
+        if self.field_edit is not None:
+            self.field_edit.setGeometry(self.on_screen(*self._field_spot).adjusted(-1, -1, 1, 1))
 
     def close_field(self):
         ed, self.field_edit = self.field_edit, None
@@ -235,9 +243,12 @@ class _Field:
             if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and isinstance(self, QLineEdit):
                 self.finish()
                 return True
-        if e.type() == QEvent.Type.ShortcutOverride:               # písmena patří do pole, ne zkratkám okna (T, H, N…)
-            e.accept()
-            return True
+        if e.type() == QEvent.Type.ShortcutOverride:               # písmena patří do pole, ne zkratkám okna (T, H, N…);
+            mods = e.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier)
+            both = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier   # pravý Alt na české klávesnici (@, €)
+            if (not mods or mods == both) and not Qt.Key.Key_F1 <= e.key() <= Qt.Key.Key_F35:
+                e.accept()
+                return True                                        # Ctrl+S, Ctrl+P a F2 dál platí pro okno
         return super().event(e)
 
     def focusOutEvent(self, e):

@@ -110,6 +110,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Hledání bez háčků a čárek, přes konec řádku, proložený text, částky s mezerami; kopírování po odstavcích, Ctrl+Shift+C po řádcích | ✔ (0.14.0, D-075) |
 | Začernit všechny nálezy hledání | ✔ (0.14.0) |
 | Podpis a razítko z obrázku: poslední obrázky po ruce (I), bílý papír průhledný; uložit kopii s podpisem, poznámkami a poli napevno | ✔ (0.14.1, D-080) |
+| Vlastní tlačítka: připnout kterýkoli příkaz do levého pruhu, přesunout, odebrat | ✔ (0.14.2, D-082) |
 | Pole formuláře a vzhled podpisů přežijí vytažení, schránku a sloučení | ✔ (0.14.1, D-079) |
 | Záchrana neuložené práce po pádu programu nebo počítače | ✔ (0.13.0, D-071) |
 | Průzkumník: strom složek a náhledy PDF | ✔ (0.12.0, D-067) |

@@ -11,6 +11,7 @@ FACE = "#ECE9D8"          # šedobéžová plocha oken z Windows XP
 SHEET = """
 QToolBar { border: 0; spacing: 2px; padding: 1px; }
 QToolBar QToolButton { padding: 2px 5px; }
+QToolBar QToolButton#qt_toolbar_ext_button { padding: 0; background: #D6D2C2; }
 QStatusBar::item { border: 1px solid #ACA899; border-top-color: #8E8B7C; border-left-color: #8E8B7C; }
 QStatusBar QLabel { padding: 0 5px; }
 QTabBar::tab { padding: 3px 9px; }
@@ -52,6 +53,7 @@ QToolButton:pressed {{ background: {press}; }}
 QToolButton:checked {{ background: {accent_soft}; border-color: {accent_soft}; }}
 QToolButton:disabled {{ color: {ink3}; }}
 QToolButton[popupMode="1"] {{ padding-right: 15px; }}
+QToolButton#qt_toolbar_ext_button {{ padding: 0; border: 0; border-radius: 3px; background: {press}; }}
 QToolButton::menu-button {{ border: 0; border-radius: 6px; width: 13px; }}
 QToolButton::menu-button:hover {{ background: {press}; }}
 QToolButton::menu-indicator {{ image: none; width: 0; }}

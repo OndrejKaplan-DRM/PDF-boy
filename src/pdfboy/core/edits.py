@@ -51,7 +51,9 @@ def watermark(vdoc, rows, text: str, *, size: float = 0, angle: float = 45, opac
 
     def draw(page, w, h, _k):
         longest = max(font.text_length(ln, 100) for ln in lines) or 1
-        pt = size or min(100 * 0.72 * (w * w + h * h) ** 0.5 / longest, 160)
+        slope = pymupdf.Point(1, 0) * pymupdf.Matrix(angle)
+        room = min(0.9 * w / max(abs(slope.x), 1e-6), 0.9 * h / max(abs(slope.y), 1e-6), 0.72 * (w * w + h * h) ** 0.5)
+        pt = size or min(100 * room / longest, 160)                # nápis se musí vejít na strany i vodorovně
         mid = pymupdf.Point(w / 2, h / 2)
         tw = pymupdf.TextWriter(page.rect, opacity=opacity, color=color)
         for n, ln in enumerate(lines):

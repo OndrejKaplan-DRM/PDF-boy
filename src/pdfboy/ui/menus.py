@@ -5,7 +5,7 @@ import os
 
 from PySide6.QtWidgets import QMenu
 
-from . import convert_ui, glyphs, ocr_ui, ops, ops_misc, ops_pages, ops_tabs, ops_view, printing, read_ui, sendto_ui, suite_ui, tools_ui
+from . import convert_ui, glyphs, mybar, ocr_ui, ops, ops_misc, ops_pages, ops_tabs, ops_view, printing, read_ui, sendto_ui, suite_ui, tools_ui
 
 FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hledat další"),
          ("F4", "view.organizer", "Organizér"), ("F5", "page.insert", "Vložit soubor"),
@@ -24,7 +24,7 @@ MENUS = [
                  "edit.settings", "edit.keys", "edit.sendto"]),
     ("&Zobrazení", ["view.zoom_in", "view.zoom_out", "view.actual", "view.fit_page", "view.fit_width", None,
                     "view.facing", ("Barvy čtení", ["view.colors_normal", "view.colors_sepia", "view.colors_dark"]), None,
-                    "view.organizer", "view.sidebar", "view.toolbar", "view.fkeys", "view.menubar", "view.fullscreen"]),
+                    "view.organizer", "view.sidebar", "view.toolbar", "view.my_buttons", "view.fkeys", "view.menubar", "view.fullscreen"]),
     ("Pře&jít", ["go.first", "go.prev", "go.next", "go.last", "go.page", None, "go.back", "go.fwd", None,
                  "go.prev_file", "go.next_file", None, "go.next_tab", "go.prev_tab"]),
     ("S&tránky", ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract", "page.duplicate",
@@ -104,6 +104,7 @@ def register(win):
     c("view.organizer", "Organizér stránek", lambda on: ops_view.set_organizer(win, on), "F4", checkable=True, group="Zobrazení").setIconText("Organizér")
     c("view.sidebar", "Boční panel", lambda: win.dock.setVisible(not win.dock.isVisible()), "F9", doc=False, group="Zobrazení")
     c("view.toolbar", "Panel nástrojů", lambda: ops_view.toggle_bar(win, "ui.toolbar", win.toolbar), doc=False, group="Zobrazení")
+    c("view.my_buttons", "Přidat vlastní tlačítko…", lambda: mybar.ask(win), doc=False, group="Zobrazení")
     c("view.fkeys", "Lišta funkčních kláves", lambda: ops_view.toggle_bar(win, "ui.fkeys", win.fkeys), doc=False, group="Zobrazení")
     c("view.menubar", "Řádek nabídek", lambda: ops_view.toggle_menubar(win), doc=False, group="Zobrazení")
     c("view.fullscreen", "Celá obrazovka", lambda: win.showNormal() if win.isFullScreen() else win.showFullScreen(), "F11", doc=False, group="Zobrazení")

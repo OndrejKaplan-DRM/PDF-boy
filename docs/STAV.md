@@ -9,7 +9,23 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
   sha256 `f0741efe315e4ba02b0b11bdac68e6c8f03e3f63980a793e4d684fd48c2782bf`): „Přečíst sken“ (D-065). 321 testů na Windows
   (647 s), start 695 ms první a 442 ms teplý, zkouška sestavené aplikace 17 kroků (snímky `08_sken_nabidka.png`,
   `09_precist_sken.png`; 07 už má vykreslené náhledy), složka 258 MB. Sada ve Windows: vydaný OCR-boy 0.7.0, 23 zkoušek (73 s).
-- **0.11.1** (učesání, níže): stav sestavení viz větev `ci-results`; „prubezne“ se přepisuje.
+- **0.14.0** (`b85652d`, běh 51711755768, 2026-12-25 02:54 UTC, zip 111 MB, sha256
+  `a3c908255fdab4791402b4af433b31b1efd123d6474faaf03fdf50ce3c18b121`): 480 testů ve Windows (236 s ve čtyřech procesech),
+  start 984 ms první, další 714 / 665 / 686 ms.
+- **0.14.1** (`4760a5b`, běh 51713564927): oprava nálezů nezávislé zkoušky, níže.
+- **0.14.2**: níže; čísla posledního sestavení jsou ve větvi `ci-results` („prubezne“ se přepisuje).
+
+## Verze 0.14.1 a 0.14.2 – opravy ztrát dat a vlastní tlačítka (2026-12-25)
+
+Proč takhle: D-079 až D-084, co se změnilo: `CHANGELOG.md`. Všechny závažné nálezy přišly z nezávislé zkoušky vlákna rešerše
+na 50 skutečných souborech, ne z vlastních testů: pole formuláře se při vložení strany jinam tiše ztratila, začernění a oprava
+textu posunuly cizí řádky (PDF z Ghostscriptu), tabulka formuláře zapsala i nedotčená pole a vymazané pole zůstalo vyplněné,
+text rozepsaný v poli se bez kliknutí jinam neuložil (D-084).
+Nové moduly: `core/catalog.py` (formulář a katalog při skládání souboru), `core/leading.py` (řádkování po smazání textu),
+`ui/sign_ui.py` (paměť podpisů, kopie „napevno“), `ui/mybar.py` (vlastní tlačítka v levém pruhu).
+
+**Soubory z dřívějších verzí, které stojí za kontrolu:** začerněné na otočené straně nebo s poznámkami a poli pod pruhem (do 0.12),
+s vytaženými nebo jinam vloženými stranami formuláře (do 0.14.0), formuláře vyplněné přes tabulku polí (do 0.14.1).
 
 ## Verze 0.14.0 – úpravy přímo v PDF (2026-12-25, noční zadání Ondřeje)
 
@@ -22,8 +38,8 @@ Zkoušky: 480 testů, hromadná zkouška na 180 skutečných veřejných PDF (0 
 Nezávisle zkoušelo vlákno rešerše (skripty a návrhy ve sdílené složce projektu `reserse/zkousky_pdfboy`).
 
 **Známé meze 0.14.0:** oprava textu pracuje po řádcích (delší text může přejít přes linku tabulky a odstavec se znovu nezalomí);
-text v obrázku skenu opravit nejde; certifikátem podepisovat neumí (záměr, Ondřej 2026-12-07); dva dokumenty vedle sebe, knihovna
-podpisů a úprava záložek chybí; na T460 nic z toho neběželo.
+text v obrázku skenu opravit nejde; certifikátem podepisovat neumí (záměr, Ondřej 2026-12-07); dva dokumenty vedle sebe a úprava
+záložek chybí; na T460 nic z toho neběželo.
 
 ## Verze 0.12.0 – Průzkumník (D-067), 2026-12-24
 
@@ -92,8 +108,9 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“.
-1. **Průzkumník (3d)** – vydaný v 0.12.0; Ondřejův verdikt ke vzhledu dodatečně (snímky `nahled.yml` → `ci-nahled`),
+1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první jsou dva
+   dokumenty vedle sebe a úprava záložek. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.
+   **Průzkumník (3d)** – vydaný v 0.12.0; Ondřejův verdikt ke vzhledu dodatečně (snímky `nahled.yml` → `ci-nahled`),
    další nápady: velikost dlaždic kolečkem, tažení souborů vyzkoušet skutečnou myší ve Windows.
 2. **Volba k „Přečíst sken“:** vydáno tak, že se samo neuloží nic. Ondřej v jiném chatu týž den chtěl i ukládat kopii PDF
    s textem rovnou vedle originálu, na kartě pak zvolil vydání bez toho. Zeptat se, jestli to chce (nastavení, `read_ui.py`).

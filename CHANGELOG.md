@@ -1,5 +1,23 @@
 # Změny
 
+## 0.14.2 – 2026-12-25 (vlastní tlačítka, podpis vyfocený mobilem)
+
+**Vlastní tlačítka v levém pruhu**: Zobrazení → Přidat vlastní tlačítko, nebo pravým tlačítkem na lištu či pruh. Připnout jde kterýkoli
+příkaz (třeba Sloučit soubory, Otočit, Vodoznak), pravým tlačítkem se přesune nebo odebere. Výchozí vzhled se nemění, dokud si nic nepřipneš.
+
+**Text rozepsaný v poli formuláře se už neztratí** (opravená závažná chyba 0.14.0 a 0.14.1). Když jsi po dopsání neklikl jinam a dal
+rovnou Uložit, soubor se uložil bez něj, a zavření okna nebo záložky se na nic nezeptalo. Teď rozepsané pole napřed zapíše každý
+příkaz i zavření, Ctrl+S funguje i uvnitř pole a políčko drží na svém místě při posunu a zvětšení.
+
+**Vymazané pole formuláře je opravdu prázdné** (opravená závažná chyba 0.14.1 a starších). Program ohlásil změnu, ale smazaná hodnota
+zůstala v souboru i na straně. **Formuláře, ve kterých jsi něco mazal, zkontroluj.**
+
+**Podpis vyfocený mobilem** se vloží správně otočený a bez šedého obdélníku: papír se dotáhne na bílou i přes stín, tah zůstane.
+
+Opraveno: šipka na konci lišty, která se do užšího okna nevejde, byla neviditelná (zbyla z ní tečka) a tlačítka za ní vypadala
+jako ztracená; vodorovný vodoznak byl širší než strana a krajní písmena chyběla. Když OCR-boy jednu stranu nepřečte, výsledek řekne proč
+a ostatní strany se dokončí.
+
 ## 0.14.1 – 2026-12-25 (podpis po ruce, nic se neztratí ani cestou přes schránku)
 
 **Vyplněná pole přežijí i vytažení a schránku** (opravená závažná chyba 0.14.0 a starších). Strana vytažená z formuláře měla pole na

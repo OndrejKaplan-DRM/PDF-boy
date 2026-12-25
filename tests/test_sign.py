@@ -327,3 +327,53 @@ def test_form_window_writes_only_what_was_touched(win, app, work, monkeypatch):
     win.cmd.run("form.fill")
     tab.vdoc.save_as(out)
     assert _values(out)["stat"] == "SK"
+
+
+@pytest.mark.parametrize("own_look", [False, True])
+def test_cleared_field_is_really_empty(work, own_look):
+    """Vymazaná hodnota zůstávala v souboru i na straně, i když program hlásil změnu."""
+    d = pymupdf.open()
+    w = pymupdf.Widget()
+    w.field_type, w.field_name, w.rect = pymupdf.PDF_WIDGET_TYPE_TEXT, "jmeno", pymupdf.Rect(72, 100, 300, 124)
+    d.new_page().add_widget(w)
+    src, out = str(work / "pole.pdf"), str(work / "prazdne.pdf")
+    d.save(src)
+    v = VDoc.open(src)
+    x = annots.form_fields(v)[0]["xref"]
+    text = "Příliš žluťoučký" if own_look else "Plain text"
+    for value in (text, "", text, ""):
+        assert annots.set_fields(v, {(0, x): value}) == 1
+        v.save_as(out)
+        assert _values(out)["jmeno"] == value
+        assert " ".join(pymupdf.open(out)[0].get_text().split()) == value
+    v.undo()
+    assert annots.form_fields(v)[0]["value"] == text and text.split()[0] in v.load(0).get_text()
+
+
+def test_signature_photographed_by_phone(work):
+    """Fotka podpisu: telefon ji ukládá na bok s poznámkou „otoč mě“ a papír na ní není bílý, ale šedý se stínem."""
+    import numpy as np
+    from PIL import Image
+    h, w = 900, 1600
+    shade = np.linspace(215, 140, w)[None, :] * np.linspace(1.0, 0.85, h)[:, None]           # stín přes papír
+    a = np.repeat(shade[:, :, None], 3, axis=2)
+    a[400:460, 300:1300] = (30, 40, 120)                                                       # tah vodorovně
+    a[200:460, 300:360] = (30, 40, 120)                                                        # a vlevo nahoru: tvar L
+    side = Image.fromarray(a.astype(np.uint8)).rotate(90, expand=True)                         # uložená na bok
+    exif = Image.Exif()
+    exif[0x0112] = 6                                                                           # prohlížeč ji otočí o 90° zpátky
+    photo = str(work / "podpis.jpg")
+    side.save(photo, exif=exif, quality=92)
+    d = pymupdf.open()
+    d.new_page().draw_rect((90, 90, 330, 300), color=None, fill=(1, 0.9, 0.7))
+    src, out = str(work / "strana.pdf"), str(work / "s_podpisem.pdf")
+    d.save(src)
+    v = VDoc.open(src)
+    annots.image(v, 0, pymupdf.Rect(100, 100, 260, 190), photo, clear=True)
+    v.save_as(out)
+    shot = pymupdf.open(out)[0].get_pixmap()
+    paper = shot.pixel(95, 95)
+    for x, y in ((104, 104), (180, 110), (255, 186), (255, 104), (110, 186)):
+        assert all(abs(p - q) <= 8 for p, q in zip(shot.pixel(x, y), paper)), f"kolem podpisu nesmí zůstat šedý obdélník {x, y}"
+    assert sum(shot.pixel(180, 143)) < 330 and sum(shot.pixel(133, 125)) < 330, "podpis stojí vzhůru a je vidět"
+    assert os.path.getsize(out) < 3_000_000
