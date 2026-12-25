@@ -17,7 +17,7 @@ from urllib.parse import unquote
 
 import pymupdf
 
-from . import catalog, comments, links, outline, search, textfix, tools
+from . import catalog, comments, links, outline, redact, search, textfix, tools, unseen
 
 DIGITS = 5                                                         # od tolika číslic je číslo údaj, ne letopočet nebo číslo strany
 ALONE = 3                                                          # jedno slovo se hledá, jen když je pruh krátký (nejvýš tolik slov)
@@ -39,6 +39,8 @@ ENDINGS = """a u e i y o ou em um im ym am ovi ove ova ovou ovu uv ech ich ych a
 BLOCK = "█████"
 LETTERS = re.compile(r"[^\W\d_]+")
 PART = re.compile(r"[^.,;:/\\|()+=&–—]+[.,;:/\\|()+=&–—]*|[.,;:/\\|()+=&–—]+")     # MUDr.Novák,CSc. → MUDr.| Novák,| CSc.
+SQUEEZE = re.compile(rf"[\s{re.escape(''.join(search.HYPHENS))}]+")
+HEX = re.compile(r"[0-9A-Fa-f{}-]{16,}")
 LABEL = re.compile(r"[^\W\d_]+(?:[./][^\W\d_]+)*[.:]*(?=\+?\d[\d\s./+-]{2,}$)")     # popisek přilepený k číslu: RČ:800101/1234, tel.777123456
 # adresa, cesta, jméno souboru nebo přihlašovací jméno: píše se malými a bez háčků
 ADDRESS = re.compile(r"@|^(?:www\.|https?:|ftp:|file:|[a-z]:\\|\\\\)|[\w-]\.[a-z]{2,4}(?:[/?#]|$)|[^\W_]_[^\W_]", re.I)
@@ -52,12 +54,14 @@ class Found:
     outline: list[str] = field(default_factory=list)               # názvy záložek
     notes: list[int] = field(default_factory=list)                 # strany, na kterých je v komentáři nebo v jeho autorovi
     links: list[int] = field(default_factory=list)                 # strany, na kterých je v adrese odkazu (není vidět)
+    behind: list[int] = field(default_factory=list)                # strany, na kterých je v textu, který se nekreslí (ořez, vypnutá vrstva)
+    unseen: list[str] = field(default_factory=list)                # skryté údaje mimo strany, slovy: popis pro čtečky, údaje podpisu…
     marks: dict[int, list] = field(default_factory=dict)           # strana → obdélníky nezačerněných výskytů
     places: int = 0                                                # kolik jich je
     searched: int = 0                                              # kolik stran se stihlo prohledat
 
     def __bool__(self) -> bool:
-        return bool(self.title or self.outline or self.notes or self.links or self.marks)
+        return bool(self.title or self.outline or self.notes or self.links or self.behind or self.unseen or self.marks)
 
 
 def _bare(word: str) -> str:
@@ -116,6 +120,12 @@ class Secret:
         self.exact = "@" in text or _number(text)
         self.words = [_stems(w) for w in LETTERS.findall(search.fold(text))]
         self.short = 2 if len(self.words) > 1 else 3               # jak krátký smí být společný kmen
+
+    def starts(self) -> list[str]:
+        """Začátky, z nichž některý musí být v každém textu s údajem (viz _flat)."""
+        if not self.exact:
+            return [max((min(stems, key=len)[:-1] for stems in self.words), key=len)] if self.words else []
+        return [re.split(r"[\W_]", _flat(form).lstrip("+"))[0][:3] for form in self._forms()]
 
     def likely(self, flat: str) -> bool:
         """Rychlé síto: může údaj být v textu strany (bez háčků, mezer a spojovníků)?"""
@@ -247,6 +257,11 @@ def secrets(vdoc) -> list[str]:
 
 
 # ---------- kde je ještě ----------
+def _flat(text: str) -> str:
+    """Text bez háčků, mezer a spojovníků, malými písmeny."""
+    return SQUEEZE.sub("", search.fold(text))
+
+
 def _as_words(text: str) -> list[tuple]:
     return [(0, 0, 0, 0, w, 0, 0, n) for n, w in enumerate((text or "").split())]
 
@@ -254,7 +269,7 @@ def _as_words(text: str) -> list[tuple]:
 def _hits(known: list[Secret], words: list, login: bool = False) -> list[tuple[Secret, tuple]]:
     """Výskyty všech údajů; každé místo se počítá jednou („Jan Novák“ není ještě jednou „Novák“). login: jméno může být psané
     malými a slepené (autor komentáře, jméno souboru)."""
-    flat = re.sub(rf"[\s{re.escape(''.join(search.HYPHENS))}]+", "", search.fold(" ".join(w[4] for w in words)))
+    flat = _flat(" ".join(w[4] for w in words))
     likely = {s for s in known if s.likely(flat)}
     letters, taken, out = _letters(words) if any(not s.exact for s in likely) else [], set(), []
     addresses = [k for k, w in enumerate(words) if login or ADDRESS.search(w[4].strip(EDGE))]
@@ -277,6 +292,19 @@ def _whole(words: list, k: int) -> tuple[int, int, int, int]:
 def mentions(texts: list[str], text: str, login: bool = False) -> bool:
     """Je v textu některý z údajů? login=True pro jméno souboru: bývá v něm malými písmeny."""
     return _mentions([Secret(t) for t in texts], text, login=login)
+
+
+def _asker(known: list[Secret], what: list[str] | None = None) -> unseen.Ask:
+    """Ptaní na desetitisíce krátkých textů: nejdřív síto podle začátků údajů, každý text jen jednou. V dlouhém šestnáctkovém čísle se
+    jména nehledají (Bača, Čada), čísla ano (karta, IBAN DE… a BE…)."""
+    sieve, seen = re.compile("|".join(re.escape(start) for s in known for start in s.starts())), {}
+    numbers = [s for s in known if s.exact]
+
+    def hit(text: str, login: bool) -> bool:
+        if (text, login) not in seen:
+            seen[text, login] = bool(sieve.search(_flat(unquote(text)))) and _mentions(numbers if HEX.fullmatch(text) else known, text, what, login)
+        return seen[text, login]
+    return hit
 
 
 def _mentions(known: list[Secret], text: str, what: list[str] | None = None, login: bool = False) -> bool:
@@ -318,17 +346,43 @@ def find(vdoc, texts: list[str] | None = None, limit: float = 2.0) -> Found:
         found.title = ["skryté vlastnosti"]
     found.outline = [m.title for m, _row in outline.shown(vdoc) if _mentions(known, m.title, found.what, _file_like(m.title))]
     end = time.perf_counter() + limit
-    for row in range(vdoc.page_count):
-        _search_page(vdoc.load(row), row, known, found)
+    base = outline.base_of(vdoc, vdoc.pages)
+    told = {src: Told(unseen.has_hidden_layer(vdoc.sources[src].doc)) for src in {base, *(ref.src for ref in vdoc.pages)}}
+    for row, ref in enumerate(vdoc.pages):
+        _search_page(vdoc.load(row), row, known, found, told[ref.src])
         _search_links(vdoc, row, known, found)
         found.searched = row + 1
         if time.perf_counter() > end:
             break
+    hit = _asker(known, found.what)
+    for src, t in told.items():
+        doc = vdoc.sources[src].doc
+        live = {doc.page_xref(ref.index) for ref in vdoc.pages if ref.src == src}
+        found.unseen += [k for k in unseen.find(doc, live, hit, t.shown, t.gone, t.dark, src == base) if k not in found.unseen]
     return found
 
 
-def _search_page(page, row: int, known: list[Secret], found: Found) -> None:
-    bars, words = _bars(page), textfix.words(page, sort=False)
+@dataclass
+class Told:
+    """Co se o jednom zdroji ví z prohledání stran, aby se to nehlásilo podruhé mezi skrytými údaji."""
+    layers: bool                                                   # má vypnutou vrstvu
+    shown: set[int] = field(default_factory=set)                   # pole, jejichž hodnota je vidět na straně nebo zmizí s pruhem
+    gone: set[int] = field(default_factory=set)                    # poznámky, odkazy a pole pod pruhem
+    dark: set[int] = field(default_factory=set)                    # strany, které budou začerněné
+
+
+def _search_page(page, row: int, known: list[Secret], found: Found, told: Told) -> None:
+    bars, every = _bars(page), textfix.words(page, sort=False, **unseen.EVERYWHERE)
+    away: dict[str, None] = {}
+
+    def look(some: list) -> list:
+        got = _hits(known, some)
+        away.update(dict.fromkeys(s.text for s, _h in got))
+        return [h for _s, h in got]
+    if any(not _under(r, bars) for r in unseen.behind(page, look, told.layers, every)):
+        found.behind.append(row)
+        found.what += [t for t in away if t not in found.what]
+    words = unseen.split(page, every)[0]
     hits = _hits(known, words)
     spots = search.places(page, words, [h for _s, h in hits])
     left = [(s, boxes) for (s, _h), boxes in zip(hits, spots) if not all(_under(b, bars) for b in boxes)]
@@ -336,10 +390,16 @@ def _search_page(page, row: int, known: list[Secret], found: Found) -> None:
         found.marks[row] = [r for _s, boxes in left for r in boxes]
         found.places += len(left)
         found.what += [t for t in dict.fromkeys(s.text for s, _boxes in left) if t not in found.what]
+    fields, notes = redact.goes(page) if bars else ([], [])
+    gone = {a.xref for a in (*fields, *notes)}
+    told.gone |= gone
+    told.dark |= {page.xref} if bars or left else set()
+    if left and page.parent.is_form_pdf:                           # vyplněnou hodnotu našlo hledání na straně
+        fields += [w for w in page.widgets() if any(w.rect.intersects(r) for r in found.marks[row])]
+    told.shown |= {x for w in fields for x in (w.xref, *catalog.above(page.parent, w.xref))}
     for a in page.annots():
         said = _said(a)
-        if said and not any(a.rect.intersects(bar) for bar in bars) \
-                and any([_mentions(known, v, found.what, k == "title") for k, v in said.items()]):
+        if said and a.xref not in gone and any([_mentions(known, v, found.what, k == "title") for k, v in said.items()]):
             found.notes.append(row)
             break
 
@@ -357,7 +417,7 @@ def _search_links(vdoc, row: int, known: list[Secret], found: Found) -> None:
     said = {k: what for k, address, note in links.hidden(vdoc.sources[ref.src].doc, ref.index) if (what := _in_link(known, address, note))}
     if said:                                                       # odkaz pod pruhem zmizí s ním
         bars = _bars(vdoc.load(row))
-        under = {ln.n for ln in links.on_page(vdoc, row) if any(ln.rect.intersects(bar) for bar in bars)}
+        under = {ln.n for ln in links.on_page(vdoc, row) if redact.over(ln.rect, bars)}
         if left := [t for k, what in said.items() if k not in under for t in what]:
             found.links.append(row)
             found.what += [t for t in dict.fromkeys(left) if t not in found.what]
@@ -383,9 +443,6 @@ def clean(doc: pymupdf.Document, texts: list[str]) -> None:
     catalog.unset(doc, x, *(worse := [k for k, v in more.items() if _mentions(known, v, None, True)]))
     if bad or worse or _mentions(known, _plain(doc.get_xml_metadata())):
         doc.del_xml_metadata()
-    for item in doc.get_toc(False):
-        if (new := _blocked(known, item[1], _file_like(item[1]))) != item[1]:
-            doc.xref_set_key(item[3]["xref"], "Title", pymupdf.get_pdf_str(new))
     bad = {n: [k for k, address, note in links.hidden(doc, n) if _in_link(known, address, note)] for n in range(doc.page_count)}
     links.wipe(doc, {n: which for n, which in bad.items() if which})
     for page in doc:
@@ -396,20 +453,18 @@ def clean(doc: pymupdf.Document, texts: list[str]) -> None:
                 if new.get(k) != said.get(k):
                     doc.xref_set_key(a.xref, key, pymupdf.get_pdf_str(new[k]))
                     catalog.unset(doc, a.xref, "RC")               # naformátovaná kopie téhož textu
+    unseen.clean(doc, _asker(known), lambda text, login: _blocked(known, text, login))
+    layers = unseen.has_hidden_layer(doc)
+    for page in doc:
+        unseen.erase(page, lambda words: [h for _s, h in _hits(known, words)], layers)
 
 
 def _blocked(known: list[Secret], text: str, login: bool = False) -> str:
-    """Text s čtverečky místo údajů; bez nálezu se vrátí, jak je."""
-    words = _as_words(text)
-    starts = [0]
-    for w in words:
-        starts.append(starts[-1] + len(w[4]) + 1)
-    hits = sorted((starts[h[0]] + h[1], starts[h[2]] + h[3] + 1) for _s, h in _hits(known, words, login))
-    if not hits:
-        return text
-    flat, out, at = " ".join(w[4] for w in words), "", 0
-    for a, b in hits:
+    """Text s čtverečky místo údajů; všechno ostatní, i konce řádků, zůstane, jak je."""
+    starts = [m.start() for m in re.finditer(r"\S+", text)]
+    out, at = "", 0
+    for a, b in sorted((starts[h[0]] + h[1], starts[h[2]] + h[3] + 1) for _s, h in _hits(known, _as_words(text), login)):
         if a >= at:
-            out += flat[at:a] + BLOCK
+            out += text[at:a] + BLOCK
         at = max(at, b)
-    return out + flat[at:]
+    return out + text[at:]

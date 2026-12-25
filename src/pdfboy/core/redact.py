@@ -16,7 +16,7 @@ from contextlib import contextmanager
 
 import pymupdf
 
-from . import catalog, comments, cut, leading, paper
+from . import catalog, comments, cut, leading, paper, unseen
 from .dropped import SPOKEN
 
 COVER = 0.15        # písmeno se odstraní, když pruh zakrývá aspoň tuhle část jeho viditelné plochy
@@ -162,7 +162,7 @@ def _strokes(paths, bars) -> list:
     return out
 
 
-def _over(a, bars):
+def over(a, bars):
     """Zasahuje obdélník pod některý pruh víc než o bod? (dotek na hraně se nepočítá)"""
     return any(min(a.x1, r.x1) - max(a.x0, r.x0) > 1 and min(a.y1, r.y1) - max(a.y0, r.y0) > 1 for r in bars)
 
@@ -188,7 +188,7 @@ def _note_goes(a, bars, gone) -> bool:
     a tahem fixy na vedlejším řádku pruh jen hne o okraj. Zvýraznění a podtržení mizí, když mizí písmeno, na kterém leží, nebo
     když pruh zakrývá aspoň třetinu výšky i šířky některého jeho řádku. Tah perem nebo fixou, když pod pruhem vede jeho osa.
     Ostatní poznámky, jakmile pod pruh zasahují víc než o bod."""
-    if not _over(a.rect, bars):
+    if not over(a.rect, bars):
         return False
     pts = a.vertices or []
     if a.type[0] in TEXT_MARKS and len(pts) >= 4:
@@ -212,22 +212,28 @@ def _goes_too(page, bars, gone) -> tuple[list, list]:
     goes = [a for a in notes if _note_goes(a, bars, gone)]
     # „Nahradit text“ z Acrobatu jsou dvě poznámky: přeškrtnutí přes text a stříška vedle něj, která nese nové znění
     heads = {a.irt_xref for a in goes if page.parent.xref_get_key(a.xref, "RT")[1] == "/Group"} - {a.xref for a in goes}
-    return [w for w in list(page.widgets() or []) if _over(w.rect, bars)], goes + [a for a in notes if a.xref in heads]
+    return [w for w in list(page.widgets() or []) if over(w.rect, bars)], goes + [a for a in notes if a.xref in heads]
+
+
+def goes(page) -> tuple[list, list]:
+    """(pole formuláře, poznámky) strany, které uložení odstraní spolu s obsahem pod značkami začernění."""
+    bars = [pymupdf.Rect(a.rect) for a in page.annots(types=[pymupdf.PDF_ANNOT_REDACT])]
+    if not bars:
+        return [], []
+    gone = []
+    if any(over(a.rect, bars) for a in page.annots(types=TEXT_MARKS)):                  # jen tam rozhodují písmena
+        with _bare(page) as copy:
+            gone = [core for core, _ch in _covered(copy, bars)]
+    return _goes_too(page, bars, gone)
 
 
 def losses(vdoc) -> tuple[int, int]:
     """Kolik polí formuláře a poznámek uložení se začerněním odstraní; dialog to řekne předem."""
     fields = notes = 0
     for row in range(vdoc.page_count):
-        page = vdoc.load(row)
-        bars = [pymupdf.Rect(a.rect) for a in page.annots(types=[pymupdf.PDF_ANNOT_REDACT])]
-        if bars:
-            gone = []
-            if any(_over(a.rect, bars) for a in page.annots(types=TEXT_MARKS)):          # jen tam rozhodují písmena
-                with _bare(page) as copy:
-                    gone = [core for core, _ch in _covered(copy, bars)]
-            w, a = _goes_too(page, bars, gone)
-            fields, notes = fields + len(w), notes + sum(not comments.is_state(n) for n in a)
+        page = vdoc.load(row)                                # poznámky a pole platí, jen dokud žije strana
+        w, a = goes(page)
+        fields, notes = fields + len(w), notes + sum(not comments.is_state(n) for n in a)
     return fields, notes
 
 
@@ -284,7 +290,7 @@ def _clear_notes(page, bars, gone) -> None:
     for x in before - {x for x, _kind, _name in doc.page_annot_xrefs(page.number)}:          # i odpovědi smazané s poznámkou
         doc.update_object(x, "<<>>")
     for ln in page.get_links():
-        if _over((pymupdf.Rect(ln["from"]) * page.derotation_matrix).normalize(), bars):       # odkazy jsou v otočené straně
+        if over((pymupdf.Rect(ln["from"]) * page.derotation_matrix).normalize(), bars):       # odkazy jsou v otočené straně
             page.delete_link(ln)
     if any(_goes_too(page, bars, gone)):
         raise RuntimeError(f"Začernění na straně {page.number + 1} se nepodařilo ověřit: pod pruhem zbyla poznámka nebo pole.")
@@ -434,4 +440,5 @@ def finalize_redactions(doc: pymupdf.Document, pictures: list | None = None) -> 
         catalog.drop_xfa(doc)
         catalog.prune_form(doc)                              # hodnotu má i pole nad políčky, když je jich víc
         catalog.unset(doc, doc.pdf_catalog(), "PieceInfo")
+        unseen.drop_private(doc)
     return total

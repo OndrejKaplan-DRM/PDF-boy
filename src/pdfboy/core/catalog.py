@@ -89,6 +89,14 @@ def inherited(doc, xref: int, key: str) -> str:
     return "null"
 
 
+def above(doc, xref: int) -> list[int]:
+    """Pole nad polem (více políček jednoho pole má hodnotu společnou), od nejbližšího."""
+    out: list[int] = []
+    while len(out) < 20 and (kind := doc.xref_get_key(xref, "Parent"))[0] == "xref":
+        out.append(xref := int(kind[1].split()[0]))
+    return out
+
+
 def unsigned(doc, xref: int) -> bool:
     """Prázdné pole pro elektronický podpis."""
     return inherited(doc, xref, "FT") == "/Sig" and inherited(doc, xref, "V") == "null"

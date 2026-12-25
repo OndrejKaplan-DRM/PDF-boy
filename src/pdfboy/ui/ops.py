@@ -56,7 +56,7 @@ def _quoted(items: list[str], most: int = 3) -> str:
 
 
 def _elsewhere(win, tab, path: str, said: str) -> bool:
-    """Začerněný údaj je v souboru ještě jinde (další strany, název dokumentu, záložky, komentáře, odkazy): řekne kde a nabídne, co s tím.
+    """Začerněný údaj je v souboru ještě jinde (další strany, název dokumentu, záložky, komentáře, skryté údaje): řekne kde a nabídne, co s tím.
     Vrací, jestli se má ukládat."""
     from ..core import annots, leftover
     from .annot_ui import _after_edit
@@ -80,6 +80,8 @@ def _elsewhere(win, tab, path: str, said: str) -> bool:
     where += [f"• {'záložka' if len(found.outline) == 1 else 'záložky'}: {_quoted(found.outline)}"] if found.outline else []
     where += [f"• komentář: {_pages(found.notes)}"] if found.notes else []
     where += [f"• adresa, na kterou vede odkaz: {_pages(found.links)}"] if found.links else []
+    where += [f"• text, který na straně není vidět (za ořezem, ve vypnuté vrstvě): {_pages(found.behind)}"] if found.behind else []
+    where += [f"• skryté údaje: {', '.join(found.unseen)}"] if found.unseen else []
     where += [f"(prohledáno prvních {found.searched} z {vdoc.page_count} stran)"] if found.searched < vdoc.page_count else []
     every = ["Začernit i tam a uložit", "Nejdřív mi to ukaž"] if found.marks else ["Smazat i tam a uložit"]
     pick, _ = dialogs.choose(win, "Začerněný údaj je i jinde", f"{said}\n\nStejný údaj ({_quoted(found.what)}) je ale v dokumentu ještě jinde:\n"

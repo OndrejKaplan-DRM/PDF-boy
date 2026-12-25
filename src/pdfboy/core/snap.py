@@ -27,14 +27,20 @@ def _refs(text: str) -> list[int]:
     return [int(m) for m in REF.findall(text)]
 
 
+def _live(doc, text: str) -> list[int]:
+    """Odkazy na objekty, které v souboru opravdu jsou: poškozený soubor odkazuje i na čísla, která v něm nejsou."""
+    top = doc.xref_length()
+    return [x for x in _refs(text) if 0 < x < top]
+
+
 def _key_refs(doc, xref: int, key: str) -> list[int]:
     """Odkazy v hodnotě klíče; když je hodnota sama odkaz na pole nebo slovník, i odkazy v něm."""
     kind, val = doc.xref_get_key(xref, key)
     if kind == "null":
         return []
-    out = _refs(val)
+    out = _live(doc, val)
     if kind == "xref" and out and not doc.xref_is_stream(out[0]):
-        out += _refs(_obj(doc, out[0]))
+        out += _live(doc, _obj(doc, out[0]))
     return out
 
 
@@ -44,13 +50,12 @@ def _annot_closure(doc, page_xref: int) -> set[int]:
     if kind == "null":
         return set()
     out: set[int] = set()
-    items = _refs(val)
+    items = _live(doc, val)
     if kind == "xref" and items:                                   # pole poznámek je samostatný objekt
         out.add(items[0])
-        items = _refs(_obj(doc, items[0]))
-    top = doc.xref_length()
+        items = _live(doc, _obj(doc, items[0]))
     for x in items:
-        if x in out or not 0 < x < top:                            # poškozený soubor: odkaz na poznámku, která v něm není
+        if x in out:
             continue
         out.add(x)
         out.update(_key_refs(doc, x, "AP"))

@@ -143,3 +143,21 @@ def test_more_than_200_steps_keep_document_dirty(tmp_path):
     while v.undo():
         pass
     assert v.dirty, "úprava, která z historie vypadla, v dokumentu pořád je"
+
+
+@pytest.mark.parametrize("key", ["Popup", "Parent", "AP", "AP/N", "Contents", "Resources"])
+def test_page_that_points_to_missing_objects_can_still_be_edited(key, tmp_path):
+    """Poškozený soubor: poznámka nebo strana odkazuje na objekt, který v souboru není. Nová poznámka i krok zpět fungují dál."""
+    d = pymupdf.open(base(tmp_path))
+    note = next(iter(d[0].annots())).xref
+    d.xref_set_key(d.page_xref(0) if key in ("Contents", "Resources") else note, key, "99999 0 R")
+    d.save(tmp_path / "vadny.pdf")
+    v = VDoc.open(str(tmp_path / "vadny.pdf"))
+    first = look(v)
+    annots.typewriter(v, 0, pymupdf.Point(100, 300), "nový text")
+    assert "nový text" in look(v)[1]
+    v.undo()
+    assert look(v) == first
+    v.redo()
+    v.save_as(str(tmp_path / "po.pdf"))
+    assert "nový text" in pymupdf.open(tmp_path / "po.pdf")[0].get_text()
