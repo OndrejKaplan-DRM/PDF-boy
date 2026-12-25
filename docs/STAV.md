@@ -183,6 +183,11 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
    `df84719` nezávisle (396 začerněných stran, 153 náhodných běhů, 168 cizích souborů) a nic nebrání vydání.
    **Zbývá:** datum do nadpisu 0.17.0 v `CHANGELOG.md`,
    `git push origin HEAD:main`, ověřit `ci-results` a dát vědět vláknu rešerše číslo verze (čeká na něj v přehledu).
+0b. **Hned po 0.17.0 (na 0.17.1):** návrh 9 vlákna rešerše
+   `/mnt/project-files/reserse/zkousky_pdfboy/navrhy/navrh9_vzhled_poli_0170.diff` (sedí na `df84719`): pole formuláře, která vyplnil web
+   nebo skript bez vzhledu, dostanou při uložení vzhled, aby formulář nevypadal prázdný (stížnost P17). Podle vlákna rešerše s ním
+   celá sada prošla (1 005, tři selhání `test_convert_ui` jen kvůli chybějícím datům OCR) a 225 náhodných běhů nad `df84719` také.
+   Nejdřív projít kód, číslo rozhodnutí dát vlastní, ve Windows neběžel.
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
    záložek a odkazů. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.
    **Průzkumník (3d)** – vydaný v 0.12.0; Ondřejův verdikt ke vzhledu dodatečně (snímky `nahled.yml` → `ci-nahled`),
