@@ -69,6 +69,10 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 - OCR (`core/ocr*.py`), Pillow, numpy a OpenCV (fotky, D-040) se do okna nenačítají: okno pouští `PDFboy-cli ocr --json` jako proces (`ui/ocr_ui.py`). Hlídá to test
   `test_window_start_does_not_load_ocr`. Jazyková data stahuje `python packaging/get_tessdata.py` (při sestavení a před testy), do gitu nepatří.
 - Změna v rozpoznávání → znovu `python tests/ocr_bench.py --out docs/OCR_MERENI.md` (asi 10 minut) a porovnat souhrn; meze semaforu jsou v `core/ocr_out.py`.
+- Nová operace nad PDF patří i do náhodné práce v `tests/test_second_reader.py` (model a druhý čtenář pypdf: v souboru je přesně to,
+  co má), nový příkaz okna do `tests/test_random_window.py`. Volání knihovny, po kterých data mizí potichu, smějí být jen tam, kde to
+  dovolí `tests/test_guards.py`. Před vydáním delší běh: `NAHODA=20:26 NAHODA_KROKU=900 python -m pytest tests/test_random_window.py`
+  a `NAHODA=20:220 python -m pytest tests/test_second_reader.py` (asi 5 minut).
 - Test okna nesmí otevřít skutečný modální dialog (visel by): hooky zruš až po zavření okna.
 - Příkaz, který z hlavního okna spouští práci nebo otevírá okno, má test **opakovaného použití z hlavního okna** (dvakrát až
   třikrát, s jiným souborem, se zavřením výsledku mezi tím) – 0.8.0: převod šel jen poprvé a jednorázové testy to neviděly.

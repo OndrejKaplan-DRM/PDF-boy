@@ -9,6 +9,16 @@ byl v něm počet stran menší než skutečnost, strany navíc se nezobrazily a
 **Je vidět, kolik stran chybí.** Žlutý pruh nad dokumentem: „Soubor je poškozený, chybí v něm 1 strana z 6.“ Totéž řekne vložení takového
 souboru do jiného dokumentu a okno Info. Když v souboru nic čitelného nezbylo, otevření to napíše česky. Soubor na disku se nemění.
 
+**Celá začerněná strana.** Když pod pruhy leží víc než 80 údajů (tabulka jmen), hledalo se jinde v dokumentu jen prvních 80 a okno to
+neřeklo. Teď se hledají všechny. **Koho se to týká:** dokumentů, ve kterých jsi začernil celé strany se seznamem a nechal hledat i jinde.
+
+**Vytažené strany nenesou přílohy.** Když se vytáhly všechny strany jednoho souboru, zůstaly v novém souboru i jeho přílohy.
+
+**Soubor vložený podruhé je čistý.** Vložil jsi formulář, vyplnil ho, smazal a vložil znovu: přišel vyplněný. Teď je takový, jaký je na disku.
+
+**Dlouhé dokumenty do konce.** Komentáře se vypisovaly jen z prvních 3 000 stran, písma a obrázky v Info ze 400, podpisy ze 2 000 a u
+zmenšení se „text zachován beze změny“ ověřovalo na 300. Teď vždycky všechny strany. Zkrácené seznamy v oknech řeknou, kolik řádků chybí.
+
 **Záchrana neuložené práce po neúspěšném zápisu.** Když se průběžná kopie rozdělaného dokumentu jednou nepovedla zapsat (plný disk,
 antivirus), program ji považoval za hotovou a znovu ji nezapsal. Teď zápis opakuje celý.
 
