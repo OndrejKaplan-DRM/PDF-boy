@@ -179,7 +179,7 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
    začerněný údaj jinde v souboru (D-102), přílohy v PDF (D-105), odkazy (D-106). **Zbývá před vydáním:** celá sada
    znovu (před úpravou záložek prošla s písmy i bez nich, 983 testů, i `--selftest`), náhodná práce s oknem, snímky nových dialogů,
    `std.py check`.
-   Úprava záložek (D-104, návrh vlákna rešerše) je na větvi také, její testy prošly, ale kód jsem ještě neprošla: udělat před vydáním.
+   Úprava záložek (D-104, návrh vlákna rešerše) je na větvi také, kód jsem prošla a opravila cíl na otočené straně v organizéru.
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
    záložek a odkazů. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.
    **Průzkumník (3d)** – vydaný v 0.12.0; Ondřejův verdikt ke vzhledu dodatečně (snímky `nahled.yml` → `ci-nahled`),

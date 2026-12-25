@@ -4,7 +4,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
-from pdfboy.core import outline
+from pdfboy.core import outline, outline_edit
 from pdfboy.core.vdoc import VDoc
 from test_outline_edit import _make, _toc
 
@@ -190,3 +190,14 @@ def test_without_document_nothing_can_be_added(win, app):
     assert not win.outline.b_add.isEnabled()
     win.outline.add()
     assert win.outline.items() == []
+
+
+@pytest.mark.parametrize("rot", [0, 90, 180, 270])
+def test_new_bookmark_from_the_organizer_leads_to_the_top_of_a_turned_page(win, app, tab, rot):
+    tab.vdoc.rotate([2], rot)
+    tab.set_organizer(True)
+    tab.grid.select_rows([2])
+    win.cmd["outline.add"].trigger()
+    _write(win, app, "Naležato")
+    m, row = next((m, r) for m, r in outline.shown(tab.vdoc) if m.title == "Naležato")
+    assert row == 2 and outline_edit.height(tab.vdoc, m, row) == pytest.approx(0, abs=0.01)

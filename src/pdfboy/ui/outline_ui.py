@@ -158,7 +158,8 @@ class OutlinePanel(QWidget):
         tab = self.win.tab()
         view, vdoc = tab.view, tab.vdoc
         if tab.organizer():
-            return "", (tab.target_rows() or [0])[0], pymupdf.Point(0, 0)
+            row = (tab.target_rows() or [0])[0]
+            return "", row, pymupdf.Point(0, 0) * ~vdoc.to_view(row)
         chosen = view.sel_range()
         if chosen and (rects := view.sel_rects(chosen[0][0])):
             return view.selected_text(lines=False), chosen[0][0], rects[0].tl

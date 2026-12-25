@@ -33,7 +33,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Ctrl+tažení = výřez oblasti do schránky jako obrázek | ✔ |
 | Odkazy: skok v dokumentu, web po potvrzení, adresy napsané v textu; přidat, změnit, odebrat, udělat z adres v textu (Ctrl+K, Úpravy → Odkazy) | ✔ (0.17.0, D-106; `tests/test_links.py`) |
 | Historie skoků Alt+← / Alt+→ | ✔ |
-| Osnova (záložky) dokumentu, i u sloučených | ✔ |
+| Osnova (záložky) dokumentu, i u sloučených; přidat (Ctrl+B), přejmenovat, přesunout, smazat | ✔ (úpravy 0.17.0, D-104; `tests/test_outline_edit.py`, `test_outline_ui.py`) |
 | Pamatuje stranu, zoom a rozložení každého souboru; obnoví poslední relaci | ✔ |
 | Soubor do 256 MB se čte do paměti a na disku se nezamyká; po změně na disku se načte znovu | ✔ |
 | Barvy čtení: běžné, sépie, tmavé (Ctrl+Shift+N; tmavě šedý papír, fotky a odstíny zůstanou) | ✔ (0.16.0, D-097; `tests/test_night.py`) |
