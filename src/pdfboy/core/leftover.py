@@ -23,7 +23,7 @@ GIVEN = set("""jan jana jiri petr petra pavel pavla josef martin martina tomas j
 frantiska vaclav vaclava karel karla milan milana jakub lukas michal michaela ondrej david vladimir ladislav roman stanislav marek radek daniel
 daniela filip antonin vojtech adam matej dominik ales miloslav milos jindrich bohumil libor lubos vit rudolf patrik robert oldrich ivan ivana
 simon marie eva hana anna lenka katerina lucie vera alena veronika jitka ludmila helena tereza zuzana eliska barbora kristyna monika marketa
-dana dagmar natalie adela iveta blanka radka vlasta kamila sarka simona renata nikola irena jarmila bozena gabriela sona olga romana""".split())
+dana dagmar natalie adela iveta blanka vlasta kamila sarka simona renata nikola irena jarmila bozena gabriela sona olga romana""".split())
 LABELS = set("""jmeno prijmeni nazev adresa bydliste sidlo datum narozeni rodne cislo telefon mobil email fax podpis razitko misto stat obec
 ulice mesto okres kraj ucet banka castka celkem cena sazba smlouva dodatek priloha clanek strana kapitola tabulka obrazek poznamka vec predmet
 prijemce odesilatel objednatel zhotovitel kupujici prodavajici najemce pronajimatel zamestnanec zamestnavatel pacient pacientka lekar klient

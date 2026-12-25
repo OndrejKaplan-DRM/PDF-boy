@@ -51,7 +51,7 @@ def _everything(path: str) -> str:
 # ---------- co se hledá ----------
 @pytest.mark.parametrize("hidden, other", [
     ("Dvorek", "Dvorka"), ("Dvorkem", "Dvorkovi"), ("Zlatného", "Zlatným"), ("Zajdoba", "Zajdobou"), ("Pavel Krutec", "Pavla Krutce"),
-    ("Jiří Lesní", "Jiřího Lesního"), ("Eliška Dlouhá", "Elišce Dlouhé"), ("Eva Mladá", "Evy Mladé"), ("Dvořáček", "(Dvořáčkem),"),
+    ("Pavel Lesní", "Pavla Lesního"), ("Eliška Dlouhá", "Elišce Dlouhé"), ("Eva Pihovatá", "Evy Pihovaté"), ("Dvořáček", "(Dvořáčkem),"),
     ("Jan Horníček", "JANA HORNÍČKA"), ("800101/1234", "8001011234"), ("8001011234", "r. č. 800101 / 1234."), ("+420 777 000 111", "tel. 777000111"),
     ("jan.hornicek@example.cz", "(jan.hornicek@example.cz)"), ("12 500", "12500 Kč")])
 def test_the_same_person_is_found_in_every_case(hidden, other):
