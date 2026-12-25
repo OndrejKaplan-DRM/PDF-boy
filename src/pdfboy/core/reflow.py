@@ -11,6 +11,7 @@ from statistics import median
 
 import pymupdf
 
+from .atop import Spot, Track
 from .faces import model
 from .flow import HYPHENS, ITEM
 
@@ -202,12 +203,20 @@ def floor(page, par: Paragraph, rows: list[dict]) -> float:
     return out
 
 
+def heirs(a0: int, a1: int, count: int, k: int) -> tuple[int, int]:
+    """Kterých původních slov (od, do) je k-té z `count` nových, když nahrazují slova a0 až a1. Slovo přidané navíc nemá žádné."""
+    have = a1 - a0
+    lo = a0 + k * have // count
+    return lo, max(lo + (have > 0), a0 + (k + 1) * have // count)
+
+
 class Chip:
     """Kus textu, který se nedělí: slova ze strany (i víc písem bez mezery mezi sebou), nebo nový text `text` písmem slova near."""
 
     def __init__(self, words: list[dict], text: str = "", near: dict | None = None):
         self.words, self.text, self.near = words, text or "".join(w["text"] for w in words), near or (words[0] if words else None)
         self.run, self.label = None, ""
+        self.of: list[dict] = []                                   # nový text: místo kterých slov dokumentu je
 
     def wide(self, faces) -> float:
         if self.words:
@@ -255,13 +264,13 @@ class Paragraph:
         return "".join(c.text[:-1] for c in unit[:-1]) + unit[-1].text
 
     # ---------- nové zalomení ----------
-    def repair(self, segments: list[str], faces, sheet: pymupdf.Rect, floor: float, notes: list) -> tuple[list[dict], list[tuple]]:
+    def repair(self, segments: list[str], faces, sheet: pymupdf.Rect, floor: float, notes: list) -> tuple[list[dict], list[tuple], Track | None]:
         """Rozvrhne odstavec s novým textem (`segments`: víc než jeden = uživatel přidal konec řádku). `floor` je nejbližší věc pod
-        odstavcem. Vrací (slova ke smazání, [(slovo k zápisu, bod, velikost, barva)])."""
+        odstavcem. Vrací (slova ke smazání, [(slovo k zápisu, bod, velikost, barva)], kde slova stála a kde budou)."""
         items = self._items(segments)
         same = next((k for k, (i, u) in enumerate(zip(items, self.units)) if i.unit is not u or i.end and i is not items[-1]), min(len(items), len(self.units)))
         if same == len(items) == len(self.units):
-            return [], []
+            return [], [], None
         tail = 0
         while tail < min(len(items), len(self.units)) and items[-1 - tail].unit is self.units[-1 - tail] and (not tail or not items[-1 - tail].end):
             tail += 1
@@ -297,6 +306,8 @@ class Paragraph:
                 else:
                     near = old[min(a0 + n, a1 - 1)][0].words[0] if a1 > a0 else model(flat, ends[a0])
                     out.append(Item(None, Chip([], words[b0 + n], near)))
+                    lo, hi = heirs(a0, a1, b1 - b0, n)
+                    out[-1].chip.of = [w for u in old[lo:hi] for c in u for w in c.words]
         k = 0
         for s in segments:
             k += len(s.split())
@@ -353,12 +364,19 @@ class Paragraph:
             lines.append(line)
         return lines
 
-    def _place(self, first: int, lines: list[Line], k: float, faces, notes: list) -> tuple[list[dict], list[tuple]]:
+    def _place(self, first: int, lines: list[Line], k: float, faces, notes: list) -> tuple[list[dict], list[tuple], Track]:
         put, kept, back = [], set(), ~self.rows[0].level
+        track = Track(self.rows[0].level)
+        track.old = [(w, r.y) for r in self.rows for w in r.words]
+        track.new = [Spot([w], w["x0"], w["x1"], r.y) for r in self.rows[:first] for w in r.words]
         for n, line in enumerate(lines, first):
             now = self.rows[n] if n < len(self.rows) else None
             y = now.y if now else self.rows[-1].y + (n - len(self.rows) + 1) * self.step
             for chip, x in zip(line.chips, self._across(n, line, k, faces)):
+                if chip.words:
+                    track.new += [Spot([w], x + (w["x0"] - chip.words[0]["x0"]) * k, x + (w["x1"] - chip.words[0]["x0"]) * k, y, k) for w in chip.words]
+                else:
+                    track.new.append(Spot(chip.of, x, x + chip.wide(faces) * k, y, k))
                 if k == 1 and now and any(c is chip for c in self.chips[n]) and abs(x - chip.words[0]["x0"]) < 0.05:
                     kept |= {id(w) for w in chip.words}
                     continue
@@ -370,7 +388,7 @@ class Paragraph:
                     of = w or chip.near
                     at = pymupdf.Point(x + (w["x0"] - chip.words[0]["x0"]) * k if w else x, y + ((of["origin"] * self.rows[0].level).y - base) * k)
                     put.append((run, at * back, of["style"]["size"] * k if w else size, pymupdf.sRGB_to_pdf(of["style"]["color"])))
-        return [w for r in self.rows[first:] for w in r.words if id(w) not in kept], put
+        return [w for r in self.rows[first:] for w in r.words if id(w) not in kept], put, track
 
     def _base(self, word: dict) -> float:
         return next(r.y for r in self.rows if any(w is word for w in r.words))
@@ -439,6 +457,7 @@ class Item:
     def whole(self) -> Chip:
         if self.chip is None:
             self.chip = self.unit[0] if len(self.unit) == 1 else Chip([], Paragraph.word(self.unit), self.unit[0].words[0])
+            self.chip.of = [w for c in self.unit for w in c.words]
         return self.chip
 
 

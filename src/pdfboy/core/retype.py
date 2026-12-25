@@ -10,7 +10,7 @@ from statistics import median
 
 import pymupdf
 
-from . import leading, owners, reflow, snap
+from . import atop, leading, owners, reflow, snap
 from .faces import Blank, Faces, model
 
 
@@ -177,16 +177,18 @@ def _replace(vdoc, found: dict, new: str, blank: set) -> dict:
             else:
                 jobs = _line_jobs(old, fresh, faces, others, sheet, notes)
             leading.mend(page)
-            _remove(page, [(d, w) for d, gone, _put in jobs for w in gone])
-            for d, _gone, put in jobs:
+            _remove(page, [(d, w) for d, gone, _put, _track in jobs for w in gone])
+            for d, _gone, put, _track in jobs:
                 for run, at, size, color in put:
                     _prove(page, run, at, size, color, d)
                     run.put(page, at, size, color, d)
+            atop.follow(page, [track for _d, _gone, _put, track in jobs if track], notes)
     return {"pozn": " ".join(dict.fromkeys(notes)), "zmena": ed.result is not None}
 
 
 def _line_jobs(old: list[dict], fresh: list[str], faces: Faces, others: list, sheet, notes: list) -> list[tuple]:
-    """Rozvrhne opravu řádek po řádku: [(směr, slova ke smazání, slova k zápisu)]. Řádky navíc přijdou pod poslední."""
+    """Rozvrhne opravu řádek po řádku: [(směr, slova ke smazání, slova k zápisu, kde slova stála a kde budou)]. Řádky navíc přijdou
+    pod poslední."""
     jobs = []
     for k, ln in enumerate(old):
         text = fresh[k] if k < len(fresh) else ""
@@ -194,7 +196,7 @@ def _line_jobs(old: list[dict], fresh: list[str], faces: Faces, others: list, sh
             jobs.append((ln["dir"], *_layout(ln, text.split(), faces, others, sheet, notes)))
     for extra in range(len(old), len(fresh)):
         if fresh[extra]:
-            jobs.append((old[-1]["dir"], [], _below(old[-1], fresh[extra], extra - len(old) + 1, faces, notes)))
+            jobs.append((old[-1]["dir"], [], _below(old[-1], fresh[extra], extra - len(old) + 1, faces, notes), None))
     return jobs
 
 
@@ -309,24 +311,28 @@ def _below(ln: dict, text: str, down: int, faces: Faces, notes: list) -> list:
     return out
 
 
-def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes: list) -> tuple[list, list]:
-    """Rozvrhne změněný řádek. Vrací (slova ke smazání, [(slovo, bod, velikost, barva)])."""
+def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes: list) -> tuple[list, list, atop.Track]:
+    """Rozvrhne změněný řádek. Vrací (slova ke smazání, [(slovo, bod, velikost, barva)], kde slova stála a kde budou)."""
     old, level = ln["words"], _level(ln["dir"])
-    parts: list[list] = []                                         # [původní slovo | None, vzor písma a účaří, slovo k zápisu | None, šířka]
+    base, back = median((w["origin"] * level).y for w in old), ~level
+    track = atop.Track(level)
+    track.old = [(w, base) for w in old]
+    parts: list[list] = []                                         # [původní slovo | None, vzor písma a účaří, slovo k zápisu | None, šířka, místo kterých slov]
     for op, a0, a1, b0, b1 in difflib.SequenceMatcher(None, [w["text"] for w in old], fresh, autojunk=False).get_opcodes():
         if op == "equal":
-            parts += [[w, w, None, w["x1"] - w["x0"]] for w in old[a0:a1]]
+            parts += [[w, w, None, w["x1"] - w["x0"], [w]] for w in old[a0:a1]]
             continue
         for k in range(b1 - b0):
             near = old[min(a0 + k, a1 - 1)] if a1 > a0 else model(old, a0)
             run, label = faces.pick(near, fresh[b0 + k])
             faces.tell(notes, near["style"], fresh[b0 + k], label)
-            parts.append([None, near, run, run.length(near["style"]["size"])])
+            parts.append([None, near, run, run.length(near["style"]["size"]), old[slice(*reflow.heirs(a0, a1, b1 - b0, k))]])
     same = 0
     while same < min(len(parts), len(old)) and parts[same][0] is old[same]:
         same += 1
+    track.new = [_still(w, base) for w in old[:same]]
     if same == len(parts):                                         # jen se ubíralo na konci
-        return old[same:], []
+        return old[same:], [], track
     gaps = [b["x0"] - a["x1"] for a, b in zip(old, old[1:]) if not a["tight"]]
     usual = sorted(gaps)[len(gaps) // 2] if gaps else 0.28 * old[0]["style"]["size"]
     start = old[same]["x0"] if same < len(old) else old[-1]["x1"] + usual
@@ -334,11 +340,11 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
     behind = same
     while behind < len(parts) and parts[behind][0] is None:
         behind += 1
-    rest = [p[0] for p in parts[behind:]]
+    rest, after = [p[0] for p in parts[behind:]], []
     if 0 < len(rest) < len(old) and all(p is w for p, w in zip(rest, old[-len(rest):])) and not old[-len(rest) - 1]["tight"]:
         room = rest[0]["x0"] - start - sum(p[3] for p in parts[same:behind]) - usual * (behind - same - 1)
         if behind > same and 0.5 * usual <= room <= 1.7 * usual:   # vejde se na místo starého: zbytek řádku se nehne
-            parts, old = parts[:behind], old[:-len(rest)]
+            parts, old, after = parts[:behind], old[:-len(rest)], [_still(w, base) for w in rest]
 
     def gap(k: int) -> float:
         a, b = parts[k - 1][0], parts[k][0]
@@ -369,10 +375,10 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
         if start + total * k > right + 1:
             notes.append("Nový text je delší než volné místo na řádku, zasahuje do dalšího textu nebo za okraj.")
     put, gone, x = [], [w for w in old[same:] if not any(p[0] is w for p in parts)], start
-    base, back = median((w["origin"] * level).y for w in ln["words"]), ~level
-    for n, (word, near, run, wide) in enumerate(parts[same:]):
+    for n, (word, near, run, wide, of) in enumerate(parts[same:]):
         if n:
             x += space[n - 1] * k
+        track.new.append(atop.Spot(of, x, x + wide * k, base, k))
         if word is not None and abs(x - word["x0"]) < 0.05 and k == 1:
             x += wide                                              # stojí, kde stál: nesahat na něj
             continue
@@ -383,4 +389,9 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
         y = base + ((near["origin"] * level).y - base) * k         # horní a dolní index zůstanou nad řádkem a pod ním
         put.append((run, pymupdf.Point(x, y) * back, near["style"]["size"] * k, pymupdf.sRGB_to_pdf(near["style"]["color"])))
         x += wide * k
-    return gone, put
+    track.new += after
+    return gone, put, track
+
+
+def _still(w: dict, base: float) -> atop.Spot:
+    return atop.Spot([w], w["x0"], w["x1"], base)

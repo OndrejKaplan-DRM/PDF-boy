@@ -44,26 +44,31 @@ def _upright(page, rects: list, fallback: int) -> list[pymupdf.Matrix]:
     return out
 
 
-def _marker(page, rects: list, color, frames: list):
+def strokes(rects: list, frames: list) -> tuple[list, float, float]:
     """Zvýraznění jako od skutečné fixy: tah po každém řádku se zaoblenými konci, lehce nakřivo, nestejně dlouhý
     a pokaždé jinak sytý. Nepravidelnost se odvozuje z polohy, takže krok zpět a znovu dá stejný tah.
-    `frames` narovnají řádek (viz _upright), takže tah vede podél textu i na otočené straně."""
+    `frames` narovnají řádek (viz _upright), takže tah vede podél textu i na otočené straně. Vrací (tahy, tloušťka, krytí)."""
     pairs = [((pymupdf.Rect(r) * m).normalize(), ~m) for r, m in zip(rects, frames)]
     pairs = [(r, back) for r, back in pairs if r.width > 1]
     rects = [r for r, _b in pairs]
     rnd = random.Random(int(sum(r.x0 * 7 + r.y0 * 13 for r in rects)))
-    strokes = []
+    out = []
     for r, back in pairs:
         h, y = r.height, (r.y0 + r.y1) / 2
         n = max(2, int(r.width / 60))
         tilt = rnd.uniform(-0.04, 0.04) * h
         line = [(r.x0 + 0.25 * h + (r.width - 0.5 * h) * k / n + (rnd.uniform(-1.5, 1.5) if 0 < k < n else rnd.uniform(-2.5, 2.5)),
                          y + tilt * (2 * k / n - 1) + rnd.uniform(-0.05, 0.05) * h) for k in range(n + 1)]
-        strokes.append([tuple(pymupdf.Point(pt) * back) for pt in line])
-    a = page.add_ink_annot(strokes)
-    a.set_border(width=sum(r.height for r in rects) / len(rects) * rnd.uniform(0.80, 0.92))
+        out.append([tuple(pymupdf.Point(pt) * back) for pt in line])
+    return out, sum(r.height for r in rects) / len(rects) * rnd.uniform(0.80, 0.92), rnd.uniform(0.42, 0.58)
+
+
+def _marker(page, rects: list, color, frames: list):
+    lines, wide, cover = strokes(rects, frames)
+    a = page.add_ink_annot(lines)
+    a.set_border(width=wide)
     a.set_colors(stroke=color)
-    a.set_opacity(rnd.uniform(0.42, 0.58))
+    a.set_opacity(cover)
     a.set_blendmode(pymupdf.PDF_BM_Multiply)
     a.set_info(subject="Zvýraznění")
     return a

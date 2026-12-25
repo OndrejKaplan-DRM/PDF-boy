@@ -28,18 +28,23 @@ def blacked(doc, pages) -> tuple[int, int]:
 
 @contextmanager
 def aside(page):
-    """Schová značky začernění, které na straně čekají, a vrátí jejich obdélníky. Každé apply_redactions totiž provede všechny, které
-    najde, a při opravě textu se obrázky nemažou: ze značky přes podpis zbyla černá plocha a pod ní v souboru celý podpis (D-126)."""
-    doc = page.parent
+    """Schová značky začernění, které na straně čekají, a vrátí jejich obdélníky; s nimi i odkazy. Každé apply_redactions totiž
+    provede všechny značky, které najde, a při opravě textu se obrázky nemažou: ze značky přes podpis zbyla černá plocha a pod ní
+    v souboru celý podpis (D-126). Odkaz nad mazaným textem zahodí, i když se text jen posouvá (D-130)."""
     bars = [pymupdf.Rect(a.rect) for a in page.annots(types=[pymupdf.PDF_ANNOT_REDACT])]
-    waiting = [x for x, kind, _name in doc.page_annot_xrefs(page.number) if kind == pymupdf.PDF_ANNOT_REDACT]
-    for x in waiting:
-        doc.xref_set_key(x, "Subtype", "/Square")
+    items = get(_page(page.parent, _pdf(page.parent), page.number), "Annots")
+    waiting = []
+    for n in range(mu.ll_pdf_array_len(items) if items else 0):
+        o = mu.ll_pdf_array_get(items, n)
+        if (kind := mu.ll_pdf_to_name(get(o, "Subtype"))) in ("Redact", "Link"):
+            waiting.append((o, kind))
+    for o, _kind in waiting:
+        mu.ll_pdf_dict_puts(o, "Subtype", mu.ll_pdf_new_name("Square"))
     try:
         yield bars
     finally:
-        for x in waiting:
-            doc.xref_set_key(x, "Subtype", "/Redact")
+        for o, kind in waiting:
+            mu.ll_pdf_dict_puts(o, "Subtype", mu.ll_pdf_new_name(kind))
 
 
 def _pdf(doc):
