@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pymupdf
 
-from . import attach, catalog, dropped, links, outline
+from . import attach, catalog, dropped, links, outline, owners
 from .source import Source
 
 
@@ -54,6 +54,7 @@ def build(vdoc, refs: list, whole: bool, pins: bool = False) -> pymupdf.Document
         catalog.drop_xfa(out)
     order, foreign = _gather(vdoc, out, base, refs)
     catalog.mend_form(out)
+    owners.mark(out)
     moved = order != list(range(out.page_count))
     links.carry(vdoc, out, refs, order, base, moved, pins)
     marks = labels(vdoc, refs) if whole and (moved or foreign) else []

@@ -1,0 +1,121 @@
+"""Každá poznámka patří jedné straně (D-108).
+
+Vložené strany přinášejí poznámky bez údaje, ke které straně patří. Dvě stejná razítka na stejném místě jsou pak bajt po bajtu
+shodná a úklid při uložení z nich udělá jeden objekt, na který ukazují obě strany. Posunout nebo začernit razítko na jedné straně by
+potom změnilo i druhou. Proto při sestavení dostane každá poznámka číslo své strany (`mark`) a soubory, které už sdílené poznámky
+mají (starší verze, jiné programy), se rozdělí před první úpravou strany (`part`)."""
+from __future__ import annotations
+
+from collections import Counter
+
+import pymupdf
+
+mu = pymupdf.mupdf
+get, number = mu.ll_pdf_dict_gets, mu.ll_pdf_to_num
+LINKED = ("Popup", "Parent", "IRT")                                # okénko komentáře a odpověď patří ke kopii, ne k originálu
+
+
+def _pdf(doc):
+    return pymupdf._as_pdf_document(doc).m_internal
+
+
+def _page(doc, pdf, index: int):
+    return mu.ll_pdf_new_indirect(pdf, doc.page_xref(index), 0)
+
+
+def _notes(page) -> tuple[list[int], int]:
+    """Čísla poznámek strany (0 = poznámka zapsaná přímo v seznamu) a číslo samotného seznamu (0 = je přímo ve straně)."""
+    items = get(page, "Annots")
+    if not mu.ll_pdf_is_array(items):
+        return [], 0
+    return [number(mu.ll_pdf_array_get(items, n)) for n in range(mu.ll_pdf_array_len(items))], number(items)
+
+
+def _split(pdf, page, shared: set[int]) -> int:
+    """Strana dostane vlastní seznam a vlastní kopie poznámek ze `shared`. Vrací, kolik kopií vzniklo."""
+    items = mu.ll_pdf_copy_array(get(page, "Annots"))
+    new: dict = {}
+    for n in range(mu.ll_pdf_array_len(items)):
+        old = mu.ll_pdf_array_get(items, n)
+        x = number(old)
+        if x not in shared or mu.ll_pdf_to_name(get(old, "Subtype")) == "Widget":
+            continue
+        if x not in new:
+            body = mu.ll_pdf_deep_copy_obj(mu.ll_pdf_resolve_indirect(old))
+            mu.ll_pdf_dict_puts(body, "P", page)
+            mu.ll_pdf_dict_dels(body, "StructParent")
+            new[x] = mu.ll_pdf_add_object(pdf, body)
+            mu.ll_pdf_drop_obj(body)
+        mu.ll_pdf_array_put(items, n, new[x])
+    for note in new.values():
+        for key in LINKED:
+            to = new.get(number(get(note, key)))
+            if to:
+                mu.ll_pdf_dict_puts(note, key, to)
+    mu.ll_pdf_dict_puts(page, "Annots", items)
+    for o in (items, *new.values()):
+        mu.ll_pdf_drop_obj(o)
+    return len(new)
+
+
+def mark(doc) -> int:
+    """Sestavený dokument: každé poznámce zapsat její stranu a společné rozdělit. Vrací, kolik kopií vzniklo."""
+    pdf, parted = _pdf(doc), 0
+    seen: set[int] = set()
+    for i in range(doc.page_count):
+        page = _page(doc, pdf, i)
+        notes, _own = _notes(page)
+        if seen.intersection(notes):
+            parted += _split(pdf, page, seen)
+        items, here = get(page, "Annots"), number(page)
+        for n, x in enumerate(notes):
+            if x not in seen and number(get(mu.ll_pdf_array_get(items, n), "P")) != here:
+                mu.ll_pdf_dict_puts(mu.ll_pdf_array_get(items, n), "P", page)
+        seen.update(x for x in notes if x)
+        mu.ll_pdf_drop_obj(page)
+    return parted
+
+
+def _look(doc, xref: int) -> int:
+    kind, val = doc.xref_get_key(xref, "AP/N")
+    return int(val.split()[0]) if kind == "xref" else 0
+
+
+def _own_look(doc, xref: int, look: int) -> None:
+    """Poznámka dostane vlastní kopii vzhledu: při posunu nebo změně velikosti se přepisuje na místě."""
+    new = doc.get_new_xref()
+    doc.update_object(new, doc.xref_object(look, compressed=1, ascii=1))
+    body = mu.pdf_load_object(pymupdf._as_pdf_document(doc), new)
+    for key in ("Filter", "DecodeParms"):                          # obsah se zapisuje rozbalený
+        mu.pdf_dict_dels(body, key)
+    doc.update_stream(new, doc.xref_stream(look) or b"", new=1, compress=1)
+    doc.xref_set_key(xref, "AP/N", f"{new} 0 R")
+
+
+def part(source, index: int) -> None:
+    """Před první úpravou: poznámky společné více stranám rozdělit. Upravovaná strana si nechá původní (okno už zná jejich čísla),
+    kopie dostanou ostatní. Vzhled poznámky společný s jinou dostane vlastní až strana, která se upravuje."""
+    doc, have = source.doc, source.__dict__.get("_owned")
+    pdf = _pdf(doc)
+    if have is None:
+        pages = {i: _page(doc, pdf, i) for i in range(doc.page_count)}
+        lists = Counter(own for _n, own in map(_notes, pages.values()) if own)
+        seen: set[int] = set()
+        for i in sorted(pages, key=lambda n: n != index):
+            notes, own = _notes(pages[i])
+            if lists[own] > 1 or seen.intersection(notes):
+                _split(pdf, pages[i], seen)
+            seen.update(x for x in notes if x)
+        every = {x for page in pages.values() for x in _notes(page)[0] if x}      # i s kopiemi, ty mají vzhled společný s původní
+        for page in pages.values():
+            mu.ll_pdf_drop_obj(page)
+        looks = Counter(_look(doc, x) for x in every)
+        have = source._owned = ({x for x, n in looks.items() if x and n > 1}, set())
+    shared, done = have
+    if shared and index not in done:
+        done.add(index)
+        page = _page(doc, pdf, index)
+        for x in _notes(page)[0]:
+            if x and (look := _look(doc, x)) in shared:
+                _own_look(doc, x, look)
+        mu.ll_pdf_drop_obj(page)

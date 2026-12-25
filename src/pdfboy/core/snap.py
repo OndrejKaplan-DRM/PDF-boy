@@ -13,6 +13,8 @@ import itertools
 import re
 from contextlib import contextmanager
 
+from . import owners
+
 REF = re.compile(r"(\d+) \d+ R\b")
 _uid = itertools.count(1)
 
@@ -156,6 +158,8 @@ class Editing:
             if (p.src, p.index) not in seen:
                 seen.add((p.src, p.index))
                 self.refs.append((r, p.src, p.index))
+        for _r, src, i in self.refs:
+            owners.part(vdoc.sources[src], i)
         self.before = [PageState(vdoc.sources[s].doc, i, content) for _r, s, i in self.refs]
         if content:
             for _r, s, i in self.refs:
