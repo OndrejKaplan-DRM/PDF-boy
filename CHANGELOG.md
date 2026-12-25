@@ -27,6 +27,10 @@ odkazy i pro ostatní programy. Tažením přes odkaz se dá označit jeho text.
 **Odkazy vydrží práci se stranami** (opravená ztráta údajů). Po sloučení, vložení, zdvojení nebo výměně stran mizely odkazy z obsahu,
 hlavně v dokumentech z LaTeXu a InDesignu. Teď vedou dál na tutéž stranu, i když se přesunula; odkaz na smazanou stranu zmizí.
 
+**Dvě stejná razítka jsou zase dvě** (opravená tichá ztráta práce). Když se složily soubory, které měly na stejném místě stejné razítko,
+podpis nebo psaný text, uložení z nich udělalo jedno společné: posunutí na jedné straně posunulo i druhé a začernění ho smazalo i tam,
+kde mělo zůstat, a okno to neukázalo. Teď patří každé jen své straně, i v souborech, které takhle uložila starší verze.
+
 **Odkaz v cizím PDF nic nespustí.** Otevře se jen web, e-mail a jiné PDF na tomhle počítači, programy, příkazy a síťové cesty ne.
 
 ## 0.16.2 – 2026-12-25 (smazané komentáře nezůstanou v souboru skrytě)
