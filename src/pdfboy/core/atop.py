@@ -1,5 +1,5 @@
 """Co leží na textu, jde s ním: když oprava posune nebo zalomí slova jinam, posunou se s nimi odkazy, zvýraznění, podtržení
-a přeškrtnutí (D-130). Text a poznámky PDF nijak nespojuje, spojuje je jen místo na straně; slova, nad kterými poznámka leží,
+a přeškrtnutí (D-131). Text a poznámky PDF nijak nespojuje, spojuje je jen místo na straně; slova, nad kterými poznámka leží,
 se proto zjistí podle původního rozložení a poznámka se posadí tam, kde ta slova stojí po opravě."""
 from __future__ import annotations
 
@@ -49,8 +49,9 @@ class Track:
                 if min(r.x1, w["x1"]) - max(r.x0, w["x0"]) > 0.5 * min(r.width, w["x1"] - w["x0"])
                 and r.y0 < y - 0.2 * w["style"]["size"] < r.y1]
 
-    def follow(self, r: pymupdf.Rect, words: list[int]) -> list[pymupdf.Rect] | None:
-        """Kde má obdélník ležet po opravě, po řádcích. None = nehnul se; prázdné = slova pod ním zmizela."""
+    def follow(self, r: pymupdf.Rect, words: list[int], end: pymupdf.Rect | None = None) -> list[pymupdf.Rect] | None:
+        """Kde má poznámka ležet po opravě, po řádcích. `r` je její první kus, `end` poslední (když vede přes konec řádku).
+        None = nehnula se; prázdné = slova pod ní zmizela."""
         ids = {id(self.old[n][0]) for n in words}
         mine = [n for n, s in enumerate(self.new) if any(id(w) in ids for w in s.of)]
         if not mine:
@@ -59,7 +60,7 @@ class Track:
         if len(spots) == len(words) and all(self._still(s, *self.old[n]) for s, n in zip(spots, words)):
             return None
         (a, y), (b, _y) = self.old[words[0]], self.old[words[-1]]
-        left, right = r.x0 - a["x0"], r.x1 - b["x1"]               # o kolik poznámka slova přesahuje (kladné vlevo = začíná uvnitř slova)
+        left, right = r.x0 - a["x0"], (end or r).x1 - b["x1"]      # o kolik poznámka slova přesahuje (kladné vlevo = začíná uvnitř slova)
         out: list[pymupdf.Rect] = []
         for k, s in enumerate(spots):
             x0 = s.x0 + (left if self._whole(s, a) else min(left, 0)) * s.k * (k == 0)
@@ -140,22 +141,24 @@ def _spots(o, pen: bool) -> list[tuple[pymupdf.Rect, list]]:
 
 def _moved(tracks: list[Track], spots: list) -> list[Piece] | None:
     """Kusy poznámky po opravě; None = zůstává, jak je."""
-    out: list[Piece] = []
-    hit, last = False, None                                        # last = řádek posledního kusu, dokud na něj může navázat další
+    runs: list[list] = []                                          # [řádky opravy, slova, kusy]; kusy na sousedních řádcích jsou jeden rozsah
     for r, raw in spots:
-        t, flat, words = next(((t, f, w) for t in tracks if (w := t.under(f := (r * t.level).normalize()))), (None, r, []))
-        new = t.follow(flat, words) if t else None
+        t, words = next(((t, w) for t in tracks if (w := t.under((r * t.level).normalize()))), (None, []))
+        if t and runs and runs[-1][0] is t and words[0] == runs[-1][1][-1] + 1:
+            runs[-1][1] += words
+            runs[-1][2].append((r, raw))
+        else:
+            runs.append([t, words, [(r, raw)]])
+    out: list[Piece] = []
+    hit = False
+    for t, words, pieces in runs:
+        flat = [(r * t.level).normalize() for r, _raw in pieces] if t else []
+        new = t.follow(flat[0], words, flat[-1]) if t else None
         hit = hit or new is not None
         if new is None:
-            out.append(Piece(r, t.level if t else pymupdf.Matrix(1, 1), raw))
-        for q in new or ():
-            if last and last[0] is t and abs(last[1].y1 - q.y1) < 0.5 and -1 < q.x0 - last[1].x1 < 0.6 * q.height:
-                q = pymupdf.Rect(last[1].x0, min(last[1].y0, q.y0), q.x1, max(last[1].y1, q.y1))      # dva kusy se sešly na jednom řádku
-                out.pop()
-            out.append(Piece((q * ~t.level).normalize(), t.level, None))
-            last = t, q
-        if t and new is None:
-            last = t, flat
+            out += [Piece(r, t.level if t else pymupdf.Matrix(1, 1), raw) for r, raw in pieces]
+        else:
+            out += [Piece((q * ~t.level).normalize(), t.level, None) for q in new]
     return out if hit else None
 
 

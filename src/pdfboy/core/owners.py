@@ -30,7 +30,7 @@ def blacked(doc, pages) -> tuple[int, int]:
 def aside(page):
     """Schová značky začernění, které na straně čekají, a vrátí jejich obdélníky; s nimi i odkazy. Každé apply_redactions totiž
     provede všechny značky, které najde, a při opravě textu se obrázky nemažou: ze značky přes podpis zbyla černá plocha a pod ní
-    v souboru celý podpis (D-126). Odkaz nad mazaným textem zahodí, i když se text jen posouvá (D-130)."""
+    v souboru celý podpis (D-126). Odkaz nad mazaným textem zahodí, i když se text jen posouvá (D-131)."""
     bars = [pymupdf.Rect(a.rect) for a in page.annots(types=[pymupdf.PDF_ANNOT_REDACT])]
     items = get(_page(page.parent, _pdf(page.parent), page.number), "Annots")
     waiting = []

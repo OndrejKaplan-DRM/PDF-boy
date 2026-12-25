@@ -143,6 +143,10 @@ class CodeFace:
         code = self.codes.get(char)
         return code is not None and self.widths.get(code, self.default) > 0
 
+    def blank(self) -> list[int] | None:
+        """Mezera, jestli ji písmo má."""
+        return [self.codes[" "]] if self.has(" ") else None
+
     def length(self, codes, size: float) -> float:
         return sum(self.widths.get(c, self.default) for c in codes) * size / 1000
 
@@ -162,6 +166,9 @@ class FreeFace:
 
     def __init__(self, base: str):
         self.font = pymupdf.Font(base)
+
+    def blank(self) -> str:
+        return " "
 
     def length(self, text: str, size: float) -> float:
         return self.font.text_length(text, size)
@@ -183,27 +190,33 @@ class Run:
         self.pins: list[float] = []                                # přesná místa znaků, když nesedí na šířky písma
         self.total = 0.0
         self.sx, self.tc = 1.0, 0.0                                # zúžení písma a proložení (v násobku velikosti), jak je má okolí
+        self.grow = 1.0                                            # skutečná velikost písma proti té, kterou u zúženého textu hlásí strana
+        self.spaced = False                                        # za slovem je mezera (jinak by se zkopírovala dvě úzce stojící slova jako jedno)
 
     def each(self) -> list[float]:
         """Šířky jednotlivých znaků při velikosti 1, bez zúžení."""
         return [face.length(what[k:k + 1], 1) for face, what in self.parts for k in range(len(what))]
 
     def length(self, size: float) -> float:
-        return self.total * size if self.pins else sum(self.sx * w + self.tc for w in self.each()) * size
+        return self.total * size if self.pins else sum(self.sx * w + self.tc for w in self.each()) * size * self.grow
 
     def put(self, page, at, size: float, color, d) -> None:
+        blank = self.parts[-1][0].blank() if self.spaced else None
         if self.pins:
             one = [(face, what[k:k + 1]) for face, what in self.parts for k in range(len(what))]
-            for (face, what), x in zip(one, self.pins):
+            for n, ((face, what), x) in enumerate(zip(one, self.pins), 1):
+                what = what + blank if blank and n == len(one) else what
                 face.put(page, pymupdf.Point(at.x + d[0] * x * size, at.y + d[1] * x * size), what, size, color, d)
             return
-        x = 0.0
-        for face, what in self.parts:
-            face.put(page, pymupdf.Point(at.x + d[0] * x, at.y + d[1] * x), what, size, color, d, self.sx, self.tc * size)
+        x, size = 0.0, size * self.grow
+        for n, (face, what) in enumerate(self.parts, 1):
+            said = what + blank if blank and n == len(self.parts) else what
+            face.put(page, pymupdf.Point(at.x + d[0] * x, at.y + d[1] * x), said, size, color, d, self.sx, self.tc * size)
             x += (face.length(what, 1) * self.sx + len(what) * self.tc) * size
 
     def like(self, word: dict) -> bool:
-        """Převezme zúžení nebo proložení od slova na straně (musí jít o totéž slovo). False = nesedí ani tak."""
+        """Převezme zúžení nebo proložení od slova na straně (musí jít o totéž slovo). False = nesedí ani tak.
+        Velikost písma strana hlásí jako odmocninu z plochy: u textu zúženého na r je √r násobkem skutečné (D-132)."""
         size, nat = word["style"]["size"], self.each()
         at = [p for _c, p in word["chars"]]
         if len(nat) != len(at) or not sum(nat):
@@ -218,7 +231,7 @@ class Run:
         if max(abs(a - n) for a, n in zip(adv, nat)) <= 0.02:
             return True
         if 0.4 < ratio < 2 and max(abs(a - n * ratio) for a, n in zip(adv, nat)) <= 0.04:
-            self.sx = ratio
+            self.sx, self.grow = ratio * ratio, 1 / ratio
             return True
         if max(abs(a - n - extra) for a, n in zip(adv, nat)) <= 0.04:
             self.tc = extra
@@ -339,7 +352,7 @@ class Faces:
             run, name = _joined([(f, f.codes[c]) for f, c in pairs]), plain_name(style["font"])
             run.doubt = [(f, c) for f, c in pairs if (name, f.codes[c] if f.glyphs_are_codes() else c) not in self.seen]
             if model and model.like(near):
-                run.sx, run.tc = model.sx, model.tc
+                run.sx, run.tc, run.grow = model.sx, model.tc, model.grow
             return run, ""
         return self._similar(near, text)
 
@@ -354,8 +367,9 @@ class Faces:
         low = plain_name(style["font"]).lower()
         same = any(k in low for k in {"Arial": ("arial", "helvet", "nimbussans"), "Times New Roman": ("times", "nimbusroman"),
                                       "Courier": ("courier", "nimbusmono")}[label])
-        run = Run([(free, text)])
-        ratio = (near["x1"] - near["x0"]) / (free.length(near["text"], style["size"]) or 1)
+        run, was = Run([(free, text)]), self._same(near)
+        run.grow = was.grow if was and was.like(near) else 1.0
+        ratio = (near["x1"] - near["x0"]) / (free.length(near["text"], style["size"] * run.grow) or 1)
         run.sx = 1.0 if abs(ratio - 1) < 0.03 else max(0.6, min(1.4, ratio))
         return run, "" if same else label
 

@@ -1,10 +1,10 @@
-"""Odkazy, zvýraznění, podtržení a přeškrtnutí jdou při opravě textu se slovy, na kterých leží (D-130). Do 0.20.0 odkaz nad opraveným
+"""Odkazy, zvýraznění, podtržení a přeškrtnutí jdou při opravě textu se slovy, na kterých leží (D-131). Do 0.20.0 odkaz nad opraveným
 nebo posunutým slovem potichu zmizel a zvýraznění zůstalo na starém místě, tedy nad cizími slovy."""
 import pymupdf
 import pytest
 import second_reader
 
-from pdfboy.core import annots, comments, ocr_common, paper, retype
+from pdfboy.core import annots, comments, links, ocr_common, paper, retype
 from pdfboy.core.vdoc import VDoc
 
 LINE = "Vice najdete na strance projektu nebo v priloze smlouvy"
@@ -75,13 +75,12 @@ def _linked(v, path) -> list[tuple[str, str]]:
 
 
 def _link(v, rects) -> None:
-    page = v.load(0)
-    for r in rects:
-        page.insert_link({"kind": pymupdf.LINK_URI, "from": r, "uri": URL})
+    links.add(v, {0: rects}, (URL, -1))
 
 
-def _correct(v, start, new) -> dict:
-    found = retype.text_at(v, 0, [r + (2, 2, -2, -2) for r in _spots(v, start)[:1]])
+def _correct(v, start, new, whole=False) -> dict:
+    found = retype.text_at(v, 0, [r + (2, 2, -2, -2) for r in _spots(v, start)[:1]], whole)
+    assert found["whole"] == whole
     return retype.replace_text(v, found, new)
 
 
@@ -118,7 +117,7 @@ def test_changed_words_keep_their_link_and_highlight(tmp_path, new, under):
     annots.markup(v, 0, _spots(v, "strance", "projektu"), content="ověřit adresu")
     _correct(v, "Vice", new)
     assert _tinted(v) == under and _linked(v, tmp_path / "b.pdf") == [(under, URL)]
-    assert [n["text"] for n in comments.listing(v)] == ["ověřit adresu"]
+    assert [n["text"] for n in annots.list_annots(v)] == ["ověřit adresu"]
 
 
 def test_link_without_its_words_goes_and_a_comment_stays(tmp_path):
@@ -127,21 +126,20 @@ def test_link_without_its_words_goes_and_a_comment_stays(tmp_path):
     annots.markup(v, 0, _spots(v, "strance", "projektu"), content="ověřit adresu")
     _correct(v, "Vice", "Vice najdete v priloze smlouvy")
     assert _linked(v, tmp_path / "b.pdf") == []
-    assert [n["text"] for n in comments.listing(v)] == ["ověřit adresu"]
+    assert [n["text"] for n in annots.list_annots(v)] == ["ověřit adresu"]
     v.undo()
     assert _linked(v, tmp_path / "c.pdf") == [("strance projektu", URL)]
 
 
 def test_part_of_a_word_stays_marked(tmp_path):
-    """Zvýrazněný kus slova zůstane na témže kusu; u přepsaného slova je pod značkou celé."""
+    """Zvýrazněný kus slova zůstane na témže kusu; u přepsaného slova je pod značkou celé. Druhá oprava vidí řádek zase celý (D-132)."""
     v = _make(tmp_path / "a.pdf")
     r = _spots(v, "projektu")[0]
     annots.markup(v, 0, [pymupdf.Rect(r.x0 + 15, r.y0, r.x0 + 30, r.y1)])
-    mark = next(iter(v.load(0).annots())).rect
+    mark = annots.list_annots(v)[0]["rect"]
     _correct(v, "Vice", "Vice najdete na nove strance projektu nebo v priloze smlouvy")
     move = _spots(v, "projektu")[0].x0 - r.x0
-    page = v.load(0)
-    now = next(iter(page.annots())).rect
+    now = annots.list_annots(v)[0]["rect"]
     assert move > 10 and abs(now.x0 - mark.x0 - move) < 0.6 and abs(now.width - mark.width) < 0.6
     _correct(v, "Vice", "Vice najdete na nove strance prospektu nebo v priloze smlouvy")
     assert _tinted(v) == "prospektu"
@@ -162,7 +160,7 @@ def test_untouched_line_keeps_its_notes_byte_for_byte(tmp_path):
     _link(v, _spots(v, "faktury"))
     page = v.load(0)
     was = [(x, page.parent.xref_object(x)) for x, *_ in page.parent.page_annot_xrefs(0)]
-    _correct(v, "Dodavatel", PARA.replace("Dodavatel", "dodavatel", 1))
+    _correct(v, "Dodavatel", PARA.replace("Dodavatel", "dodavatel", 1), whole=True)
     page = v.load(0)
     assert [(x, page.parent.xref_object(x)) for x, *_ in page.parent.page_annot_xrefs(0)] == was
 
@@ -180,7 +178,7 @@ def test_notes_follow_words_to_another_line(tmp_path, turned, cut, add):
     want = "dohodnutou cenu do deseti dnu ode faktury na adresu"
     assert _tinted(v) == want and set(names) <= set(want.split())
     new = PARA.replace("dodat ", "dodat " + add) if add else PARA.replace("zavazuje dodat", "doda")
-    assert _correct(v, "Dodavatel", new)["zmena"]
+    assert _correct(v, "Dodavatel", new, whole=True)["zmena"]
     assert " ".join(n for n, _r in _words(v.load(0))) == new
     assert _tinted(v) == want
     links = _linked(v, tmp_path / "b.pdf")
@@ -191,23 +189,40 @@ def test_notes_follow_words_to_another_line(tmp_path, turned, cut, add):
         assert len(a.vertices) // 4 == len(rows)
 
 
-def test_replies_stay_with_the_moved_highlight(tmp_path):
+def test_word_added_at_the_line_break_is_marked_too(tmp_path):
+    """Zvýraznění přes konec řádku je pro člověka jedno, i když ho PDF drží po řádcích."""
+    v = _make(tmp_path / "a.pdf", PARA)
+    rows: dict = {}
+    for name, r in _words(v.load(0)):
+        rows.setdefault(round(r.y1), []).append(name)
+    first, second = list(rows.values())[1:3]
+    a, b = first[-1], second[0]
+    marked = f"{first[-2]} {a} {b} {second[1]}"
+    page = v.load(0)
+    at = [r for _n, r in _words(page)]
+    k = len(list(rows.values())[0]) + len(first)
+    annots.markup(v, 0, [at[k - 2] | at[k - 1], at[k] | at[k + 1]])
+    assert _tinted(v) == marked
+    _correct(v, "Dodavatel", PARA.replace(f"{a} {b}", f"{a} ihned {b}", 1), whole=True)
+    assert _tinted(v) == marked.replace(f"{a} {b}", f"{a} ihned {b}")
+
+
+def test_ticked_comment_stays_ticked_and_moves(tmp_path):
     v = _make(tmp_path / "a.pdf")
     annots.markup(v, 0, _spots(v, "projektu"), content="sedí to?")
-    comments.reply(v, 0, comments.listing(v)[0]["xref"], "sedí")
-    was = [(n["text"], n.get("xref")) for n in comments.listing(v)]
+    was = annots.list_annots(v)[0]["xref"]
+    comments.set_done(v, 0, was)
     _correct(v, "Vice", "Mnohem vice toho najdete na strance projektu nebo v priloze smlouvy")
-    assert [(n["text"], n.get("xref")) for n in comments.listing(v)] == was and _tinted(v) == "projektu"
+    assert [(n["text"], n["xref"], n["done"]) for n in annots.list_annots(v)] == [("sedí to?", was, True)] and _tinted(v) == "projektu"
 
 
 def test_stamp_over_the_text_stays_and_the_user_hears_about_it(tmp_path):
     v = _make(tmp_path / "a.pdf")
     page = v.load(0)
     page.add_rect_annot(_spots(v, "projektu")[0])
-    was = pymupdf.Rect(next(iter(page.annots())).rect)
+    was = annots.list_annots(v)[0]["rect"]
     said = _correct(v, "Vice", "Mnohem vice toho najdete na strance projektu nebo v priloze smlouvy")["pozn"]
-    page = v.load(0)
-    assert "Zůstaly, kde byly" in said and next(iter(page.annots())).rect == was
+    assert "Zůstaly, kde byly" in said and annots.list_annots(v)[0]["rect"] == was
     v.undo()
     assert _correct(v, "Vice", "Vice najdete na strance projektu nebo v priloze faktury")["pozn"] == ""      # rámeček je před opravou
 
@@ -215,10 +230,10 @@ def test_stamp_over_the_text_stays_and_the_user_hears_about_it(tmp_path):
 def test_link_written_straight_in_the_page_survives(tmp_path):
     """Odkaz bez vlastního objektu (některé tiskárny PDF)."""
     v = _make(tmp_path / "a.pdf")
-    page = v.load(0)
-    r = _spots(v, "strance", "projektu")[0] * paper.to_pdf(page)
-    page.parent.xref_set_key(page.xref, "Annots", f"[<</Type/Annot/Subtype/Link/Rect[{r.x0} {min(r.y0, r.y1)} {r.x1} {max(r.y0, r.y1)}]/A<</S/URI/URI({URL})>>>>]")
-    v.save_as(str(tmp_path / "b.pdf"))
+    r = (_spots(v, "strance", "projektu")[0] * paper.to_pdf(v.load(0))).normalize()
+    with pymupdf.open(tmp_path / "a.pdf") as d:
+        d.xref_set_key(d[0].xref, "Annots", f"[<</Type/Annot/Subtype/Link/Rect[{r.x0} {r.y0} {r.x1} {r.y1}]/A<</S/URI/URI({URL})>>>>]")
+        d.save(tmp_path / "b.pdf")
     v = VDoc.open(str(tmp_path / "b.pdf"))
     _correct(v, "Vice", "Mnohem vice toho najdete na strance projektu nebo v priloze smlouvy")
     assert _linked(v, tmp_path / "c.pdf") == [("strance projektu", URL)]

@@ -69,9 +69,9 @@ def _in_table(rows: list[Row], a: Row) -> bool:
 
 
 def _head(row: Row) -> float:
-    """Šířka prvního slova i s tím, co je k němu přilepené."""
+    """Šířka prvního slova i s tím, co je k němu přilepené nebo k němu patří (předložka na konci řádku nezůstane)."""
     k = 0
-    while row.words[k]["tight"] and k + 1 < len(row.words):
+    while k + 1 < len(row.words) and (row.words[k]["tight"] or _glued(row.words[k]["text"], row.words[k + 1]["text"])):
         k += 1
     return row.words[k]["x1"] - row.x0
 
@@ -104,7 +104,7 @@ def _chain(rows: list[Row], pick: Row, rules: list) -> list[Row]:
     je mezera mezi odstavci. Dělí je i čára mezi řádky."""
     def down(a: Row) -> Row | None:
         b = _below(rows, a)
-        same = b is not None and abs(a.size - b.size) <= 0.04 * a.size and not _in_table(rows, a) and not _in_table(rows, b)
+        same = b is not None and abs(a.size - b.size) <= 0.06 * a.size and not _in_table(rows, a) and not _in_table(rows, b)
         return b if same and not _ruled(a, b, rules) else None
 
     def up(b: Row) -> Row | None:
@@ -164,7 +164,7 @@ def blocks(page, lines: list[dict], picked: list[dict], level_of) -> list:
         if d not in rows:
             level = level_of(d)
             rows[d] = rows_of([x for x in lines if x["dir"] == d], level)
-            boxes = [box for box in _drawn(page, level) if box.height < 4 and box.width > 20]
+            boxes = [box for box in drawn(page, level) if box.height < 4 and box.width > 20]
             rules[d] = boxes
         if any(isinstance(b, Paragraph) and any(w is ln["words"][0] for r in b.rows for w in r.words) for b in out):
             continue
@@ -173,7 +173,7 @@ def blocks(page, lines: list[dict], picked: list[dict], level_of) -> list:
     return out
 
 
-def _drawn(page, level) -> list[pymupdf.Rect]:
+def drawn(page, level) -> list[pymupdf.Rect]:
     """Obrysy čar, ploch a obrázků na straně ve směru řádku."""
     return [(pymupdf.Rect(box) * level).normalize() for kind, box in page.get_bboxlog() if "text" not in kind and "clip" not in kind]
 
@@ -193,7 +193,7 @@ def floor(page, par: Paragraph, rows: list[dict]) -> float:
     out, top = ((page.rect * page.derotation_matrix).normalize() * level).normalize().y1 - 8, last.y1 - 0.02 * last.size
     things = [(pymupdf.Rect(ln["words"][0]["x0"], min(w["y0"] for w in ln["words"]), ln["words"][-1]["x1"], ln["words"][0]["y1"]), False)
               for ln in rows if ln["dir"] == last.dir]
-    things += [(box, True) for box in _drawn(page, level)]
+    things += [(box, True) for box in drawn(page, level)]
     for box, solid in things:
         if box.x0 < par.right - 1 and box.x1 > par.left + 1:
             if box.y0 >= top:
@@ -384,6 +384,7 @@ class Paragraph:
                 base = self.rows[self._row_of(chip)].y if chip.words else self._base(chip.near)
                 for w in chip.words or [None]:
                     run, label = faces.again(w) if w else (chip.run, chip.label)
+                    run.spaced = w is None or w is chip.words[-1]
                     faces.tell(notes, (w or chip.near)["style"], "" if w else chip.text, label)
                     of = w or chip.near
                     at = pymupdf.Point(x + (w["x0"] - chip.words[0]["x0"]) * k if w else x, y + ((of["origin"] * self.rows[0].level).y - base) * k)

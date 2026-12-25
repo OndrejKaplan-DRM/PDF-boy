@@ -29,7 +29,7 @@ def _touches(line: pymupdf.Rect, pick: pymupdf.Rect) -> bool:
 
 
 def lines(page) -> list[dict]:
-    """Všechny řádky strany: text, slova, směr, blok a rámeček ve směru řádku."""
+    """Všechny řádky strany: text, slova, směr, blok a rámeček ve směru řádku. Kusy téhož řádku jsou spojené."""
     out = []
     for block in page.get_text("rawdict", flags=FLAGS)["blocks"]:
         for ln in block.get("lines", ()):
@@ -38,8 +38,52 @@ def lines(page) -> list[dict]:
             if words:
                 skew = min(map(abs, ln["dir"])) > 0.02
                 box = _bounds(ln, level) if skew else (pymupdf.Rect(ln["bbox"]) * level).normalize()
-                out.append({"text": " ".join(w["text"] for w in words), "words": words, "dir": ln["dir"], "block": block["number"], "box": box, "skew": skew})
+                out.append({"words": words, "dir": ln["dir"], "block": block["number"], "box": box, "skew": skew})
+    _mend_lines(page, out)
+    for ln in out:
+        ln["text"] = " ".join(w["text"] for w in ln["words"])
     return out
+
+
+def _mend_lines(page, pieces: list[dict]) -> None:
+    """Spojí kusy, které na straně tvoří jeden řádek, i když jsou v obsahu daleko od sebe: slova přepsaná dřívější opravou stojí až za
+    ostatním textem a řádek by se při další opravě otevřel jen zčásti (D-132). K sobě patří kusy na stejném účaří s mezerou jako mezi
+    slovy, když mezi nimi nevede čára (buňky tabulky)."""
+    rows: dict[tuple, list] = {}
+    for n, p in enumerate(pieces):
+        if not p["skew"]:
+            level = _level(p["dir"])
+            row = reflow.Row(p["words"], p["dir"], level)
+            rows.setdefault((round(p["dir"][0], 3), round(p["dir"][1], 3)), []).append((row, n))
+    gone, drawn = set(), {}
+    for d, same in rows.items():
+        same.sort(key=lambda x: x[0].y)
+        k = 0
+        while k < len(same):
+            group = [same[k]]
+            while (k := k + 1) < len(same) and same[k][0].y - group[-1][0].y <= 0.06 * group[-1][0].size:
+                group.append(same[k])
+            group.sort(key=lambda x: x[0].x0)
+            a, home = group[0]
+            for b, n in group[1:]:
+                gap, wide = b.x0 - a.x1, max([0.5 * a.size, 0.5 * b.size, *(1.35 * g for g in a.gaps + b.gaps)])
+                if -0.1 * a.size < gap <= min(wide, 1.2 * a.size) and not _divided(drawn.setdefault(d, []), page, a, b):
+                    if gap < 0.06 * a.size:
+                        a.words[-1]["tight"] = True                # slovo ve dvou kusech
+                    first, other = sorted((home, n))
+                    pieces[first] = {**pieces[home], "words": a.words + b.words, "box": pieces[home]["box"] | pieces[n]["box"]}
+                    gone.add(other)
+                    a, home = reflow.Row(a.words + b.words, a.dir, a.level), first
+                else:
+                    a, home = b, n
+    pieces[:] = [p for n, p in enumerate(pieces) if n not in gone]
+
+
+def _divided(drawn: list, page, a, b) -> bool:
+    """Vede mezi kusy řádku svislá čára? `drawn` = kresba strany ve směru řádku, zjistí se až při první otázce."""
+    if not drawn:
+        drawn += [[r for r in reflow.drawn(page, a.level) if r.width < 4 and r.height > 0.6 * a.size]]
+    return any(a.x1 - 2 < (r.x0 + r.x1) / 2 < b.x0 + 2 and r.y0 < a.y and r.y1 > a.y - 0.4 * a.size for r in drawn[0])
 
 
 def text_at(vdoc, row: int, rects: list, whole: bool = False) -> dict | None:
@@ -47,7 +91,7 @@ def text_at(vdoc, row: int, rects: list, whole: bool = False) -> dict | None:
     k odstavci, spojené do celého odstavce bez zalomení."""
     page = vdoc.load(row)
     every = lines(page)
-    picked = [ln for ln in every if _hit(ln, rects)]
+    picked = _downwards([ln for ln in every if _hit(ln, rects)])
     if not picked:
         return None
     parts = reflow.blocks(page, every, picked, _level) if whole else picked
@@ -59,6 +103,14 @@ def text_at(vdoc, row: int, rects: list, whole: bool = False) -> dict | None:
                 area |= (box * back).normalize()
     return {"row": row, "blocks": parts, "text": "\n".join(p["text"] if isinstance(p, dict) else p.text for p in parts),
             "at": _where(letters, rects), "area": area, "whole": any(not isinstance(p, dict) for p in parts)}
+
+
+def _downwards(picked: list[dict]) -> list[dict]:
+    """Řádky jednoho sloupce shora dolů; celý přepsaný řádek stojí v obsahu strany až na konci."""
+    if len(picked) < 2 or any(ln["skew"] or ln["dir"] != picked[0]["dir"] for ln in picked):
+        return picked
+    down = sorted(picked, key=lambda ln: ln["box"].y1)
+    return down if all(min(a["box"].x1, b["box"].x1) > max(a["box"].x0, b["box"].x0) for a, b in zip(down, down[1:])) else picked
 
 
 def _letters(block) -> list[list[tuple]]:
@@ -279,10 +331,10 @@ def _prove(page, run, at, size: float, color, d) -> None:
     doc = page.parent
     for face, letter in run.doubt:
         code = [face.codes[letter]]
-        spot = _spot(page, at, d, size, run.sx * face.length(code, 1))
+        spot = _spot(page, at, d, size * run.grow, run.sx * face.length(code, 1))
         page.wrap_contents()
         was, before = snap.PageState(doc, page.number), page.get_pixmap(clip=spot, dpi=200).samples
-        face.put(page, at, code, size, color, d, run.sx)
+        face.put(page, at, code, size * run.grow, color, d, run.sx)
         seen = page.get_pixmap(clip=spot, dpi=200).samples != before
         was.restore(doc, snap.PageState(doc, page.number))
         if not seen:
@@ -306,6 +358,7 @@ def _below(ln: dict, text: str, down: int, faces: Faces, notes: list) -> list:
     for part in text.split():
         run, label = faces.pick(first, part)
         faces.tell(notes, style, part, label)
+        run.spaced = True
         out.append((run, pymupdf.Point(at.x + dx * x, at.y + dy * x), style["size"], pymupdf.sRGB_to_pdf(style["color"])))
         x += run.length(style["size"]) + 0.28 * style["size"]
     return out
@@ -386,6 +439,7 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
             run, label = faces.again(word)
             faces.tell(notes, near["style"], "", label)
             gone.append(word)
+        run.spaced = word is None or not word["tight"]
         y = base + ((near["origin"] * level).y - base) * k         # horní a dolní index zůstanou nad řádkem a pod ním
         put.append((run, pymupdf.Point(x, y) * back, near["style"]["size"] * k, pymupdf.sRGB_to_pdf(near["style"]["color"])))
         x += wide * k
