@@ -219,10 +219,45 @@ def form_fields(vdoc) -> list[dict]:
                     continue
                 out.append({"row": row, "xref": w.xref, "name": w.field_name or "", "type": w.field_type_string,
                             "value": w.field_value, "choices": list(w.choice_values or []) if w.choice_values else [],
-                            "label": w.field_label or ""})
+                            "label": w.field_label or "", "rect": pymupdf.Rect(w.rect)})
         except Exception:
             continue
     return out
+
+
+def radio_groups(vdoc, fields: list[dict]) -> list[dict]:
+    """Přepínače téhož jména jako jedna otázka: [{"name", "row", "value": xref zapnutého | None, "choices": [(xref, popisek)]}].
+    Popisek je text vedle kolečka na straně; ve jménech stavů bývá jen „Choice1“."""
+    out: dict[str, dict] = {}
+    for f in fields:
+        if f["type"] != "RadioButton":
+            continue
+        g = out.setdefault(f["name"], {"name": f["name"], "row": f["row"], "value": None, "choices": [], "label": f["label"]})
+        g["choices"].append((f["xref"], _beside(vdoc, f["row"], f["rect"]) or f"volba {len(g['choices']) + 1}"))
+        if f["value"] not in (False, "Off", "", None):
+            g["value"] = f["xref"]
+    return list(out.values())
+
+
+def _beside(vdoc, row: int, rect) -> str:
+    """Text hned vpravo od políčka (jak je strana vidět), když tam žádný není, tak vlevo."""
+    m, page = vdoc.to_view(row), vdoc.load(row)
+    box = (pymupdf.Rect(rect) * m).normalize()
+    line = sorted((((pymupdf.Rect(w[:4]) * m).normalize(), w[4]) for w in page.get_text("words")), key=lambda x: x[0].x0)
+    line = [(r, t) for r, t in line if r.y0 < (box.y0 + box.y1) / 2 < r.y1]
+    for words, step in ((line, 1), (line[::-1], -1)):
+        got, edge = [], box.x1 if step > 0 else box.x0
+        for r, t in words:
+            gap = r.x0 - edge if step > 0 else edge - r.x1
+            if gap < -1:
+                continue
+            if gap > (18 if not got else 7):
+                break
+            got.append(t)
+            edge = r.x1 if step > 0 else r.x0
+        if got:
+            return " ".join(got[::step])
+    return ""
 
 
 def field(vdoc, row: int, xref: int) -> dict | None:
@@ -248,6 +283,8 @@ def set_fields(vdoc, values: dict) -> int:
                 new = values[(row, w.xref)]
                 if w.field_type == pymupdf.PDF_WIDGET_TYPE_CHECKBOX:
                     new = bool(new) if not isinstance(new, str) else new.strip().lower() in ("1", "ano", "true", "yes", "x")
+                if w.field_type == pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON and (not new or w.field_value not in (False, "Off", "", None)):
+                    continue                                       # přepínač jde jen zapnout; ostatní ve skupině zhasnou samy
                 if w.field_value != new:
                     w.field_value = new
                     w.update()

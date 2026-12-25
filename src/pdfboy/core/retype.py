@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import difflib
 import re
+import unicodedata
 
 import pymupdf
 
@@ -140,15 +141,15 @@ class CodeFace:
     def length(self, codes, size: float) -> float:
         return sum(self.widths.get(c, self.default) for c in codes) * size / 1000
 
-    def put(self, page, at, codes, size: float, color, d) -> None:
-        """Zapíše kódy znaků od bodu at; d = směr řádku v souřadnicích strany (y dolů)."""
+    def put(self, page, at, codes, size: float, color, d, sx: float = 1, tc: float = 0) -> None:
+        """Zapíše kódy znaků od bodu at; d = směr řádku v souřadnicích strany (y dolů), sx = zúžení písma, tc = proložení."""
         key = f"Pb{self.xref}"
         _font_resource(page, key, self.xref)
         to_pdf = ~page.transformation_matrix
         p = pymupdf.Point(at) * to_pdf
         hexa = "".join(f"{c:0{2 * self.bytes}X}" for c in codes)
-        ops = ["q", " ".join(f"{v:.4g}" for v in color) + " rg BT", f"/{key} {size:.4f} Tf",
-               f"{d[0]:.5f} {-d[1]:.5f} {d[1]:.5f} {d[0]:.5f} {p.x:.3f} {p.y:.3f} Tm <{hexa}> Tj", "ET", "Q"]
+        ops = ["q", " ".join(f"{v:.4g}" for v in color) + " rg BT", f"/{key} {size:.4f} Tf {tc / sx:.4f} Tc",
+               f"{d[0] * sx:.5f} {-d[1] * sx:.5f} {d[1]:.5f} {d[0]:.5f} {p.x:.3f} {p.y:.3f} Tm <{hexa}> Tj", "ET", "Q"]
         page.wrap_contents()
         pymupdf.TOOLS._insert_contents(page, ("\n".join(ops) + "\n").encode("latin-1"), 1)
 
@@ -162,10 +163,11 @@ class FreeFace:
     def length(self, text: str, size: float) -> float:
         return self.font.text_length(text, size)
 
-    def put(self, page, at, text: str, size: float, color, d) -> None:
+    def put(self, page, at, text: str, size: float, color, d, sx: float = 1, tc: float = 0) -> None:
         tw = pymupdf.TextWriter(page.rect, color=color)
         tw.append(at, text, font=self.font, fontsize=size)
-        tw.write_text(page, morph=None if d[0] > 0.9999 else (pymupdf.Point(at), pymupdf.Matrix(d[0], -d[1], d[1], d[0], 0, 0)))
+        plain = d[0] > 0.9999 and sx == 1
+        tw.write_text(page, morph=None if plain else (pymupdf.Point(at), pymupdf.Matrix(d[0] * sx, -d[1] * sx, d[1], d[0], 0, 0)))
 
 
 class Run:
@@ -174,15 +176,61 @@ class Run:
     def __init__(self, parts: list, doubt: list | None = None):
         self.parts = parts
         self.doubt = doubt or []                                   # [(písmeno, posun, šířka)] při velikosti 1: ověřit, že je vidět
+        self.pins: list[float] = []                                # přesná místa znaků, když nesedí na šířky písma
+        self.total = 0.0
+        self.sx, self.tc = 1.0, 0.0                                # zúžení písma a proložení (v násobku velikosti), jak je má okolí
+
+    def each(self) -> list[float]:
+        """Šířky jednotlivých znaků při velikosti 1, bez zúžení."""
+        return [face.length(what[k:k + 1], 1) for face, what in self.parts for k in range(len(what))]
 
     def length(self, size: float) -> float:
-        return sum(face.length(what, size) for face, what in self.parts)
+        return self.total * size if self.pins else sum(self.sx * w + self.tc for w in self.each()) * size
 
     def put(self, page, at, size: float, color, d) -> None:
+        if self.pins:
+            one = [(face, what[k:k + 1]) for face, what in self.parts for k in range(len(what))]
+            for (face, what), x in zip(one, self.pins):
+                face.put(page, pymupdf.Point(at.x + d[0] * x * size, at.y + d[1] * x * size), what, size, color, d)
+            return
         x = 0.0
         for face, what in self.parts:
-            face.put(page, pymupdf.Point(at.x + d[0] * x, at.y + d[1] * x), what, size, color, d)
-            x += face.length(what, size)
+            face.put(page, pymupdf.Point(at.x + d[0] * x, at.y + d[1] * x), what, size, color, d, self.sx, self.tc * size)
+            x += (face.length(what, 1) * self.sx + len(what) * self.tc) * size
+
+    def like(self, word: dict) -> bool:
+        """Převezme zúžení nebo proložení od slova na straně (musí jít o totéž slovo). False = nesedí ani tak."""
+        size, nat = word["style"]["size"], self.each()
+        at = [p for _c, p in word["chars"]]
+        if len(nat) != len(at) or not sum(nat):
+            return False
+        if len(nat) == 1:
+            adv, nat = [(word["x1"] - word["x0"]) / size], nat
+        else:
+            adv, nat = [abs(b - a) / size for a, b in zip(at, at[1:])], nat[:-1]
+        if not sum(nat):
+            return False
+        ratio, extra = sum(adv) / sum(nat), (sum(adv) - sum(nat)) / len(nat)
+        if max(abs(a - n) for a, n in zip(adv, nat)) <= 0.02:
+            return True
+        if 0.4 < ratio < 2 and max(abs(a - n * ratio) for a, n in zip(adv, nat)) <= 0.04:
+            self.sx = ratio
+            return True
+        if max(abs(a - n - extra) for a, n in zip(adv, nat)) <= 0.04:
+            self.tc = extra
+            return True
+        return False
+
+    def pin(self, word: dict) -> bool:
+        """Posadí znaky přesně tam, kde ve slově stojí (podřezávání dvojic, háček kreslený zvlášť). False = písmo má jinou šířku."""
+        size, nat, at = word["style"]["size"], self.each(), [p for _c, p in word["chars"]]
+        if len(nat) != len(at) or len(nat) < 2:
+            return False
+        ratio = sorted(abs(b - a) / size / n for a, b, n in zip(at, at[1:], nat) if n > 0)
+        if not ratio or not 0.9 < ratio[len(ratio) // 2] < 1.1:
+            return False
+        self.pins, self.total = [abs(p - at[0]) / size for p in at], (word["x1"] - word["x0"]) / size
+        return True
 
 
 class Blank(Exception):
@@ -328,9 +376,10 @@ class Faces:
                     self.known[name].append(face)
         return self.known[name]
 
-    def pick(self, style: dict, text: str) -> tuple[Run, str]:
-        """(slovo k zápisu, jméno podobného písma nebo "") pro nový text."""
-        faces = self.own(style["font"])
+    def pick(self, near: dict, text: str) -> tuple[Run, str]:
+        """(slovo k zápisu, jméno podobného písma nebo "") pro nový text; písmo, velikost i zúžení má od slova near."""
+        style = near["style"]
+        faces, model = self.own(style["font"]), self._same(near)
         pairs = [(next((f for f in faces if f.has(c) and (f.xref, c) not in self.blank), None), c) for c in text]
         if faces and all(f for f, _c in pairs):
             run, name, x = _joined([(f, f.codes[c]) for f, c in pairs]), _name(style["font"]), 0.0
@@ -339,7 +388,15 @@ class Faces:
                 if (name, f.codes[c] if f.glyphs_are_codes() else c) not in self.seen:
                     run.doubt.append(((f.xref, c), x, wide))
                 x += wide
+            if model and model.like(near):
+                run.sx, run.tc = model.sx, model.tc
+                run.doubt = [(c, x * run.sx + n * run.tc, w * run.sx) for n, (c, x, w) in enumerate(run.doubt)]
             return run, ""
+        return self._similar(near, text)
+
+    def _similar(self, near: dict, text: str) -> tuple[Run, str]:
+        """Náhradní písmo, zúžené nebo roztažené tak, aby se šířkou podobalo písmu dokumentu."""
+        style = near["style"]
         base, label = similar(style["font"], style["flags"])
         free = self.free.setdefault(base, FreeFace(base))
         odd = next((c for c in text if not free.font.has_glyph(ord(c))), None)
@@ -348,7 +405,10 @@ class Faces:
         low = _name(style["font"]).lower()
         same = any(k in low for k in {"Arial": ("arial", "helvet", "nimbussans"), "Times New Roman": ("times", "nimbusroman"),
                                       "Courier": ("courier", "nimbusmono")}[label])
-        return Run([(free, text)]), "" if same else label
+        run = Run([(free, text)])
+        ratio = (near["x1"] - near["x0"]) / (free.length(near["text"], style["size"]) or 1)
+        run.sx = 1.0 if abs(ratio - 1) < 0.03 else max(0.6, min(1.4, ratio))
+        return run, "" if same else label
 
     def _glyph(self, char: str, at) -> int:
         """Číslo obrysu, kterým je písmeno v bodě at na straně nakreslené (0 = nenašlo se)."""
@@ -357,19 +417,24 @@ class Faces:
         best = min(cell, key=lambda g: abs(g[0] - at.x) + abs(g[1] - at.y), default=None)
         return best[3] if best and abs(best[0] - at.x) + abs(best[1] - at.y) < 0.5 else 0
 
-    def again(self, word: dict) -> Run | None:
-        """Slovo, které se jen posune: musí vypadat přesně jako předtím. None = nejde to zaručit."""
-        run, font = self._same(word), word["style"]["font"]
-        if run is None and (_name(font) in self.outside or any(f[1] == "n/a" and _name(f[3]) == _name(font) for f in self.fonts)):
-            base = similar(font, word["style"]["flags"])[0]        # nevložené písmo: každý program ho stejně nahrazuje podobným
-            run = Run([(self.free.setdefault(base, FreeFace(base)), word["text"])])
-        size, wide = word["style"]["size"], word["x1"] - word["x0"]
-        return run if run and abs(run.length(size) - wide) <= max(0.06 * wide, 0.12 * size) else None
+    def again(self, word: dict) -> tuple[Run, str]:
+        """(slovo, které se jen posune, jméno podobného písma nebo ""). Písmem dokumentu jen tehdy, když bude vypadat stejně."""
+        run = self._same(word)
+        if run is not None and (run.like(word) or run.pin(word)):
+            return run, ""
+        if any(unicodedata.category(c) in ("Cc", "Co", "Cn") or c == "\ufffd" for c in word["text"]):
+            raise ValueError("Řádek nejde bezpečně přepsat: text za opravou má v dokumentu poškozenou tabulku písmen a po posunutí by "
+                             "vypadal jinak. Nic se nezměnilo. Pomůže Začernit oblast a Psací stroj.")
+        return self._similar(word, word["text"])
 
     def _same(self, word: dict) -> Run | None:
         faces, pairs = self.own(word["style"]["font"]), []
         for char, at in word["chars"]:
             gid, found = self._glyph(char, at), []
+            whole = [f for f in faces if f.glyphs_are_codes()]
+            if char.isspace() and gid and len(whole) == 1:         # háček kreslený zvlášť se vydává za mezeru
+                pairs.append((whole[0], gid))
+                continue
             for f in faces:
                 if f.glyphs_are_codes():
                     if gid and f.uni.get(gid) == char:
@@ -447,7 +512,7 @@ def _below(ln: dict, text: str, down: int, faces: Faces, notes: list) -> list:
     at = pymupdf.Point(first["origin"].x - dy * step, first["origin"].y + dx * step)
     out, x = [], 0.0
     for part in text.split():
-        run, label = faces.pick(style, part)
+        run, label = faces.pick(first, part)
         _tell(notes, style, part, label)
         out.append((run, pymupdf.Point(at.x + dx * x, at.y + dy * x), style["size"], pymupdf.sRGB_to_pdf(style["color"])))
         x += run.length(style["size"]) + 0.28 * style["size"]
@@ -469,7 +534,7 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
             continue
         for k in range(b1 - b0):
             near = old[min(a0 + k, a1 - 1)] if a1 > a0 else old[max(0, a0 - 1)]
-            run, label = faces.pick(near["style"], fresh[b0 + k])
+            run, label = faces.pick(near, fresh[b0 + k])
             _tell(notes, near["style"], fresh[b0 + k], label)
             parts.append([None, fresh[b0 + k], near["style"], run, run.length(near["style"]["size"])])
     same = 0
@@ -480,6 +545,15 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
     gaps = [b["x0"] - a["x1"] for a, b in zip(old, old[1:]) if not a["tight"]]
     usual = sorted(gaps)[len(gaps) // 2] if gaps else 0.28 * old[0]["style"]["size"]
     start = old[same]["x0"] if same < len(old) else old[-1]["x1"] + usual
+
+    behind = same
+    while behind < len(parts) and parts[behind][0] is None:
+        behind += 1
+    rest = [p[0] for p in parts[behind:]]
+    if rest and all(p is w for p, w in zip(rest, old[-len(rest):])) and not old[-len(rest) - 1]["tight"]:
+        room = rest[0]["x0"] - start - sum(p[4] for p in parts[same:behind]) - usual * (behind - same - 1)
+        if behind > same and 0.5 * usual <= room <= 1.7 * usual:   # vejde se na místo starého: zbytek řádku se nehne
+            parts, old = parts[:behind], old[:-len(rest)]
 
     def gap(k: int) -> float:
         a, b = parts[k - 1][0], parts[k][0]
@@ -520,10 +594,9 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
             x += wide                                              # stojí, kde stál: nesahat na něj
             continue
         if word is not None:
-            run = faces.again(word)
-            if run is None:
-                raise ValueError(f"Řádek nejde bezpečně přepsat: slovo „{text}“ má v dokumentu poškozenou tabulku písmen a po posunutí "
-                                 "by vypadalo jinak. Nic se nezměnilo. Pomůže Začernit oblast a Psací stroj.")
+            run, label = faces.again(word)
+            if label:
+                notes.append(f"Písmo dokumentu ({_name(style['font'])}) nejde použít znovu, posunutá slova jsou podobným písmem ({label}).")
             gone.append(word)
         shift = x - base_x
         put.append((run, pymupdf.Point(base.x + dx * shift, base.y + dy * shift), style["size"] * k, pymupdf.sRGB_to_pdf(style["color"])))

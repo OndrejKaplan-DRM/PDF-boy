@@ -73,6 +73,33 @@ def test_correction_with_letters_the_font_does_not_have(work):
     assert "neobsahuje" in res["pozn"]                             # uživatel se dozví, že písmo je jen podobné
 
 
+def test_removed_word_closes_the_gap(work):
+    v = _doc(str(work / "a.pdf"))
+    old = {w[4]: w[:4] for w in v.load(0).get_text("words")}
+    retype.replace_text(v, retype.text_at(v, 0, _rects(v, 0, "Druh")), "Druhý textu smlouvy.")
+    new = {w[4]: w[:4] for w in v.load(0).get_text("words")}
+    assert "řádek" not in new and new["Druhý"] == old["Druhý"]
+    assert abs((new["textu"][0] - new["Druhý"][2]) - (old["řádek"][0] - old["Druhý"][2])) < 1
+
+
+@pytest.mark.parametrize("narrow", [0.7, 1.0])
+def test_correction_follows_narrowed_type(work, narrow):
+    """Zúžené písmo (Tz) a font bez převodní tabulky: oprava má stejnou šířku písma jako zbytek řádku."""
+    d = pymupdf.open()
+    p = d.new_page(width=400, height=200)
+    tw = pymupdf.TextWriter(p.rect)
+    tw.append((50, 100), "Cena celkem 1000 korun", font=pymupdf.Font("helv"), fontsize=12)
+    tw.write_text(p, morph=(pymupdf.Point(50, 100), pymupdf.Matrix(narrow, 1)))
+    path = str(work / "uzke.pdf")
+    d.save(path)
+    v = VDoc.open(path)
+    old = {w[4]: w[:4] for w in v.load(0).get_text("words")}
+    retype.replace_text(v, retype.text_at(v, 0, _rects(v, 0, "Cena")), "Cena celkem 2000 korun")
+    new = {w[4]: w[:4] for w in v.load(0).get_text("words")}
+    assert abs((new["2000"][2] - new["2000"][0]) - (old["1000"][2] - old["1000"][0])) < 1.2
+    assert max(abs(a - b) for a, b in zip(new["korun"], old["korun"])) < 0.01      # vešlo se: zbytek řádku se nehnul
+
+
 def test_text_is_not_found_on_an_empty_place(work, pdfs):
     v = _doc(str(work / "a.pdf"))
     assert retype.text_at(v, 0, [pymupdf.Rect(300, 250, 303, 253)]) is None

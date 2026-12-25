@@ -227,9 +227,13 @@ def fill_form(win, values: dict | None = None):
         _msg(win, "Dokument nemá vyplnitelná pole. Pro psaní do „papírového“ formuláře použij psací stroj (T).")
         return 0
     if values is None:
+        every = fields
         dlg = QDialog(win)
         dlg.setWindowTitle("Vyplnit formulář")
         dlg.resize(720, 520)
+        groups = annots.radio_groups(tab.vdoc, fields)
+        fields = [f for f in fields if f["type"] != "RadioButton"] + groups
+        fields.sort(key=lambda f: f["row"])
         table = QTableWidget(len(fields), 3)
         table.setHorizontalHeaderLabels(["Pole", "Strana", "Hodnota"])
         editors = []
@@ -238,7 +242,13 @@ def fill_form(win, values: dict | None = None):
                 it = QTableWidgetItem(txt)
                 it.setFlags(Qt.ItemFlag.ItemIsEnabled)
                 table.setItem(r, c, it)
-            if f["type"] == "CheckBox":
+            if f in groups:
+                ed = QComboBox()
+                for xref, text in ([(None, "")] if f["value"] is None else []) + f["choices"]:
+                    ed.addItem(text, xref)
+                ed.setCurrentIndex(max(0, ed.findData(f["value"])))
+                table.setCellWidget(r, 2, ed)
+            elif f["type"] == "CheckBox":
                 ed = QCheckBox()
                 ed.setChecked(f["value"] not in (False, "Off", "", None))
                 table.setCellWidget(r, 2, ed)
@@ -257,7 +267,7 @@ def fill_form(win, values: dict | None = None):
         box.accepted.connect(dlg.accept)
         box.rejected.connect(dlg.reject)
         lay = QVBoxLayout(dlg)
-        lay.addWidget(QLabel("Hodnoty se zapíšou do dokumentu v paměti; na disk až uložením (F2). Krok zpět formulář neumí."))
+        lay.addWidget(QLabel("Vyplnit jde i přímo na straně kliknutím do pole. Hodnoty se zapíšou až po OK, na disk uložením; vrátí je Ctrl+Z."))
         lay.addWidget(table)
         lay.addWidget(box)
         if dlg.exec() != QDialog.DialogCode.Accepted:
@@ -265,6 +275,10 @@ def fill_form(win, values: dict | None = None):
         values = {}
         for r, f in enumerate(fields):
             ed = editors[r]
+            if f in groups:
+                if ed.currentData() is not None:
+                    values[(next(x["row"] for x in every if x["xref"] == ed.currentData()), ed.currentData())] = True
+                continue
             val = ed.isChecked() if isinstance(ed, QCheckBox) else ed.currentText() if isinstance(ed, QComboBox) else table.item(r, 2).text()
             values[(f["row"], f["xref"])] = val
     n = annots.set_fields(tab.vdoc, values)
