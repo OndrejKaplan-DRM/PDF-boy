@@ -2,6 +2,11 @@
 
 ## 0.16.0 – 2026-12-25 (pohodlné čtení a úzké okno, stejná velikost stran)
 
+**Odpovědi na komentáře se při skládání dokumentu neztratí** (opravená závažná chyba všech starších verzí). Z vložených, sloučených,
+vyměněných a zdvojených stran mizely v uloženém souboru odpovědi, stavy („Dokončeno“) a z „Nahradit text“ z Acrobatu přeškrtnutí; v okně
+přitom ještě vidět byly. **Dokumenty s odpověďmi na komentáře, které jsi skládal ve starší verzi, slož znovu z originálů.** Když se
+začerní přeškrtnutý text, zmizí s ním i jeho nové znění.
+
 **Tmavé čtení je na čtení, ne negativ** (Zobrazení → Barvy čtení → Tmavé, Ctrl+Shift+N zapne i vypne). Papír je tmavě šedý, písmo světlé,
 červená zůstane červenou a fotky se nemění. Naskenovaná strana se bere jako papír, i když je zažloutlá; strana, která je tmavá sama,
 zůstane, jak je. Soubor, tisk ani vyexportované obrázky se nemění.

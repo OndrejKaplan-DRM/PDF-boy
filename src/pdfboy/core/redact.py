@@ -207,8 +207,11 @@ def _note_goes(a, bars, gone) -> bool:
 
 def _goes_too(page, bars, gone) -> tuple[list, list]:
     """Co zmizí spolu s písmeny pod pruhy (`gone`): (pole formuláře, poznámky)."""
-    return ([w for w in list(page.widgets() or []) if _over(w.rect, bars)],
-            [a for a in list(page.annots() or []) if a.type[0] != pymupdf.PDF_ANNOT_REDACT and _note_goes(a, bars, gone)])
+    notes = [a for a in list(page.annots() or []) if a.type[0] != pymupdf.PDF_ANNOT_REDACT]
+    goes = [a for a in notes if _note_goes(a, bars, gone)]
+    # „Nahradit text“ z Acrobatu jsou dvě poznámky: přeškrtnutí přes text a stříška vedle něj, která nese nové znění
+    heads = {a.irt_xref for a in goes if page.parent.xref_get_key(a.xref, "RT")[1] == "/Group"} - {a.xref for a in goes}
+    return [w for w in list(page.widgets() or []) if _over(w.rect, bars)], goes + [a for a in notes if a.xref in heads]
 
 
 def losses(vdoc) -> tuple[int, int]:

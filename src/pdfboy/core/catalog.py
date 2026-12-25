@@ -199,11 +199,50 @@ def insert_pages(out, doc, a: int, b: int, final: int) -> None:
     kind, val = doc.xref_get_key(doc.pdf_catalog(), "AcroForm")
     form = int(val.split()[0]) if kind == "xref" else 0
     saved = {k: doc.xref_get_key(form, k) for k in ("Fields", "CO")} if form else {}
+    start = out.page_count
     try:
         out.insert_pdf(doc, from_page=a, to_page=b, final=final)
     finally:
         for k, (kind, val) in saved.items():
             doc.xref_set_key(form, k, val if kind != "null" else "null")
+    for i in range(a, b + 1):
+        _bring_replies(out, start + i - a, doc, i)
+
+
+def _bring_replies(out, to: int, doc, page: int) -> None:
+    """Doplní na vloženou stranu poznámky, které insert_pdf mlčky vynechá: odpovědi na komentáře a jejich stavy, seskupené značky
+    („Nahradit text“ z Acrobatu je stříška a k ní přivázané přeškrtnutí) a poznámky zapsané přímo v seznamu strany, bez vlastního
+    objektu (D-100)."""
+    there = pymupdf._as_pdf_document(out)
+    old = mu.pdf_dict_gets(mu.pdf_lookup_page_obj(pymupdf._as_pdf_document(doc), page), "Annots")
+    new = mu.pdf_dict_gets(mu.pdf_lookup_page_obj(there, to), "Annots")
+    notes = [mu.pdf_array_get(old, n) for n in range(mu.pdf_array_len(old))]
+    notes = [o for o in notes if mu.pdf_is_dict(o) and mu.pdf_to_name(mu.pdf_dict_gets(o, "Subtype")) not in ("Link", "Popup", "Widget")]
+
+    def up(o) -> int:
+        return mu.pdf_to_num(mu.pdf_dict_gets(o, "IRT"))
+
+    def copy(o):
+        bare = mu.pdf_copy_dict(o)
+        for key in ("IRT", "P", "Popup"):                            # odkazy ven z poznámky by s sebou vzaly celou stranu
+            mu.pdf_dict_dels(bare, key)
+        return mu.pdf_add_object(there, mu.pdf_graft_object(there, bare))
+
+    mine: dict[int, object] = {}                                     # objekt ve zdroji → tatáž poznámka na vložené straně
+    for n, o in enumerate(o for o in notes if not mu.pdf_dict_gets(o, "IRT").m_internal):
+        if not mu.pdf_to_num(o):
+            mu.pdf_array_put(new, n, copy(o))
+        mine[mu.pdf_to_num(o)] = mu.pdf_array_get(new, n)
+    rest = [o for o in notes if mu.pdf_dict_gets(o, "IRT").m_internal]
+    while rest:
+        ready = [o for o in rest if up(o) in mine] or rest           # na co se odpovídá, na straně není: zůstane aspoň sama
+        for o in ready:
+            note = copy(o)
+            if up(o) in mine:
+                mu.pdf_dict_puts(note, "IRT", mine[up(o)])
+            mu.pdf_array_push(new, note)
+            mine[mu.pdf_to_num(o)] = note
+        rest = [o for o in rest if not any(o is r for r in ready)]
 
 
 def prune_form(doc) -> None:
