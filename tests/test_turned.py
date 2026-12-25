@@ -75,7 +75,7 @@ def test_everything_lands_where_the_user_points(win, app, tmp_path, monkeypatch,
     hand.over(seen["Verejny"])
     assert view.selected_text() == "Verejny"
     r = seen["Odkaz"]
-    assert view._link_at(0, view.to_page(0, hand.at((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2)))["page"] == 1
+    assert view._link_at(0, view.to_page(0, hand.at((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2))).page == (0, 1)
     r = seen["TAJNE"]
     annot_ui.set_tool(win, "redact")
     hand.drag(hand.at(r.x0 - 2, r.y0), hand.at(r.x1 + 2, r.y1))
