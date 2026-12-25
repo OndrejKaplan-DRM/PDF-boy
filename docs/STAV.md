@@ -157,10 +157,12 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 08:54 UTC (čeká se přerušení na limitu):** 0.15.0 (dva dokumenty vedle sebe) je v `main`, místně prošlo
-   711 testů a sestavení ve Windows běží. Zbývá: ověřit ho (`ci-results`), doplnit čísla do „Vydané verze“, prohlédnout snímek
-   `11_vedle_sebe.png` a zapsat novinky do dokumentu pro Ondřeje. Když běh spadne, ve vydání zůstává 0.14.6. Potom přijdou návrhy
-   vlákna rešerše (`/mnt/project-files/reserse/zkousky_pdfboy/navrhy/`) a úprava záložek a odkazů.
+0a. **Stav k 2026-12-25 09:06 UTC (čeká se přerušení na limitu):** 0.15.0 (dva dokumenty vedle sebe) je v `main` a sestavuje se podruhé;
+   poprvé prošlo všech 712 testů ve Windows a spadl jen krok `--selftest`, který jsem předtím nepustila celý. 0.15.1 (WebP, začernění
+   nechá okolí pruhu, háčky z Cambrie) je hotová na větvi `claude/project-thread-mrz4zj`: 746 testů, `--selftest` i 139 skutečných
+   souborů v pořádku. Zbývá: počkat na konec sestavení 0.15.0, větev sloučit do `main`, ověřit ve Windows, čísla do „Vydané verze“,
+   snímek `11_vedle_sebe.png`, novinky do dokumentu pro Ondřeje. Potom návrhy 1–6 vlákna rešerše
+   (`/mnt/project-files/reserse/zkousky_pdfboy/navrhy/navrh*_0146.diff`, jdou použít v tomhle pořadí) a odkazy.
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
    záložek a odkazů. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.
    **Průzkumník (3d)** – vydaný v 0.12.0; Ondřejův verdikt ke vzhledu dodatečně (snímky `nahled.yml` → `ci-nahled`),

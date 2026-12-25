@@ -37,7 +37,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Pamatuje stranu, zoom a rozložení každého souboru; obnoví poslední relaci | ✔ |
 | Soubor do 256 MB se čte do paměti a na disku se nezamyká; po změně na disku se načte znovu | ✔ |
 | Barvy čtení: běžné, sépie, tmavé | ◐ – bez testu |
-| Otevře i XPS, EPUB, CBZ a obrázky (převede na PDF v paměti) | ◐ – obrázky testovány, ostatní ne |
+| Otevře i XPS, EPUB, CBZ a obrázky JPG, PNG, TIFF, BMP, GIF a WebP, natočené rovně (převede na PDF v paměti) | ◐ – obrázky testovány (`tests/test_images.py`), ostatní ne |
 
 ## Průzkumník (0.12.0, D-067)
 
@@ -92,7 +92,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Atomický zápis | dočasný soubor vedle cíle → přejmenování; nezdařený zápis originál nepoškodí | ✔ |
 | Kontrola po uložení | uložený soubor se otevře a spočítají se strany | ✔ |
 | Podepsané PDF | příznak „podepsáno“; před uložením úprav varování, že podpis přestane platit | ✔ |
-| Začernění | značka → při uložení se obsah odstraní a ověří se, že pod značkou nezbyl text | ✔ |
+| Začernění | značka → při uložení se obsah odstraní a ověří se, že pod značkou nezbyl text; barvy, čáry a rámečky vedle pruhu zůstanou (0.15.1) | ✔ |
 | Zaheslované PDF | heslo se zachová i po úpravách; odstranit ho jde jen výslovně | ✔ |
 | Žádná síť | aplikace nemá síťový kód; ze sestavení jsou vyhozeny knihovny TLS | ✔ (kód), ◐ (měření provozu na Windows neproběhlo) |
 

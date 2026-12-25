@@ -1,6 +1,13 @@
 # Změny
 
-## 0.15.1 – 2026-12-25 (obrázky WebP a natočené skeny)
+## 0.15.1 – 2026-12-25 (začernění nechá okolí na pokoji, obrázky WebP)
+
+**Začernění přes víc políček, sloupců grafu nebo barevnou tabulku už nesmaže barvy, čáry a rámečky vedle pruhu.** Dřív zmizela celá
+barevná plocha, na kterou pruh sahal, i s podkladem pod bílým písmem; u barevné obálky klidně pozadí celé strany. Křivky, kterých se pruh
+dotkne (podpis, logo), se dál mažou celé, z kusu by šlo něco vyčíst.
+
+**Háčky a čárky z Wordu 2010 (písmo Cambria) zmizí i s písmenem.** Word je do PDF píše jako samostatné znaky bez šířky a ty po začernění
+v souboru zůstaly; slovo z nich přečíst nešlo.
 
 **Obrázky WebP jdou otevřít, vložit, převést i použít jako podpis** (dialogy je nabízely, ale skončilo to chybou), i když se soubor
 stažený z webu jmenuje .jpg. **PNG a TIFF s poznámkou o natočení** (skener, mobil) stojí rovně, u vícestránkového TIFF každá strana
