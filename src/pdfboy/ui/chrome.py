@@ -8,7 +8,7 @@ from PySide6.QtGui import QIntValidator
 from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLineEdit, QSizePolicy,
                                QSplitter, QStackedWidget, QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
-from ..core import annots, docinfo, safeio
+from ..core import annots, attach, docinfo, safeio
 from ..core.source import COPY
 from . import annot_ui, chrome_modern, history_ui, menus, narrow, ocr_ui, ops, ops_pages, ops_tabs, theme, welcome
 from .doctab import SIDE_THUMB
@@ -156,14 +156,17 @@ def build_side(win):
 
 def build_status(win):
     sb = win.statusBar()
-    win.lbl = {k: narrow.Part("") for k in ("time", "notes", "page", "zoom", "size", "fsize", "ver", "flags")}
+    win.lbl = {k: narrow.Part("") for k in ("time", "notes", "files", "page", "zoom", "size", "fsize", "ver", "flags")}
     win.lbl["flags"].setObjectName("priznaky")
     win.lbl["notes"].setObjectName("komentare")
     win.lbl["notes"].setToolTip("Komentáře a zvýraznění v dokumentu: klikni a otevře se jejich seznam")
     win.lbl["notes"].linkActivated.connect(lambda _h: _show_notes(win))
+    win.lbl["files"].setObjectName("prilohy")
+    win.lbl["files"].setToolTip("Soubory uložené uvnitř PDF: klikni a jdou otevřít nebo uložit")
+    win.lbl["files"].linkActivated.connect(lambda _h: win.cmd.run("file.attachments"))
     win.lbl["time"].setObjectName("casy")
     win.lbl["time"].setToolTip("Jak dlouho trval start aplikace a otevření posledního dokumentu (cíl: do 2 s)")
-    for k in ("flags", "notes", "time", "ver", "fsize", "size", "zoom", "page"):
+    for k in ("flags", "notes", "files", "time", "ver", "fsize", "size", "zoom", "page"):
         sb.addPermanentWidget(win.lbl[k])
     win.status_fit = narrow.Status(win)
 
@@ -184,6 +187,19 @@ def notes_count(tab) -> int | None:
     if getattr(tab, "_notes", (None,))[0] != key:
         tab._notes = (key, sum(not n["to"] for n in annots.list_annots(tab.vdoc)) if tab.vdoc.page_count <= 400 else None)
     return tab._notes[1]
+
+
+def files_count(tab) -> int:
+    """Počet příloh dokumentu, i připnutých na strany (u velkých dokumentů bez nich); počítá se znovu jen po změně."""
+    vdoc = tab.vdoc
+    key = (vdoc.rev, len(vdoc.sources), tuple(s.ver for s in vdoc.sources))
+    if getattr(tab, "_files", (None,))[0] != key:
+        tab._files = (key, len(attach.items(vdoc)) if vdoc.page_count <= 400 else attach.count(vdoc))
+    return tab._files[1]
+
+
+def _link(text: str) -> str:
+    return f'<a href="k" style="color:{theme.c["accent"]}; text-decoration:none;">{text}</a>'
 
 
 def show_times(win):
@@ -331,8 +347,9 @@ def update_status(win):
     win.lbl["flags"].setText(" · ".join(flags))
     n_notes = notes_count(tab)
     word = _plural(n_notes or 0, "komentář", "komentáře", "komentářů")
-    win.lbl["notes"].setText(f'<a href="k" style="color:{theme.c["accent"]}; text-decoration:none;">{n_notes} {word}</a>'
-                             if n_notes else "")
+    win.lbl["notes"].setText(_link(f"{n_notes} {word}") if n_notes else "")
+    n_files = files_count(tab)
+    win.lbl["files"].setText(_link(f"{n_files} {_plural(n_files, 'příloha', 'přílohy', 'příloh')}") if n_files else "")
     win.status_fit.fit()
     if not win.page_edit.hasFocus():
         win.page_edit.setText(str(cur + 1))

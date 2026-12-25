@@ -1,6 +1,6 @@
 # Změny
 
-## 0.17.0 – rozpracováno (co zůstává po začernění, vyřízené komentáře)
+## 0.17.0 – rozpracováno (co zůstává po začernění, vyřízené komentáře, přílohy)
 
 **Začerněný údaj, který je v dokumentu ještě jinde.** Pruh odstraní jen to, co je pod ním, jméno ale bývá i v názvu dokumentu, v záložce,
 v komentáři nebo na další straně, třeba skloňované (Nováka, Novákem). Při ukládání program řekne, kde všude údaj zůstává, a nabídne:
@@ -9,6 +9,11 @@ smaže. Hledají se jména, čísla a e-maily; celé věty ne. Upozorní i na ú
 
 **Komentář jde odškrtnout jako hotový a dvojklikem přepsat.** Odškrtnutí se do souboru zapíše tak, jak ho zná Acrobat („Dokončeno“),
 a ukáže se i to, co odškrtl kolega. Odpovědi jsou v panelu pod svým komentářem, hotové jde skrýt, text komentáře se ukáže pod myší.
+
+**Přílohy v PDF** (Soubor → Přílohy v PDF…, nebo klik na „1 příloha“ dole). Soubory uložené uvnitř, třeba ISDOC u elektronické faktury, jdou
+otevřít, uložit po jedné i všechny najednou, přidat (i přetažením) a odebrat. PDF se otevře v nové záložce, soubor připnutý na stranu
+otevře dvojklik na jeho ikonku. Co umí spustit program nebo makro, se neotevře, jen uloží, a program řekne proč. U „portfolia“, kde je na
+straně jen zpráva o Acrobatu, nabídne žlutý pruh soubory uvnitř. Dřív se přílohy některých fakturačních programů při slučování ztratily.
 
 ## 0.16.0 – 2026-12-25 (pohodlné čtení a úzké okno, stejná velikost stran)
 

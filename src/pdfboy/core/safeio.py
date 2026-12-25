@@ -145,6 +145,17 @@ def atomic_write_bytes(path: str, data: bytes) -> None:
     atomic_write(path, _w)
 
 
+def mark_foreign(path: str) -> None:
+    """Soubor přišel odjinud (příloha z PDF): Windows si to poznamenají jako u příloh z pošty a Word ho otevře chráněný, bez maker."""
+    if os.name != "nt":
+        return
+    try:
+        with open(path + ":Zone.Identifier", "w", encoding="ascii") as f:
+            f.write("[ZoneTransfer]\r\nZoneId=3\r\n")
+    except OSError:
+        pass                                                       # disk bez NTFS (flashka) poznámku neumí
+
+
 TEMP_PREFIX = "pdfboy-"          # všechny dočasné složky aplikace (pracovní složky OCR a převodu, strany jako obrázek…)
 TEMP_STALE_S = 2 * 24 * 3600
 

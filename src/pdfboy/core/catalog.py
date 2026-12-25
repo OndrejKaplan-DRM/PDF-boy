@@ -329,33 +329,6 @@ def adopt_layers(doc, since: int, states: dict[str, bool]) -> None:
         doc.xref_set_key(at, prefix + key, "[" + old + " " + " ".join(f"{x} 0 R" for x in more) + "]")
 
 
-def attachments(vdoc) -> int:
-    """Kolik souborů je přiložených v dokumentu, i s těmi, které přijdou se stranami z jiných souborů."""
-    docs = [vdoc.sources[s].doc for s in {p.src for p in vdoc.pages} | {0}]
-    return sum(d.embfile_count() for d in docs if d.is_pdf)
-
-
-def copy_attachments(src, out) -> int:
-    """Přílohy vloženého souboru přenese do výsledku (stejné jméno dostane pořadové číslo). Vrací jejich počet."""
-    n = 0
-    try:
-        names = src.embfile_names()
-    except Exception:
-        return 0
-    for name in names:
-        try:
-            info, data = src.embfile_info(name), src.embfile_get(name)
-            have, new, k = set(out.embfile_names()), name, 2
-            while new in have:
-                new, k = f"{name} ({k})", k + 1
-            out.embfile_add(new, data, filename=info.get("filename") or name, ufilename=info.get("ufilename") or None,
-                            desc=info.get("description") or info.get("desc") or None)
-            n += 1
-        except Exception:
-            continue
-    return n
-
-
 # ---------- stejné obrázky ----------
 def _digest(doc, xref: int, depth: int = 4) -> str:
     """Otisk objektu i s tím, na co odkazuje (barevný profil, maska); hlouběji než `depth` se bere jen číslo odkazu."""

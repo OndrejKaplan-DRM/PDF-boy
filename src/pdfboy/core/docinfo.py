@@ -7,6 +7,7 @@ import time
 
 import pymupdf
 
+from . import attach
 from .safeio import human_size
 
 PT_MM = 25.4 / 72
@@ -387,7 +388,7 @@ def collect(doc: pymupdf.Document, path: str | None = None, *, deep: bool = Fals
         s.append(("Podpisy", "žádné"))
     s.append(("JavaScript uvnitř", "ANO – pozor" if has_javascript(doc) else "ne"))
     try:
-        s.append(("Přílohy", str(doc.embfile_count()) if doc.is_pdf else "0"))
+        s.append(("Přílohy", str(len(attach.tree(doc)))))
         ff = doc.is_form_pdf
         s.append(("Formulářová pole", str(ff) if ff else "žádná"))
     except Exception:

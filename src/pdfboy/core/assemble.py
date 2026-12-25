@@ -6,7 +6,7 @@ import os
 
 import pymupdf
 
-from . import catalog
+from . import attach, catalog
 from .source import COPY, Source
 
 
@@ -67,7 +67,7 @@ def build(vdoc, refs: list, whole: bool) -> pymupdf.Document:
         _merge_toc(vdoc, out, refs, base)
         if whole:
             for s in sorted(foreign):
-                catalog.copy_attachments(vdoc.sources[s].doc, out)
+                attach.copy(vdoc.sources[s].doc, out)
     vdoc.redact_pictures = []
     if vdoc.redact_pending > 0:                                    # před otočením: ikonka komentáře na otočené straně mění místo
         from .redact import finalize_redactions

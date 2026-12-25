@@ -24,8 +24,8 @@ def _base(tab) -> tuple[str, str]:
     if tab.path:
         return os.path.dirname(tab.path), os.path.splitext(os.path.basename(tab.path))[0]
     src = tab.vdoc.main
-    folder = os.path.dirname(src.path) if src else tab.win.cfg.state.get("last_dir", os.path.expanduser("~"))
-    return folder, "sloučeno"
+    folder = tab.vdoc.home or (os.path.dirname(src.path) if src else tab.win.cfg.state.get("last_dir", os.path.expanduser("~")))
+    return folder, os.path.splitext(tab.vdoc.label)[0] or "sloučeno"
 
 
 # ---------- ukládání ----------
@@ -106,13 +106,13 @@ def _redact_ok(win, tab, path: str = "") -> bool:
     n = tab.vdoc.redact_pending
     if n <= 0:
         return True
-    from ..core import catalog, redact
+    from ..core import attach, redact
     fields, notes = redact.losses(tab.vdoc)
     text = f"V ukládaném souboru bude nevratně začerněno oblastí: {n}.\nObsah pod nimi (text i obraz) se odstraní a ověřím, že tam nic nezbylo."
     gone = [f"{what}: {k}" for what, k in (("poznámky", notes), ("pole formuláře", fields)) if k]
     if gone:
         text += f"\n\nS obsahem zmizí i to, co na něm leží ({', '.join(gone)})."
-    if attached := catalog.attachments(tab.vdoc):
+    if attached := attach.count(tab.vdoc):
         text += f"\n\nSoubor má v sobě přílohy ({attached}). Těch se začernění netýká, zkontroluj, co v nich je."
     return _elsewhere(win, tab, path, text)
 

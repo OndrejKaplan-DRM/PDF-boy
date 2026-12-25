@@ -172,6 +172,9 @@ def edit_note(win, hit: dict | None = None) -> bool:
     tab, hit = win.tab(), hit or _target(win)
     if not hit:
         return False
+    if hit["type"] == "FileAttachment":                            # soubor připnutý na stranu (sponka): dvojklik ho otevře
+        from . import attach_ui
+        return attach_ui.open_pinned(win, tab, hit)
     if hit["type"] in comments.FIXED:
         _msg(win, "Obrázek, razítko ani značka začernění nemají text, který by šel přepsat.")
         return False

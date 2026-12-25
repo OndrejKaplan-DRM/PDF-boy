@@ -5,5 +5,12 @@
     },
     "date": "2026-12-07",
     "note": "tests/test_cycle.py: 25× otevření + organizér + otočení + zavření; 0 přeživších DocTab/PageModel, mezipaměť vykreslení prázdná, přírůstek objektů pod 2 %; 2026-12-07"
+  },
+  "F6": {
+    "value": {
+      "start_ms": 659.0
+    },
+    "date": "2026-12-25",
+    "note": "hotové exe 0.16.0, CI Windows, bez T460; úplně první start 1080 ms"
   }
 }

@@ -1,12 +1,12 @@
-"""Formulář Adobe XFA: místo něj je v souboru jen strana „Please wait…“, ukázat ho umí jen Adobe Reader. Člověk čeká a nic se
-neděje, proto to PDF-boy řekne česky ve žlutém pruhu a nabídne otevření tam, kde formulář funguje."""
+"""Soubory, u kterých je na straně jen zástupná zpráva: formulář Adobe XFA („Please wait…“) ukáže jen Adobe Reader, v portfoliu
+jsou dokumenty uvnitř jako přílohy. Člověk čeká a nic se neděje, proto to PDF-boy řekne česky ve žlutém pruhu a nabídne, co s tím."""
 from __future__ import annotations
 
 import os
 import subprocess
 import sys
 
-from ..core import catalog
+from ..core import attach, catalog
 from . import dialogs, job as jobs
 
 TEXT = ("Tohle je formulář Adobe XFA. Ukázat a vyplnit ho umí jen Adobe Reader na počítači, jinde je místo něj zpráva "
@@ -14,13 +14,16 @@ TEXT = ("Tohle je formulář Adobe XFA. Ukázat a vyplnit ho umí jen Adobe Read
 FREE = " Adobe Reader je zdarma na get.adobe.com/cz/reader."
 LEFT = ("V souboru je jen zpráva „Please wait…“. Formulář Adobe XFA, ke kterému patřila, v něm není: ztratí se při sloučení "
         "nebo uložení jiným programem. Vyžádej si původní soubor.")
+BOX = "Tohle je „portfolio“ PDF: jen obal, vlastní dokumenty jsou uvnitř jako přílohy. Acrobat na ně nepotřebuješ."
 
 
 def kind(tab) -> str:
-    """„xfa“ = formulář jen pro Adobe Reader, „left“ = zbyla po něm jen zpráva, prázdné = obyčejný dokument. Zjišťuje se jednou."""
+    """„xfa“ = formulář jen pro Adobe Reader, „left“ = zbyla po něm jen zpráva, „box“ = obal na soubory, prázdné = obyčejný dokument.
+    Zjišťuje se jednou."""
     if not hasattr(tab, "_xfa"):
-        src = tab.vdoc.main if tab.vdoc.opened else None
-        tab._xfa = "" if src is None else "xfa" if catalog.reader_only(src.doc) else "left" if _leftover(src.doc) else ""
+        doc = tab.vdoc.main.doc if tab.vdoc.opened and tab.vdoc.main else None
+        tab._xfa = "" if doc is None else "xfa" if catalog.reader_only(doc) else "box" if attach.portfolio(doc) else \
+            "left" if _leftover(doc) else ""
     return tab._xfa
 
 
@@ -55,6 +58,8 @@ def hint(win) -> bool:
     exe = adobe() if tab._xfa == "xfa" else None
     if tab._xfa == "left":
         win.ocr_bar.note(LEFT)
+    elif tab._xfa == "box":
+        win.ocr_bar.note(BOX, "Ukázat soubory", lambda: win.cmd.run("file.attachments"))
     elif exe:
         win.ocr_bar.note(TEXT, "Otevřít v Adobe Readeru", lambda: _open(win, exe, tab.path))
     else:

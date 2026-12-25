@@ -36,8 +36,8 @@
   },
   "std": {
     "stage": "S2",
-    "type": "tool",
-    "std_version": "1.3.0",
+    "type": "desktop",
+    "std_version": "1.4.0",
     "build": "python build.py",
     "dist_dirs": [
       "dist"
@@ -45,7 +45,17 @@
     "src_dirs": [
       "src"
     ],
-    "changelog": "CHANGELOG.md"
+    "changelog": "CHANGELOG.md",
+    "data_safety": {
+      "vicestrankovy": "tests/test_safety.py::test_page_operations_keep_the_rest_of_document",
+      "existujici_cil": "tests/test_safety.py::test_copy_over_existing_file_keeps_the_old_one",
+      "zmena_zvenci": "tests/test_safety.py::test_change_made_by_other_program_is_not_lost",
+      "selhani_zapisu": "tests/test_safety.py::test_locked_target_offers_another_way",
+      "pad_programu": "tests/test_recovery.py::test_crash_and_restore_in_a_new_window",
+      "neulozena_prace": "tests/test_reach.py::test_closing_with_changes_offers_save",
+      "stejny_soubor": "netýká se: PDF-boy soubory nepřesouvá, nepřejmenovává ani nemaže",
+      "udaje_souboru": "tests/test_safety.py::test_page_operations_keep_the_rest_of_document"
+    }
   },
   "version": "0.17.0",
   "license": "AGPL-3.0-or-later",

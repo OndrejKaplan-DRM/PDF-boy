@@ -103,6 +103,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 
 | Funkce | Stav |
 |---|---|
+| Přílohy uvnitř PDF (ISDOC u faktur, portfolio): otevřít, uložit, přidat, odebrat; připnutou na stranu otevře dvojklik | ✔ (0.17.0, D-105; `tests/test_attach.py`) |
 | Info okno: soubor, dokument, metadata, zabezpečení, podpisy, písma, obrázky a DPI, JavaScript, přílohy, co zabírá místo | ✔ |
 | Heslo AES-256 a oprávnění; odstranění hesla a omezení | ✔ |
 | Poznámky: zvýraznění (4 barvy), podtržení, přeškrtnutí, psací stroj, komentář, obrázek; panel se seznamem a mazáním | ✔ |

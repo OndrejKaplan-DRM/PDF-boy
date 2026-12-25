@@ -52,7 +52,7 @@ class Part(QLabel):
 
 class Status(QObject):
     """Stavový řádek: v úzkém okně a při delší zprávě programu ustoupí údaje od nejméně důležitých, číslo strany zůstane."""
-    ORDER = ("time", "ver", "fsize", "size", "zoom", "notes", "flags")
+    ORDER = ("time", "ver", "fsize", "size", "zoom", "files", "notes", "flags")
     GAP = 6                                                        # mezera mezi údaji
     EDGE = 24                                                      # úchyt v rohu okna a okraj
 

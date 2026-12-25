@@ -66,6 +66,7 @@ class VDoc:
         self.pages: list[PageRef] = []
         self.clean_pages: list[PageRef] = []
         self.path: str | None = None
+        self.label, self.home = "", ""            # jméno a složka k uložení, když dokument nemá vlastní soubor (příloha z PDF)
         self.meta_override: dict | None = None   # None = ponechat metadata zdroje
         self.strip_xmp = False
         self.encrypt: dict | None = None          # None = ponechat; {"mode": "none"} | {"mode": "aes", "user":…, "owner":…, "perm":…}
@@ -138,7 +139,7 @@ class VDoc:
 
     @property
     def name(self) -> str:
-        return os.path.basename(self.path) if self.path else "bez názvu"
+        return os.path.basename(self.path) if self.path else self.label or "bez názvu"
 
     def load(self, i: int) -> pymupdf.Page:
         r = self.pages[i]

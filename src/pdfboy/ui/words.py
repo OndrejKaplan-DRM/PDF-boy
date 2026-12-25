@@ -19,6 +19,7 @@ WORDS = {
     "file.export_text": "uložit jako txt převést převod vytáhnout text export",
     "file.print": "vytisknout tisknout tiskárna oboustranně brožura print",
     "file.print_preview": "vytisknout tisknout před tiskem preview",
+    "file.attachments": "příloha přiložit přidat soubor sponka vložený isdoc faktura xml elektronická fakturace portfolio zfo attachment",
     "file.info": "kolik stran informace vlastnosti velikost autor počet stran verze písma fonty podrobnosti properties",
     "file.reveal": "uložený přejmenovat složka průzkumník kde je soubor ukázat adresář",
     "file.copy_path": "umístění adresa schránka",

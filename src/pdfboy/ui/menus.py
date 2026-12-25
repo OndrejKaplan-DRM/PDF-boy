@@ -19,7 +19,7 @@ READ_MORE = ["tool.read_page", "tool.read_full", None, "tool.ocr", "tool.ocr_tri
 MENUS = [
     ("&Soubor", ["file.open", "file.explorer", "@recent", "file.merge", "file.merge_open", None, "file.save_over", "file.save_copy", "file.save_flat", None,
                  ("Exportovat", ["file.export_images", "file.export_text"]), "file.print", "file.print_preview", None,
-                 "file.info", "file.reveal", "file.copy_path", "@open_in", None, "file.close", "file.quit"]),
+                 "file.info", "file.attachments", "file.reveal", "file.copy_path", "@open_in", None, "file.close", "file.quit"]),
     ("Ú&pravy", ["edit.undo", "edit.redo", None, "edit.copy", "edit.copy_lines", "edit.cut", "edit.paste", "edit.select_all", "edit.copy_page_image", None,
                  "edit.fix_text", None, "edit.find", "edit.find_next", "edit.find_prev", "edit.find_folder", None,
                  "edit.settings", "edit.keys", "edit.sendto"]),
@@ -75,6 +75,7 @@ def register(win):
     c("file.print", "&Tisk…", lambda: printing.print_dialog(win), "Ctrl+P", group="Soubor")
     c("file.print_preview", "Náhled tisku…", lambda: printing.preview(win), group="Soubor")
     c("file.info", "&Vlastnosti a technické info", lambda: ops_view.show_info(win), ["Alt+Return", "Ctrl+D"], group="Soubor")
+    c("file.attachments", "Přílohy v PDF…", lambda: _attachments(win), group="Soubor")
     c("file.reveal", "Otevřít umístění souboru", lambda: ops_view.reveal(win), group="Soubor")
     c("file.copy_path", "Kopírovat cestu k souboru", lambda: ops_view.copy_path(win), group="Soubor")
     c("file.open_in", "Otevřít v jiném nástroji sady Boy…", lambda: suite_ui.popup(win), group="Soubor").setIconText("Otevřít v…")
@@ -157,6 +158,11 @@ def register(win):
     c("help.keys", "Přehled klávesových zkratek", lambda: ops_misc.show_keys(win), "F1", doc=False, group="Nápověda")
     c("help.about", "O aplikaci", lambda: ops_misc.about(win), doc=False, group="Nápověda")
     tools_ui.register_extra(win)
+
+
+def _attachments(win):
+    from . import attach_ui                                        # až při použití: start okna ho neplatí
+    attach_ui.show(win)
 
 
 def _fill(win, menu: QMenu, items):

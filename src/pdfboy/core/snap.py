@@ -101,6 +101,14 @@ class PageState:
                 doc.update_stream(x, data, compress=1)
 
 
+class Objects(PageState):
+    """Otisk objektů, které nepatří žádné straně (kořen dokumentu, seznam příloh)."""
+
+    def __init__(self, doc, xrefs):
+        self.index = 0
+        self.objects = {x: (_obj(doc, x), doc.xref_stream(x) if doc.xref_is_stream(x) else None) for x in xrefs}
+
+
 class PageEdit:
     """Jedna vratná úprava (třeba i na stovce stran) v historii kroků dokumentu."""
 
@@ -199,3 +207,23 @@ def edit(vdoc, label: str, rows, content: bool = True):
     touched(vdoc, items)
     ed.result = PageEdit(label, items, ed.redact)
     vdoc.push_edit(ed.result)
+
+
+@contextmanager
+def edit_objects(vdoc, label: str, src: int, which):
+    """Vratná úprava něčeho, co patří celému dokumentu. which() vrací čísla objektů, které se mění; ptá se před úpravou i po ní."""
+    ed, doc = Editing(vdoc, (), False), vdoc.sources[src].doc
+    before = Objects(doc, which())
+    try:
+        yield ed
+    except BaseException:
+        before.restore(doc)
+        touched(vdoc, [(src, 0)])
+        raise
+    after = Objects(doc, which() | set(before.objects))
+    ed.result = None
+    if after.objects != before.objects:
+        items = [(src, 0, before, after)]
+        touched(vdoc, items)
+        ed.result = PageEdit(label, items)
+        vdoc.push_edit(ed.result)
