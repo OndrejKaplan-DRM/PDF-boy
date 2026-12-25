@@ -10,7 +10,7 @@ from statistics import median
 
 import pymupdf
 
-from . import atop, leading, owners, reflow, snap
+from . import atop, leading, onscan, owners, reflow, snap
 from .faces import Faces, model
 
 
@@ -257,6 +257,8 @@ def replace_text(vdoc, found: dict, new: str) -> dict:
                         jobs.append((d, *b.repair(texts, faces, (sheet * _level(d)).normalize(), reflow.floor(page, b, every), notes)))
             else:
                 jobs = _line_jobs(old, fresh, faces, others, sheet, notes)
+            if onscan.unprinted(page, [(d, w) for d, gone, _put, _track in jobs for w in gone]):
+                raise onscan.InPicture()
             leading.mend(page)
             _remove(page, [(d, w) for d, gone, _put, _track in jobs for w in gone])
             for d, _gone, put, _track in jobs:
@@ -350,7 +352,7 @@ def _only_ours_gone(before: dict, after: dict, ours: list) -> None:
         mine.setdefault(c, []).append(p)
     if any(not _take(mine.get(c, []), p) for c, p in lost) or any(left.values()):
         raise Disturbed("Oprava by na straně změnila i jiný text (třeba nápis, který vede přes tenhle řádek). Nic jsem nezměnila; "
-                        "místo opravy můžeš text zakrýt a napsat znovu psacím strojem (T).")
+                        "pomůže Začernit oblast a správné znění připsat psacím strojem (T).")
 
 
 def _below(ln: dict, text: str, down: int, faces: Faces, notes: list) -> list:

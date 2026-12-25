@@ -153,8 +153,9 @@ class CodeFace:
         if first.isdigit():
             for k, t in enumerate(re.findall(NUM, self._value(self.xref, "Widths"))):
                 self.widths[int(first) + k] = float(t)
-        if not self.widths:
-            self.codes = {}
+        if not self.widths:                                        # standardní písma (Helvetica, Times, Courier) je mít nemusí
+            with _loaded(self.doc, self.xref) as font:
+                self.widths = {code: mu.ll_pdf_lookup_hmtx(font, code).w for code in self.codes.values()} if font else {}
         for code, char in self.uni.items():
             if self.widths.get(code) and not self.widths.get(self.codes.get(char)):
                 self.codes[char] = code

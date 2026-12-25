@@ -5,7 +5,7 @@ from PySide6.QtCore import QPoint
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import QButtonGroup, QDialog, QDialogButtonBox, QLabel, QPlainTextEdit, QRadioButton, QStackedWidget, QVBoxLayout
 
-from ..core import retype
+from ..core import onscan, retype
 from . import annot_ui, dialogs
 
 NOTHING = "Na tomhle místě není žádný text. Je-li strana naskenovaná, napřed ji nech přečíst (Přečíst sken)."
@@ -26,6 +26,10 @@ def fix(win, tab, row: int, rects: list):
     options = ways(tab.vdoc, row, rects)
     if not options:
         annot_ui._msg(win, NOTHING)
+        return None
+    words = [(line["dir"], w) for line in options[-1]["blocks"] for w in line["words"]]
+    if len(onscan.unprinted(tab.vdoc.load(row), words)) == len(words):
+        annot_ui._msg(win, str(onscan.InPicture()), 15000)
         return None
     pick, text = int(len(options) > 1 and win.cfg.state.get("fix_line", False)), None
     while True:
