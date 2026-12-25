@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QHBoxLayout, QLa
                                QPushButton, QScrollArea, QSplitter, QTextEdit, QVBoxLayout, QWidget)
 
 from ..core import compare as ccompare
-from ..core import safeio, tools
+from ..core import safeio, steady, tools
 from . import dialogs
 
 EXTRA_MENU: list = []      # další příkazy do nabídky Nástroje (doplňují moduly P2/P3)
@@ -106,7 +106,7 @@ def shrink(win, preset: str | None = None, target_mb: float = 0, path: str | Non
         before = vdoc.build()
         fp = tools.text_fingerprint(before)
         if not src_size:
-            src_size = len(before.tobytes(encryption=pymupdf.PDF_ENCRYPT_KEEP))     # bez hesla by se v dokumentu smazal klíč
+            src_size = len(steady.tobytes(before, encryption=pymupdf.PDF_ENCRYPT_KEEP))     # bez hesla by se v dokumentu smazal klíč
         if target_mb:
             data, step, fit = tools.shrink_to_target(vdoc.build, int(target_mb * 1024 * 1024),
                                                      lambda k, n, dpi: prog.step(k, n, f"zkouším {dpi or 'bezztrátově'} DPI…"))

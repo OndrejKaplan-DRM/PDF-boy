@@ -51,6 +51,13 @@ class Source:
     def synthetic(self) -> bool:
         return self.kind != "pdf"
 
+    def again(self) -> pymupdf.Document:
+        """Tentýž soubor otevřený znovu a odemčený, beze změn, které v něm od otevření vznikly."""
+        doc = pymupdf.open(stream=self.data, filetype="pdf") if self.data is not None else pymupdf.open(self.path)
+        if doc.needs_pass:
+            doc.authenticate(self.password or "")
+        return doc
+
     def unchanged(self) -> bool:
         """Je na disku ještě ten soubor, který je načtený? (Po uložení nebo po zásahu jiného programu už ne.)"""
         try:

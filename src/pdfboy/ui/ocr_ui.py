@@ -12,7 +12,7 @@ from PySide6.QtCore import QProcess, QProcessEnvironment, QTimer
 from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout
 
 from .. import paths
-from ..core import docinfo, safeio
+from ..core import docinfo, safeio, steady
 from . import dialogs, job as jobs, xfa_ui
 
 COLORS = {"zelená": "#2e7d32", "žlutá": "#b58900", "červená": "#c62828"}
@@ -285,7 +285,7 @@ def start(win, options: dict | None = None, replace: bool = False):
     built = not vdoc.on_disk() or is_image(tab)
     if built:                                                      # rozdělaný dokument nebo obrázek: rozpoznat aktuální stav
         src = os.path.join(keep or tmp, "dokument.pdf")            # (obrázek se tím převede na PDF – kopie s textem je PDF)
-        vdoc.build().save(src)
+        steady.save(vdoc.build(), src)
     else:
         src = tab.path
     folder = os.path.dirname(tab.path) if tab.path else win.cfg.state.get("last_dir", os.path.expanduser("~"))

@@ -24,6 +24,9 @@ předávka: `docs/archiv/STAV_do_0.10.md`; verze 0.11 až 0.17: `docs/archiv/STA
   `29814a16b7862dcfa5f9d67fdd7caf34227c94a553a6aef5053987ae7f2fbef4`): označené k začernění nejde ven čitelné žádnou cestou (D-119),
   poškozené PDF, záchrana práce, hledání. 1 377 testů ve Windows (314 s), start 885 ms první, další 576 až 590 ms, zkouška sestavené
   aplikace 22 kroků. Vlákno rešerše ji prošlo nezávisle: 132 příkazů nad dokumentem s neprovedenými značkami, jméno nikde čitelné nebylo.
+- **0.19.4** (`ff7a827`, běh 51842120771, 2026-12-25 20:27 UTC, zip 112 MB (116 934 415 B), sha256
+  `411acc09759d2f4da892d57d7ba795f2707a8f1750ce2126ac7d7b1075fb7062`): 1 429 prošlo, 25 přeskočeno, zkouška okna 23 kroků, první start
+  1,06 s, další 0,73 až 0,75 s. Čitelné kopie po zrušeném začernění, prázdné písmeno po opravě textu, pravý klik na poznámku.
 - **0.19.3** (`1462c15`, běh 51840064202, 2026-12-25 20:09 UTC, zip 111 MB (116 914 881 B), sha256
   `f950c169446a6a685e8cca1d3fdbbd40f0ffc8fff0a58d989695e6b98b692279`): cizí programy se spouštějí bez knihoven PDF-boye (D-120). 1 398 testů
   ve Windows (402 s, pomalejší stroj), start 1,02 s první, další 0,66 až 0,68 s, zkouška sestavené aplikace 23 kroků; nový krok potvrdil,
@@ -81,15 +84,14 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 19:40 UTC:** ve Windows ověřená je 0.19.1 (`f3b3077`). **0.19.2** (označené k začernění nejde ven čitelné D-119,
-   poškozený seznam stran D-117, tři obecné zkoušky D-118, tiché meze, návrhy 14 a 15 vlákna rešerše) je hotová a jde do `main`; pak ověřit
-   `ci-results` (`stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`).
+0a. **Stav k 2026-12-25 22:15 UTC:** ve Windows ověřená je 0.19.4 (`ff7a827`). **0.19.5** (úpravy v poškozeném PDF D-124, hlášení
+   nečekaných chyb D-125, čekající značky začernění při opravě textu D-126) je hotová a jde do `main`; pak ověřit `ci-results`
+   (`stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`) a doplnit sem řádek vydání.
    Známé a neopravené: soubor otevřený přes symbolický odkaz se bere jako jiný a uložení odkaz nahradí souborem; tmavé čtení přepnuté
    klávesou platí jen pro jedno okno, po příštím spuštění pro všechna; nepojmenovaný dokument z druhého okna se po obnově vrátí do prvního.
 0b. Návrh 12, kopírování poznámky a razítka mezi soubory, dělá vlákno rešerše.
-0c. **Na řadě (0.19.3):** spouštění cizích programů z hotového exe bez vlastních knihoven (`core/outside.py`, `ui/opener.py`; upozornilo
-   vlákno PicsVieweru): zdědí se `SetDllDirectoryW` a `QT_PLUGIN_PATH`, jiný program na Qt pak nemusí otevřít okno. Potom oprava celého
-   odstavce se zalomením (P6).
+0c. **Rozdělané (0.20.0):** oprava celého odstavce se zalomením řádků (P6, D-121) je na větvi `claude/project-thread-mrz4zj`; co zbývá,
+   je tam v tomhle dokumentu v bodě 0c. Do větve napřed sloučit `main`: `snap.py` a `retype.py` se měnily na obou místech.
    Zkouška ve Windows bez vydání: posunout větev `vzhled-0.14` na nový stav a do zprávy commitu dát „[cela-sada]“, výsledek je ve větvi
    `ci-nahled` (`nahled/pytest_vse.txt`, snímky `nahled/moderni_125/`).
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava

@@ -12,7 +12,7 @@ from typing import Iterable, NamedTuple
 
 import pymupdf
 
-from . import assemble, catalog, owners, pagetree, safeio
+from . import assemble, catalog, owners, pagetree, safeio, steady
 from .savecheck import ink, verify_saved
 from .source import COPY, IMAGE_EXT, NeedsPassword, Source, WrongPassword, file_ext, image_to_pdf, is_encrypted  # noqa: F401 – berou se odsud
 
@@ -455,7 +455,7 @@ class VDoc:
             doc.set_toc([])
             if labels:                                             # popisek strany (i, ii, A-1) bývá vytištěný i na ní
                 doc.set_page_labels(labels)
-            data = doc.tobytes(garbage=1)                          # bez komprese: beze změny se stejný obrázek pozná a uloží jednou
+            data = steady.tobytes(doc, garbage=1)                          # bez komprese: beze změny se stejný obrázek pozná a uloží jednou
         finally:
             doc.close()
         return self._from_bytes(data, os.path.basename(self.sources[refs[0].src].path), COPY)
@@ -555,6 +555,6 @@ class VDoc:
                 catalog.share_pictures(out)
             before = ink(out)
             pages, password = out.page_count, self.saved_password()
-            safeio.atomic_write(path, lambda tmp: out.save(tmp, **kw), lambda tmp: verify_saved(tmp, pages, password, before))
+            safeio.atomic_write(path, lambda tmp: steady.save(out, tmp, **kw), lambda tmp: verify_saved(tmp, pages, password, before))
         finally:
             out.close()

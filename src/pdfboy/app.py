@@ -100,7 +100,8 @@ def main(argv: list[str] | None = None) -> int:
     tr = QTranslator(app)
     if tr.load(QLocale("cs_CZ"), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
         app.installTranslator(tr)
-    from .ui import style
+    from .ui import alarm, style
+    alarm.install()
     from .ui.mainwin import MainWindow
     from .ui.icon import app_icon
     style.apply(app, cfg)

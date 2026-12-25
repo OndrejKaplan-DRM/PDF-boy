@@ -9,7 +9,7 @@ import difflib
 
 import pymupdf
 
-from . import leading, snap
+from . import leading, owners, snap
 from .faces import Blank, Faces, plain_name
 
 
@@ -129,24 +129,42 @@ def _replace(vdoc, found: dict, new: str, blank: set) -> dict:
 def _remove(page, words: list[tuple]) -> None:
     """Odstraní ze strany slova [(směr, slovo)] a ověří, že zmizela právě ona. Maže se co nejužším pruhem v půli výšky písma:
     MuPDF bere každé písmeno, jehož obdélníku se pruh dotkne, i když patří jinému řádku. Širší pruh jen na to, co zbylo."""
-    before = _glyphs(page)
-    for cut in (0.46, 0.3):
-        there = _glyphs(page)
-        rest = [(d, w) for d, w in words if any(_take(there.get(c, []), at) for c, at in w["chars"])]
-        if not rest:
-            break
-        for d, w in rest:
-            h = w["y1"] - w["y0"]
-            strip = pymupdf.Rect(w["x0"] + 0.1, w["y0"] + h * cut, w["x1"] - 0.1, w["y1"] - h * cut)
-            if strip.width > 0:
-                page.add_redact_annot((strip * ~_level(d)).normalize(), fill=False, cross_out=False)
-        page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
-                              text=pymupdf.PDF_REDACT_TEXT_REMOVE)
-    _only_ours_gone(before, _glyphs(page), [c for _d, w in words for c in w["chars"]])
+    before, ours = _glyphs(page), [c for _d, w in words for c in w["chars"]]
+    with owners.aside(page) as bars:
+        if bars:
+            _not_marked(page, bars, ours)
+        for cut in (0.46, 0.3):
+            there = _glyphs(page)
+            rest = [(d, w) for d, w in words if any(_take(there.get(c, []), at) for c, at in w["chars"])]
+            if not rest:
+                break
+            for d, w in rest:
+                h = w["y1"] - w["y0"]
+                strip = pymupdf.Rect(w["x0"] + 0.1, w["y0"] + h * cut, w["x1"] - 0.1, w["y1"] - h * cut)
+                if strip.width > 0:
+                    page.add_redact_annot((strip * ~_level(d)).normalize(), fill=False, cross_out=False)
+            page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
+                                  text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+    _only_ours_gone(before, _glyphs(page), ours)
 
 
 class Disturbed(ValueError):
     """Oprava by na straně změnila i něco, na co nikdo nesáhl."""
+
+
+class Marked(ValueError):
+    """Oprava by odsunula slovo zpod značky, která ho má začernit."""
+
+
+def _not_marked(page, bars: list, ours: list) -> None:
+    """Slovo označené k začernění musí zůstat pod svou značkou, jinak by se uložilo čitelné."""
+    from .redact import covered
+    spots: dict[str, list] = {}
+    for _core, ch in covered(page, bars):
+        spots.setdefault(ch["c"], []).append(ch["origin"])
+    if any(_take(spots.get(c, []), at) for c, at in ours):
+        raise Marked("Na tomhle řádku je slovo označené k začernění a oprava by ho zpod značky posunula. Nejdřív dokument ulož, tím se "
+                     "slovo začerní, nebo značku smaž.")
 
 
 def _glyphs(page) -> dict[str, list]:

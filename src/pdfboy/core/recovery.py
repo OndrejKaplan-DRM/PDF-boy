@@ -15,7 +15,7 @@ import uuid
 
 import pymupdf
 
-from . import outline_edit, safeio
+from . import outline_edit, safeio, steady
 from .vdoc import PageRef, Source, VDoc
 
 LOCK, NOTE = "zivy", "popis.json"
@@ -74,7 +74,7 @@ class Session:
             if have is None or have[0] != src.ver:
                 if src.modified or src.synthetic:
                     keep = pymupdf.PDF_ENCRYPT_KEEP if src.encrypted else pymupdf.PDF_ENCRYPT_NONE
-                    data = src.doc.tobytes(garbage=0, deflate=False, encryption=keep)
+                    data = steady.tobytes(src.doc, garbage=0, deflate=False, encryption=keep)
                 else:
                     data = src.data                                # None = velký soubor čtený z disku: stačí odkaz na něj
                 name = f"zdroj-{s}-{src.ver}.pdf" if data is not None else ""

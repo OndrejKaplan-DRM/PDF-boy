@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pymupdf
 
-from . import attach, catalog, dropped, links, outline, owners
+from . import attach, catalog, dropped, links, outline, owners, steady
 from .source import Source
 
 
@@ -32,13 +32,14 @@ def clone(src: Source, locked: bool = True) -> pymupdf.Document:
     locked=False: kopie bez hesla (strany z cizího zaheslovaného souboru se řídí heslem dokumentu, do kterého přišly)."""
     if src.modified or (src.data is None and src.synthetic):
         keep = pymupdf.PDF_ENCRYPT_KEEP if src.encrypted else pymupdf.PDF_ENCRYPT_NONE
-        doc = pymupdf.open("pdf", src.doc.tobytes(encryption=keep))
+        doc = pymupdf.open("pdf", steady.tobytes(src.doc, encryption=keep))
+        if doc.needs_pass:
+            doc.authenticate(src.password or "")
     else:
-        doc = pymupdf.open(stream=src.data, filetype="pdf") if src.data is not None else pymupdf.open(src.path)
-    if doc.needs_pass:
-        doc.authenticate(src.password or "")
+        doc = src.again()
+        steady.ready(doc)
     if src.encrypted and not locked:
-        whole, doc = doc, pymupdf.open("pdf", doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_NONE))
+        whole, doc = doc, pymupdf.open("pdf", steady.tobytes(doc, encryption=pymupdf.PDF_ENCRYPT_NONE))
         whole.close()
     owners.settle(doc)
     return doc
@@ -53,6 +54,13 @@ def build(vdoc, refs: list, whole: bool, pins: bool = False) -> pymupdf.Document
     if not whole:
         catalog.unsign(out)
         catalog.drop_xfa(out)
+    with steady.watched(out):
+        _put_together(vdoc, out, refs, base, whole, pins)
+    return out
+
+
+def _put_together(vdoc, out: pymupdf.Document, refs: list, base: int, whole: bool, pins: bool) -> None:
+    """Z kopie hlavního souboru udělá výsledný dokument."""
     order, foreign = _gather(vdoc, out, base, refs)
     catalog.mend_form(out)
     owners.mark(out)
@@ -93,7 +101,6 @@ def build(vdoc, refs: list, whole: bool, pins: bool = False) -> pymupdf.Document
     if black and vdoc.redact_clean:
         from . import leftover
         leftover.clean(out, vdoc.redact_clean)
-    return out
 
 
 def _gather(vdoc, out: pymupdf.Document, base: int, refs: list) -> tuple[list[int], set[int]]:
@@ -110,6 +117,7 @@ def _gather(vdoc, out: pymupdf.Document, base: int, refs: list) -> tuple[list[in
         seen.add((r.src, r.index))
     for s, want in extra.items():
         doc, copy = vdoc.sources[s].doc, None
+        steady.ready(doc)                                          # složit se uprostřed vkládání by vzalo strany, které se právě kopírují
         if doc.is_form_pdf or catalog.has_widgets(doc, {i for i, _n in want}):
             doc = copy = clone(vdoc.sources[s])                    # insert_pdf zasahuje do polí ve zdroji, proto bere z kopie
             catalog.unsign(copy)

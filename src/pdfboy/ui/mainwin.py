@@ -12,8 +12,8 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QMainWindow
 
 from .. import APP_NAME
 from ..core.vdoc import NeedsPassword, VDoc, WrongPassword
-from . import (chrome, dialogs, history_ui, job, link_ui, menus, mybar, ocr_ui, opener, ops, ops_pages, ops_tabs, ops_view, theme,
-               welcome, windows, xfa_ui)
+from . import (alarm, chrome, dialogs, history_ui, job, link_ui, menus, mybar, ocr_ui, opener, ops, ops_pages, ops_tabs, ops_view,
+               theme, welcome, windows, xfa_ui)
 from .commands import Commands, Palette
 from .doctab import DocTab
 from .find import FindMixin
@@ -482,7 +482,7 @@ class MainWindow(FindMixin, QMainWindow):
         try:
             return fn(*args)
         except Exception as ex:
-            dialogs.error(self, title, f"{type(ex).__name__}: {ex}")
+            dialogs.error(self, title, alarm.words(ex))
 
     def _restore_window(self):
         st = self.cfg.state

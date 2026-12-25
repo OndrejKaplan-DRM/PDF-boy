@@ -7,10 +7,11 @@ mají (starší verze, jiné programy), se rozdělí před první úpravou stran
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import contextmanager
 
 import pymupdf
 
-from . import catalog
+from . import catalog, steady
 
 mu = pymupdf.mupdf
 get, number = mu.ll_pdf_dict_gets, mu.ll_pdf_to_num
@@ -23,6 +24,22 @@ def blacked(doc, pages) -> tuple[int, int]:
     names = [name or "" for i in pages for _x, kind, name in doc.page_annot_xrefs(i) if kind == pymupdf.PDF_ANNOT_REDACT]
     own = sum(name.startswith(BLACK) for name in names)
     return own, len(names) - own
+
+
+@contextmanager
+def aside(page):
+    """Schová značky začernění, které na straně čekají, a vrátí jejich obdélníky. Každé apply_redactions totiž provede všechny, které
+    najde, a při opravě textu se obrázky nemažou: ze značky přes podpis zbyla černá plocha a pod ní v souboru celý podpis (D-126)."""
+    doc = page.parent
+    bars = [pymupdf.Rect(a.rect) for a in page.annots(types=[pymupdf.PDF_ANNOT_REDACT])]
+    waiting = [x for x, kind, _name in doc.page_annot_xrefs(page.number) if kind == pymupdf.PDF_ANNOT_REDACT]
+    for x in waiting:
+        doc.xref_set_key(x, "Subtype", "/Square")
+    try:
+        yield bars
+    finally:
+        for x in waiting:
+            doc.xref_set_key(x, "Subtype", "/Redact")
 
 
 def _pdf(doc):
@@ -55,6 +72,8 @@ def settle(doc) -> int:
             o = mu.ll_pdf_array_get(items, n)
             if number(o) or not mu.ll_pdf_is_dict(o) or mu.ll_pdf_to_name(get(o, "Subtype")) == "Link":
                 continue
+            if not moved and steady.load_all(doc):                 # první změna; soubor se právě složil znovu, seznam je jiný
+                return settle(doc)
             own = mu.ll_pdf_add_object(pdf, o)
             mu.ll_pdf_array_put(items, n, own)
             mu.ll_pdf_drop_obj(own)

@@ -8,10 +8,11 @@ import pymupdf
 import pytest
 from PySide6.QtGui import QGuiApplication
 
-from pdfboy.core import annots, recovery, tools
+from pdfboy.core import annots, recovery, retype, tools
 from pdfboy.core.vdoc import VDoc
 from pdfboy.ui import dialogs, ops, ops_pages, ops_tabs, ops_view, printing
 
+from all_edits import EDITS, PICTURE, SECRET, dark_pictures, make, word
 from second_reader import everything
 from uihelp import pump
 
@@ -96,6 +97,39 @@ def test_no_pdf_holds_the_marked_name(app, win, tab, tmp_path, monkeypatch, way)
     for path in way(win, tab, str(folder), monkeypatch):
         n, text = pages(path)
         assert n and "Pihovaty" not in text and "Dvorek" not in text
+
+
+@pytest.mark.parametrize("name", EDITS)
+def test_marked_place_survives_another_edit(tmp_path, name):
+    """Mezi označením a uložením se na straně změní ještě něco. Do 0.19.4 oprava textu provedla čekající značky s sebou, jenže bez
+    obrázků: na straně byla černá plocha, pod ní v souboru celý podpis, a uložení se na začernění už neptalo (D-126)."""
+    do, there = EDITS[name]
+    v = VDoc.open(make(tmp_path / "smlouva.pdf", whole=True))
+    annots.redact_mark(v, 1, [word(v, 1, SECRET), PICTURE])
+    do(v)
+    assert v.marked()[0] >= 2
+    v.save_as(str(tmp_path / "ven.pdf"))
+    with pymupdf.open(str(tmp_path / "ven.pdf")) as d:
+        assert there(d), "druhá úprava v souboru není"
+        said = [p.get_text() for p in d]
+        assert any("strana 2" in t or "KOPIE" in t for t in said) and not any("strana 2" in t and SECRET in t for t in said)
+        assert dark_pictures(d) == 0
+
+
+@pytest.mark.parametrize("before, after", [("Jméno: Pihovatý", "Celé jméno: Pihovatý"), ("Jméno: Pihovatý", "Jméno: Pihovatá")])
+def test_marked_word_does_not_slide_from_under_its_mark(tmp_path, before, after):
+    """Oprava slova před jménem jméno posune, značka by zůstala na starém místě a jméno by se uložilo čitelné."""
+    v = VDoc.open(make(tmp_path / "smlouva.pdf", whole=True))
+    spot = word(v, 1, SECRET)
+    annots.redact_mark(v, 1, [spot])
+    found = retype.text_at(v, 1, [spot])
+    assert found["text"] == before
+    with pytest.raises(retype.Marked, match="označené k začernění"):
+        retype.replace_text(v, found, after)
+    assert v.marked() == (1, 0) and before in v.load(1).get_text()
+    found = retype.text_at(v, 0, [word(v, 0, SECRET)])              # stejný řádek na jiné straně značku nemá
+    retype.replace_text(v, found, after)
+    assert after in " ".join(v.load(0).get_text().split())
 
 
 def black(pix_or_image, rect, scale) -> bool:

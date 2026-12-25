@@ -6,7 +6,7 @@ import os
 
 import pymupdf
 
-from . import look, outline, ranges, safeio, textfix
+from . import look, outline, ranges, safeio, steady, textfix
 from .vdoc import VDoc, is_encrypted
 
 # ---------- zmenšení ----------
@@ -80,7 +80,7 @@ def shrink_bytes(doc: pymupdf.Document, dpi: int | None, quality: int | None) ->
     except Exception:
         pass
     enc = pymupdf.PDF_ENCRYPT_KEEP if is_encrypted(doc) else pymupdf.PDF_ENCRYPT_NONE
-    return doc.tobytes(garbage=4, deflate=True, deflate_images=True, deflate_fonts=True, use_objstms=1, encryption=enc)
+    return steady.tobytes(doc, garbage=4, deflate=True, deflate_images=True, deflate_fonts=True, use_objstms=1, encryption=enc)
 
 
 def shrink_to_target(make_doc, target_bytes: int, progress=None) -> tuple[bytes, tuple, bool]:
