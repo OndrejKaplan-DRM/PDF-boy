@@ -228,6 +228,7 @@ def carry(vdoc, out, refs: list, order: list[int], base: int, moved: bool, pins:
     seat = {page: order[n] for page, n in first.items()}
     turn = {page: refs[n].rot for page, n in first.items()}
     here = outline.places(vdoc.pages) if pins else {}
+    sheets: dict = {}
     check = pins or vdoc.sources[base].pinned or moved and (vdoc.instead or mu.pdf_dict_gets(_root(pdf), "Dests").m_internal)
 
     def goal(aim: Aim):
@@ -239,8 +240,10 @@ def carry(vdoc, out, refs: list, order: list[int], base: int, moved: bool, pins:
         page = outline.alive(vdoc, aim.page, seat)
         if page is None:
             return None
+        if page not in sheets:                                     # hledání strany je v dlouhém dokumentu drahé
+            sheets[page] = mu.pdf_lookup_page_obj(pdf, seat[page])
         same = aim.rest and _same_sheet(vdoc, aim.page, page)
-        return _dest(pdf, seat[page], aim.rest if same else _corner(out, seat[page], turn[page]))
+        return _dest(pdf, sheets[page], aim.rest if same else _corner(out, seat[page], turn[page]))
 
     for n, r in enumerate(refs):
         mine = r.src == base and order[n] == r.index               # strana základu: odkazy na ní už jsou
@@ -261,10 +264,10 @@ def carry(vdoc, out, refs: list, order: list[int], base: int, moved: bool, pins:
                 mu.pdf_array_delete(mu.pdf_dict_gets(page, "Annots"), k)
 
 
-def _dest(pdf, n: int, rest: list):
-    """Cíl na straně `n` skládaného dokumentu."""
+def _dest(pdf, sheet, rest: list):
+    """Cíl na straně `sheet` (objekt strany skládaného dokumentu)."""
     to = mu.pdf_new_array(pdf, 5)
-    mu.pdf_array_push(to, mu.pdf_lookup_page_obj(pdf, n))
+    mu.pdf_array_push(to, sheet)
     for v in rest:
         mu.pdf_array_push(to, v)
     return to
