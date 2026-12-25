@@ -183,8 +183,8 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
    `df84719` nezávisle (396 začerněných stran, 153 náhodných běhů, 168 cizích souborů) a nic nebrání vydání.
    **Zbývá:** datum do nadpisu 0.17.0 v `CHANGELOG.md`,
    `git push origin HEAD:main`, ověřit `ci-results` a dát vědět vláknu rešerše číslo verze (čeká na něj v přehledu).
-0b. **0.17.0 se vydává** (`main` = `e8368a0`, běh 51801158016 od 14:40 UTC); stejný kód předtím prošel ve Windows bez vydání (1 029 testů,
-   tři selhání `test_convert_ui` jen kvůli chybě 503 při stahování jazykových dat). Ověřit `ci-results`.
+0b. **0.17.0 se vydává** (`main` = `cb1bce2`, běh 51802109267 od 14:47 UTC). První pokus (`e8368a0`) se zastavil jen na výpadku serveru
+   s jazykovými daty (HTTP 503), sestavení teď výpadek přečká. Ověřit `ci-results`: `stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`.
 0c. **0.18.0 je rozpracovaná na větvi `claude/project-thread-mrz4zj`**: skrytí výchozích tlačítek (D-111), vzhled polí vyplněných webem
    (D-109), šetrné zmenšení černobílých skenů (D-110), smazané klíče místo prázdných (`catalog.unset`). Dotčené testy zelené, celá sada
    ještě ne. Vlákno rešerše připravuje návrh 12: kopírování poznámky a razítka mezi soubory (zde nedělat souběžně).
