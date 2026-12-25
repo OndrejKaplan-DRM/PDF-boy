@@ -16,9 +16,20 @@ from . import dialogs
 from .ops import _msg
 
 
+def active_view(win):
+    """Zobrazení, se kterým se právě pracuje: pravá polovina, když je v ní klávesnice, jinak dokument v záložce."""
+    if win.beside is not None and win.beside.tab is not None and win.beside.view.hasFocus():
+        return win.beside.view
+    tab = win.tab()
+    return tab.view if tab else None
+
+
 def copy(win, lines: bool = False):
     """Označený text do schránky: běžně po odstavcích, lines=True přesně po řádcích, jak jsou na straně."""
     tab = win.tab()
+    if tab and active_view(win) is not tab.view:
+        win.beside.copy(lines)
+        return
     if not tab:
         return
     from . import ops_tabs
@@ -39,7 +50,7 @@ def copy(win, lines: bool = False):
 def select_all(win):
     tab = win.tab()
     if tab:
-        tab.grid.selectAll() if tab.organizer() else tab.view.select_all()
+        tab.grid.selectAll() if tab.organizer() and active_view(win) is tab.view else active_view(win).select_all()
 
 
 def copy_page_image(win):
@@ -62,8 +73,8 @@ def show_info(win):
     dlg.exec()
 
 
-def reveal(win):
-    tab = win.tab()
+def reveal(win, tab=None):
+    tab = tab or win.tab()
     if not tab or not tab.path:
         return
     if sys.platform.startswith("win"):
@@ -72,27 +83,30 @@ def reveal(win):
         QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(tab.path)))
 
 
-def copy_path(win):
-    tab = win.tab()
+def copy_path(win, tab=None):
+    tab = tab or win.tab()
     if tab and tab.path:
         QGuiApplication.clipboard().setText(os.path.normpath(tab.path))
         _msg(win, "Cesta zkopírována.", 2500)
 
 
 def goto_page(win):
-    tab = win.tab()
+    tab, view = win.tab(), active_view(win)
     if not tab:
         return
-    n, ok = QInputDialog.getInt(win, "Na stranu", f"Strana (1–{tab.vdoc.page_count}):", tab.view.current + 1, 1, tab.vdoc.page_count)
+    count = view.vdoc.page_count
+    n, ok = QInputDialog.getInt(win, "Na stranu", f"Strana (1–{count}):", view.current + 1, 1, count)
     if ok:
-        tab.set_organizer(False)
-        tab.view.goto(n - 1)
+        if view is tab.view:
+            tab.set_organizer(False)
+        view.goto(n - 1)
 
 
 def set_facing(win, on: bool):
     tab = win.tab()
     if tab:
         tab.view.set_mode("facing" if on else "single")
+        win.tell_beside("set_mode", tab.view.mode)
     win.cfg.set("view.mode", "facing" if on else "single")
 
 

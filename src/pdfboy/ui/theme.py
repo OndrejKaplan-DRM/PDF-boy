@@ -26,6 +26,10 @@ MODERN = {
     "corrected": "#BBDEFB",     # místo, které člověk při kontrole opravil (modře)
     "focus": "#D9342B",         # rámeček právě kontrolovaného slova na originálu
     "stamp": "#8E44AD",         # rámeček razítka nebo obrázku na originálu
+    "only_left": "#E53935",     # porovnání dvou dokumentů: text je jen vlevo / jen vpravo / v každém jiný
+    "only_right": "#2E9E44",
+    "differs": "#F59300",
+    "moved": "#8A5CD6",         # týž text, jen na jiném místě
 }
 CLASSIC = {
     "chrome": "#ECE9D8", "desk": "#808080", "paper": "#FFFFFF", "ink": "#000000", "ink2": "#404040", "ink3": "#ACA899",
@@ -33,6 +37,7 @@ CLASSIC = {
     "marker": "#FFD740", "page_edge": "#404040", "tip": "#FFFFE1",
     "work_desk": "#808080", "work_bar": "#0A246A", "unsure": "#FFF59D", "stamp": "#800080",
     "confirmed": "#C8E6C9", "corrected": "#BBDEFB", "focus": "#D9342B",
+    "only_left": "#E53935", "only_right": "#2E9E44", "differs": "#F59300", "moved": "#8A5CD6",
 }
 SETS = {"modern": MODERN, "classic": CLASSIC}
 

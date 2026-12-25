@@ -19,6 +19,7 @@ class DocTab(QWidget):
         self.vdoc = vdoc
         self.mtime = vdoc.main.mtime if vdoc.main else 0.0
         self.told_mtime = 0.0                    # o které cizí verzi na disku už okno řeklo
+        self.seen = 0.0                          # kdy byla záložka naposled vpředu
         self.tool_name: str | None = None        # zapnutý nástroj poznámek (psací stroj, začernění…)
         self.image_path = ""
         self.view = PageView(win.renderer)
@@ -128,6 +129,8 @@ class DocTab(QWidget):
         self.vdoc.mark_clean()
 
     def dispose(self):
+        self.win.tell_beside("tab_gone", self)
+        self.win.renderer.drop_owner(self.view)
         self.grid_model.detach()
         self.side_model.detach()
         for s in self.vdoc.sources:

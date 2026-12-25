@@ -88,8 +88,8 @@ def test_find_bar_is_on_top_in_modern_and_at_bottom_in_classic(make_win, app, pd
         tabs_y = win.tabs.mapTo(win, QPoint(0, 0)).y()
         assert (bar_y < tabs_y) == on_top, (look, bar_y, tabs_y)
         lay = win.centralWidget().layout()
-        assert (lay.indexOf(win.findbar) < lay.indexOf(win.pages)) == on_top
-        assert (lay.indexOf(win.ocr_bar) < lay.indexOf(win.pages)) == on_top
+        assert (lay.indexOf(win.findbar) < lay.indexOf(win.split)) == on_top
+        assert (lay.indexOf(win.ocr_bar) < lay.indexOf(win.split)) == on_top
         QTest.keyClick(win.findbar.edit, Qt.Key.Key_Escape)
         assert not win.findbar.isVisible()
         win.close()

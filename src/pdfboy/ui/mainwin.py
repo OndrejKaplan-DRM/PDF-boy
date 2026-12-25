@@ -35,6 +35,8 @@ class MainWindow(FindMixin, QMainWindow):
         self._find_job = None
         self._closing = False
         self.keeper = self.recovery_bar = None                     # záchrana neuložené práce (ui/recovery_ui.py), až po startu
+        self.beside = None                                         # druhý dokument vpravo (ui/beside), až při prvním použití
+        self.dock_quiet = False                                    # panel se schoval kvůli místu, do nastavení to nepatří
         self.setWindowTitle(APP_NAME)
         self.setAcceptDrops(True)
         self.resize(1180, 820)
@@ -158,6 +160,9 @@ class MainWindow(FindMixin, QMainWindow):
         tab = DocTab(self, vdoc)
         tab.view.pageChanged.connect(lambda _i, t=tab: self._page_changed(t))
         tab.view.zoomChanged.connect(self.update_status)
+        tab.view.zoomChanged.connect(lambda v=tab.view: self.tell_beside("zoomed", v))
+        for bar in (tab.view.verticalScrollBar(), tab.view.horizontalScrollBar()):
+            bar.valueChanged.connect(lambda _n, v=tab.view: self.tell_beside("moved", v))
         tab.view.statusText.connect(lambda s: self.statusBar().showMessage(s, 4000) if s else self.statusBar().clearMessage())
         tab.view.linkActivated.connect(lambda i, ln, t=tab: ops_view.follow_link(self, t, i, ln))
         tab.view.menuRequested.connect(lambda pos: menus.view_menu(self).exec(pos))
@@ -197,6 +202,14 @@ class MainWindow(FindMixin, QMainWindow):
         tab.dispose()
         return self._drop_tab(index, tab)
 
+    def close_others(self, keep) -> bool:
+        """Zavře ostatní dokumenty; na neuložené se zeptá po jednom a zrušený dotaz zavírání ukončí."""
+        for tab in self.all_tabs():
+            if tab is not keep and not self.close_tab(self.tabs.indexOf(tab)):
+                return False
+        self.tabs.setCurrentWidget(keep)
+        return True
+
     def _drop_tab(self, index: int, tab) -> bool:
         self.tabs.removeTab(index)
         tab.deleteLater()
@@ -205,6 +218,11 @@ class MainWindow(FindMixin, QMainWindow):
             self.pages.setCurrentWidget(self.welcome_page)
         self.update_ui()
         return True
+
+    def tell_beside(self, what: str, *args):
+        """Druhá polovina okna (ui/beside) se dozví, co se stalo; dokud ji nikdo neotevřel, není komu."""
+        if self.beside is not None:
+            getattr(self.beside, what)(*args)
 
     def _remember(self, tab: DocTab):
         if tab.path:
@@ -217,6 +235,7 @@ class MainWindow(FindMixin, QMainWindow):
         self.side_grid.setModel(tab.side_model if tab else None)
         self.outline.fill(tab.vdoc if tab else None)
         if tab:
+            tab.seen = time.monotonic()
             self.side_grid.show_row(tab.view.current)
             if tab.path:
                 self.folder.set_folder(os.path.dirname(tab.path), tab.path)
@@ -224,6 +243,7 @@ class MainWindow(FindMixin, QMainWindow):
                 self.find_start()
         if self.side.currentWidget() is self.annot_panel:
             self.annot_panel.refill(tab)
+        self.tell_beside("tab_changed")
         self.update_ui()
 
     def doc_changed(self, tab: DocTab):
@@ -266,8 +286,14 @@ class MainWindow(FindMixin, QMainWindow):
             self.cmd["view.facing"].blockSignals(True)
             self.cmd["view.facing"].setChecked(tab.view.mode == "facing")
             self.cmd["view.facing"].blockSignals(False)
+        for cid in ("go.next_diff", "go.prev_diff"):
+            self.cmd[cid].setEnabled(self.beside is not None and self.beside.count() > 0)
+        self.cmd["view.beside"].blockSignals(True)
+        self.cmd["view.beside"].setChecked(self.beside is not None and self.beside.tab is not None)
+        self.cmd["view.beside"].blockSignals(False)
         chrome.sync(self)
         self.update_status()
+        self.tell_beside("refresh")
 
     def update_status(self):
         chrome.update_status(self)
@@ -347,6 +373,7 @@ class MainWindow(FindMixin, QMainWindow):
             vdoc = None
         if vdoc is None:
             return None
+        self.tell_beside("pause")
         self.tabs.removeTab(idx)
         tab.dispose()
         tab.deleteLater()
@@ -357,6 +384,7 @@ class MainWindow(FindMixin, QMainWindow):
         new.set_organizer(was_org)
         self.watcher.addPath(path)
         self.cfg.add_recent(path)
+        self.tell_beside("resume", tab, new)
         self.update_ui()
         return new
 

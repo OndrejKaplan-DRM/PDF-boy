@@ -12,7 +12,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | 3 | Zmenšit pod limit s cílovou velikostí a náhledem kvality | ✔ | Nástroje → Zmenšit velikost |
 | 4 | Zkontrolovat a vyčistit metadata | ✔ | Alt+Enter, Nástroje → Metadata / Vymazat všechna metadata |
 | 5 | Najít text v dokumentu i ve složce | ✔ | Ctrl+F, F3, Ctrl+Shift+F |
-| 6 | Porovnat dvě verze (text + vizuálně) | ◐ | Nástroje → Porovnat (jádro testováno, okno porovnání jen ručně) |
+| 6 | Porovnat dvě verze (text + vizuálně) | ✔ | Nástroje → Porovnat s jiným PDF (vedle sebe, seznam rozdílů, Alt+↓/↑); Porovnat vzhled stran (◐ okno jen ručně) |
 | 7 | Psací stroj, formulář, obrázek podpisu, zvýraznění, komentář | ✔ | T, kliknutí do pole na straně, I, H, N |
 | 8 | Ověřit elektronický podpis | ✔ | Nástroje → Ověřit elektronické podpisy |
 | 9 | OCR skenu (česky + anglicky): prohledávatelná kopie, text, tabulky do CSV, semafor spolehlivosti, místa ke kontrole | ✔ | tlačítko **Přečíst sken** (Ctrl+Shift+R; přečte, ukáže kontrolu, ukládá až pracovní kopie – D-065), `Nástroje → Čtení skenu: další možnosti → OCR s volbami…`, `PDFboy-cli ocr`; sken s rozbitou textovou vrstvou nebo s vrstvou z mobilní skenovací aplikace se pozná a nabídne „Rozpoznat znovu“ (kopie s novou vrstvou, D-039); fotka z mobilu se narovná (0.5.0, D-040); druhé čtení hlasuje a sporná slova a čísla rozhodne třetí čtení, slovo bez háčků dostane návrh s háčky (0.6.2, D-044); textová vrstva po řádcích (D-045); popis a meze `docs/OCR.md`, měření `docs/OCR_MERENI.md` |
@@ -25,6 +25,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Funkce | Stav |
 |---|---|
 | Souvislé rolování, dvě strany vedle sebe (Ctrl+3) | ✔ |
+| Dva dokumenty vedle sebe (Ctrl+4 nebo pravé tlačítko na záložce), společný posun a zvětšení, prohození polovin, vyznačené rozdíly textu | ✔ (0.15.0, D-093; `tests/test_beside.py`, `tests/test_textdiff.py`) |
 | Zoom: Ctrl+kolečko v místě kurzoru, +/−, 100 % (Ctrl+1), celá strana (Ctrl+0), šířka (Ctrl+2), 5–6400 % | ✔ |
 | Ostré vykreslení při měřítku Windows 125 % (kreslí se v pixelech obrazovky) | ◐ – ověřeno jen při 100 % v CI, 125 % ověří až T460 |
 | Výběr textu tažením, dvojklik = slovo, Ctrl+C, Ctrl+A | ✔ |

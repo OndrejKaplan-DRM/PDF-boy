@@ -299,25 +299,28 @@ class CompareDialog(QDialog):
         self.text.setHtml(" ".join(parts) or "<i>(bez textu)</i>")
 
 
-def compare(win, other: str | None = None):
+def compare_look(win, other: str | None = None, vdoc=None):
+    """Porovná strany i podle vzhledu (obrázky, čáry, skeny) v samostatném okně: se souborem `other`, nebo s už otevřeným
+    dokumentem `vdoc`. Text po slovech porovnává ui/beside."""
     tab = win.tab()
     if not tab or not tab.vdoc.main:
         return None
-    if other is None:
+    if other is None and vdoc is None:
         other, _ = QFileDialog.getOpenFileName(win, "Porovnat s (novější verze)…", os.path.dirname(tab.path or ""), "PDF (*.pdf)")
         if not other:
             return None
-    vd = win.load_vdoc(other)
+    vd = vdoc or win.load_vdoc(other)
     if vd is None:
         return None
     QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
     try:
-        mine = tab.vdoc.as_shown()
-        result = ccompare.compare_docs(mine, vd.main.doc)
+        mine, theirs = tab.vdoc.as_shown(), vd.as_shown()
+        result = ccompare.compare_docs(mine, theirs)
     finally:
         QGuiApplication.restoreOverrideCursor()
     if dialogs.confirm_hook is None:
-        CompareDialog(win, mine, vd.main.doc, (tab.vdoc.name, os.path.basename(other)), result).exec()
-    vd.close()
+        CompareDialog(win, mine, theirs, (tab.vdoc.name, vd.name), result).exec()
+    if vd is not vdoc:
+        vd.close()
     _msg(win, result["summary"])
     return result

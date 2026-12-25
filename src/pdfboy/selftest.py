@@ -301,6 +301,43 @@ def _explorer_step(app, win, out: str, step, shot) -> None:
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def _beside_step(app, win, out: str, step, shot, settle) -> None:
+    """Dva dokumenty vedle sebe (0.15): rozdíly textu a společný posun, dvakrát po sobě s jiným souborem."""
+    from .ui import dialogs
+    try:
+        old = os.path.join(out, "vedle stará.pdf")
+        _make_pdf(old, 8)
+        got = []
+        for gone in (2, 5):                                        # v druhém souboru jedna strana chybí
+            new = os.path.join(out, f"vedle nová {gone}.pdf")
+            with pymupdf.open(old) as d:
+                d.delete_page(gone)
+                d.save(new)
+            tab = win.open_path(old)
+            dialogs.path_hook = lambda title, default, path=new: path
+            win.cmd.run("tool.compare")
+            pane = win.beside
+            t = time.perf_counter()
+            while time.perf_counter() - t < 20 and pane.foot.busy():
+                app.processEvents()
+            settle()
+            tab.view.goto(6, 0.4)                                  # vpravo má být totéž o stranu dřív
+            settle()
+            got.append((pane.count(), [c.kind for c in pane.foot.changes], tab.view.spot(pane.line())[0], pane.view.spot(pane.line())[0]))
+            pane.foot.step(1)
+            settle()
+            if gone == 5:
+                shot("11_vedle_sebe.png")
+            win.close_tab(win.tabs.indexOf(pane.tab), force=True)
+            win.close_tab(win.tabs.indexOf(tab), force=True)
+        step("dva dokumenty vedle sebe: chybějící strana se najde a posun jde podle textu, dvakrát po sobě",
+             got == [(1, ["vypuštěno"], 6, 5)] * 2 and win.beside.isHidden(), str(got))
+    except Exception as e:
+        step("dva dokumenty vedle sebe", False, f"{type(e).__name__}: {e}")
+    finally:
+        dialogs.path_hook = None
+
+
 def run(app, win, out: str) -> int:
     from .ui import dialogs, ops, printing, tools_ui
     os.makedirs(out, exist_ok=True)
@@ -385,6 +422,7 @@ def run(app, win, out: str) -> int:
         _read_step(app, win, out, step)
         _pages_step(app, win, out, step, shot)
         _explorer_step(app, win, out, step, shot)
+        _beside_step(app, win, out, step, shot, settle)
         win.save_session()
         step("nastavení ve vlastní složce", os.path.isfile(os.path.join(win.cfg.folder, "stav.json")), win.cfg.folder)
         res["ok"] = not res["errors"]

@@ -1,5 +1,19 @@
 # Změny
 
+## 0.15.0 – 2026-12-25 (dva dokumenty vedle sebe)
+
+**Dva dokumenty vedle sebe** (Zobrazení → Dva dokumenty vedle sebe, Ctrl+4; nebo pravé tlačítko na záložce → Ukázat vedle dokumentu,
+který je vpředu). Obě poloviny se posouvají a zvětšují zároveň; když nesedí, vypni „Posouvat společně“, jednu posuň a zase zapni.
+Vlevo je dokument se vším, co jde upravovat, vpravo se jen čte; „Prohodit“ je vymění. Druhý soubor jde do pravé poloviny i přetáhnout.
+Boční panel se na tu dobu schová a po zavření zase vrátí.
+
+**Rozdíly textu** (tlačítko „Rozdíly“, nebo rovnou Nástroje → Porovnat s jiným PDF): co je jen vlevo, jen vpravo, jinak a co je
+přesunuté, se v obou polovinách vyznačí barvou a vypíše do seznamu; Alt+↓ a Alt+↑ skáčou po rozdílech, seznam jde zkopírovat do Excelu.
+Nezáleží na tom, jak je text zalomený: vložený odstavec je jeden rozdíl, i když posune všechny další strany, a společný posun jde
+podle textu. Záhlaví a zápatí jsou v seznamu jednou, čísla stran se nepočítají. Obrázky, podpisy a skeny dál porovná „Porovnat vzhled“.
+
+**Pravé tlačítko na záložce dokumentu**: zavřít, zavřít ostatní, ukázat vedle, otevřít umístění souboru, kopírovat cestu.
+
 ## 0.14.6 – 2026-12-25 (začerněné pole formuláře nezůstane nikde)
 
 **Začerněné pole formuláře zmizí ze souboru i tehdy, když na něj vede odkaz odjinud než ze strany** (závažná chyba 0.14.5 a starších).

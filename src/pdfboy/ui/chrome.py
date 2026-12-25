@@ -6,7 +6,7 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QIntValidator
 from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
-                               QStackedWidget, QTabWidget, QToolBar, QVBoxLayout, QWidget)
+                               QSplitter, QStackedWidget, QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
 from ..core import annots, docinfo, safeio
 from ..core.source import COPY
@@ -68,9 +68,15 @@ def build_central(win):
     win.tabs.tabBar().installEventFilter(win.tab_marks)
     win.tabs.tabBar().setAcceptDrops(True)                     # tažené strany: záložka pod kurzorem se sama přepne (D-063)
     win.tabs.tabBar().setChangeCurrentOnDrag(True)
+    win.tabs.tabBar().setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+    win.tabs.tabBar().customContextMenuRequested.connect(lambda pos: _tab_menu(win, pos))
     win.pages.addWidget(win.welcome_page)
     win.pages.addWidget(win.tabs)
-    lay.addWidget(win.pages, 1)
+    win.split = QSplitter(Qt.Orientation.Horizontal)           # vpravo přibude druhý dokument (ui/beside), když si o něj řeknu
+    win.split.setObjectName("dvojice")
+    win.split.setChildrenCollapsible(False)
+    win.split.addWidget(win.pages)
+    lay.addWidget(win.split, 1)
     win.findbar = FindBar()
     win.findbar.setObjectName("hledani")
     if theme.modern():
@@ -88,6 +94,12 @@ def build_central(win):
         lay.addWidget(win.ocr_bar)
         lay.addWidget(win.findbar)
     win.setCentralWidget(central)
+
+
+def _tab_menu(win, pos):
+    bar = win.tabs.tabBar()
+    if bar.tabAt(pos) >= 0:
+        menus.tab_menu(win, bar.tabAt(pos)).exec(bar.mapToGlobal(pos))
 
 
 def build_side(win):
@@ -127,7 +139,7 @@ def build_side(win):
     win.outline.jump.connect(lambda row: win.tab() and (win.tab().set_organizer(False), win.tab().view.goto(row)))
     win.results.jump.connect(win._result_jump)
     win.folder.openFile.connect(lambda p: win.open_path(p))
-    win.dock.visibilityChanged.connect(lambda v: None if win._closing else win.cfg.set("ui.sidebar", bool(v)))
+    win.dock.visibilityChanged.connect(lambda v: None if win._closing or win.dock_quiet else win.cfg.set("ui.sidebar", bool(v)))
 
 
 def build_status(win):

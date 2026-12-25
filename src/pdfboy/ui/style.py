@@ -25,6 +25,7 @@ QListView#pages::item:selected { background: #316AC5; color: #FFFFFF; }
 QToolTip { background: #FFFFE1; color: #000000; border: 1px solid #000000; }
 QPushButton#fkey { padding: 3px 4px; text-align: left; }
 QLineEdit#palette { font-size: 11pt; padding: 4px; }
+QWidget#vedle_hlava QToolButton, QWidget#vedle_pata QToolButton { padding: 2px 5px; }
 """
 
 
@@ -127,6 +128,14 @@ QPushButton#fkey {{ padding: 3px 6px; text-align: left; border: 1px solid {line}
 QPushButton#fkey:hover {{ background: {hover}; }}
 QLineEdit#palette {{ font-size: 11pt; padding: 6px 8px; border: 1px solid {accent}; border-radius: 6px; background: {paper}; }}
 QWidget#hledani {{ background: {chrome}; border-bottom: 1px solid {line}; }}
+QSplitter#dvojice::handle {{ background: {line}; }}
+QWidget#vedle_hlava {{ background: {chrome}; border-bottom: 1px solid {line}; }}
+QWidget#vedle_pata {{ background: {chrome}; border-top: 1px solid {line}; border-bottom: 1px solid {line}; }}
+QWidget#vedle_hlava QLabel, QWidget#vedle_pata QLabel {{ color: {ink2}; padding: 0 4px; }}
+QWidget#vedle_hlava QComboBox {{ background: {paper}; border: 1px solid {line}; border-radius: 6px; padding: 2px 6px; }}
+QWidget#vedle_hlava QComboBox:focus {{ border-color: {accent}; }}
+QWidget#vedle_hlava QComboBox::drop-down {{ border: 0; width: 24px; }}
+QWidget#vedle_hlava QComboBox::down-arrow {{ image: none; }}
 """
 
 UI_FONTS = ("Segoe UI", "Selawik", "Fira Sans", "Inter")       # Windows má Segoe UI; ostatní jen pro vývoj v Linuxu

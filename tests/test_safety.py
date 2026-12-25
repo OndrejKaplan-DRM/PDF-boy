@@ -394,4 +394,4 @@ def test_info_after_saving_describes_the_new_file(win, app, work, pdfs, monkeypa
     monkeypatch.setattr(dialogs, "InfoDialog", Dlg)
     ops_view.show_info(win)
     assert dict(seen["data"]["Dokument"])["Počet stran"] == str(n - 2)
-    assert {p[2] for p in tools_ui.compare(win, out)["pairs"]} == {"stejné"}
+    assert {p[2] for p in tools_ui.compare_look(win, out)["pairs"]} == {"stejné"}

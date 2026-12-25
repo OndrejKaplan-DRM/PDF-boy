@@ -223,7 +223,7 @@ def test_shrink_meta_password_tools(win, app, pdfs, tmp_path):
     d = pymupdf.open(saved)
     assert d.needs_pass and d.authenticate("abc") and not d.metadata.get("author")
     assert win.tab().path == saved and win.tab().vdoc.page_count == 12
-    res = tools_ui.compare(win, pdfs["druhy"])
+    res = tools_ui.compare_look(win, pdfs["druhy"])
     assert res and "stran" in res["summary"]
     win.password_hook = None
 

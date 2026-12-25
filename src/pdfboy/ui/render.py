@@ -39,7 +39,8 @@ class Renderer(QObject):
         self._bytes = 0
         self._thumbs: OrderedDict = OrderedDict()    # klíč → QPixmap
         self._dls: OrderedDict = OrderedDict()       # (id dokumentu, strana, verze) → DisplayList
-        self._want: list = []
+        self._want: dict = {}                        # zobrazení → [dlaždice]; dvě zobrazení vedle sebe se střídají
+        self._served = None                          # které dostalo dlaždici naposled
         self._want_thumbs: dict = {}                 # vlastník → [úlohy]
         self._timer = QTimer(self)
         self._timer.setInterval(0)
@@ -65,11 +66,13 @@ class Renderer(QObject):
             self._tiles.move_to_end(key)
         return hit
 
-    def want_tiles(self, jobs: list) -> None:
-        """jobs: [(src, index, rot, scale, tx, ty)] v pořadí důležitosti; nahradí předchozí přání."""
-        self._want = jobs
-        if jobs and not self._timer.isActive():
-            self._timer.start()
+    def want_tiles(self, owner, jobs: list) -> None:
+        """jobs: [(src, index, rot, scale, tx, ty)] v pořadí důležitosti; nahradí předchozí přání téhož zobrazení."""
+        self._want.pop(owner, None)
+        if jobs:
+            self._want[owner] = jobs
+            if not self._timer.isActive():
+                self._timer.start()
 
     def want_thumbs(self, owner, jobs: list) -> None:
         """jobs: [(src, index, rot, size)]."""
@@ -78,7 +81,10 @@ class Renderer(QObject):
             self._timer.start()
 
     def drop_owner(self, owner) -> None:
+        self._want.pop(owner, None)
         self._want_thumbs.pop(owner, None)
+        if self._served is owner:
+            self._served = None
 
     def thumb(self, src, index, rot, size):
         key = self.thumb_key(src, index, rot, size)
@@ -150,11 +156,22 @@ class Renderer(QObject):
         return pm
 
     # ---------- pracovní smyčka ----------
-    def _work(self):
+    def _next_tile(self):
+        """Další dlaždice, kterou ještě nikdo nevykreslil. Zobrazení vedle sebe se střídají, aby druhé nečekalo na prázdné ploše."""
         while self._want:
-            job = self._want.pop(0)
-            if self.tile_key(*job) in self._tiles:
-                continue
+            owner = next((o for o in self._want if o is not self._served), self._served)
+            jobs = self._want[owner]
+            job = jobs.pop(0)
+            if not jobs:
+                del self._want[owner]
+            self._served = owner
+            if self.tile_key(*job) not in self._tiles:
+                return job
+        return None
+
+    def _work(self):
+        job = self._next_tile()
+        if job is not None:
             try:
                 self.render_tile(*job)
             except Exception:

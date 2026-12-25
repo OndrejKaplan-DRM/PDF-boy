@@ -5,7 +5,8 @@ import os
 
 from PySide6.QtWidgets import QMenu
 
-from . import convert_ui, glyphs, mybar, ocr_ui, ops, ops_misc, ops_pages, ops_tabs, ops_view, printing, read_ui, sendto_ui, suite_ui, tools_ui
+from . import (beside, convert_ui, glyphs, mybar, ocr_ui, ops, ops_misc, ops_pages, ops_tabs, ops_view, printing, read_ui, sendto_ui,
+               suite_ui, tools_ui)
 
 FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hledat další"),
          ("F4", "view.organizer", "Organizér"), ("F5", "page.insert", "Vložit soubor"),
@@ -23,15 +24,15 @@ MENUS = [
                  "edit.fix_text", None, "edit.find", "edit.find_next", "edit.find_prev", "edit.find_folder", None,
                  "edit.settings", "edit.keys", "edit.sendto"]),
     ("&Zobrazení", ["view.zoom_in", "view.zoom_out", "view.actual", "view.fit_page", "view.fit_width", None,
-                    "view.facing", ("Barvy čtení", ["view.colors_normal", "view.colors_sepia", "view.colors_dark"]), None,
+                    "view.facing", "view.beside", ("Barvy čtení", ["view.colors_normal", "view.colors_sepia", "view.colors_dark"]), None,
                     "view.organizer", "view.sidebar", "view.toolbar", "view.my_buttons", "view.fkeys", "view.menubar", "view.fullscreen"]),
     ("Pře&jít", ["go.first", "go.prev", "go.next", "go.last", "go.page", None, "go.back", "go.fwd", None,
-                 "go.prev_file", "go.next_file", None, "go.next_tab", "go.prev_tab"]),
+                 "go.prev_file", "go.next_file", None, "go.next_tab", "go.prev_tab", None, "go.next_diff", "go.prev_diff"]),
     ("S&tránky", ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract", "page.duplicate",
                   "page.reverse", None, "page.insert", "page.replace", None, "page.split", None,
                   "page.numbers", "page.watermark", "page.crop", "page.uncrop"]),
     ("&Nástroje", ["tool.shrink", None, "tool.meta", "tool.meta_clean", None, "tool.password", "tool.unlock", None,
-                   "tool.compare", None, "tool.read", ("Čtení skenu: další možnosti", READ_MORE), "tool.convert", "@tools_more",
+                   "tool.compare", "tool.compare_look", None, "tool.read", ("Čtení skenu: další možnosti", READ_MORE), "tool.convert", "@tools_more",
                    None, "tool.palette"]),
     ("Nápo&věda", ["help.keys", "help.about"]),
 ]
@@ -51,7 +52,7 @@ TASKS = [
     ("Text ze skenu", ["tool.read", "tool.read_page", "tool.read_full", None, "tool.ocr", "tool.ocr_trial", None, "tool.convert"]),
     ("Heslo a metadata", ["tool.password", "tool.unlock", None, "tool.meta", "tool.meta_clean"]),
     ("Exportovat", ["file.export_images", "file.export_text", "edit.copy_page_image"]),
-    None, "tool.shrink", "tool.compare", "file.open_in", None, "tool.palette",
+    None, "tool.shrink", "view.beside", "tool.compare", "file.open_in", None, "tool.palette",
 ]
 
 
@@ -59,6 +60,9 @@ def register(win):
     c = win.cmd.add
     def tabdo(fn):
         return lambda: win.tab() and fn(win.tab())
+
+    def viewdo(fn):                                                # zvětšení a listování: ta polovina okna, ve které právě jsem
+        return lambda: ops_view.active_view(win) and fn(ops_view.active_view(win))
 
     c("file.open", "&Otevřít…", win.open_dialog, "Ctrl+O", doc=False, group="Soubor").setIconText("Otevřít")
     c("file.explorer", "Průzkumník: složky a náhledy PDF", win.show_explorer, "Ctrl+Shift+O", doc=False, group="Soubor").setIconText("Průzkumník")
@@ -93,12 +97,13 @@ def register(win):
     c("edit.keys", "Klávesové zkratky…", lambda: ops_misc.edit_keys(win), doc=False, group="Nastavení")
     c("edit.sendto", "Zástupci v „Odeslat do“ (Průzkumník)…", lambda: sendto_ui.manage(win), doc=False, group="Nastavení")
 
-    c("view.zoom_in", "Zvětšit", tabdo(lambda t: t.view.zoom_step(1)), ["Ctrl++", "Ctrl+=", "+"], group="Zobrazení").setIconText("+")
-    c("view.zoom_out", "Zmenšit", tabdo(lambda t: t.view.zoom_step(-1)), ["Ctrl+-", "-"], group="Zobrazení").setIconText("−")
-    c("view.actual", "Skutečná velikost (100 %)", tabdo(lambda t: t.view.set_zoom(1.0)), "Ctrl+1", group="Zobrazení")
-    c("view.fit_page", "Celá strana", tabdo(lambda t: t.view.set_fit("page")), "Ctrl+0", group="Zobrazení").setIconText("Strana")
-    c("view.fit_width", "Na šířku okna", tabdo(lambda t: t.view.set_fit("width")), "Ctrl+2", group="Zobrazení").setIconText("Šířka")
+    c("view.zoom_in", "Zvětšit", viewdo(lambda v: v.zoom_step(1)), ["Ctrl++", "Ctrl+=", "+"], group="Zobrazení").setIconText("+")
+    c("view.zoom_out", "Zmenšit", viewdo(lambda v: v.zoom_step(-1)), ["Ctrl+-", "-"], group="Zobrazení").setIconText("−")
+    c("view.actual", "Skutečná velikost (100 %)", viewdo(lambda v: v.set_zoom(1.0)), "Ctrl+1", group="Zobrazení")
+    c("view.fit_page", "Celá strana", viewdo(lambda v: v.set_fit("page")), "Ctrl+0", group="Zobrazení").setIconText("Strana")
+    c("view.fit_width", "Na šířku okna", viewdo(lambda v: v.set_fit("width")), "Ctrl+2", group="Zobrazení").setIconText("Šířka")
     c("view.facing", "Dvě strany vedle sebe", lambda on: ops_view.set_facing(win, on), "Ctrl+3", checkable=True, group="Zobrazení")
+    c("view.beside", "Dva dokumenty vedle sebe", lambda on: beside.toggle(win, on), "Ctrl+4", checkable=True, group="Zobrazení")
     for mode, label in (("normal", "Běžné"), ("sepia", "Sépie (šetří oči)"), ("dark", "Tmavé (obrácené)")):
         c(f"view.colors_{mode}", label, lambda m=mode: ops_view.set_colors(win, m), doc=False, group="Barvy čtení")
     c("view.organizer", "Organizér stránek", lambda on: ops_view.set_organizer(win, on), "F4", checkable=True, group="Zobrazení").setIconText("Organizér")
@@ -109,17 +114,19 @@ def register(win):
     c("view.menubar", "Řádek nabídek", lambda: ops_view.toggle_menubar(win), doc=False, group="Zobrazení")
     c("view.fullscreen", "Celá obrazovka", lambda: win.showNormal() if win.isFullScreen() else win.showFullScreen(), "F11", doc=False, group="Zobrazení")
 
-    c("go.first", "První strana", tabdo(lambda t: t.view.goto(0)), "Ctrl+Home", group="Přejít")
-    c("go.last", "Poslední strana", tabdo(lambda t: t.view.goto(t.vdoc.page_count - 1)), "Ctrl+End", group="Přejít")
-    c("go.next", "Další strana", tabdo(lambda t: t.view.goto(t.view.current + 1, record=False)), "Ctrl+Down", group="Přejít").setIconText("►")
-    c("go.prev", "Předchozí strana", tabdo(lambda t: t.view.goto(t.view.current - 1, record=False)), "Ctrl+Up", group="Přejít").setIconText("◄")
+    c("go.first", "První strana", viewdo(lambda v: v.goto(0)), "Ctrl+Home", group="Přejít")
+    c("go.last", "Poslední strana", viewdo(lambda v: v.goto(v.vdoc.page_count - 1)), "Ctrl+End", group="Přejít")
+    c("go.next", "Další strana", viewdo(lambda v: v.goto(v.current + 1, record=False)), "Ctrl+Down", group="Přejít").setIconText("►")
+    c("go.prev", "Předchozí strana", viewdo(lambda v: v.goto(v.current - 1, record=False)), "Ctrl+Up", group="Přejít").setIconText("◄")
     c("go.page", "Na stranu…", lambda: ops_view.goto_page(win), "Ctrl+G", group="Přejít")
-    c("go.back", "Zpět v historii skoků", tabdo(lambda t: t.view.back()), "Alt+Left", group="Přejít")
-    c("go.fwd", "Vpřed v historii skoků", tabdo(lambda t: t.view.forward()), "Alt+Right", group="Přejít")
+    c("go.back", "Zpět v historii skoků", viewdo(lambda v: v.back()), "Alt+Left", group="Přejít")
+    c("go.fwd", "Vpřed v historii skoků", viewdo(lambda v: v.forward()), "Alt+Right", group="Přejít")
     c("go.next_file", "Další PDF ve složce", lambda: win.open_neighbour(1), "Ctrl+PgDown", group="Přejít")
     c("go.prev_file", "Předchozí PDF ve složce", lambda: win.open_neighbour(-1), "Ctrl+PgUp", group="Přejít")
     c("go.next_tab", "Další záložka", lambda: win.tabs.setCurrentIndex((win.tabs.currentIndex() + 1) % max(1, win.tabs.count())), "Ctrl+Tab", group="Přejít")
     c("go.prev_tab", "Předchozí záložka", lambda: win.tabs.setCurrentIndex((win.tabs.currentIndex() - 1) % max(1, win.tabs.count())), "Ctrl+Shift+Tab", group="Přejít")
+    c("go.next_diff", "Další rozdíl mezi dokumenty", lambda: win.tell_beside("step", 1), "Alt+Down", doc=False, group="Přejít")
+    c("go.prev_diff", "Předchozí rozdíl mezi dokumenty", lambda: win.tell_beside("step", -1), "Alt+Up", doc=False, group="Přejít")
 
     c("page.rot_r", "Otočit doprava", lambda: ops_pages.rotate(win, 90), "R", group="Stránky").setIconText("Otočit")
     c("page.rot_l", "Otočit doleva", lambda: ops_pages.rotate(win, 270), "Shift+R", group="Stránky")
@@ -137,7 +144,8 @@ def register(win):
     c("tool.meta_clean", "Vymazat všechna metadata", lambda: tools_ui.clean_meta(win), group="Nástroje")
     c("tool.password", "Heslo a oprávnění…", lambda: tools_ui.set_password(win), group="Nástroje")
     c("tool.unlock", "Odstranit heslo a omezení", lambda: tools_ui.remove_password(win), group="Nástroje")
-    c("tool.compare", "Porovnat s jiným PDF…", lambda: tools_ui.compare(win), group="Nástroje")
+    c("tool.compare", "Porovnat s jiným PDF…", lambda: win.guarded("Porovnání se nepodařilo", beside.show, win, None, True), group="Nástroje")
+    c("tool.compare_look", "Porovnat vzhled stran s jiným PDF…", lambda: tools_ui.compare_look(win), group="Nástroje")
     # Jedno tlačítko místo OCR a převodu zvlášť (volba 6a, D-065): přečte, ukáže kontrolu, ukládá až pracovní kopie.
     c("tool.read", "Přečíst sken (OCR)", lambda: read_ui.start(win), "Ctrl+Shift+R", group="Nástroje")   # „OCR“ kvůli hledání v paletě
     c("tool.read_page", "Přečíst jen tuto stranu skenu", lambda: read_ui.start(win, scope="page"), group="Nástroje")
@@ -204,6 +212,24 @@ def page_menu(win) -> QMenu:
     _fill(win, m, ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract", "page.duplicate",
                    None, "edit.copy", "edit.cut", "edit.paste",
                    None, "page.insert", "page.replace", None, "file.export_images", "edit.copy_page_image"])
+    return m
+
+
+def tab_menu(win, index: int) -> QMenu:
+    """Pravé tlačítko na záložce."""
+    m, tab = QMenu(win), win.tabs.widget(index)
+    docs = win.all_tabs()
+    m.addAction("Zavřít", lambda: win.close_tab(win.tabs.indexOf(tab)))
+    m.addAction("Zavřít ostatní", lambda: win.close_others(tab)).setEnabled(any(t is not tab for t in docs))
+    if tab in docs:
+        m.addSeparator()
+        if tab is win.tab():
+            m.addAction(win.cmd["view.beside"])
+        else:
+            m.addAction("Ukázat vedle dokumentu, který je vpředu", lambda: beside.show(win, tab=tab)).setEnabled(win.tab() is not None)
+        m.addSeparator()
+        for text, fn in (("Otevřít umístění souboru", ops_view.reveal), ("Kopírovat cestu k souboru", ops_view.copy_path)):
+            m.addAction(text, lambda f=fn: f(win, tab)).setEnabled(bool(tab.path))
     return m
 
 

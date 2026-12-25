@@ -21,7 +21,16 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
 - **0.14.5** (`ab28658`, běh 51753647784, 2026-12-25 08:23 UTC, zip 111 MB (116 286 081 B), sha256
   `6ae802f13470f935c9f8805521371233fb45f16d8456e361fc473f69bd4e7fb0`): 662 testů ve Windows (254 s), start 973 ms první, další
   645 až 649 ms. Čísla posledního sestavení jsou ve větvi `ci-results` („prubezne“ se přepisuje).
-- **0.14.6**: oprava začernění polí formuláře (D-092), čísla ve větvi `ci-results`.
+- **0.14.6** (`af085bd`): oprava začernění polí formuláře (D-092).
+- **0.15.0**: dva dokumenty vedle sebe (D-093), čísla ve větvi `ci-results`.
+
+## Verze 0.15.0 – dva dokumenty vedle sebe (2026-12-25)
+
+Pravá polovina okna je v `ui/beside/` (`pane.py` polovina a společný posun, `diffs.py` seznam a značky), porovnání slov v
+`core/textdiff.py`. Hlavní okno o polovině ví jen přes `tell_beside(…)`; přání dlaždic jsou v `ui/render.py` pro každé zobrazení
+zvlášť. **Meze:** porovnává se jen text (skeny je třeba napřed přečíst); záhlaví, které na jedné straně chybí, se pozná jen u
+dokumentů se stejným počtem stran; text v tabulkách a sloupcích se porovnává v pořadí, v jakém ho má soubor zapsaný; přesun kratší
+než deset znaků se ukáže jako dva rozdíly.
 
 ## Verze 0.14.6 – začerněné pole formuláře (2026-12-25)
 
@@ -146,8 +155,11 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první jsou dva
-   dokumenty vedle sebe a úprava záložek. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.
+0a. **Rozdělané k 2026-12-25 08:52 UTC (přerušení na limitu):** 0.15.0 (dva dokumenty vedle sebe) je celá na větvi
+   `claude/project-thread-mrz4zj`, sada 711 testů prošla. Zbývá: sloučit do `main` (až doběhne sestavení 0.14.6, další push by ho
+   zrušil), ověřit běh ve Windows, doplnit čísla do „Vydané verze“, zapsat do dokumentu pro Ondřeje a do paměti projektu.
+1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
+   záložek a odkazů. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.
    **Průzkumník (3d)** – vydaný v 0.12.0; Ondřejův verdikt ke vzhledu dodatečně (snímky `nahled.yml` → `ci-nahled`),
    další nápady: velikost dlaždic kolečkem, tažení souborů vyzkoušet skutečnou myší ve Windows.
 2. **Volba k „Přečíst sken“:** vydáno tak, že se samo neuloží nic. Ondřej v jiném chatu týž den chtěl i ukládat kopii PDF

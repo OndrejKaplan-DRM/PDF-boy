@@ -62,7 +62,7 @@ class PaintMixin:
                 if 0 <= i < len(self._rects):
                     ref = self.vdoc.pages[i]
                     later.append((self.vdoc.sources[ref.src], ref.index, ref.rot, s, 0, 0))
-        self.r.want_tiles(want + later)
+        self.r.want_tiles(self, want + later)
         if self._band is not None:
             p.resetTransform()
             p.setPen(QPen(QColor(0, 0, 0x80), 1, Qt.PenStyle.DashLine))
@@ -78,6 +78,15 @@ class PaintMixin:
 
     def _paint_overlays(self, p: QPainter, i: int, dx: int, dy: int):
         m = None
+        marks = (self.marks or {}).get(i)                          # rozdíly proti druhému dokumentu (ui/beside)
+        if marks:
+            s = self.scale()
+            if self.r.mode != "dark":                              # jako zvýrazňovač: podklad se obarví, písmo zůstane černé
+                p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Multiply)
+            for box, col in marks:
+                p.fillRect(QRect(round(dx + box[0] * s), round(dy + box[1] * s), max(2, round((box[2] - box[0]) * s)),
+                                 max(2, round((box[3] - box[1]) * s))), col)
+            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
         if self.search is not None:
             hits = self.search.hits(i)
             if hits:

@@ -53,6 +53,8 @@ class PageView(InputMixin, TextMixin, PaintMixin, ObjectsMixin, QAbstractScrollA
         self._path: list = []                  # tah perem nebo čára, dokud se kreslí
         self._init_objects()
         self._rev = -1
+        self.laying = False                    # právě se rozvrhuje (posun při tom není posun od člověka)
+        self.marks: dict | None = None         # strana → [((x0, y0, x1, y1) na zobrazené straně v bodech, barva)]; rozdíly
         self.history: list[tuple[int, float]] = []
         self.hpos = -1
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -68,8 +70,8 @@ class PageView(InputMixin, TextMixin, PaintMixin, ObjectsMixin, QAbstractScrollA
     def set_doc(self, vdoc, page: int = 0, fy: float = 0.0):
         self.vdoc = vdoc
         self.sel = None
-        self._words.clear()
-        self._links.clear()
+        self.forget_text()
+        self._things.clear()
         self.history, self.hpos = [], -1
         self._cur = -1
         self.relayout(keep=False)
@@ -108,6 +110,13 @@ class PageView(InputMixin, TextMixin, PaintMixin, ObjectsMixin, QAbstractScrollA
         return max(ZOOM_MIN, min(ZOOM_MAX, zw))
 
     def relayout(self, keep: bool = True):
+        self.laying = True
+        try:
+            self._relayout(keep)
+        finally:
+            self.laying = False
+
+    def _relayout(self, keep: bool):
         if self.vdoc is None:
             self._rects = []
             self.viewport().update()
@@ -180,9 +189,28 @@ class PageView(InputMixin, TextMixin, PaintMixin, ObjectsMixin, QAbstractScrollA
         self.verticalScrollBar().setValue(round(y + fy * h))
         self.horizontalScrollBar().setValue(round(x + fx * w - vw / 2))
 
+    def spot(self, down: int) -> tuple[int, float] | None:
+        """Co je `down` pixelů pod horním okrajem okna: (strana, díl její výšky). V mezeře mezi stranami začátek té další."""
+        y = self.verticalScrollBar().value() + down
+        i = self._page_at_y(y)
+        if i < 0:
+            return None
+        _x, top, _w, h = self._rects[i]
+        return i, max(0.0, (y - top) / h)
+
+    def set_spot(self, i: int, fy: float, down: int):
+        """Posune dokument tak, aby místo (strana, díl výšky) bylo `down` pixelů pod horním okrajem okna."""
+        if self._rects:
+            _x, top, _w, h = self._rects[max(0, min(i, len(self._rects) - 1))]
+            self.verticalScrollBar().setValue(round(top + fy * h - down))
+
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self.relayout()
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self.r.want_tiles(self, [])            # schovaná záložka nebere čas té, která je vidět
 
     def _page_at_y(self, y: int) -> int:
         """První stránka, jejíž spodní okraj je pod y."""

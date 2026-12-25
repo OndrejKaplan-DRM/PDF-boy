@@ -31,6 +31,7 @@ class ObjectsMixin:
         self._ghost: QRect | None = None                           # kam se právě táhne
         self._things: dict = {}                                    # strana → (verze dokumentu, poznámky, pole)
         self.field_edit = None                                     # otevřené políčko formuláře
+        self.readonly = False                                      # pravá polovina okna (ui/beside): jen čtení
         for bar in (self.verticalScrollBar(), self.horizontalScrollBar()):
             bar.valueChanged.connect(lambda _v: self.place_field())
         self.pen_color = "#d81a1a"
@@ -100,6 +101,10 @@ class ObjectsMixin:
 
     def press_object(self, i: int, pos: QPoint) -> bool:
         """Stisk nad poznámkou nebo polem. True = myš si bere tenhle modul."""
+        if self.readonly:
+            if self.field_at(i, pos) or self.note_at(i, pos):
+                self.statusText.emit("Tady se jen čte. Upravovat dokument můžeš po „Prohodit“.")
+            return False
         self.close_field()
         if self._on_handle(i, pos):
             self._drag = ("object", i, pos, "size")
@@ -149,6 +154,8 @@ class ObjectsMixin:
 
     def object_cursor(self, i: int, pos: QPoint):
         """(kurzor, nápověda) nad poznámkou nebo polem; None = nic takového tu není."""
+        if self.readonly:
+            return None
         if self._on_handle(i, pos):
             return Qt.CursorShape.SizeFDiagCursor, ""
         f = self.field_at(i, pos)

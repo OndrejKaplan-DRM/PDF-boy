@@ -4,7 +4,7 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 
 ## Po noci 2026-12-25 (co proti placenému Acrobatu ještě chybí; pořadí podle toho, jak často si o to lidé píšou)
 
-- [ ] Dva dokumenty vedle sebe se společným posunem.
+- [x] Dva dokumenty vedle sebe se společným posunem a seznamem rozdílů textu (0.15.0, D-093).
 - [x] Vlastní tlačítka (0.14.2, levý pruh, D-082). Zbývá: skrýt výchozí tlačítka horní lišty po jednom.
 - [x] Paměť podpisů a razítek s průhledným papírem (0.14.1, D-080), i vyfocené mobilem (0.14.2). Zbývá: parafa na všechny strany naráz.
 - [ ] Úprava záložek (přejmenovat, přesunout, přidat z nadpisů) a odkazů.
@@ -14,7 +14,6 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 - [ ] Stejná velikost všech stran (A4) při slučování a tisku; záložka vytažená do vlastního okna; odškrtávání komentářů.
 - [x] Zdvojená strana skenu ukládá obrázek dvakrát (0.14.4, D-087).
 - [ ] Tabulky ze skenů: sloučené buňky ve Wordu a Excelu opravdu sloučit (dnes text leží v první z nich).
-- [ ] Porovnání dvou verzí: vedle obrazu i seznam změn v textu.
 - [ ] Mrtvý kód podle kontroly standardů: `convert.body_size`, `sendto.link_path`, `suite.takes`, `tools.office_to_pdf`,
       `convert_ui.outputs_exist`, `glyphs.clone` (ověřit, jestli je opravdu nikdo nevolá).
 
