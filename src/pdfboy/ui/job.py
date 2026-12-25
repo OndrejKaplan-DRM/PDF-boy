@@ -110,16 +110,20 @@ def cancel(win) -> None:
 
 
 def close(win) -> None:
-    """Hlavní okno končí: ukončit běh i s potomky (OCR-boy) a uklidit hned, časovač už by nedoběhl."""
+    """Okno končí: ukončit běh i s potomky (OCR-boy) a uklidit hned, časovač už by nedoběhl. Ve Windows drží končící proces soubory
+    ještě chvíli po ukončení, proto se to zkouší znovu, nejvýš dvě sekundy; jinak by v dočasné složce zůstala kopie dokumentu."""
     job = running(win)
     if not job:
         return
     job["cancelled"] = True
     kill_tree(job["proc"])
     job["proc"].waitForFinished(3000)
-    for key in ("tmp", "keep"):
-        if job.get(key):
-            remove_work(job[key])
+    end = time.monotonic() + 2
+    for folder in filter(None, (job.get("tmp"), job.get("keep"))):
+        remove_work(folder)
+        while os.path.isdir(folder) and time.monotonic() < end:
+            time.sleep(0.05)
+            remove_work(folder)
 
 
 def kill_tree(proc: QProcess) -> None:

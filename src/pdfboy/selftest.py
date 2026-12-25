@@ -368,8 +368,47 @@ def _narrow_step(app, win, pdf: str, step, shot, settle) -> None:
         settle()
 
 
+def _windows_step(app, win, out: str, step, settle) -> None:
+    """Dokument ve vlastním okně (0.19): vytáhnout, upravit a vrátit, dvakrát po sobě. Potřetí zůstane venku, ať se ověří i konec
+    programu se dvěma okny."""
+    from .ui import windows
+    try:
+        a, b = os.path.join(out, "okno A.pdf"), os.path.join(out, "okno B.pdf")
+        _make_pdf(a, 2)
+        _make_pdf(b, 4)
+        win.open_path(a)
+        tab = win.open_path(b)
+        count, got, ms = win.tabs.count(), [], []
+        for n in range(3):
+            t = time.perf_counter()
+            win.cmd.run("view.move_out")
+            other = windows.front(win.shared)
+            while time.perf_counter() - t < 8 and (not other.renderer.rendered or other.renderer.busy()):
+                app.processEvents()
+            ms.append(round((time.perf_counter() - t) * 1000))
+            tab = other.tab()
+            tab.vdoc.delete([0])                                   # neuložená úprava přejde s dokumentem
+            tab.refresh([0])
+            got.append((other is not win and other.isVisible(), other.renderer.rendered > 0, win.tabs.count() == count - 1, tab.vdoc.page_count))
+            if n == 0:
+                app.processEvents()
+                other.grab().save(os.path.join(out, "13_vlastni_okno.png"))
+            if n < 2:
+                other.cmd.run("view.move_other")
+                t = time.perf_counter()
+                while time.perf_counter() - t < 5 and len(win.shared.windows) > 1:
+                    app.processEvents()
+                got.append((len(win.shared.windows) == 1, win.tab().vdoc.name == "okno B.pdf", win.tabs.count() == count, win.tab().vdoc.page_count))
+                settle()
+        step("dokument do vlastního okna a zpátky, dvakrát po sobě, i s neuloženou úpravou",
+             got == [(True, True, True, 3), (True, True, True, 3), (True, True, True, 2), (True, True, True, 2), (True, True, True, 1)],
+             f"{got}; okno vidět za {ms} ms")
+    except Exception as e:
+        step("dokument do vlastního okna", False, f"{type(e).__name__}: {e}")
+
+
 def run(app, win, out: str) -> int:
-    from .ui import dialogs, ops, printing, tools_ui
+    from .ui import dialogs, ops, printing, tools_ui, windows
     os.makedirs(out, exist_ok=True)
     res: dict = {"ok": False, "steps": [], "errors": [], "times_ms": {}}
     dialogs.confirm_hook = lambda title, text: True
@@ -454,6 +493,7 @@ def run(app, win, out: str) -> int:
         _explorer_step(app, win, out, step, shot)
         _beside_step(app, win, out, step, shot, settle)
         _narrow_step(app, win, pdf, step, shot, settle)
+        _windows_step(app, win, out, step, settle)
         win.save_session()
         step("nastavení ve vlastní složce", os.path.isfile(os.path.join(win.cfg.folder, "stav.json")), win.cfg.folder)
         res["ok"] = not res["errors"]
@@ -461,7 +501,7 @@ def run(app, win, out: str) -> int:
         res["errors"].append(traceback.format_exc())
     with open(os.path.join(out, "selftest.json"), "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
-    win.close()
+    windows.quit_all(win)
     # Data schránky vložená z Pythonu maže Qt až po konci interpretu a proces by v Linuxu spadl (SIGSEGV v Shiboken).
     app.clipboard().clear()
     return 0 if res["ok"] else 1

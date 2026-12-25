@@ -34,6 +34,7 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 | „Přečíst sken“: jedno tlačítko → čtení → pracovní kopie → Uložit Word / Excel / PDF s textem | `ui/read_ui.py`, `tests/test_read_ui.py` (D-065); běh čtení `ui/ocr_ui.py`, okno `ui/convert_win.py` (stavba `ui/convert_build.py`) |
 | Práce na pozadí (spuštění procesu, průběh, zrušení, úklid) pro čtení i převod | `ui/job.py` (jediné místo, D-066) |
 | Operace z okna: uložit a sloučit / strany / zobrazení a hledání / strany mezi dokumenty | `ui/ops.py` / `ops_pages.py` / `ops_view.py` / `ops_tabs.py` |
+| Víc oken programu: přesun dokumentu, co mají okna společné, zavírání a konec programu | `ui/windows.py`, `tests/test_windows.py` (D-113) |
 | Průzkumník: záložka, strom, dlaždice / obsah složky a fronta náhledů / pracovní proces | `ui/explorer.py` / `ui/explorer_model.py` / `core/thumbs.py` (D-067) |
 | Příkazová řádka | `cli.py` → `VERBS` (OCR a převod `ocr_cli.py`) |
 | Pomocníci testů okna a přípravky `app`, `win`, `owin`, `work` | `tests/uihelp.py`, `tests/conftest.py` (mezi testy se nic neimportuje) |
@@ -108,6 +109,8 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
   `python packaging/testy.py --bez-pisem [soubory]`; skutečné šířky ve Windows ověřuje jen `--selftest`.
 - Stav běhů CI: `curl https://api.github.com/repos/OndrejKaplan-DRM/PDF-boy/actions/runs` (token `gh` v sandboxu neplatí). Push jen
   dokumentů (`docs/`, `*.md`, `.std/`) sestavení nespustí (filtr `paths` v `build.yml`). Konflikt v `docs/MAP.md` → znovu `std.py map`.
+- Výjimka nesmí utéct z `closeEvent` (ani z jiné události Qt) při `close()` volaném z Pythonu: PySide si nechá neplatnou obálku a pozdější
+  nesouvisející volání spadne. Úklid proto v `try` a chyba do `self.trouble` (`MainWindow.closeEvent`, D-113).
 - Ikony Acrobatu nekopírovat (patří Adobe, repo je veřejné): vlastní tahy v `ui/glyphs.py` v podobném stylu.
 
 ## Standardy

@@ -1,5 +1,20 @@
 # Změny
 
+## 0.19.0 – 2026-12-25 (dokument ve vlastním okně, i na druhém monitoru)
+
+**Záložku jde vytáhnout myší do vlastního okna.** Chyť ji a pusť mimo pruh záložek, třeba na druhém monitoru. Popisek u myši předem řekne,
+co se stane; nad jiným oknem programu do něj dokument přejde a návrat na pruh tažení zruší. Bez tažení: pravé tlačítko na záložce →
+Přesunout do vlastního okna, Zobrazení → Okna, nebo F10 a napsat „monitor“. Nové prázdné okno je Ctrl+N.
+
+**Nic se přitom neuloží ani neztratí.** Dokument přejde i s neuloženými úpravami, kroky zpět, místem čtení a přiblížením. Strany jde mezi
+okny kopírovat i táhnout. Tentýž soubor se neotevře dvakrát, program ukáže okno, ve kterém už je. Zavření jednoho okna se ptá jen na jeho
+dokumenty, konec programu (Ctrl+Q) jednou na všechny a Zrušit nechá otevřené všechno. Po příštím spuštění se okna vrátí na svá místa.
+
+**Zavření okna během čtení skenu po sobě uklidí hned.** Ve Windows mohla v dočasné složce zůstat kopie čteného dokumentu, dokud ji některé
+z dalších spuštění nesmazalo.
+
+Omezení: skeny se čtou a převádějí po jednom, i když je oken víc, a dokument, který se právě čte, přesunout nejde.
+
 ## 0.18.1 – 2026-12-25 (začerněné jméno přilepené k jinému slovu a v názvu dokumentu)
 
 **Jméno se pozná i bez mezery za titulem.** Upozornění „Začerněný údaj je i jinde“ hledalo jen samostatná slova a přešlo „MUDr.Pihovatý“,

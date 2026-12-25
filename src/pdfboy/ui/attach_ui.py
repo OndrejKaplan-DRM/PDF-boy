@@ -98,7 +98,7 @@ class AttachDialog(QDialog):
             for item, path in zip(items, paths):
                 path = path if len(items) == 1 else safeio.unique_path(path)
                 if ops._open_elsewhere(self.win, path):
-                    raise OSError("soubor je otevřený v tomhle okně, zvol jiné jméno")
+                    raise OSError("soubor je v programu otevřený, zvol jiné jméno")
                 safeio.atomic_write_bytes(path, attach.read(vdoc, item))
                 safeio.mark_foreign(path)
                 done.append(path)

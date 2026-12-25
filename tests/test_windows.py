@@ -1,11 +1,12 @@
 """Víc oken jednoho programu: dokument jde vytáhnout do vlastního okna a vrátit, nic se přitom neztratí ani neotevře dvakrát (D-113)."""
 import os
+import shutil
 
 import pymupdf
 import pytest
 import shiboken6
 import uihelp
-from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, QProcess, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication, QDialog
 from uihelp import copy_of, pump, settle, wait
@@ -385,6 +386,19 @@ def test_failed_cleanup_does_not_keep_the_window(win, pair, app, monkeypatch, ca
     assert isinstance(other.trouble, KeyError) and "zkouška" in capsys.readouterr().err
     assert win.shared.windows == [win] and not other.isVisible()
     settle(win, app)
+
+
+def test_work_folder_held_for_a_moment_is_still_removed(win, tmp_path, monkeypatch):
+    """Ve Windows drží ukončený proces soubory ještě chvíli: zavření okna to zkouší znovu a kopie dokumentu v dočasné složce nezůstane."""
+    work = tmp_path / "pdfboy-ocr-x"
+    work.mkdir()
+    (work / "dokument.pdf").write_bytes(b"x")
+    real, held = shutil.rmtree, [1, 2, 3]
+    monkeypatch.setattr(shutil, "rmtree", lambda folder, **how: held.pop() if held else real(folder, **how))
+    win.ocr_job = {"proc": QProcess(win), "tmp": str(work), "keep": ""}
+    job.close(win)
+    win.ocr_job = None
+    assert not held and not work.exists()
 
 
 def test_closed_window_is_freed(win, pair, app, monkeypatch):

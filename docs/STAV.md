@@ -49,6 +49,10 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
   `2a5fea2314c152419249753f3d055acf76e063c5d70eade98e2562baceacb914`): skrytí výchozích tlačítek, vzhled polí vyplněných webem, šetrné
   zmenšení černobílých skenů, začerněné jméno v adresách odkazů. 1 111 testů ve Windows (208 s), start 775 ms první, další 489 až 493 ms,
   zkouška sestavené aplikace 21 kroků.
+- **0.18.1** (`dae8346`, běh 51824938782, 2026-12-25 18:01 UTC, zip 111 MB (116 799 786 B), sha256
+  `ae53b04d04b1422f71643cb825ce904d41b4d7a3919560c285180698498488b9`): začerněné jméno přilepené k jinému slovu a v názvu dokumentu.
+  1 161 testů ve Windows (266 s; jeden napoprvé spadl pod zátěží: po zavření okna zůstala chvíli dočasná složka čtení, spraveno v 0.19.0),
+  start 823 ms první, další 538 až 554 ms, zkouška sestavené aplikace 21 kroků.
 
 ## Verze 0.15.0 – dva dokumenty vedle sebe (2026-12-25)
 
@@ -181,13 +185,16 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 18:00 UTC:** ve Windows ověřená je 0.18.0 (`49c49f3`), **0.18.1 se vydává** (push do `main`, ověřit `ci-results`:
-   `stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`). Obsahuje první díl návrhu 13 od vlákna rešerše (D-114): začerněné jméno
-   přilepené k jinému slovu, v názvu dokumentu a v dalších vlastnostech. Druhý díl přijde zvlášť (nový `core/unseen.py`: skryté a výchozí
-   hodnoty polí, popisy pro čtečky, adresy za tlačítky, jména vrstev), do té doby na `core/leftover.py` jinak nesahat.
-0b. **Na větvi `claude/project-thread-mrz4zj` je 0.19.0:** dokument ve vlastním okně (D-113, téma P23, `ui/windows.py`,
-   `tests/test_windows.py`). Do `main` až po celé sadě bez písem, zkoušce okna a náhodné práci s víc okny. Potom oprava odstavce (P6).
-   Návrh 12, kopírování poznámky a razítka mezi soubory, dělá vlákno rešerše.
+0a. **Stav k 2026-12-25 18:15 UTC:** ve Windows ověřená je 0.18.1 (`dae8346`), **0.19.0 se vydává** (push do `main`, ověřit `ci-results`:
+   `stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`, snímek `13_vlastni_okno.png`). Obsahuje dokument ve vlastním okně (D-113,
+   `ui/windows.py`) a úklid dočasné složky při zavření okna během čtení. Místně: celá sada bez písem 1 187 prošlo, zkouška okna 22 kroků
+   (končí se dvěma okny), náhodná práce s víc okny 16 387 akcí bez chyby.
+0b. **Čeká se na druhý díl návrhu 13** od vlákna rešerše (nový `core/unseen.py`: skryté a výchozí hodnoty polí, popisy pro čtečky, adresy
+   za tlačítky, jména vrstev); do té doby na `core/leftover.py` jinak nesahat. Návrh 12, kopírování poznámky a razítka mezi soubory, dělá
+   také vlákno rešerše.
+0c. **Na řadě:** spouštění cizích programů z hotového exe bez vlastních knihoven (upozornilo vlákno PicsVieweru, vzor je v jeho repu
+   `src/picsviewer/core/outside.py`): zdědí se `SetDllDirectoryW` a `QT_PLUGIN_PATH`, jiný program na Qt pak nemusí otevřít okno. Potom
+   oprava celého odstavce se zalomením (P6).
    Zkouška ve Windows bez vydání: posunout větev `vzhled-0.14` na nový stav a do zprávy commitu dát „[cela-sada]“, výsledek je ve větvi
    `ci-nahled` (`nahled/pytest_vse.txt`, snímky `nahled/moderni_125/`).
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava

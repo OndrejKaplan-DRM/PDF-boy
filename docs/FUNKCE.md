@@ -134,7 +134,8 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Zvýraznění jako tah fixou (nepravidelné, proměnlivě syté); rovné zvýraznění volbou v nastavení | ✔ |
 | Mazání ze seznamu naposledy otevřených (jeden soubor i celý seznam) | ✔ |
 | Stavový řádek: „start X s · otevření Y s“ trvale vpravo dole, počet komentářů (klik otevře seznam); O aplikaci s mediánem a nejdelším startem | ✔ |
-| Jedna instance: další soubor = nová záložka (pro F3 v Total Commanderu) | ◐ – bez testu |
+| Dokument ve vlastním okně: vytáhnout záložku myší (i na druhý monitor), vrátit, Ctrl+N nové okno; neuložené úpravy a kroky zpět přejdou s ním, okna se po spuštění vrátí | ✔ (0.19.0, D-113; `tests/test_windows.py`) |
+| Jedna instance: další soubor = nová záložka v naposled použitém okně (pro F3 v Total Commanderu) | ✔ (`tests/test_windows.py`) |
 | Příkazová řádka `PDFboy-cli.exe`: info, sloucit, rozdelit, vytahnout, otocit, zmensit, obrazky, text, bez-metadat | ✔ |
 | Přiřazení k příponě .pdf z aplikace | ✘ (ručně: Otevřít v programu → PDFboy.exe) |
 | Brožura, víc stran na list, kontrola shody PDF/A | ✘ (PDF/A se jen čte z metadat) |
