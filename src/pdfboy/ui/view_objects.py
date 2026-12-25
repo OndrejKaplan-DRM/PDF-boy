@@ -39,6 +39,12 @@ class ObjectsMixin:
         for bar in (self.verticalScrollBar(), self.horizontalScrollBar()):
             bar.valueChanged.connect(lambda _v: self.place_field())
         self.pen_color = "#d81a1a"
+        self._edited: tuple | None = None                          # (strana, obdélník), který se právě přepisuje v okně
+
+    def show_edited(self, row: int = 0, area=None):
+        """Orámuje text, který se právě opravuje; bez obdélníku rámeček zhasne."""
+        self._edited = (row, area) if area is not None else None
+        self.viewport().update()
 
     # ---------- co je na straně ----------
     def things(self, i: int) -> tuple[list, list]:
@@ -193,6 +199,11 @@ class ObjectsMixin:
 
     # ---------- vybraná poznámka ----------
     def paint_pick(self, p: QPainter):
+        if self._edited and self.vdoc is not None and self._edited[0] < len(self.vdoc.pages):
+            p.resetTransform()
+            p.setPen(QPen(QColor(0x1A, 0x73, 0xE8), 2))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRect(self.on_screen(*self._edited).adjusted(-4, -3, 4, 3))
         if not self.picked or self.vdoc is None:
             return
         i = self.picked["row"]

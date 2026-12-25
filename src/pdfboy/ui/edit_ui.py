@@ -6,7 +6,7 @@ import time
 import pymupdf
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QCursor
-from PySide6.QtWidgets import QInputDialog, QMenu
+from PySide6.QtWidgets import QMenu
 
 from ..core import annots, ranges
 from . import annot_ui, dialogs, tools_ui
@@ -17,7 +17,7 @@ COLORS = {"červená": (0.85, 0.1, 0.1), "modrá": (0.1, 0.3, 0.75), "zelená": 
 DRAW = {"draw_pen": "pero", "draw_line": "čára", "draw_arrow": "šipka", "draw_rect": "obdélník", "draw_ellipse": "elipsa"}
 KINDS = {"fix": "point", "stamp": "point", "crop": "rect", "draw_pen": "ink", "draw_line": "line", "draw_arrow": "line",
          "draw_rect": "rect", "draw_ellipse": "rect"}
-HINTS = {"fix": "Oprava textu: klikni na řádek, který chceš přepsat. Esc nástroj ukončí.",
+HINTS = {"fix": "Oprava textu: klikni na místo, které chceš přepsat. Esc nástroj ukončí.",
          "stamp": "Razítko: klikni na místo, kam patří. Pak ho jde myší posunout i smazat. Esc nástroj ukončí.",
          "crop": "Ořez: táhni myší obdélník, který má ze strany zůstat. Esc nástroj ukončí.",
          "draw_pen": "Pero: kresli tažením. Barvu a tloušťku změníš v Nástroje › Poznámky › Kreslení. Esc nástroj ukončí.",
@@ -25,7 +25,6 @@ HINTS = {"fix": "Oprava textu: klikni na řádek, který chceš přepsat. Esc n�
          "draw_arrow": "Šipka: táhni od začátku k místu, kam má ukazovat. Esc nástroj ukončí.",
          "draw_rect": "Obdélník: táhni myší přes oblast. Esc nástroj ukončí.",
          "draw_ellipse": "Elipsa: táhni myší přes oblast. Esc nástroj ukončí."}
-NOTHING = "Na tomhle místě není žádný text. Je-li strana naskenovaná, napřed ji nech přečíst (Přečíst sken)."
 
 
 def _done(win, tab, text: str, ms: int = 9000):
@@ -35,7 +34,7 @@ def _done(win, tab, text: str, ms: int = 9000):
 
 # ---------- oprava textu ----------
 def fix_text(win):
-    """Opraví řádky s označeným textem; bez označení zapne nástroj, kterým se na řádek klikne."""
+    """Opraví odstavec nebo řádky s označeným textem; bez označení zapne nástroj, kterým se na text klikne."""
     tab = win.tab()
     if not tab:
         return None
@@ -48,7 +47,7 @@ def fix_text(win):
 
 
 def fix_here(win):
-    """Opraví řádek pod otevřenou místní nabídkou; spuštěno odjinud se chová jako „Opravit text“."""
+    """Opraví text pod otevřenou místní nabídkou; spuštěno odjinud se chová jako „Opravit text“."""
     tab = win.tab()
     pos = getattr(tab.view, "menu_pos", None) if tab else None
     row = tab.view.page_at(pos) if pos is not None else -1
@@ -60,31 +59,8 @@ def _spot(p) -> pymupdf.Rect:
 
 
 def _fix(win, tab, row: int, rects: list):
-    from ..core import retype                                      # až při použití, start okna ho nepotřebuje
-    found = retype.text_at(tab.vdoc, row, rects)
-    if not found:
-        _msg(win, NOTHING)
-        return None
-    many = len(found["lines"]) > 1
-    new = _ask_line(win, "Opravit text", ("Celé řádky, jak jsou na straně" if many else "Celý řádek, jak je na straně")
-                    + ". Přepiš, co je potřeba; ostatní slova zůstanou, jak jsou:", found["text"])
-    if new is None or new == found["text"]:
-        return None
-    try:
-        res = retype.replace_text(tab.vdoc, found, new)
-    except Exception as e:
-        dialogs.error(win, "Text nejde opravit", str(e))
-        return None
-    tab.view.clear_selection()
-    _done(win, tab, "Text opraven." + (f" {res['pozn']}" if res["pozn"] else ""), 15000)
-    return res
-
-
-def _ask_line(win, title: str, label: str, text: str) -> str | None:
-    if annot_ui.text_hook is not None:
-        return annot_ui.text_hook(title)
-    new, ok = QInputDialog.getMultiLineText(win, title, label, text)
-    return new if ok else None
+    from . import fix_ui                                           # až při použití, start okna ho nepotřebuje
+    return fix_ui.fix(win, tab, row, rects)
 
 
 # ---------- razítka a kreslení ----------
@@ -374,7 +350,7 @@ def _set(win, tab, row: int, xref: int, value):
 def register(win):
     c = win.cmd.add
     c("edit.fix_text", "Opravit text na straně…", lambda: fix_text(win), "E", group="Úpravy")
-    c("edit.fix_here", "Opravit tento řádek…", lambda: fix_here(win), group="Úpravy")
+    c("edit.fix_here", "Opravit tenhle text…", lambda: fix_here(win), group="Úpravy")
     c("annot.stamp", "Razítko (schváleno, kopie, datum…)…", lambda: pick_stamp(win), group="Poznámky")
     for name, label in (("draw_pen", "Pero (volná kresba)"), ("draw_line", "Čára"), ("draw_arrow", "Šipka"), ("draw_rect", "Obdélník"),
                         ("draw_ellipse", "Elipsa")):

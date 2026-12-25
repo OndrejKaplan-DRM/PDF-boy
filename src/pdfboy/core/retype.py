@@ -51,7 +51,49 @@ def text_at(vdoc, row: int, rects: list, whole: bool = False) -> dict | None:
     if not picked:
         return None
     parts = reflow.blocks(page, every, picked, _level) if whole else picked
-    return {"row": row, "lines": picked, "blocks": parts, "text": "\n".join(p["text"] if isinstance(p, dict) else p.text for p in parts)}
+    letters = [_letters(p) for p in parts]
+    area = pymupdf.Rect(pymupdf.EMPTY_RECT())
+    for words in letters:
+        for word in words:
+            for box, back in word:
+                area |= (box * back).normalize()
+    return {"row": row, "blocks": parts, "text": "\n".join(p["text"] if isinstance(p, dict) else p.text for p in parts),
+            "at": _where(letters, rects), "area": area, "whole": any(not isinstance(p, dict) for p in parts)}
+
+
+def _letters(block) -> list[list[tuple]]:
+    """Ke každému písmenu textu bloku jeho místo: slova → [(obdélník ve směru řádku, otočení zpět na stranu)]."""
+    one = isinstance(block, dict)
+    level, out = _level(block["dir"] if one else block.rows[0].dir), []
+    for pieces in [[[w]] for w in block["words"]] if one else [[c.words for c in u] for u in block.units]:
+        word: list[tuple] = []
+        for k, piece in enumerate(pieces):
+            if k:
+                word.pop()                                         # rozdělovník na konci řádku v textu odstavce není
+            for w in piece:
+                xs = [(p * level).x for c, p in w["chars"] if not c.isspace()] + [w["x1"]]
+                word += [(pymupdf.Rect(a, w["y0"], max(a, b), w["y1"]), ~level) for a, b in zip(xs, xs[1:])]
+        out.append(word)
+    return out
+
+
+def _where(letters: list, rects: list) -> tuple[int, int]:
+    """Která písmena textu leží ve výběru (od, do). U kliknutí je to místo mezi písmeny, kam se kliklo (od = do)."""
+    inside, near, n = [], (1e9, 0), 0
+    for block in letters:
+        for word in block:
+            for box, back in word:
+                for r in rects:
+                    r = (pymupdf.Rect(r) * ~back).normalize()
+                    if min(box.y1, r.y1) - max(box.y0, r.y0) > 0.4 * min(box.height, r.height):
+                        mid, x = (box.x0 + box.x1) / 2, (r.x0 + r.x1) / 2
+                        if r.x0 <= mid <= r.x1:
+                            inside.append(n)
+                        near = min(near, (abs(x - mid), n + (x > mid)))
+                n += 1
+            n += 1                                                 # mezera, nebo konec řádku
+    click = all(max(pymupdf.Rect(r).width, pymupdf.Rect(r).height) < 4 for r in rects)
+    return (near[1], near[1]) if click or not inside else (inside[0], inside[-1] + 1)
 
 
 def _hit(ln: dict, rects: list) -> bool:

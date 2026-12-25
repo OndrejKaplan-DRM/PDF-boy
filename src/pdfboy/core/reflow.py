@@ -96,16 +96,28 @@ def _ruled(a: Row, b: Row, rules: list) -> bool:
 
 
 def _chain(rows: list[Row], pick: Row, rules: list) -> list[Row]:
-    """Řádky pod sebou ve stejném sloupci, písmu a řádkování, ke kterým patří pick. Čára mezi řádky je dělí."""
-    def linked(a: Row | None, b: Row | None, step: float) -> bool:
-        return (a is not None and b is not None and abs(a.size - b.size) <= 0.04 * a.size and not _in_table(rows, a) and not _in_table(rows, b)
-                and (not step or abs(b.y - a.y - step) <= 0.06 * step + 0.3) and not _ruled(a, b, rules))
-    out, step = [pick], 0.0
-    while len(out) < 300 and linked(out[-1], b := _below(rows, out[-1]), step):
-        step = step or b.y - out[-1].y
+    """Řádky pod sebou ve stejném sloupci, písmu a řádkování, ke kterým patří pick. Řádkování je nejmenší rozestup v okolí: větší
+    je mezera mezi odstavci. Dělí je i čára mezi řádky."""
+    def down(a: Row) -> Row | None:
+        b = _below(rows, a)
+        same = b is not None and abs(a.size - b.size) <= 0.04 * a.size and not _in_table(rows, a) and not _in_table(rows, b)
+        return b if same and not _ruled(a, b, rules) else None
+
+    def up(b: Row) -> Row | None:
+        return next((a for a in reversed(rows) if 0 < b.y - a.y < 2.6 * b.size and down(a) is b), None)
+
+    steps = []
+    for go in (down, up):
+        r = pick
+        for _ in range(2):
+            if (other := go(r)) is None:
+                break
+            steps.append(abs(other.y - r.y))
+            r = other
+    out, step = [pick], min(steps, default=0.0)
+    while len(out) < 300 and (b := down(out[-1])) and abs(b.y - out[-1].y - step) <= 0.06 * step + 0.3:
         out.append(b)
-    while len(out) < 300 and linked(a := next((r for r in reversed(rows) if r.y < out[0].y and _below(rows, r) is out[0]), None), out[0], step):
-        step = step or out[0].y - a.y
+    while len(out) < 300 and (a := up(out[0])) and abs(out[0].y - a.y - step) <= 0.06 * step + 0.3:
         out.insert(0, a)
     return out
 

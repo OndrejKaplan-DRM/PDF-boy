@@ -7,7 +7,7 @@ from PySide6.QtTest import QTest
 from uihelp import settle
 
 from pdfboy.core import annots
-from pdfboy.ui import annot_ui, edit_ui, menus
+from pdfboy.ui import annot_ui, edit_ui, fix_ui, menus
 
 A, B, C = "Vybraná poznámka", "Poznámka pod pravým klikem", "Zvýrazněná věta"
 
@@ -137,10 +137,10 @@ def test_failed_delete_does_not_claim_success(shown, monkeypatch):
     assert told == ["Poznámku nejde smazat"] and "Smazáno" not in win.statusBar().currentMessage()
 
 
-def test_fix_this_line_from_elsewhere_lets_the_user_click_the_line(shown, monkeypatch):
+def test_fix_text_here_from_elsewhere_lets_the_user_click_the_text(shown, monkeypatch):
     win, tab, right = shown
     asked = []
-    monkeypatch.setattr(edit_ui, "_ask_line", lambda _w, _t, _l, text: asked.append(text))
+    monkeypatch.setattr(fix_ui, "_ask", lambda _w, _t, options, pick, _text: (pick, asked.append(options[0]["text"])))
     right(tab.view.on_screen(0, pymupdf.Rect(80, 390, 90, 400)).center(), "edit.fix_here")
     assert asked == ["Text na strane 1"] and tab.tool_name is None
     win.cmd.run("edit.fix_here")
