@@ -86,8 +86,23 @@ def _covered(page, bars) -> list[tuple]:
                     if any((not ink.is_empty and abs(ink & r) > COVER * abs(ink)) or abs(box & r) > 0.5 * abs(box)
                            for r in near if box.intersects(r) or ink.intersects(r)):
                         mid = pymupdf.Rect(box.x0 + 0.4 * box.width, box.y0 + 0.4 * box.height, box.x1 - 0.4 * box.width, box.y1 - 0.4 * box.height)
-                        out.append((core if box.contains(core) else mid, ch))
+                        out.append((_spot(core if box.contains(core) else mid, box, near), ch))
     return out
+
+
+def _spot(core, box, bars):
+    """Ploška, kterou se písmeno smaže, jen z toho, co leží pod pruhem. Střed velkého šikmého písmene (vodoznak přes stranu) bývá
+    mimo pruh na cizím textu a vzal by ho s sebou. MuPDF smaže písmeno, kterému se ploška dotkne vnitřku rámečku (bez desetiny
+    na každé straně)."""
+    best = max((core & r for r in bars), key=abs)
+    if not best.is_empty:
+        return best
+    w, h = box.width, box.height
+    part = max(((box + (0.12 * w, 0.12 * h, -0.12 * w, -0.12 * h)) & r for r in bars), key=abs)
+    if part.is_empty:
+        return core
+    x, y, a, b = (part.x0 + part.x1) / 2, (part.y0 + part.y1) / 2, min(0.5, part.width / 4), min(0.5, part.height / 4)
+    return pymupdf.Rect(x - a, y - b, x + a, y + b)
 
 
 def _legible(copy, letters) -> list:
@@ -106,6 +121,22 @@ def _legible(copy, letters) -> list:
     return [ch for ch in letters if not nothing(ch)]
 
 
+def _rounded(path) -> bool:
+    """Rámeček se zaoblenými rohy (políčka daňových tiskopisů): čtyři oblouky v rozích a mezi nimi strany."""
+    kinds = [it[0] for it in path["items"]]
+    if kinds.count("c") != 4 or not 2 <= kinds.count("l") <= 4 or len(kinds) > 8:
+        return False
+    b = path["rect"]
+
+    def side(p):
+        return min(abs(p.x - b.x0), abs(p.x - b.x1)) < 0.5, min(abs(p.y - b.y0), abs(p.y - b.y1)) < 0.5
+    for it in path["items"]:
+        (ax, ay), (bx, by) = side(it[1]), side(it[-1])
+        if not (ax or ay) or not (bx or by) or (it[0] == "l" and not (ax and bx or ay and by)):
+            return False                                     # konec mimo obvod nebo úhlopříčka
+    return True
+
+
 def _hides(paths, r):
     """Mají kresby, které pruh jen protíná, pod ním vlastní tvar, ze kterého by šlo něco vyčíst? (křivka, nebo víc konců čar
     a rohů dohromady: sloupce grafu, písmena z čar). Čára, která pruhem jen prochází, je vidět po obou stranách a nic neprozradí."""
@@ -113,7 +144,7 @@ def _hides(paths, r):
     for path in paths:
         if not path["rect"].intersects(r) or r.contains(path["rect"]):
             continue
-        for it in path["items"]:
+        for it in [("re", path["rect"])] if _rounded(path) else path["items"]:
             if it[0] == "c":
                 xs, ys = [p.x for p in it[1:5]], [p.y for p in it[1:5]]
                 if min(xs) < r.x1 and max(xs) > r.x0 and min(ys) < r.y1 and max(ys) > r.y0:
@@ -255,10 +286,15 @@ def _sweep(page, rects, **what) -> None:
 
 
 def _clear_notes(page, bars, gone) -> None:
-    """Psaný text, pole formuláře, poznámky a odkazy pod pruhem."""
+    """Psaný text, pole formuláře, poznámky a odkazy pod pruhem. Vyprázdní se i jejich objekty: vede na ně také strom značek
+    (přístupné PDF) a pořadí výpočtů, takže by hodnota pole nebo text poznámky v souboru zůstaly."""
+    doc = page.parent
+    before = {x for x, _kind, _name in doc.page_annot_xrefs(page.number)}
     for kind in _goes_too(page, bars, gone):
         for a in kind:
             page.delete_widget(a) if isinstance(a, pymupdf.Widget) else page.delete_annot(a)
+    for x in before - {x for x, _kind, _name in doc.page_annot_xrefs(page.number)}:          # i odpovědi smazané s poznámkou
+        doc.update_object(x, "<<>>")
     for ln in page.get_links():
         if _over((pymupdf.Rect(ln["from"]) * page.derotation_matrix).normalize(), bars):       # odkazy jsou v otočené straně
             page.delete_link(ln)
@@ -273,11 +309,17 @@ def _tidy(page) -> None:
 
 
 def _clear_drawings(page, bars, paths) -> None:
-    """Obraz a kresba pod celým pruhem."""
-    secret, strokes = any(_hides(paths, r) for r in bars), _strokes(paths, bars)
-    _sweep(page, bars, images=pymupdf.PDF_REDACT_IMAGE_PIXELS, text=pymupdf.PDF_REDACT_TEXT_NONE,
-           graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED if secret else pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED)
-    if strokes and not secret:
+    """Obraz a kresba pod celým pruhem. Kde pruh protíná tvar, ze kterého by šlo něco vyčíst, mizí každá kresba, které se dotkne."""
+    secret = [r for r in bars if _hides(paths, r)]
+    plain = [r for r in bars if r not in secret]
+    strokes = _strokes(paths, plain)
+    if plain:
+        _sweep(page, plain, images=pymupdf.PDF_REDACT_IMAGE_PIXELS, text=pymupdf.PDF_REDACT_TEXT_NONE,
+               graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED)
+    if secret:
+        _sweep(page, secret, images=pymupdf.PDF_REDACT_IMAGE_PIXELS, text=pymupdf.PDF_REDACT_TEXT_NONE,
+               graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED)
+    if strokes:
         with leading.blunt_corners(page):
             _sweep(page, strokes, images=pymupdf.PDF_REDACT_IMAGE_NONE, text=pymupdf.PDF_REDACT_TEXT_NONE,
                    graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED)
@@ -374,7 +416,7 @@ def _finalize_page(page) -> tuple[int, bool]:
     _clear_drawings(page, bars, paths)
     _tidy(page)
     # kopie obsahu mimo stranu: uložený náhled a soukromá data programu, který PDF vyrobil (Illustrator tam má celý originál)
-    for key in ("Thumb", "PieceInfo"):
+    for key in ("Thumb", "PieceInfo", "Metadata"):
         if page.parent.xref_get_key(page.xref, key)[0] != "null":
             page.parent.xref_set_key(page.xref, key, "null")
     picture = _verify(page, bars)
@@ -396,6 +438,7 @@ def finalize_redactions(doc: pymupdf.Document, pictures: list | None = None) -> 
     if done:
         _unspeak(doc, done)
         catalog.drop_xfa(doc)
+        catalog.prune_form(doc)                              # hodnotu má i pole nad políčky, když je jich víc
         if doc.xref_get_key(doc.pdf_catalog(), "PieceInfo")[0] != "null":
             doc.xref_set_key(doc.pdf_catalog(), "PieceInfo", "null")
     return total

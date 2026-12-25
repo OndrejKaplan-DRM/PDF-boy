@@ -197,8 +197,8 @@ def prune_form(doc) -> None:
     cat = doc.pdf_catalog()
     kind, val = doc.xref_get_key(cat, "AcroForm")
     form, prefix = (int(val.split()[0]), "") if kind == "xref" else (cat, "AcroForm/")
-    fields = refs(doc, form, prefix + "Fields")
-    if not fields:
+    fields, order = refs(doc, form, prefix + "Fields"), refs(doc, form, prefix + "CO")
+    if not fields and not order:
         return
     live: set[int] = set()
     for i in range(doc.page_count):
@@ -206,8 +206,8 @@ def prune_form(doc) -> None:
 
     def keep(x: int, depth: int = 0) -> bool:
         kids = refs(doc, x, "Kids")
-        if not kids or depth > 20:
-            return x in live or doc.xref_get_key(x, "Subtype")[1] != "/Widget"
+        if not kids or depth > 20:                                 # prázdný seznam: políčka byla a jsou smazaná
+            return x in live or (doc.xref_get_key(x, "Subtype")[1] != "/Widget" and doc.xref_get_key(x, "Kids")[0] != "array")
         good = [k for k in kids if keep(k, depth + 1)]
         if len(good) != len(kids):
             doc.xref_set_key(x, "Kids", array(good))
@@ -216,9 +216,8 @@ def prune_form(doc) -> None:
     good = [f for f in fields if keep(f)]
     if len(good) != len(fields):
         doc.xref_set_key(form, prefix + "Fields", array(good))
-    order = refs(doc, form, prefix + "CO")
-    if order:
-        doc.xref_set_key(form, prefix + "CO", array([x for x in order if x in live]))
+    if order:                                                      # pole s více políčky v seznamech stran samo není
+        doc.xref_set_key(form, prefix + "CO", array([x for x in order if x in live or refs(doc, x, "Kids")]))
 
 
 # ---------- popisky stran ----------

@@ -1,5 +1,14 @@
 # Změny
 
+## 0.14.6 – 2026-12-25 (začerněné pole formuláře nezůstane nikde)
+
+**Začerněné pole formuláře zmizí ze souboru i tehdy, když na něj vede odkaz odjinud než ze strany** (závažná chyba 0.14.5 a starších).
+Týká se přístupných PDF z Acrobatu (strom značek), formulářů s vlastními výpočty a polí s víc políčky: na straně nebylo nic vidět, ale
+hodnota v souboru zůstala. Totéž platí pro psaný text a poznámky. **Takové soubory začerni znovu z originálu.**
+
+Začernění přes zaoblený roh políčka daňového tiskopisu už nesmaže barevné pozadí celé strany a velké písmeno šikmého vodoznaku nevezme
+s sebou slovo, které leží vedle pruhu.
+
 ## 0.14.5 – 2026-12-25 (začernění až do posledního tahu, zaheslované dokumenty)
 
 **Začernění odstraní i to, co pod pruhem dřív zůstávalo v souboru** (opravené závažné chyby 0.14.4 a starších). Na straně nebylo nic

@@ -21,6 +21,13 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
 - **0.14.5** (`ab28658`, běh 51753647784, 2026-12-25 08:23 UTC, zip 111 MB (116 286 081 B), sha256
   `6ae802f13470f935c9f8805521371233fb45f16d8456e361fc473f69bd4e7fb0`): 662 testů ve Windows (254 s), start 973 ms první, další
   645 až 649 ms. Čísla posledního sestavení jsou ve větvi `ci-results` („prubezne“ se přepisuje).
+- **0.14.6**: oprava začernění polí formuláře (D-092), čísla ve větvi `ci-results`.
+
+## Verze 0.14.6 – začerněné pole formuláře (2026-12-25)
+
+Začerněné pole nebo psaný text zůstaly v souboru i s hodnotou, když na ně vedl odkaz odjinud než ze strany: strom značek (přístupné
+PDF z Acrobatu), pořadí výpočtů, pole s více políčky pod sebou. Našlo a opravilo vlákno rešerše (D-092, `tests/test_redact_forms.py`).
+**Soubory k novému začernění z originálu:** přístupné nebo počítané formuláře začerněné ve verzi do 0.14.5.
 
 ## Verze 0.14.5 – začernění až do posledního tahu, zaheslované dokumenty (2026-12-25)
 
