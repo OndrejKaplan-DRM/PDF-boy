@@ -67,6 +67,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Strany mezi dokumenty přes schránku: Ctrl+C a Ctrl+X v organizéru nebo v náhledech stran, Ctrl+V za označenou nebo aktuální stranu (bez dokumentu vznikne nový); zdroj jde mezitím zavřít | ✔ (0.10.0, D-063; `tests/test_pages_clip.py`, krok zkoušky sestavené aplikace) |
 | Strany mezi dokumenty tažením: nad pruhem záložek se záložka pod kurzorem přepne, puštěné strany se zkopírují (ve zdroji zůstanou) | ✔ (0.10.0, D-063) – v testech napodobenými událostmi; skutečné tažení myší ve Windows ještě nikdo nezkusil |
 | Víc souborů přetažených do okna: Sloučit do jednoho (podle jména) / Otevřít každý zvlášť / Storno; „Příště se neptat“ | ✔ (0.10.0, D-062) |
+| Poškozené PDF (přerušené kopírování, chybějící strana, špatný počet stran): otevře se, jde upravit i uložit, žlutý pruh řekne, kolik stran chybí; soubor na disku se nemění | ✔ `test_pagetree.py` (0.19.2, D-117) |
 
 ## Převod do Wordu a Excelu (0.6.0, D-041)
 

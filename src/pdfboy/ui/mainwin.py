@@ -153,7 +153,7 @@ class MainWindow(FindMixin, QMainWindow):
         tab.apply_state(st)
         self.cfg.add_recent(path)
         self.watcher.addPath(path)
-        if vdoc.main and vdoc.main.doc.is_repaired:
+        if vdoc.main and vdoc.main.damaged:
             self.statusBar().showMessage("Soubor byl poškozený, podařilo se ho načíst v opraveném stavu.", 8000)
         self.open_ms = round((time.perf_counter() - t0) * 1000)      # ukáže se ve stavovém řádku (chrome.show_times)
         # až po vykreslení (a bez odkazu na záložku): formulář jen pro Adobe Reader? rozbitý sken?

@@ -102,7 +102,7 @@ def start(win, options: dict | None = None):
         return
     vdoc = tab.vdoc
     tmp = tempfile.mkdtemp(prefix="pdfboy-prevod-")                # model pro okno, případně rozdělaný dokument
-    if tab.path and vdoc.is_identity() and not vdoc.dirty and not ocr_ui.is_image(tab):
+    if vdoc.on_disk() and not ocr_ui.is_image(tab):
         src = tab.path
     else:                                                          # rozdělaný dokument nebo obrázek: převést aktuální stav
         src = os.path.join(tmp, "dokument.pdf")

@@ -25,13 +25,14 @@ class Source:
     """Jeden otevřený zdrojový soubor (vždy jako PDF; obrázky a jiné formáty se převedou)."""
 
     def __init__(self, path: str, doc: pymupdf.Document, *, data: bytes | None = None,
-                 password: str | None = None, kind: str = "pdf"):
+                 password: str | None = None, kind: str = "pdf", lost: int | None = None):
         self.path = path
         self.doc = doc
-        self.data = data            # původní bajty (None = otevřeno z disku, soubor je zamčený)
+        self.data = data            # původní bajty, u poškozeného souboru srovnané (None = otevřeno z disku, soubor je zamčený)
         self.password = password
         self.kind = kind            # "pdf" | "image" | COPY | jiný původní formát
         self.encrypted = is_encrypted(doc)
+        self.lost = lost            # kolik stran v poškozeném souboru chybí (0 = jen srovnaný seznam stran, None = byl v pořádku)
         self.modified = False       # změněn obsah zdroje (poznámky, oprava textu…), ne jen pořadí stránek
         self.pinned = kind == COPY  # může mít odkazy, které vedou na strany jiných zdrojů (core/links.py)
         self.hard = 0               # úpravy, které neumí krok zpět (jen starší cesty); roste s každou
@@ -41,6 +42,10 @@ class Source:
             self.size, self.mtime = st.st_size, st.st_mtime
         except OSError:
             self.size, self.mtime = (len(data) if data else 0), 0.0
+
+    @property
+    def damaged(self) -> bool:
+        return self.doc.is_repaired or self.lost is not None
 
     @property
     def synthetic(self) -> bool:

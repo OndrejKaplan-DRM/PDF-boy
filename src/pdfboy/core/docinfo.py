@@ -333,8 +333,9 @@ def space_breakdown(doc: pymupdf.Document, max_xrefs: int = 400000) -> list[tupl
     return sorted(((k, v) for k, v in cats.items() if v), key=lambda kv: -kv[1])
 
 
-def collect(doc: pymupdf.Document, path: str | None = None, *, deep: bool = False) -> list[tuple[str, list[tuple[str, str]]]]:
-    """Vrátí [(oddíl, [(vlastnost, hodnota)])]. deep=True spočítá i pomalejší části (rozpad místa)."""
+def collect(doc: pymupdf.Document, path: str | None = None, *, deep: bool = False,
+            lost: int | None = None) -> list[tuple[str, list[tuple[str, str]]]]:
+    """Vrátí [(oddíl, [(vlastnost, hodnota)])]. deep=True spočítá i pomalejší části (rozpad místa). lost viz Source.lost."""
     sec: list[tuple[str, list[tuple[str, str]]]] = []
     f: list[tuple[str, str]] = []
     if path and os.path.exists(path):
@@ -353,7 +354,8 @@ def collect(doc: pymupdf.Document, path: str | None = None, *, deep: bool = Fals
         d.append(("Rozměr stran", sizes[0][0]))
     else:
         d.append(("Rozměry stran", "smíšené: " + "; ".join(f"{n}× {s}" for s, n in sizes[:6])))
-    d += [("Textová vrstva", text_layer(doc)), ("Opraven při načtení", "ano (soubor byl poškozený)" if doc.is_repaired else "ne")]
+    d += [("Textová vrstva", text_layer(doc)), ("Opraven při načtení", "ne" if lost is None and not doc.is_repaired else
+                                                 f"ano (soubor byl poškozený{', chybějících stran: ' + str(lost) if lost else ''})")]
     flag = pdfa_flag(doc)
     if flag:
         d.append(("Archivní formát", flag))

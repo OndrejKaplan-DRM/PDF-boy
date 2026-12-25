@@ -282,7 +282,7 @@ def start(win, options: dict | None = None, replace: bool = False):
     # Složka, která běh přežije: model pro kontrolu a převod do Wordu (a rozdělaný dokument, který pracovní kopie ukazuje
     # vlevo). Smaže ji okno výsledku, když se kontrola neotevře, jinak pracovní kopie při zavření.
     keep = tempfile.mkdtemp(prefix="pdfboy-prevod-") if who == "ocrboy" else ""
-    built = not (tab.path and vdoc.is_identity() and not vdoc.dirty) or is_image(tab)
+    built = not vdoc.on_disk() or is_image(tab)
     if built:                                                      # rozdělaný dokument nebo obrázek: rozpoznat aktuální stav
         src = os.path.join(keep or tmp, "dokument.pdf")            # (obrázek se tím převede na PDF – kopie s textem je PDF)
         vdoc.build().save(src)

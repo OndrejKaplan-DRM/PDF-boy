@@ -7,10 +7,8 @@ import json
 import os
 import sys
 
-import pymupdf
-
 from .core import docinfo, ranges, safeio, tools
-from .core.vdoc import VDoc
+from .core.vdoc import NeedsPassword, VDoc, WrongPassword, open_source
 
 
 def _expand(items: list[str]) -> list[str]:
@@ -40,11 +38,12 @@ def _keep(path: str) -> str:
 
 # ---------- slovesa: každé má svou funkci; vrací kód ukončení (None = v pořádku) ----------
 def _info(a) -> int | None:
-    doc = pymupdf.open(a.pdf)
-    if doc.needs_pass and not doc.authenticate(a.heslo or ""):
+    try:
+        src = open_source(a.pdf, a.heslo or None)
+    except (NeedsPassword, WrongPassword):
         print("Soubor je zaheslovaný (--heslo).", file=sys.stderr)
         return 2
-    print(docinfo.as_text(docinfo.collect(doc, a.pdf, deep=True)))
+    print(docinfo.as_text(docinfo.collect(src.doc, a.pdf, deep=True, lost=src.lost)))
 
 
 def _sloucit(a) -> None:

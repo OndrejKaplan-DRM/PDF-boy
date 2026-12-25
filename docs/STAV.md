@@ -188,12 +188,11 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 18:35 UTC:** ve Windows ověřená je 0.19.0 (`e1b7370`), **0.19.1 se vydává** (push do `main`, ověřit `ci-results`:
-   `stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`). Obsahuje začerněný údaj na skrytých místech (D-116, `core/unseen.py`, návrh
-   vlákna rešerše), hledání v celém dokumentu s průběhem a poznámky bez vlastního objektu (D-115, `owners.settle`).
-0b. **Rozdělané nápady kolem poškozených souborů:** strana, která v souboru chybí (dokument se otevře, ale neuloží: „cycle in page tree“),
-   a `/Count` větší než skutečný počet stran (neotevře se). Oprava stromu stran patří do `vdoc.open_source` vedle `owners.settle`.
-   Návrh 12, kopírování poznámky a razítka mezi soubory, dělá vlákno rešerše.
+0a. **Stav k 2026-12-25 18:45 UTC:** ve Windows ověřená je 0.19.0 (`e1b7370`). **0.19.1** (`f3b3077`, začerněný údaj na skrytých místech,
+   D-115, D-116) je v `main` a ve Windows se sestavuje; ověřit `ci-results` (`stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`).
+   **0.19.2** (poškozený seznam stran, D-117, `core/pagetree.py`, `tests/test_pagetree.py`) je hotová na větvi
+   `claude/project-thread-mrz4zj`; vydat až po dokončení běhu 0.19.1 (další push do `main` běžící sestavení zruší).
+0b. Návrh 12, kopírování poznámky a razítka mezi soubory, dělá vlákno rešerše.
 0c. **Na řadě:** spouštění cizích programů z hotového exe bez vlastních knihoven (upozornilo vlákno PicsVieweru, vzor je v jeho repu
    `src/picsviewer/core/outside.py`): zdědí se `SetDllDirectoryW` a `QT_PLUGIN_PATH`, jiný program na Qt pak nemusí otevřít okno. Potom
    oprava celého odstavce se zalomením (P6).

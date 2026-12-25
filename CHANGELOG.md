@@ -1,5 +1,14 @@
 # Změny
 
+## 0.19.2 – 2026-12-25 (poškozené PDF, ve kterém chybí strana)
+
+**Soubor s poškozeným seznamem stran se otevře, jde upravit i uložit.** Vzniká přerušeným kopírováním a někdy při slučování jiným
+programem. Dřív se takový soubor neotevřel („bad page number“), nebo se otevřel a skončil při ukládání chybou „cycle in page tree“. Když
+byl v něm počet stran menší než skutečnost, strany navíc se nezobrazily a v uložené kopii chyběly bez jediného slova.
+
+**Je vidět, kolik stran chybí.** Žlutý pruh nad dokumentem: „Soubor je poškozený, chybí v něm 1 strana z 6.“ Totéž řekne vložení takového
+souboru do jiného dokumentu a okno Info. Poškozený soubor na disku se otevřením nemění.
+
 ## 0.19.1 – 2026-12-25 (začerněný údaj i tam, kde na straně není vidět)
 
 **„Začerněný údaj je i jinde“ hledá i na skrytých místech.** V textu za ořezem strany nebo mimo papír, ve vypnuté vrstvě, ve skrytých a

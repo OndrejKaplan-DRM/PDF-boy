@@ -11,7 +11,7 @@ from typing import Iterable, NamedTuple
 
 import pymupdf
 
-from . import assemble, catalog, owners, safeio
+from . import assemble, catalog, owners, pagetree, safeio
 from .savecheck import ink, verify_saved
 from .source import COPY, IMAGE_EXT, NeedsPassword, Source, WrongPassword, file_ext, image_to_pdf, is_encrypted  # noqa: F401 – berou se odsud
 
@@ -58,8 +58,14 @@ def open_source(path: str, password: str | None = None, *, fit_a4: bool = False,
         if not doc.authenticate(password):
             doc.close()
             raise WrongPassword(path)
+    if (lost := pagetree.mend(doc)) is not None:
+        data = pagetree.rewritten(doc, pymupdf.PDF_ENCRYPT_KEEP if is_encrypted(doc) else pymupdf.PDF_ENCRYPT_NONE)
+        doc.close()
+        doc = pymupdf.open(stream=data, filetype="pdf")
+        if password is not None:
+            doc.authenticate(password)
     owners.settle(doc)
-    return Source(path, doc, data=data, password=password)
+    return Source(path, doc, data=data, password=password, lost=lost)
 
 
 class VDoc:
@@ -208,6 +214,10 @@ class VDoc:
         """Stránky jsou přesně hlavní zdroj v původním pořadí a bez otočení."""
         n = self.sources[0].doc.page_count if self.sources else 0
         return len(self.pages) == n and all(p == PageRef(0, i) for i, p in enumerate(self.pages))
+
+    def on_disk(self) -> bool:
+        """Je v okně přesně to, co v souboru? Pak ho převod i čtení dostane rovnou, jinak se jim sestaví kopie."""
+        return bool(self.path and self.main and self.main.lost is None and self.is_identity() and not self.dirty)
 
     def file_source(self) -> Source | None:
         """Soubor na disku, ke kterému dokument patří. Po uložení je to nový soubor, ne ten, ze kterého se strany berou."""

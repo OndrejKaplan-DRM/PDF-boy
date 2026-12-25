@@ -1,5 +1,6 @@
-"""Soubory, u kterých je na straně jen zástupná zpráva: formulář Adobe XFA („Please wait…“) ukáže jen Adobe Reader, v portfoliu
-jsou dokumenty uvnitř jako přílohy. Člověk čeká a nic se neděje, proto to PDF-boy řekne česky ve žlutém pruhu a nabídne, co s tím."""
+"""Soubory, ve kterých není všechno vidět: formulář Adobe XFA („Please wait…“) ukáže jen Adobe Reader, v portfoliu jsou dokumenty
+uvnitř jako přílohy, v poškozeném souboru chybí strany. Člověk čeká a nic se neděje, nebo o ničem neví; PDF-boy to proto řekne česky
+ve žlutém pruhu a nabídne, co s tím."""
 from __future__ import annotations
 
 import os
@@ -15,15 +16,16 @@ FREE = " Adobe Reader je zdarma na get.adobe.com/cz/reader."
 LEFT = ("V souboru je jen zpráva „Please wait…“. Formulář Adobe XFA, ke kterému patřila, v něm není: ztratí se při sloučení "
         "nebo uložení jiným programem. Vyžádej si původní soubor.")
 BOX = "Tohle je „portfolio“ PDF: jen obal, vlastní dokumenty jsou uvnitř jako přílohy. Acrobat na ně nepotřebuješ."
+HOLE = "Soubor je poškozený, chybí v něm {gone} z {whole}. Stáhni ho nebo si ho vyžádej znovu. Na disku zůstal, jak byl."
 
 
 def kind(tab) -> str:
-    """„xfa“ = formulář jen pro Adobe Reader, „left“ = zbyla po něm jen zpráva, „box“ = obal na soubory, prázdné = obyčejný dokument.
-    Zjišťuje se jednou."""
+    """„xfa“ = formulář jen pro Adobe Reader, „left“ = zbyla po něm jen zpráva, „box“ = obal na soubory, „hole“ = v souboru chybí
+    strany, prázdné = obyčejný dokument. Zjišťuje se jednou."""
     if not hasattr(tab, "_xfa"):
         doc = tab.vdoc.main.doc if tab.vdoc.opened and tab.vdoc.main else None
-        tab._xfa = "" if doc is None else "xfa" if catalog.reader_only(doc) else "box" if attach.portfolio(doc) else \
-            "left" if _leftover(doc) else ""
+        tab._xfa = "" if doc is None else "hole" if tab.vdoc.main.lost else "xfa" if catalog.reader_only(doc) else \
+            "box" if attach.portfolio(doc) else "left" if _leftover(doc) else ""
     return tab._xfa
 
 
@@ -56,7 +58,11 @@ def hint(win) -> bool:
     if not tab or jobs.running(win) or getattr(tab, "_note_dismissed", False) or not kind(tab):
         return False
     exe = adobe() if tab._xfa == "xfa" else None
-    if tab._xfa == "left":
+    if tab._xfa == "hole":
+        from .ops import plural
+        n = tab.vdoc.main.lost
+        win.ocr_bar.note(HOLE.format(gone=plural(n), whole=n + tab.vdoc.main.doc.page_count))
+    elif tab._xfa == "left":
         win.ocr_bar.note(LEFT)
     elif tab._xfa == "box":
         win.ocr_bar.note(BOX, "Ukázat soubory", lambda: win.cmd.run("file.attachments"))

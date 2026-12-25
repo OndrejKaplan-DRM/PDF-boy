@@ -40,6 +40,7 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 | Pomocníci testů okna a přípravky `app`, `win`, `owin`, `work` | `tests/uihelp.py`, `tests/conftest.py` (mezi testy se nic neimportuje) |
 | Starší verze a hotové úkoly | `docs/archiv/` (číst jen při dohledávání) |
 | Začerněný údaj jinde v dokumentu: jména a čísla / skrytá místa (ořez, vrstvy, pole, podpis) / dialog | `core/leftover.py` / `core/unseen.py` (D-102, D-114, D-116) / `ui/ops.py` → `_elsewhere` |
+| Poškozený soubor: seznam stran (D-117) / poznámky bez vlastního objektu (D-115) | `core/pagetree.py` / `core/owners.py` → `settle`; obojí volá `vdoc.open_source` |
 | OCR: jak funguje, meze, jak číst semafor | `docs/OCR.md`; měření na 120 případech `docs/OCR_MERENI.md` (generuje `tests/ocr_bench.py`, `--poskozeni foto` jen fotky) |
 | Nastavení a jeho meze | `src/pdfboy/config.py` → `SCHEMA` (jediné místo) |
 | Vzhled: barvy, šablona stylů, ikony, rozložení moderního okna | `ui/theme.py`, `ui/style.py`, `ui/glyphs.py`, `ui/chrome_modern.py` (klasický: `ui/chrome.py`) |

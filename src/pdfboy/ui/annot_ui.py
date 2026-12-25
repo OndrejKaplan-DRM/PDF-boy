@@ -446,7 +446,7 @@ def verify_signatures(win):
         return None
     try:
         src = tab.vdoc.file_source()                               # podpis platí pro soubor na disku, ne pro rozdělanou práci
-        data = src.data if src.data is not None else open(src.path, "rb").read()
+        data = src.data if src.data is not None and src.lost is None else open(src.path, "rb").read()
         results = sigs.verify(src.doc, data)
     except Exception as e:
         dialogs.error(win, "Ověření podpisů", str(e))

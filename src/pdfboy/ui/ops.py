@@ -385,8 +385,9 @@ def _insert_one(win, vdoc, at: int, path: str, fit_a4: bool, trouble: list[str])
             return []
         if not rows:
             trouble.append(f"• {name}: nevložen, soubor je poškozený a nemá žádnou stranu")
-        elif vdoc.sources[vdoc.pages[rows[0]].src].doc.is_repaired:
-            trouble.append(f"• {name}: soubor je poškozený, podařilo se z něj načíst {plural(len(rows))}; zkontroluj, jestli nějaká nechybí")
+        elif (src := vdoc.sources[vdoc.pages[rows[0]].src]).damaged:
+            gone = f"chybí v něm {plural(src.lost)}" if src.lost else "zkontroluj, jestli nějaká nechybí"
+            trouble.append(f"• {name}: soubor je poškozený, podařilo se z něj načíst {plural(len(rows))}; {gone}")
         elif catalog.reader_only(vdoc.sources[vdoc.pages[rows[0]].src].doc):
             trouble.append(f"• {name}: formulář Adobe XFA, vložila se z něj jen strana se zprávou „Please wait…“. Otevři ho v Adobe "
                            "Readeru, vytiskni do PDF a vlož výsledek.")

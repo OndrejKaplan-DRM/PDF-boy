@@ -67,8 +67,8 @@ def show_info(win):
     if not tab or not tab.vdoc.main:
         return
     src = tab.vdoc.file_source()
-    dlg = dialogs.InfoDialog(win, f"Info – {tab.vdoc.name}", docinfo.collect(src.doc, src.path),
-                             deep_fn=lambda: docinfo.collect(src.doc, src.path, deep=True))
+    dlg = dialogs.InfoDialog(win, f"Info – {tab.vdoc.name}", docinfo.collect(src.doc, src.path, lost=src.lost),
+                             deep_fn=lambda: docinfo.collect(src.doc, src.path, deep=True, lost=src.lost))
     dlg.exec()
 
 
