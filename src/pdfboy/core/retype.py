@@ -11,7 +11,7 @@ from statistics import median
 import pymupdf
 
 from . import atop, leading, owners, reflow, snap
-from .faces import Blank, Faces, model
+from .faces import Faces, model
 
 
 FLAGS = pymupdf.TEXTFLAGS_TEXT & ~pymupdf.TEXT_PRESERVE_LIGATURES
@@ -35,9 +35,9 @@ def lines(page) -> list[dict]:
     for block in blocks:
         for ln in block.get("lines", ()):
             level = _level(ln["dir"])
-            words = _split(ln, level)
+            skew = min(map(abs, ln["dir"])) > 0.02
+            words = _split(ln, level, skew)
             if words:
-                skew = min(map(abs, ln["dir"])) > 0.02
                 box = _bounds(ln, level) if skew else (pymupdf.Rect(ln["bbox"]) * level).normalize()
                 out.append({"words": words, "dir": ln["dir"], "block": block["number"], "box": box, "skew": skew})
     _mend_lines(page, out)
@@ -199,34 +199,36 @@ def _bounds(ln: dict, level) -> pymupdf.Rect:
     return out
 
 
-def _split(ln: dict, level) -> list[dict]:
-    """Řádek → slova; kusy bez mezery mezi sebou (rozseknuté „společ nosti“) jsou jedno slovo. x0, x1 = místo na řádku."""
+def _split(ln: dict, level, skew: bool) -> list[dict]:
+    """Řádek → slova; kusy bez mezery mezi sebou (rozseknuté „společ nosti“) jsou jedno slovo. x0, x1 = místo na řádku, wide = šířky znaků
+    (u šikmého řádku se z rámečků poznat nedají)."""
     words: list[dict] = []
     open_word = False
     blank: list = []                                               # mezery od posledního písmene
     for s in ln["spans"]:
         for c in s["chars"]:
+            box, at = (pymupdf.Rect(c["bbox"]) * level).normalize(), pymupdf.Point(c["origin"])
             if c["c"].isspace():
                 open_word = False
-                blank.append((c["c"], pymupdf.Point(c["origin"])))
+                blank.append((c["c"], at, box.width))
                 continue
-            box = (pymupdf.Rect(c["bbox"]) * level).normalize()
-            at = pymupdf.Point(c["origin"])
-            glued = words and words[-1]["style"]["font"] == s["font"] and abs(words[-1]["style"]["size"] - s["size"]) < 0.1 \
+            glued = bool(words) and words[-1]["style"]["font"] == s["font"] and abs(words[-1]["style"]["size"] - s["size"]) < 0.1 \
                 and -0.05 * box.height <= box.x0 - words[-1]["x1"] <= 0.04 * box.height
             if open_word and words[-1]["style"] is not s and not glued:
                 open_word = False                                  # slovo přechází do jiného písma: dva kusy bez mezery
                 words[-1]["tight"] = True
             if not open_word and not glued:
                 words.append({"text": "", "style": s, "origin": at, "x0": box.x0, "x1": box.x1, "y0": box.y0, "y1": box.y1,
-                              "chars": [], "raw": [], "tight": False})
+                              "chars": [], "raw": [], "wide": [], "tight": False})
             w = words[-1]
             if not open_word and glued:                            # „mezera“ uvnitř slova bývá háček kreslený zvlášť
-                w["chars"] += blank
-                w["raw"] += blank
+                w["chars"] += [b[:2] for b in blank]
+                w["raw"] += [b[:2] for b in blank]
+                w["wide"] += [b[2] for b in blank if not skew]
             open_word, blank = True, []
             w["text"] += c["c"]
             w["chars"].append((c["c"], at))
+            w["wide"] += [] if skew else [box.width]
             w["raw"] += c.get("raw") or [(c["c"], at)]
             w["x1"], w["y0"], w["y1"] = max(w["x1"], box.x1), min(w["y0"], box.y0), max(w["y1"], box.y1)
     return words
@@ -236,21 +238,12 @@ def replace_text(vdoc, found: dict, new: str) -> dict:
     """Přepíše řádky nalezené přes text_at. Mění se jen změněná slova; slova za nimi se posunou, slova před nimi zůstanou
     netknutá. Starý text se ze strany opravdu odstraní; obrázky a čáry pod ním zůstanou.
     Vrací {"pozn": co má uživatel vědět, "zmena": změnilo se něco}."""
-    blank: set = set()
-    while True:
-        try:
-            return _replace(vdoc, found, new, blank)
-        except Blank as e:                                         # tohle písmeno písmo jen slibuje: znovu, náhradním písmem
-            blank.add(e.args[0])
-
-
-def _replace(vdoc, found: dict, new: str, blank: set) -> dict:
     row, old = found["row"], found["blocks"]
     fresh = [" ".join(ln.split()) for ln in new.replace("\r\n", "\n").split("\n")]
     notes: list[str] = []
     with snap.edit(vdoc, "Oprava textu", [row]) as ed:
         for page in ed.pages():
-            faces = Faces(page, blank)
+            faces = Faces(page)
             others = [pymupdf.Rect(w[:4]) for w in page.get_text("words")]
             sheet = (page.rect * page.derotation_matrix).normalize()
             jobs = []
@@ -268,7 +261,6 @@ def _replace(vdoc, found: dict, new: str, blank: set) -> dict:
             _remove(page, [(d, w) for d, gone, _put, _track in jobs for w in gone])
             for d, _gone, put, _track in jobs:
                 for run, at, size, color in put:
-                    _prove(page, run, at, size, color, d)
                     run.put(page, at, size, color, d)
             atop.follow(page, [track for _d, _gone, _put, track in jobs if track], notes)
     return {"pozn": " ".join(dict.fromkeys(notes)), "zmena": ed.result is not None}
@@ -359,29 +351,6 @@ def _only_ours_gone(before: dict, after: dict, ours: list) -> None:
     if any(not _take(mine.get(c, []), p) for c, p in lost) or any(left.values()):
         raise Disturbed("Oprava by na straně změnila i jiný text (třeba nápis, který vede přes tenhle řádek). Nic jsem nezměnila; "
                         "místo opravy můžeš text zakrýt a napsat znovu psacím strojem (T).")
-
-
-def _prove(page, run, at, size: float, color, d) -> None:
-    """Písmeno, které na straně ještě není, nemusí mít ve výřezu písma obrys: tabulky ho slibují, ale tisklo by se prázdné místo.
-    Nakreslí se proto napřed samo; v celém slově by ho zakryly přesahy sousedů (do 0.19.3 takhle z „však“ zbylo „v ak“)."""
-    doc = page.parent
-    for face, letter in run.doubt:
-        code = [face.codes[letter]]
-        spot = _spot(page, at, d, size, run.sx * face.length(code, 1))
-        page.wrap_contents()
-        was, before = snap.PageState(doc, page.number), page.get_pixmap(clip=spot, dpi=200).samples
-        face.put(page, at, code, size, color, d, run.sx)
-        seen = page.get_pixmap(clip=spot, dpi=200).samples != before
-        was.restore(doc, snap.PageState(doc, page.number))
-        if not seen:
-            raise Blank((face.xref, letter))
-
-
-def _spot(page, at, d, size: float, wide: float) -> pymupdf.Rect:
-    """Kde na straně (jak je vidět) stojí písmeno široké `wide` (při velikosti 1) napsané od bodu at."""
-    end, up = at + pymupdf.Point(d) * (wide * size), pymupdf.Point(d[1], -d[0]) * size
-    pts = [p * page.rotation_matrix for p in (at + up * 0.95, end + up * 0.95, at - up * 0.25, end - up * 0.25)]
-    return pymupdf.Rect(min(p.x for p in pts), min(p.y for p in pts), max(p.x for p in pts), max(p.y for p in pts))
 
 
 def _below(ln: dict, text: str, down: int, faces: Faces, notes: list) -> list:
