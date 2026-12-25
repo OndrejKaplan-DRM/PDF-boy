@@ -5,7 +5,7 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 ## Po noci 2026-12-25 (co proti placenému Acrobatu ještě chybí; pořadí podle toho, jak často si o to lidé píšou)
 
 - [x] Dva dokumenty vedle sebe se společným posunem a seznamem rozdílů textu (0.15.0, D-093).
-- [x] Vlastní tlačítka (0.14.2, levý pruh, D-082). Zbývá: skrýt výchozí tlačítka horní lišty po jednom.
+- [x] Vlastní tlačítka (0.14.2, levý pruh, D-082); výchozí tlačítka jdou po jednom skrýt (0.18.0, D-111).
 - [x] Paměť podpisů a razítek s průhledným papírem (0.14.1, D-080), i vyfocené mobilem (0.14.2). Zbývá: parafa na všechny strany naráz.
 - [ ] Přidat záložky z nadpisů dokumentu najednou. Úprava záložek (D-104) a odkazů (D-106) je hotová na větvi (0.17.0).
 - [ ] Oprava textu přes celý odstavec s novým zalomením; oprava textu ve skenu (z přečteného textu).
