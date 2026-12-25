@@ -308,6 +308,8 @@ def _beside_step(app, win, out: str, step, shot, settle) -> None:
         old = os.path.join(out, "vedle stará.pdf")
         _make_pdf(old, 8)
         got = []
+        for other in win.all_tabs():                               # jinak se vedle ukáže naposled čtený z nich a na soubor se program neptá
+            win.close_tab(win.tabs.indexOf(other), force=True)
         for gone in (2, 5):                                        # v druhém souboru jedna strana chybí
             new = os.path.join(out, f"vedle nová {gone}.pdf")
             with pymupdf.open(old) as d:
