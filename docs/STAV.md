@@ -21,7 +21,9 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
 - **0.14.5** (`ab28658`, běh 51753647784, 2026-12-25 08:23 UTC, zip 111 MB (116 286 081 B), sha256
   `6ae802f13470f935c9f8805521371233fb45f16d8456e361fc473f69bd4e7fb0`): 662 testů ve Windows (254 s), start 973 ms první, další
   645 až 649 ms. Čísla posledního sestavení jsou ve větvi `ci-results` („prubezne“ se přepisuje).
-- **0.14.6** (`af085bd`): oprava začernění polí formuláře (D-092).
+- **0.14.6** (`af085bd`, běh 51757227669, 2026-12-25 08:51 UTC, zip 111 MB, sha256
+  `6d274dd8f555211ddca4cc56ec9cc6e386e3d2b823c3af6944fe8aa65d158aca`): začerněné pole formuláře (D-092), 674 testů ve Windows (256 s),
+  start 1005 ms první, další 655 až 680 ms.
 - **0.15.0**: dva dokumenty vedle sebe (D-093), čísla ve větvi `ci-results`.
 
 ## Verze 0.15.0 – dva dokumenty vedle sebe (2026-12-25)
@@ -155,9 +157,10 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Rozdělané k 2026-12-25 08:52 UTC (přerušení na limitu):** 0.15.0 (dva dokumenty vedle sebe) je celá na větvi
-   `claude/project-thread-mrz4zj`, sada 711 testů prošla. Zbývá: sloučit do `main` (až doběhne sestavení 0.14.6, další push by ho
-   zrušil), ověřit běh ve Windows, doplnit čísla do „Vydané verze“, zapsat do dokumentu pro Ondřeje a do paměti projektu.
+0a. **Stav k 2026-12-25 08:54 UTC (čeká se přerušení na limitu):** 0.15.0 (dva dokumenty vedle sebe) je v `main`, místně prošlo
+   711 testů a sestavení ve Windows běží. Zbývá: ověřit ho (`ci-results`), doplnit čísla do „Vydané verze“, prohlédnout snímek
+   `11_vedle_sebe.png` a zapsat novinky do dokumentu pro Ondřeje. Když běh spadne, ve vydání zůstává 0.14.6. Potom přijdou návrhy
+   vlákna rešerše (`/mnt/project-files/reserse/zkousky_pdfboy/navrhy/`) a úprava záložek a odkazů.
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
    záložek a odkazů. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.
    **Průzkumník (3d)** – vydaný v 0.12.0; Ondřejův verdikt ke vzhledu dodatečně (snímky `nahled.yml` → `ci-nahled`),
