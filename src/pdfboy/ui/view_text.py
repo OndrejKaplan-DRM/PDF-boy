@@ -5,7 +5,7 @@ from collections import OrderedDict
 
 import pymupdf
 
-from ..core import flow, textfix
+from ..core import flow, links, textfix
 
 
 class TextMixin:
@@ -15,10 +15,13 @@ class TextMixin:
         self.sel = None                        # ((strana, slovo), (strana, slovo)) kotva a konec
         self._words: OrderedDict = OrderedDict()
         self._links: OrderedDict = OrderedDict()
+        self.spot_addresses = True             # adresa napsaná v textu funguje jako odkaz (nastavení links.text)
+        self.show_links = False                # orámovat odkazy (nástroj Odkaz)
 
     def words(self, i: int) -> list:
         ref = self.vdoc.pages[i]
-        key = (id(self.vdoc.sources[ref.src].doc), ref.index)
+        src = self.vdoc.sources[ref.src]
+        key = (id(src.doc), src.ver, ref.index)
         w = self._words.get(key)
         if w is None:
             try:
@@ -30,14 +33,17 @@ class TextMixin:
                 self._words.popitem(last=False)
         return w
 
-    def links(self, i: int) -> list:
+    def links(self, i: int) -> list[links.Link]:
+        """Odkazy na straně a za nimi webové adresy a e-maily, které jsou jen napsané v textu."""
         ref = self.vdoc.pages[i]
-        key = (id(self.vdoc.sources[ref.src].doc), ref.index)
+        src = self.vdoc.sources[ref.src]
+        key = (id(src.doc), src.ver, ref.index)
         ln = self._links.get(key)
         if ln is None:
             try:
-                page = self.vdoc.load(i)
-                ln = [dict(x, **{"from": (pymupdf.Rect(x["from"]) * page.derotation_matrix).normalize()}) for x in page.get_links()]
+                ln = links.on_page(self.vdoc, i)
+                if self.spot_addresses:
+                    ln += links.written(self.words(i), ln)
             except Exception:
                 ln = []
             self._links[key] = ln
@@ -64,10 +70,7 @@ class TextMixin:
         return best if nearest else -1
 
     def _link_at(self, i: int, pt: pymupdf.Point):
-        for ln in self.links(i):
-            if pt in ln["from"]:
-                return ln
-        return None
+        return next((ln for ln in reversed(self.links(i)) if pt in ln.rect), None)      # pozdější odkaz leží navrchu
 
     def sel_range(self):
         if not self.sel:

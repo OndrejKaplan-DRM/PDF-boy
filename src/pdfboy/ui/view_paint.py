@@ -97,6 +97,14 @@ class PaintMixin:
                     for r in rects:
                         q = r * m
                         p.fillRect(QRect(round(dx + q.x0), round(dy + q.y0), max(1, round(q.width)), max(1, round(q.height))), col)
+        if self.show_links:
+            m = m or self._matrix(i)
+            p.setBrush(QColor(0, 0x60, 0xFF, 24))
+            for ln in self.links(i):
+                q = ln.rect * m
+                p.setPen(QPen(QColor(0, 0x60, 0xFF), 1, Qt.PenStyle.SolidLine if ln.n >= 0 else Qt.PenStyle.DotLine))
+                p.drawRect(QRect(round(dx + q.x0), round(dy + q.y0), max(1, round(q.width)), max(1, round(q.height))))
+            p.setBrush(Qt.BrushStyle.NoBrush)
         rects = self.sel_rects(i)
         if rects:
             m = m or self._matrix(i)

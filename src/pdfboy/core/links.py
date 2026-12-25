@@ -34,11 +34,11 @@ class Aim(NamedTuple):
 
 class Link(NamedTuple):
     rect: pymupdf.Rect                                             # na neotočené straně (jako poznámky)
-    n: int                                                         # pořadí v seznamu poznámek strany
+    n: int                                                         # pořadí v seznamu poznámek strany; -1 = jen adresa v textu
     page: tuple[int, int] | None = None                            # (zdroj, strana v něm), na kterou vede
     spot: tuple[float | None, float | None] = (None, None)         # kde na ní, v zápisu PDF; None = neuvedeno
     web: str = ""
-    file: str = ""                                                 # jiný soubor
+    file: str = ""                                                 # jiný soubor, jak je v odkazu zapsaný
     act: str = ""                                                  # příkaz prohlížeči (NextPage…) nebo jiná akce (JavaScript…)
 
 
@@ -170,6 +170,48 @@ def landing(vdoc, link: Link) -> tuple[int, float] | None:
         return row, 0.0
     p = pymupdf.Point(x or 0.0, y or 0.0) * ~paper.to_pdf(vdoc.load(row)) * vdoc.to_view(row)
     return row, max(0.0, p.y)
+
+
+def describe(vdoc, link: Link) -> str:
+    """Kam odkaz vede, slovy (stavový řádek a nabídky)."""
+    if link.web:
+        return link.web
+    if link.file:
+        return f"Soubor {link.file}"
+    if link.page:
+        to = landing(vdoc, link)
+        return f"Přejít na stranu {to[0] + 1}" if to else "Strana, na kterou odkaz vedl, v dokumentu není"
+    return f"Příkaz prohlížeči ({link.act})"
+
+
+# ---------- adresy napsané v textu ----------
+_ADDRESS = re.compile(r"(?:https?://|www\.)[^\s<>\"„“”«»]+|[\w.+%-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}", re.I)
+_MORE = re.compile(r"(?=.*[\d/.=&?%_-])[\w./=&?%#~+:-]+", re.ASCII)
+
+
+def written(words: list, have: list[Link] = ()) -> list[Link]:
+    """Webové adresy a e-maily v textu strany, které odkazem nejsou (`have` = skutečné odkazy). Adresa zlomená na konci řádku za
+    lomítkem nebo spojovníkem pokračuje prvním slovem dalšího řádku."""
+    out: list[Link] = []
+    for k, w in enumerate(words):
+        m = _ADDRESS.search(w[4])
+        if not m:
+            continue
+        web, spots = m[0], [pymupdf.Rect(w[:4])]
+        after = words[k + 1] if k + 1 < len(words) else None
+        if after and after[5] == w[5] and after[6] == w[6] + 1 and w[4].endswith(web) and web[-1] in "/-_=&?%" and "@" not in web \
+                and _MORE.fullmatch(after[4]):
+            web += after[4]
+            spots.append(pymupdf.Rect(after[:4]))
+        web = web.rstrip(".,;:!?'\"…")
+        while web.endswith((")", "]")) and web.count(web[-1]) > web.count({")": "(", "]": "["}[web[-1]]):
+            web = web[:-1].rstrip(".,;:!?")
+        try:
+            web = parse(web, 0)[0]
+        except ValueError:
+            continue
+        out += [Link(r, -1, web=web) for r in spots if not any((r.tl + r.br) / 2 in ln.rect for ln in have)]
+    return out
 
 
 def _same_sheet(vdoc, was: tuple[int, int], now: tuple[int, int]) -> bool:

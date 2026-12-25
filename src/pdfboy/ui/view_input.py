@@ -7,7 +7,7 @@ import pymupdf
 from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QCursor, QGuiApplication, QImage
 
-from ..core import look
+from ..core import links, look
 
 
 class InputMixin:
@@ -61,6 +61,11 @@ class InputMixin:
             d = self._d()
             self.horizontalScrollBar().setValue(hx - round((pos.x() - start.x()) * d))
             self.verticalScrollBar().setValue(vy - round((pos.y() - start.y()) * d))
+        elif kind == "link":
+            k = self._word_at(self._drag[1], self.to_page(self._drag[1], self._drag[2]), nearest=True)
+            if (pos - self._drag[2]).manhattanLength() >= 6 and k >= 0:                # tažení přes odkaz označuje jeho text
+                self.sel = ((self._drag[1], k), (self._drag[1], k))
+                self._drag = ("select", self._drag[1], self._drag[2])
         elif kind == "select":
             i = self.page_at(pos, clamp=True)
             if i >= 0:
@@ -152,7 +157,7 @@ class InputMixin:
             link = self._link_at(i, pt) if self.tool is None else None
             if link:
                 cur = Qt.CursorShape.PointingHandCursor
-                tip = link.get("uri") or (f"Přejít na stranu {link.get('page', 0) + 1}" if "page" in link else "")
+                tip = links.describe(self.vdoc, link)
             elif self._word_at(i, pt) >= 0:
                 cur = Qt.CursorShape.IBeamCursor
         self.viewport().setCursor(QCursor(cur))
