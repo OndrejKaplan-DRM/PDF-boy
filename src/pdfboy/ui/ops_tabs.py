@@ -104,7 +104,7 @@ def on_pages(win, tab) -> bool:
 
 def _pages_bytes(tab, rows: list[int]) -> bytes:
     """Strany ve stavu, v jakém jsou teď (i s neuloženými poznámkami a otočením), jako samostatné PDF v paměti."""
-    doc = tab.vdoc.build(rows)
+    doc = tab.vdoc.build(rows, pins=True)
     try:
         return doc.tobytes(garbage=1, deflate=True)
     finally:

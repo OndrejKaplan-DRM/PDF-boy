@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pymupdf
 
-from . import attach, catalog, outline
+from . import attach, catalog, links, outline
 from .source import Source
 
 
@@ -43,8 +43,8 @@ def clone(src: Source, locked: bool = True) -> pymupdf.Document:
     return doc
 
 
-def build(vdoc, refs: list, whole: bool) -> pymupdf.Document:
-    """refs: [PageRef]; whole = celý dokument, jinak jen výtah stran (bez příloh a vlastností dokumentu)."""
+def build(vdoc, refs: list, whole: bool, pins: bool = False) -> pymupdf.Document:
+    """refs: [PageRef]; whole = celý dokument, jinak jen výtah stran (bez příloh a vlastností dokumentu). pins viz links.carry."""
     if not refs:
         raise ValueError("Dokument by neměl žádnou stránku.")
     base = outline.base_of(vdoc, refs, whole)
@@ -55,6 +55,7 @@ def build(vdoc, refs: list, whole: bool) -> pymupdf.Document:
     order, foreign = _gather(vdoc, out, base, refs)
     catalog.mend_form(out)
     moved = order != list(range(out.page_count))
+    links.carry(vdoc, out, refs, order, base, moved, pins)
     marks = labels(vdoc, refs) if whole and (moved or foreign) else []
     if moved:
         keep = catalog.take(out, whole)

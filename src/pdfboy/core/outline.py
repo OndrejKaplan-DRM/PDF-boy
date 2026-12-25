@@ -95,15 +95,21 @@ def places(refs: list) -> dict[tuple[int, int], int]:
     return first
 
 
+def alive(vdoc, page: tuple[int, int] | None, first: dict) -> tuple[int, int] | None:
+    """Strana, na kterou se dostane, kdo chtěl na `page`: ona sama, nebo ta, která ji v dokumentu nahradila (i několikrát po
+    sobě). None = v dokumentu není. Kopie a originál na sebe ukazují navzájem, proto strop."""
+    for _ in range(50):
+        if page is None or page in first:
+            return page
+        page = vdoc.instead.get(page)
+    return None
+
+
 def _alive(vdoc, marks: list[Mark], first: dict) -> list[Mark]:
     """Jen záložky, které v dokumentu mají kam vést (nebo nikdy nevedly na stranu)."""
     out: list[Mark] = []                                           # od konce, takže out[-1] je nejbližší další platná záložka
     for m in reversed(marks):
-        page = m.page
-        for _ in range(50):                                        # vyměněná strana, i několikrát po sobě
-            if page is None or page in first:
-                break
-            page = vdoc.instead.get(page)
+        page = alive(vdoc, m.page, first)
         if page != m.page:
             if page is None and out and out[-1].level > m.level:
                 page = out[-1].page

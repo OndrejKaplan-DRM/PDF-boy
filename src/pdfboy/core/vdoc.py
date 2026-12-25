@@ -6,6 +6,7 @@ Zdrojové soubory zůstávají netknuté; nové PDF vzniká až v build()/save_a
 from __future__ import annotations
 
 import os
+import uuid
 from typing import Iterable, NamedTuple
 
 import pymupdf
@@ -79,6 +80,7 @@ class VDoc:
         self._branch: tuple | None = None         # (hloubka rozvětvení, odložené kroky „znovu“)
         self._sizes: dict[tuple[int, int], tuple[float, float]] = {}
         self._turns: dict[tuple[int, int], tuple[int, pymupdf.Matrix]] = {}
+        self.uid = uuid.uuid4().hex               # značka dokumentu v odkazech na strany jiných zdrojů (core/links.py)
         self.opened = False                       # dokument otevřený ze souboru (False = vznikl sloučením)
         self.instead: dict[tuple, tuple] = {}     # strana (zdroj, strana) → výměna nebo kopie, která bez ní převezme její záložky
         self._dropped: tuple = ()                 # úpravy, které už z historie vypadly (strop 200 kroků)
@@ -397,7 +399,7 @@ class VDoc:
 
     def _copies(self, refs: list[PageRef], labels: list[dict]) -> list[PageRef]:
         """Tytéž strany podruhé, s vlastním obsahem, poznámkami i políčky (nový zdroj druhu COPY)."""
-        doc = assemble.build(self, refs, False)
+        doc = assemble.build(self, refs, False, pins=True)
         try:
             doc.set_toc([])
             if labels:                                             # popisek strany (i, ii, A-1) bývá vytištěný i na ní
@@ -416,8 +418,13 @@ class VDoc:
         return self._stand_in(refs, self.insert(rows[-1] + 1, self._copies(refs, assemble.labels(self, refs)), "Zdvojení stránek"))
 
     def _stand_in(self, refs: list[PageRef], rows: list[int]) -> list[int]:
-        """Strany na řádcích `rows` jsou kopie stran `refs`: když originál z dokumentu zmizí, vedou jeho záložky na kopii."""
-        self.instead.update({r[:2]: self.pages[n][:2] for r, n in zip(refs, rows)})
+        """Strany na řádcích `rows` jsou kopie stran `refs`: když originál z dokumentu zmizí, vedou jeho záložky a odkazy na kopii,
+        a když zmizí kopie, vedou její odkazy na originál."""
+        for r, n in zip(refs, rows):
+            new = self.pages[n][:2]
+            if new != r[:2]:
+                self.instead[r[:2]] = new
+                self.instead.setdefault(new, r[:2])
         return rows
 
     def paste(self, at: int, refs: list[PageRef], vers: list[int], data: bytes, name: str) -> list[int]:
@@ -450,11 +457,13 @@ class VDoc:
         self._changed()
 
     # ---------- sestavení nového PDF ----------
-    def build(self, rows: Iterable[int] | None = None) -> pymupdf.Document:
+    def build(self, rows: Iterable[int] | None = None, pins: bool = False) -> pymupdf.Document:
         """Nové PDF ze seznamu stran. Základem je kopie hlavního dokumentu, takže přežije všechno, co k němu patří a na
         stranách to není: přílohy, formulář, vrstvy, popisky stran, záložky (D-069). S `rows` vznikne jen výtah stran
-        (vytažení, schránka) a přílohy ani vlastnosti celého dokumentu se do něj neberou."""
-        return assemble.build(self, list(self.pages) if rows is None else [self.pages[r] for r in self._rows(rows)], rows is None)
+        (vytažení, schránka) a přílohy ani vlastnosti celého dokumentu se do něj neberou. pins=True jen pro strany, které se
+        mohou vrátit do tohoto dokumentu: jejich odkazy si pamatují i cíle mimo výtah (core/links.py)."""
+        refs = list(self.pages) if rows is None else [self.pages[r] for r in self._rows(rows)]
+        return assemble.build(self, refs, rows is None, pins)
 
     def save_options(self, out: pymupdf.Document, garbage: int = 3, deflate: bool = True) -> dict:
         """Parametry uložení sestaveného dokumentu: úklid, komprese a zachované nebo nové heslo."""

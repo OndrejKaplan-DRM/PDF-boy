@@ -84,7 +84,7 @@ class Session:
                             "zmeneno": src.modified})
         note = {"verze": 1, "jmeno": vdoc.name, "cesta": vdoc.path, "cas_souboru": mtime, "ulozeno": time.time(),
                 "otevreny": vdoc.opened, "strany": [list(p) for p in vdoc.pages], "zdroje": sources,
-                "zacerneni": vdoc.redact_pending, "vymeny": [[*old, *new] for old, new in vdoc.instead.items()]}
+                "zacerneni": vdoc.redact_pending, "vymeny": [[*old, *new] for old, new in vdoc.instead.items()], "znacka": vdoc.uid}
         rec["state"] = vdoc.state_key()
         keep_names = {name for _v, name in rec["files"].values()} | {NOTE}
 
@@ -179,6 +179,7 @@ def load(folder: str, ask_password=None) -> tuple[VDoc, dict]:
         src = Source(s["cesta"], doc, data=data, password=password, kind=s["druh"])
         src.mtime = s["cas"]
         src.modified = bool(s["zmeneno"])
+        src.pinned = src.pinned or src.modified
         v.sources[s["cislo"]] = src
     for k, src in enumerate(v.sources):                            # čísla zdrojů, které už žádná strana nepoužívala
         if src is None:
@@ -187,6 +188,7 @@ def load(folder: str, ask_password=None) -> tuple[VDoc, dict]:
     v.path, v.opened, v.redact_pending = d["cesta"], bool(d["otevreny"]), int(d["zacerneni"])
     v.label = "" if v.path or d["jmeno"] == v.name else d["jmeno"]       # příloha otevřená z PDF: jméno, pod kterým se nabídne k uložení
     v.instead = {(a, b): (c, e) for a, b, c, e in d.get("vymeny", [])}
+    v.uid = d.get("znacka", v.uid)
     v._clean = ("obnoveno",)                                       # nic z toho ještě není na disku
     return v, d
 

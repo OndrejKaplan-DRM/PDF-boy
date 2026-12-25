@@ -33,6 +33,7 @@ class Source:
         self.kind = kind            # "pdf" | "image" | COPY | jiný původní formát
         self.encrypted = is_encrypted(doc)
         self.modified = False       # změněn obsah zdroje (poznámky, oprava textu…), ne jen pořadí stránek
+        self.pinned = kind == COPY  # může mít odkazy, které vedou na strany jiných zdrojů (core/links.py)
         self.hard = 0               # úpravy, které neumí krok zpět (jen starší cesty); roste s každou
         self.ver = 0                # roste s každou změnou obsahu (zneplatní vykreslené dlaždice)
         try:

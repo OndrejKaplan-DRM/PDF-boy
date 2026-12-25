@@ -201,7 +201,7 @@ def insert_pages(out, doc, a: int, b: int, final: int) -> None:
     saved = {k: doc.xref_get_key(form, k) for k in ("Fields", "CO")} if form else {}
     start = out.page_count
     try:
-        out.insert_pdf(doc, from_page=a, to_page=b, final=final)
+        out.insert_pdf(doc, from_page=a, to_page=b, final=final, links=False)      # odkazy doplní links.carry
     finally:
         for k, (kind, val) in saved.items():
             doc.xref_set_key(form, k, val if kind != "null" else "null")
