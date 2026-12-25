@@ -163,9 +163,9 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 13:25 UTC:** 0.16.0 je vydaná a ověřená ve Windows (829 testů, start 0,66 s, úplně první 1,08 s). 0.16.1
-   opravuje smazané strany, které v souboru zůstávaly skrytě (D-107), a mizející záložky (D-103); před tvrzením o ní ověřit
-   `ci-results`. Vlákno rešerše k tomu posílá ještě smazané poznámky, které v PDF se značkami zůstávají také. 0.17.0 vzniká na větvi
+0a. **Stav k 2026-12-25 13:35 UTC:** 0.16.0 je vydaná a ověřená ve Windows (829 testů, start 0,66 s, úplně první 1,08 s). 0.16.1
+   opravuje smazané strany, které v souboru zůstávaly skrytě (D-107), a mizející záložky (D-103); 0.16.2 totéž pro smazané komentáře
+   a odkazy (doplněk D-107). Před tvrzením o nich ověřit `ci-results`. 0.17.0 vzniká na větvi
    `claude/project-thread-mrz4zj`: odškrtávání a přepis komentářů (D-101), upozornění na začerněný údaj jinde v souboru (D-102),
    přílohy v PDF (D-105), odkazy (D-106).
    Úpravu záložek chystá vlákno rešerše (návrh 8, D-104; `/mnt/project-files/reserse/zkousky_pdfboy/navrhy/`).

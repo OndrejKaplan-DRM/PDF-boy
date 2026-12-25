@@ -2,7 +2,7 @@
 import pymupdf
 import pytest
 
-from pdfboy.core import catalog, tools
+from pdfboy.core import annots, catalog, edits, tools
 from pdfboy.core.vdoc import VDoc
 
 
@@ -237,3 +237,94 @@ def test_form_data_of_adobe_stay_until_a_page_is_dropped(work):
     with open(out, "rb") as f:
         d = pymupdf.open("pdf", f.read())
     assert catalog._xfa(d) and _in_file(out)[0] == 4
+
+
+# ---------- smazané poznámky a odkazy ----------
+def _noted(path, *items) -> str:
+    """Strana s textem OBSAH2 a s poznámkami, které drží strom značek, jak ho zapisuje Acrobat a Word.
+    items: (poznámka, značka, její další obsah, popis) s číslem poznámky místo {}."""
+    d = _doc(0)
+    p = d.new_page()
+    p.insert_text((72, 72), "OBSAH2")
+    root, top = d.get_new_xref(), d.get_new_xref()
+    kids, nums, on = [], [], []
+    for n, (note, kind, more, alt) in enumerate(items):
+        x = _new(d, note.replace("{}", str(on[0] if on else 0)))
+        d.xref_set_key(x, "StructParent", str(n + 1))
+        kids.append(_new(d, f"<</Type/StructElem/S/{kind}/P {top} 0 R/Pg {p.xref} 0 R/K[{more}<</Type/OBJR/Obj {x} 0 R>>]{alt}>>"))
+        nums.append(f"{n + 1} {kids[-1]} 0 R")
+        on.append(x)
+    d.update_object(top, f"<</Type/StructElem/S/Document/P {root} 0 R/Alt(POPIS2)/K[{' '.join(f'{x} 0 R' for x in kids)}]>>")
+    d.update_object(root, f"<</Type/StructTreeRoot/K {top} 0 R/ParentTree<</Nums[{' '.join(nums)}]>>>>")
+    d.xref_set_key(d.pdf_catalog(), "StructTreeRoot", f"{root} 0 R")
+    d.xref_set_key(p.xref, "Annots", f"[{' '.join(f'{x} 0 R' for x in on)}]")
+    return _save(d, path)
+
+
+NOTE = "<</Type/Annot/Subtype/Highlight/Rect[70 750 130 780]/QuadPoints[70 780 130 780 70 750 130 750]/C[1 1 0]/Contents(OBSAH1)>>"
+LINK = "<</Type/Annot/Subtype/Link/Rect[70 750 130 780]/A<</S/URI/URI(https://priklad.cz/OBSAH3)>>>>"
+REPLY = "<</Type/Annot/Subtype/Text/Rect[70 750 90 770]/IRT {} 0 R/Contents(OBSAH4)>>"
+
+
+def _tags(path) -> list[str]:
+    d = pymupdf.open(path)
+    return [d.xref_object(x, compressed=1) for x in range(1, d.xref_length()) if d.xref_get_key(x, "S")[1] in ("/Annot", "/Link")]
+
+
+def test_deleted_comment_does_not_stay_in_a_tagged_file(work):
+    f = _noted(work / "s.pdf", (NOTE, "Annot", "", "/Alt(POPIS1)"), (LINK, "Link", "0", "/Alt(POPIS3)"))
+    v, out = VDoc.open(f), str(work / "ven.pdf")
+    v.save_as(out)
+    assert _in_file(out) == (1, {"OBSAH1", "OBSAH2", "OBSAH3", "POPIS1", "POPIS2", "POPIS3"}) and len(_tags(out)) == 2
+    annots.delete_annot(v, 0, annots.list_annots(v)[0]["xref"])
+    v.save_as(out)
+    assert _in_file(out) == (1, {"OBSAH2", "OBSAH3", "POPIS2", "POPIS3"}) and len(_tags(out)) == 1
+    v.undo()
+    v.save_as(out)
+    assert "OBSAH1" in _in_file(out)[1] and len(_tags(out)) == 2
+
+
+def test_link_removed_by_another_program_leaves_only_the_tag_of_its_text(work):
+    f, out = _noted(work / "s.pdf", (LINK, "Link", "0", "/Alt(POPIS3)")), str(work / "ven.pdf")
+    d = pymupdf.open(f)
+    d.xref_set_key(d.page_xref(0), "Annots", "null")
+    v = VDoc.open(_save(d, work / "bez_odkazu.pdf"))
+    v.save_as(out)
+    assert _in_file(out) == (1, {"OBSAH2", "POPIS2"})
+    tag, d = _tags(out), pymupdf.open(out)
+    assert len(tag) == 1 and "/K[0]" in tag[0] and "/Alt" not in tag[0]
+    assert d.xref_get_key(int(d.xref_get_key(d.pdf_catalog(), "StructTreeRoot")[1].split()[0]), "ParentTree/Nums")[1] == "[]"
+
+
+def test_answers_go_with_their_comment_and_do_not_hold_it(work):
+    d = _doc(0)
+    p = d.new_page()
+    x = [_new(d, NOTE)]
+    for n in (2, 3):                                               # odpověď a odpověď na odpověď
+        x.append(_new(d, REPLY.replace("{}", str(x[-1])).replace("OBSAH4", f"OBSAH{n}")))
+    d.xref_set_key(p.xref, "Annots", f"[{' '.join(f'{k} 0 R' for k in x)}]")
+    v, out = VDoc.open(_save(d, work / "vlákno.pdf")), str(work / "ven.pdf")
+    doc = v.build()
+    edits.flatten(doc)                                             # napevno: odpovědi zůstanou lístky, text zvýraznění zmizí
+    v.save_as(out, doc=doc)
+    assert _in_file(out)[1] == {"OBSAH2", "OBSAH3"}
+    annots.delete_annot(v, 0, annots.list_annots(v)[0]["xref"])
+    v.save_as(out)
+    assert _in_file(out)[1] == set() and not annots.list_annots(v)
+    v.undo()
+    assert len(annots.list_annots(v)) == 3
+
+
+def test_notes_without_a_place_that_belong_to_the_document_stay(work):
+    """Pole, které na žádné straně není (součty formuláře), a komentář, jehož okénko na straně zůstalo."""
+    d = _doc(1)
+    note = _new(d, NOTE.replace("OBSAH1", "OBSAH2"))
+    popup = _new(d, f"<</Type/Annot/Subtype/Popup/Rect[200 700 300 780]/Open true/Parent {note} 0 R>>")
+    field = _new(d, "<</Type/Annot/Subtype/Widget/FT/Tx/T(soucet)/V(OBSAH3)/Rect[0 0 0 0]>>")
+    lone = _new(d, "<</Type/Annot/Subtype/Widget/FT/Tx/T(ztraceno)/V(OBSAH4)/Rect[0 0 0 0]>>")
+    d.xref_set_key(d.page_xref(0), "Annots", f"[{popup} 0 R]")
+    d.xref_set_key(d.page_xref(0), "PieceInfo", f"<</Xyz<</Private {lone} 0 R>>>>")
+    d.xref_set_key(d.pdf_catalog(), "AcroForm", f"<</Fields[{field} 0 R]>>")
+    v, out = VDoc.open(_save(d, work / "pole.pdf")), str(work / "ven.pdf")
+    v.save_as(out)
+    assert _in_file(out)[1] == {"OBSAH1", "OBSAH2", "OBSAH3"}

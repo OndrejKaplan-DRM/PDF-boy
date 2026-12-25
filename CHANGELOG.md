@@ -1,5 +1,13 @@
 # Změny
 
+## 0.16.2 – 2026-12-25 (smazané komentáře nezůstanou v souboru skrytě)
+
+**Smazaný komentář, zvýraznění ani odkaz už v uloženém souboru nezůstane skrytě** (opravený únik údajů, měly ho všechny starší verze).
+Zůstával tam celý i s textem ve dvou případech: v PDF se značkami pro přístupnost, jaké ukládá Word a Acrobat, a v každém PDF, když na
+komentář byla odpověď a na ni další odpověď. **I takový soubor stačí otevřít v téhle verzi a uložit.** Platí to i pro kopii „napevno“.
+
+Smazání komentáře teď vezme celé vlákno odpovědí, Zpět ho celé vrátí.
+
 ## 0.16.1 – 2026-12-25 (smazané strany nezůstanou v souboru skrytě, záložky se neztratí)
 
 **Smazaná, vyměněná ani nevytažená strana už v uloženém souboru nezůstane ani skrytě** (opravený únik údajů, měly ho všechny starší
