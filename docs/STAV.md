@@ -73,15 +73,15 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 19:25 UTC:** ve Windows ověřená je 0.19.1 (`f3b3077`). **0.19.2** (poškozený seznam stran D-117, tři obecné
-   zkoušky D-118, tiché meze, návrh 14 vlákna rešerše) je hotová na větvi `claude/project-thread-mrz4zj`; po pushi do `main` ověřit
+0a. **Stav k 2026-12-25 19:40 UTC:** ve Windows ověřená je 0.19.1 (`f3b3077`). **0.19.2** (označené k začernění nejde ven čitelné D-119,
+   poškozený seznam stran D-117, tři obecné zkoušky D-118, tiché meze, návrhy 14 a 15 vlákna rešerše) je hotová a jde do `main`; pak ověřit
    `ci-results` (`stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`).
    Známé a neopravené: soubor otevřený přes symbolický odkaz se bere jako jiný a uložení odkaz nahradí souborem; tmavé čtení přepnuté
    klávesou platí jen pro jedno okno, po příštím spuštění pro všechna; nepojmenovaný dokument z druhého okna se po obnově vrátí do prvního.
 0b. Návrh 12, kopírování poznámky a razítka mezi soubory, dělá vlákno rešerše.
-0c. **Na řadě:** spouštění cizích programů z hotového exe bez vlastních knihoven (upozornilo vlákno PicsVieweru, vzor je v jeho repu
-   `src/picsviewer/core/outside.py`): zdědí se `SetDllDirectoryW` a `QT_PLUGIN_PATH`, jiný program na Qt pak nemusí otevřít okno. Potom
-   oprava celého odstavce se zalomením (P6).
+0c. **Na řadě (0.19.3):** spouštění cizích programů z hotového exe bez vlastních knihoven (`core/outside.py`, `ui/opener.py`; upozornilo
+   vlákno PicsVieweru): zdědí se `SetDllDirectoryW` a `QT_PLUGIN_PATH`, jiný program na Qt pak nemusí otevřít okno. Potom oprava celého
+   odstavce se zalomením (P6).
    Zkouška ve Windows bez vydání: posunout větev `vzhled-0.14` na nový stav a do zprávy commitu dát „[cela-sada]“, výsledek je ve větvi
    `ci-nahled` (`nahled/pytest_vse.txt`, snímky `nahled/moderni_125/`).
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
