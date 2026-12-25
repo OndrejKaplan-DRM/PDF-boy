@@ -90,8 +90,7 @@ def start(win, options: dict | None = None):
     tab = win.tab()
     if not tab:
         return
-    if jobs.running(win):
-        dialogs.info(win, "Převod do Wordu a Excelu", "Na pozadí už běží rozpoznávání nebo převod. Počkejte, až skončí.")
+    if not jobs.free(win, "Převod do Wordu a Excelu"):
         return
     if not ask_same(win, tab, (options or {}).get("again")):
         return

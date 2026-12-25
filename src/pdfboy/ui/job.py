@@ -13,6 +13,7 @@ import time
 from PySide6.QtCore import QProcess, QProcessEnvironment, QTimer
 
 from .. import paths
+from . import dialogs
 
 
 def worker_command(args: list[str]) -> tuple[str, list[str]]:
@@ -23,6 +24,17 @@ def worker_command(args: list[str]) -> tuple[str, list[str]]:
 
 def running(win) -> dict | None:
     return getattr(win, "ocr_job", None)
+
+
+def free(win, title: str) -> bool:
+    """Smí začít další čtení nebo převod? Najednou běží nejvýš jeden, i když má program víc oken: dvě čtení zaráz by si na 8 GB
+    paměti překážela a trvala déle než po sobě. Když nesmí, řekne proč."""
+    busy = next((w for w in win.shared.windows if running(w)), None)
+    if busy is None:
+        return True
+    where = "" if busy is win else f" ve vedlejším okně („{running(busy)['tab'].vdoc.name}“)"
+    dialogs.info(win, title, f"Na pozadí už běží čtení nebo převod{where}. Počkej, až skončí, nebo ho zruš ve žlutém pruhu.")
+    return False
 
 
 def run(win, args: list[str], *, what: str, page_text, done, work: str, boy=None, password: str = "", **data) -> dict:

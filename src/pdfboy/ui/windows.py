@@ -9,7 +9,7 @@ import os
 
 from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, Qt, QTimer
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QApplication, QLabel
+from PySide6.QtWidgets import QApplication, QDialog, QLabel
 
 from . import dialogs, job as jobs
 from .doctab import DocTab
@@ -104,13 +104,13 @@ def move(tab: DocTab, to, index: int = -1) -> DocTab | None:
     win = tab.win
     if to is win:
         return tab
-    if _reading(tab):
+    if _stays(tab):
         return None
     win.cmd.finish_typing()                                        # rozepsané pole a název záložky patří do dokumentu
     state, organizer, jumps = tab.state(), tab.organizer(), (tab.view.history, tab.view.hpos)
-    win.release(tab)
-    new = to.add_tab(tab.vdoc)
+    new = to.add_tab(tab.vdoc)                                     # napřed přidat, pak odebrat: kdyby to selhalo, dokument zůstane, kde byl
     vars(new).update({k: v for k, v in vars(tab).items() if k in CARRY})
+    win.release(tab)
     if 0 <= index < to.tabs.count() - 1:
         to.tabs.tabBar().moveTab(to.tabs.indexOf(new), index)
     new.apply_state(state)
@@ -125,12 +125,18 @@ def move(tab: DocTab, to, index: int = -1) -> DocTab | None:
     return new
 
 
-def _reading(tab: DocTab) -> bool:
-    """Právě čtený dokument zůstává, kde je: výsledek čtení patří do okna, které ho spustilo."""
-    busy = (jobs.running(tab.win) or {}).get("tab") is tab
-    if busy:
-        tab.win.statusBar().showMessage(f"„{tab.vdoc.name}“ se právě čte. Přesuň ho, až čtení skončí.", 8000)
-    return busy
+def _stays(tab: DocTab) -> bool:
+    """Dokument, který se právě čte nebo má otevřený dialog, zůstává, kde je: výsledek patří do okna, které ho spustilo."""
+    win = tab.win
+    if (jobs.running(win) or {}).get("tab") is tab:
+        why = "se právě čte nebo převádí. Přesuň ho, až to skončí."
+    elif any(d.isVisible() and d.isModal() for d in win.findChildren(QDialog)):
+        why = "má otevřený dialog. Napřed ho zavři."
+    else:
+        return False
+    for w in win.shared.windows:                                   # přesun mohlo chtít i druhé okno (dva dokumenty vedle sebe)
+        w.statusBar().showMessage(f"„{tab.vdoc.name}“ {why}", 8000)
+    return True
 
 
 def move_out(win, tab: DocTab | None = None, at: QPoint | None = None) -> DocTab | None:
@@ -141,7 +147,7 @@ def move_out(win, tab: DocTab | None = None, at: QPoint | None = None) -> DocTab
     if win.tabs.count() < 2:
         win.statusBar().showMessage("Tenhle dokument už má okno sám pro sebe.", 6000)
         return None
-    return None if _reading(tab) else move(tab, another(win, at))
+    return None if _stays(tab) else move(tab, another(win, at))
 
 
 def move_other(win, tab: DocTab | None = None) -> DocTab | None:

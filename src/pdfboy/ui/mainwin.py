@@ -5,6 +5,7 @@ import base64
 import json
 import os
 import time
+import traceback
 
 from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
@@ -42,6 +43,7 @@ class MainWindow(FindMixin, QMainWindow):
         self.cmd = Commands(self)
         self._find_job = None
         self._closing = False
+        self.trouble: Exception | None = None                      # co se nepovedlo při zavírání
         self.recovery_bar = None                                   # nabídka zachráněné práce (ui/recovery_ui.py), až po startu
         self.beside = None                                         # druhý dokument vpravo (ui/beside), až při prvním použití
         self.dock_quiet = False                                    # panel se schoval kvůli místu, do nastavení to nepatří
@@ -202,8 +204,6 @@ class MainWindow(FindMixin, QMainWindow):
                 return False
         self._forget_recovery(tab)
         self.release(tab, close=True)
-        if self.extra and not self.tabs.count():                   # vytažené okno zmizí s posledním dokumentem
-            windows.close_empty(self)
         return True
 
     def release(self, tab: DocTab, close: bool = False):
@@ -229,6 +229,8 @@ class MainWindow(FindMixin, QMainWindow):
         if self.tabs.count() == 0:
             self._fill_welcome()
             self.pages.setCurrentWidget(self.welcome_page)
+            if self.extra:                                         # vytažené okno zmizí s poslední záložkou
+                windows.close_empty(self)
         self.update_ui()
         return True
 
@@ -532,11 +534,23 @@ class MainWindow(FindMixin, QMainWindow):
         if not self.shared.leaving and not windows.may_close([self]):
             e.ignore()
             return
-        ocr_ui.close_result(self)                                  # okno výsledku OCR (uklidí nepoužitý model kontroly)
         self._closing = True
         last = len(self.shared.windows) == 1
+        try:
+            self._tidy_up(last)
+        except Exception as x:                                     # okno se zavře i tak. Ven z události Qt chyba nesmí: PySide si po ní
+            self.trouble = x                                       # nechá neplatnou obálku a ostatní okna by později spadla (D-113)
+            traceback.print_exc()
+        self.shared.windows.remove(self)
+        if not last:
+            windows.closed(self)
+        e.accept()
+
+    def _tidy_up(self, last: bool):
+        """Okno se zavírá, neuložené je uložené nebo vědomě zahozené. Společné věci programu uklízí až poslední okno."""
+        ocr_ui.close_result(self)                                  # okno výsledku OCR (uklidí nepoužitý model kontroly)
         if last and self.keeper is not None:
-            self.keeper.close()                                    # vše je uložené nebo vědomě zahozené
+            self.keeper.close()
         if last:
             ops_tabs.forget_clip(self)
         job.close(self)                                            # běžící OCR nebo převod: ukončit i s potomky a uklidit
@@ -548,10 +562,6 @@ class MainWindow(FindMixin, QMainWindow):
         for t in self.all_tabs():
             self._forget_recovery(t)
             t.dispose()
-        self.shared.windows.remove(self)
-        if not last:
-            windows.closed(self)
-        e.accept()
 
     def open_external(self, url: str):
         if self.cfg.get("links.confirm") and not dialogs.confirm(self, "Otevřít odkaz", f"Otevřít ve výchozím prohlížeči?\n\n{url}"):

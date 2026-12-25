@@ -154,11 +154,17 @@ class ResultDialog(QDialog):
                 return
             self.close()
             return
-        idx = self.win.tabs.indexOf(self.tab)                      # bez modelu (četlo vestavěné OCR): běžný převod
-        if idx >= 0:
-            self.win.tabs.setCurrentIndex(idx)
+        tab = self._live_tab()                                     # bez modelu (četlo vestavěné OCR): běžný převod
+        win = tab.win if tab else self.win
+        if tab:
+            win.tabs.setCurrentWidget(tab)
         self.close()
-        convert_ui.start(self.win)
+        convert_ui.start(win)
+
+    def _live_tab(self):
+        """Záložka přečteného dokumentu: mezitím mohla přejít do jiného okna, nebo ji uživatel zavřel (pak None)."""
+        from . import windows
+        return next((t for t in windows.tabs(self.win) if t.vdoc is self.tab.vdoc), None)
 
     def closeEvent(self, e):
         if self.keep:                                              # model nikdo nepoužil: uklidit
@@ -179,12 +185,14 @@ class ResultDialog(QDialog):
 
     def _jump(self, item, _col=0):
         page, rect = item.data(0, Qt.ItemDataRole.UserRole)
-        idx = self.win.tabs.indexOf(self.tab)
-        if idx < 0:
+        tab = self._live_tab()
+        if tab is None:
             return
-        self.win.tabs.setCurrentIndex(idx)
+        tab.win.tabs.setCurrentWidget(tab)
+        if tab.win is not self.win:                                # nad svým oknem je tenhle dialog vidět, jiné se musí ukázat
+            tab.win.raise_()
         if rect:
             shown = pymupdf.Rect(rect)                             # místa hlásí OCR na zobrazené straně
-            self.tab.view.show_rect(page, (shown * self.tab.vdoc.load(page).derotation_matrix).normalize())
+            tab.view.show_rect(page, (shown * tab.vdoc.load(page).derotation_matrix).normalize())
         else:
-            self.tab.view.goto(page)
+            tab.view.goto(page)

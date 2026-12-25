@@ -17,8 +17,7 @@ def start(win, scope: str = "all", profile: str = "rychly", again: str | None = 
     tab = win.tab()
     if not tab:
         return
-    if jobs.running(win):
-        dialogs.info(win, TITLE, "Na pozadí už běží čtení nebo převod. Počkejte, až skončí, nebo ho zrušte ve žlutém pruhu.")
+    if not jobs.free(win, TITLE):
         return
     scans, mixed, bad = ocr_ui.scan_pages(tab), tab._ocr_scan[2], ocr_ui.bad_layer_pages(tab)
     if not scans and not mixed and not bad:                        # dokument s textem: číst není co, převést jde

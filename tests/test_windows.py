@@ -6,11 +6,11 @@ import pytest
 import uihelp
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QDialog
 from uihelp import copy_of, pump, settle, wait
 
 from pdfboy.core import annots, recovery
-from pdfboy.ui import dialogs, job, menus, mybar, ops, ops_tabs, windows
+from pdfboy.ui import dialogs, job, menus, mybar, ops, ops_tabs, read_ui, windows
 from pdfboy.ui.commands import Palette
 
 
@@ -124,8 +124,21 @@ def test_document_being_read_stays(win, pair, app, monkeypatch):
     monkeypatch.setattr(job, "running", lambda w: {"tab": b} if w is win else None)
     assert windows.move_out(win, b) is None and "se právě čte" in win.statusBar().currentMessage()
     assert len(win.shared.windows) == 1 and names(win) == ["a.pdf", "b.pdf"]
-    assert windows.move_out(win, a) is not None                    # ostatní dokumenty se hýbat můžou
+    other = windows.move_out(win, a).win                           # ostatní dokumenty se hýbat můžou
+    said = []
+    monkeypatch.setattr(dialogs, "info", lambda parent, title, text: said.append(text))
+    read_ui.start(other)                                           # druhé čtení počká, i když je z jiného okna
+    assert len(said) == 1 and "ve vedlejším okně („b.pdf“)" in said[0]
     monkeypatch.undo()
+
+
+def test_document_with_open_dialog_stays(win, pair, app):
+    a, b = pair
+    dlg = QDialog(win)
+    dlg.open()
+    assert windows.move_out(win, b) is None and "otevřený dialog" in win.statusBar().currentMessage()
+    dlg.close()
+    assert windows.move_out(win, b) is not None
 
 
 # ---------- tažení myší ----------
@@ -274,14 +287,16 @@ def test_quit_asks_once_for_all_windows_and_cancel_keeps_them(win, pair, app):
 
 def test_windows_come_back_after_restart(win, pair, app, monkeypatch, tmp_path):
     a, b = pair
-    windows.move_out(win, b).win.setGeometry(420, 130, 640, 480)
+    out = windows.move_out(win, b).win
+    out.setGeometry(5, 130, 790, 520)
+    size = out.size()
     win.cmd.run("file.quit")
     again = uihelp.open_window(monkeypatch, tmp_path / "cfg")
     again.restore_session()
     assert names(again) == ["a.pdf"], "vytažená okna až potom, co je vidět hlavní"
     assert wait(app, lambda: len(again.shared.windows) == 2, 10)
     other = windows.others(again)[0]
-    assert names(other) == ["b.pdf"] and (other.width(), other.height()) == (640, 480)
+    assert names(other) == ["b.pdf"] and other.size() == size and other.geometry().y() == 130
     os.remove(b.path)
     again.cmd.run("file.quit")
     third = uihelp.open_window(monkeypatch, tmp_path / "cfg")
@@ -345,6 +360,18 @@ def test_found_by_words_people_use(win, pair, words):
     pal.refill(words)
     first = [pal.list.item(i).text() for i in range(min(3, pal.list.count()))]
     assert any("okna" in t or "okno" in t for t in first), first
+
+
+def test_failed_cleanup_does_not_keep_the_window(win, pair, app, monkeypatch, capsys):
+    """Kdyby se zavírané okno nepodařilo uklidit, chyba nesmí ven z události Qt (PySide 6.12.1 po ní později spadne) a ostatní
+    okna pracují dál."""
+    other = windows.move_out(win).win
+    with monkeypatch.context() as m:
+        m.setattr(job, "close", lambda w: {}["zkouška"])
+        other.close()
+    assert isinstance(other.trouble, KeyError) and "zkouška" in capsys.readouterr().err
+    assert win.shared.windows == [win] and not other.isVisible()
+    settle(win, app)
 
 
 def test_closed_window_is_freed(win, pair, app, monkeypatch):

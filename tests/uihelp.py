@@ -28,10 +28,11 @@ def close(*windows) -> None:
     """Zavře okna (i ta, která z nich test vytáhl) bez dotazu, skutečný dialog by test zavěsil, a teprve potom zruší háčky."""
     from pdfboy.ui import dialogs
     dialogs.confirm_hook = lambda title, text: True
-    for w in windows:
-        for one in [*reversed(w.shared.windows), w]:
-            one.close()
+    every = [one for w in windows for one in [*reversed(w.shared.windows), w]]
+    for one in every:
+        one.close()
     reset_hooks()
+    assert [one.trouble for one in every if one.trouble] == [], "úklid zavíraného okna selhal"
 
 
 def open_window(monkeypatch, folder, size=(1100, 760), confirm=True, **settings):

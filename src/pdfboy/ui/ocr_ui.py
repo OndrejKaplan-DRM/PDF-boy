@@ -259,8 +259,7 @@ def start(win, options: dict | None = None, replace: bool = False):
     tab = win.tab()
     if not tab:
         return
-    if jobs.running(win):
-        dialogs.info(win, "OCR", "Rozpoznávání už běží. Počkejte, až skončí, nebo ho zrušte v pruhu dole.")
+    if not jobs.free(win, "OCR"):
         return
     who, boy = reader(win)
     if not who:
