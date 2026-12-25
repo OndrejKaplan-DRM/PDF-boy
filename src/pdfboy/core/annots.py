@@ -10,6 +10,7 @@ import random
 import pymupdf
 
 from . import catalog, look, snap
+from .source import known_to_mupdf
 
 COLORS = {"žlutá": (1, 0.92, 0.23), "zelená": (0.55, 0.93, 0.55), "růžová": (1, 0.6, 0.8), "modrá": (0.55, 0.8, 1)}
 KINDS = {"highlight": "Zvýraznění", "underline": "Podtržení", "strikeout": "Přeškrtnutí"}
@@ -139,7 +140,10 @@ def _picture(path: str, clear: bool) -> pymupdf.Pixmap:
         turned = im.getexif().get(0x0112, 1) not in (0, 1)
         seen_through = im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info
         if seen_through or not (turned or clear):
-            return pymupdf.Pixmap(path)
+            try:
+                return pymupdf.Pixmap(path)
+            except Exception:                                      # WebP a další, které MuPDF nezná
+                return pymupdf.Pixmap(known_to_mupdf(path))
         im = ImageOps.exif_transpose(im).convert("RGB")
     im.thumbnail((PHOTO, PHOTO))                                   # dvanáct milionů bodů by z podpisu udělalo desítky MB
     if clear:

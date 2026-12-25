@@ -8,13 +8,15 @@ import json
 
 import pymupdf
 
+from .source import IMAGE_EXT, file_ext, open_image
+
 OK, LOCKED, BAD = "ok", "zamceno", "chyba"
 
 
 def make(path: str, px: int) -> dict:
     """Náhled první strany tak, aby delší strana měla `px` pixelů. Zaheslovaný soubor se jen označí, na heslo se neptá."""
     try:
-        with pymupdf.open(path) as doc:
+        with (open_image if file_ext(path) in IMAGE_EXT else pymupdf.open)(path) as doc:
             if doc.needs_pass:
                 return {"stav": LOCKED}
             if not doc.page_count:

@@ -1,5 +1,11 @@
 # Změny
 
+## 0.15.1 – 2026-12-25 (obrázky WebP a natočené skeny)
+
+**Obrázky WebP jdou otevřít, vložit, převést i použít jako podpis** (dialogy je nabízely, ale skončilo to chybou), i když se soubor
+stažený z webu jmenuje .jpg. **PNG a TIFF s poznámkou o natočení** (skener, mobil) stojí rovně, u vícestránkového TIFF každá strana
+zvlášť; dřív to platilo jen pro JPEG.
+
 ## 0.15.0 – 2026-12-25 (dva dokumenty vedle sebe)
 
 **Dva dokumenty vedle sebe** (Zobrazení → Dva dokumenty vedle sebe, Ctrl+4; nebo pravé tlačítko na záložce → Ukázat vedle dokumentu,
