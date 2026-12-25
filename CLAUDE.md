@@ -40,9 +40,10 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 | Příkazová řádka | `cli.py` → `VERBS` (OCR a převod `ocr_cli.py`) |
 | Pomocníci testů okna a přípravky `app`, `win`, `owin`, `work` | `tests/uihelp.py`, `tests/conftest.py` (mezi testy se nic neimportuje) |
 | Starší verze a hotové úkoly | `docs/archiv/` (číst jen při dohledávání) |
-| Co je označené k začernění a že to nejde ven čitelné (tisk, obrázky, text, výtah) | `core/vdoc.py` → `marked`, `outgoing`; `tests/test_marked_stays_in.py` (D-119) |
+| Co je označené k začernění a že to nejde ven čitelné (tisk, obrázky, text, výtah) | `core/vdoc.py` → `marked`, `outgoing`; `tests/test_marked_stays_in.py` (D-119); čekající značky při jiné úpravě `core/owners.py` → `aside` (D-126), náhodné sledy úprav `tests/test_random_marks.py` (D-127) |
 | Začerněný údaj jinde v dokumentu: jména a čísla / skrytá místa (ořez, vrstvy, pole, podpis) / dialog | `core/leftover.py` / `core/unseen.py` (D-102, D-114, D-116) / `ui/ops.py` → `_elsewhere` |
-| Poškozený soubor: seznam stran (D-117) / poznámky bez vlastního objektu (D-115) | `core/pagetree.py` / `core/owners.py` → `settle`; obojí volá `vdoc.open_source` |
+| Poškozený soubor: seznam stran (D-117) / poznámky bez vlastního objektu (D-115) / úpravy a zápis, aby se neztratily (D-124) | `core/pagetree.py` / `core/owners.py` → `settle`; obojí volá `vdoc.open_source` / `core/steady.py` (dokument se zapisuje jen přes něj) |
+| Chyba, kterou nikdo nezachytil (dialog, D-125) | `ui/alarm.py` |
 | OCR: jak funguje, meze, jak číst semafor | `docs/OCR.md`; měření na 120 případech `docs/OCR_MERENI.md` (generuje `tests/ocr_bench.py`, `--poskozeni foto` jen fotky) |
 | Nastavení a jeho meze | `src/pdfboy/config.py` → `SCHEMA` (jediné místo) |
 | Vzhled: barvy, šablona stylů, ikony, rozložení moderního okna | `ui/theme.py`, `ui/style.py`, `ui/glyphs.py`, `ui/chrome_modern.py` (klasický: `ui/chrome.py`) |
@@ -71,10 +72,11 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 - OCR (`core/ocr*.py`), Pillow, numpy a OpenCV (fotky, D-040) se do okna nenačítají: okno pouští `PDFboy-cli ocr --json` jako proces (`ui/ocr_ui.py`). Hlídá to test
   `test_window_start_does_not_load_ocr`. Jazyková data stahuje `python packaging/get_tessdata.py` (při sestavení a před testy), do gitu nepatří.
 - Změna v rozpoznávání → znovu `python tests/ocr_bench.py --out docs/OCR_MERENI.md` (asi 10 minut) a porovnat souhrn; meze semaforu jsou v `core/ocr_out.py`.
-- Nová operace nad PDF patří i do náhodné práce v `tests/test_second_reader.py` (model a druhý čtenář pypdf: v souboru je přesně to,
-  co má), nový příkaz okna do `tests/test_random_window.py`; co smí změnit, patří do tabulky `MAY` v `tests/test_commands_keep.py`. Volání knihovny, po kterých data mizí potichu, smějí být jen tam, kde to
+- Nová operace nad PDF = řádek v `tests/all_edits.py` (zkusí se sama v poškozeném souboru a mezi označením k začernění a uložením)
+  a patří i do náhodné práce v `tests/test_second_reader.py` (model a druhý čtenář pypdf: v souboru je přesně to, co má), nový příkaz okna do `tests/test_random_window.py`; co smí změnit, patří do tabulky `MAY` v `tests/test_commands_keep.py`. Volání knihovny, po kterých data mizí potichu, smějí být jen tam, kde to
   dovolí `tests/test_guards.py`. Před vydáním delší běh: `NAHODA=20:26 NAHODA_KROKU=900 python -m pytest tests/test_random_window.py`
-  a `NAHODA=20:220 python -m pytest tests/test_second_reader.py` (asi 5 minut).
+  a `NAHODA=20:220 python -m pytest tests/test_second_reader.py` (asi 5 minut); po změně úprav nebo začernění i `NAHODA=0:1200 … tests/test_random_marks.py`.
+- Číslo objektu platí jen ve svém souboru, dokument jich mívá víc: množiny a slovníky čísel vést podle zdroje (D-127).
 - Test okna nesmí otevřít skutečný modální dialog (visel by): hooky zruš až po zavření okna.
 - Příkaz, který z hlavního okna spouští práci nebo otevírá okno, má test **opakovaného použití z hlavního okna** (dvakrát až
   třikrát, s jiným souborem, se zavřením výsledku mezi tím) – 0.8.0: převod šel jen poprvé a jednorázové testy to neviděly.

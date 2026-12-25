@@ -8,7 +8,7 @@ import pymupdf
 import pytest
 from PySide6.QtGui import QGuiApplication
 
-from pdfboy.core import annots, recovery, retype, tools
+from pdfboy.core import annots, recovery, resize, retype, tools
 from pdfboy.core.vdoc import VDoc
 from pdfboy.ui import dialogs, ops, ops_pages, ops_tabs, ops_view, printing
 
@@ -113,6 +113,27 @@ def test_marked_place_survives_another_edit(tmp_path, name):
         assert there(d), "druhá úprava v souboru není"
         said = [p.get_text() for p in d]
         assert any("strana 2" in t or "KOPIE" in t for t in said) and not any("strana 2" in t and SECRET in t for t in said)
+        assert dark_pictures(d) == 0
+
+
+@pytest.mark.parametrize("name", EDITS)
+def test_marked_places_of_a_joined_document_survive_another_edit(tmp_path, name):
+    """Dokument složený ze dvou stejně postavených souborů: čísla objektů se v nich opakují. Do 0.19.4 „Stejná velikost stran“ měla
+    značku z druhého souboru za hotovou, nechala ji na starém místě a údaj vedle ní se uložil čitelný (D-127)."""
+    do, there = EDITS[name]
+    v = VDoc.open(make(tmp_path / "smlouva.pdf", whole=True))
+    v.insert_file(3, make(tmp_path / "dodatek.pdf", words="Dodatek", whole=True))
+    for row in (1, 4):
+        annots.redact_mark(v, row, [word(v, row, SECRET), PICTURE])
+    if name == "velikost stran":
+        resize.unify(v, range(6), (420, 595))
+    else:
+        do(v)
+    v.save_as(str(tmp_path / "ven.pdf"))
+    with pymupdf.open(str(tmp_path / "ven.pdf")) as d:
+        d.authenticate("heslo")
+        said = [p.get_text() for p in d if "strana 2" in p.get_text() or "KOPIE" in p.get_text()]
+        assert len(said) >= 2 and not any("strana 2" in t and SECRET in t for t in said)
         assert dark_pictures(d) == 0
 
 

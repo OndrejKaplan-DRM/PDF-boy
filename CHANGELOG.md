@@ -14,11 +14,16 @@ a uložení se na začernění už neptalo. Když opravované slovo stálo na ř
 čitelné. Teď značky počkají na uložení a slovo označené k začernění oprava neposune, řekne, že máš nejdřív uložit. **Koho se to týká:**
 verzí 0.14.0 až 0.19.4 a stran, na kterých jsi před jedním uložením označil začernění a potom opravil text. Začerni je znovu z originálu.
 
+**„Sjednotit velikost stran“ posune značky a pole i v dokumentu složeném z víc souborů.** Ve druhém a dalším vloženém souboru program
+občas vynechal poznámku, pole, podpis nebo značku začernění: obsah strany se zmenšil, ona zůstala na starém místě. U značky to znamenalo,
+že se začernilo vedle a údaj zůstal čitelný. **Koho se to týká:** verzí 0.16.0 až 0.19.4, a jen když jsi do dokumentu vložil jiný soubor,
+označil v něm začernění a před uložením sjednotil velikost stran. Podívej se, jestli černá plocha sedí.
+
 **Když se příkaz nepovede, dozvíš se to.** Nečekaná chyba dřív zmizela beze slova a vypadalo to, že tlačítko nic nedělá. Teď se ukáže
 i s tlačítkem „Zkopírovat podrobnosti“.
 
-**Zkoušky.** 25 druhů úprav nad poškozeným souborem a tytéž úpravy mezi označením k začernění a uložením; každý příkaz, jehož úpravu
-soubor odmítne, to musí říct (vlákno rešerše a rozbor deníku).
+**Zkoušky.** 25 druhů úprav nad poškozeným souborem a tytéž úpravy mezi označením k začernění a uložením, v jednom souboru i ve dvou
+složených; každý příkaz, jehož úpravu soubor odmítne, to musí říct (vlákno rešerše a rozbor deníku).
 
 ## 0.19.4 – 2026-12-25 (čitelné kopie po stornu, prázdné písmeno po opravě textu, pravý klik na poznámku)
 

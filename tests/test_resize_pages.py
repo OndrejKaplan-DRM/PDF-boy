@@ -83,6 +83,22 @@ def test_links_fields_and_notes_move_with_the_content(tmp_path):
     assert abs(next(a for a in page.annots() if a.type[1] == "Ink").border["width"] - 4 * m.a) < 0.05
 
 
+def test_notes_move_in_every_file_of_a_composed_document(tmp_path):
+    """Čísla objektů platí jen v jednom souboru. Do 0.19.4 se ve vloženém souboru přeskočila každá poznámka, jejíž číslo už se jednou
+    posunulo: pole zůstalo, kde bylo, a značka začernila místo vedle jména, takže se uložilo čitelné."""
+    path = _source(tmp_path, sizes=((400, 300),))
+    v = VDoc.open(path)
+    v.insert_file(1, path)
+    v.duplicate([1])
+    for r in range(3):
+        annots.redact_mark(v, r, [_words(v.load(r))["VPRAVO"]])
+    resize.unify(v, range(3), A4)
+    out = pymupdf.open("pdf", _saved(v, tmp_path))
+    fields = [next(p.widgets()).rect for p in out]
+    assert [set(_words(p)) & {"VLEVO", "VPRAVO"} for p in out] == [{"VLEVO"}] * 3
+    assert all(max(abs(a - b) for a, b in zip(f, fields[0])) < 0.1 for f in fields) and round(fields[0].width) > 200
+
+
 def test_small_pages_may_keep_their_real_size(tmp_path):
     v = VDoc.open(_source(tmp_path))
     resize.unify(v, range(3), A4, grow=False)

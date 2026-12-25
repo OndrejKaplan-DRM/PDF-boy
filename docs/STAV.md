@@ -84,8 +84,9 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 22:15 UTC:** ve Windows ověřená je 0.19.4 (`ff7a827`). **0.19.5** (úpravy v poškozeném PDF D-124, hlášení
-   nečekaných chyb D-125, čekající značky začernění při opravě textu D-126) je hotová a jde do `main`; pak ověřit `ci-results`
+0a. **Stav k 2026-12-25 22:25 UTC:** ve Windows ověřená je 0.19.4 (`ff7a827`). **0.19.5** (úpravy v poškozeném PDF D-124, hlášení
+   nečekaných chyb D-125, čekající značky začernění při opravě textu D-126 a při sjednocení velikosti stran ve složeném dokumentu
+   D-127) je hotová a jde do `main`; pak ověřit `ci-results`
    (`stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`) a doplnit sem řádek vydání.
    Známé a neopravené: soubor otevřený přes symbolický odkaz se bere jako jiný a uložení odkaz nahradí souborem; tmavé čtení přepnuté
    klávesou platí jen pro jedno okno, po příštím spuštění pro všechna; nepojmenovaný dokument z druhého okna se po obnově vrátí do prvního.
