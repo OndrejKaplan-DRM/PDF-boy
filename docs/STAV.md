@@ -18,7 +18,9 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
   `2067060bce1e04e7ad2eb186a557138c4cdc2f11b16b2f89d6c8b7a05f61ec4b`): 552 testů ve Windows (236 s), start 1021 ms první, další 662 až 672 ms.
 - **0.14.4** (`a4319a7`, běh 51748872371, zip 111 MB, sha256 `4610651616b5fda35148fa0c081cdb1ae8ae50fe38d52355dbaceb33218c6d86`):
   571 testů ve Windows, start 873 ms první, další 537 až 554 ms.
-- **0.14.5**: níže; čísla posledního sestavení jsou ve větvi `ci-results` („prubezne“ se přepisuje).
+- **0.14.5** (`ab28658`, běh 51753647784, 2026-12-25 08:23 UTC, zip 111 MB (116 286 081 B), sha256
+  `6ae802f13470f935c9f8805521371233fb45f16d8456e361fc473f69bd4e7fb0`): 662 testů ve Windows (254 s), start 973 ms první, další
+  645 až 649 ms. Čísla posledního sestavení jsou ve větvi `ci-results` („prubezne“ se přepisuje).
 
 ## Verze 0.14.5 – začernění až do posledního tahu, zaheslované dokumenty (2026-12-25)
 
