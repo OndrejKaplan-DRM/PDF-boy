@@ -1,5 +1,15 @@
 # Změny
 
+## 0.19.3 – 2026-12-25 (spouštění jiných programů)
+
+**Word, PicsViewer a další programy otevřené z PDF-boye už nedostanou jeho knihovny.** Hotový program si při startu nastaví vlastní složku
+knihoven a každý program, který spustil, ji zdědil. Program postavený na stejném základě se pak nemusel otevřít a složku PDF-boye nemuselo
+jít vyměnit za novější, dokud běžel Word otevřený z PDF-boye. Totéž platilo pro Průzkumníka, prohlížeč a Adobe Reader.
+
+**„Otevřít umístění souboru“ najde i soubor s čárkou ve jménu.** Dřív se místo jeho složky otevřely Dokumenty.
+
+**Zkoušky.** Každý ze 137 příkazů se spustí nad třemi dokumenty a porovná se, co změnil jinde, než měl, i když se dotaz zruší (vlákno rešerše).
+
 ## 0.19.2 – 2026-12-25 (začernění na každé cestě ven, poškozené PDF, záchrana práce, hledání)
 
 **Co je označené k začernění, nejde ven čitelné žádnou cestou.** Začernění se provádělo jen při uložení, převodu a kopírování stran. Strany

@@ -3,15 +3,12 @@ Každá funkce bere hlavní okno."""
 from __future__ import annotations
 
 import os
-import subprocess
-import sys
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices, QGuiApplication
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QInputDialog
 
 from ..core import docinfo, search as csearch
-from . import dialogs
+from . import dialogs, opener
 from .ops import _msg, plural
 
 
@@ -76,10 +73,7 @@ def reveal(win, tab=None):
     tab = tab or win.tab()
     if not tab or not tab.path:
         return
-    if sys.platform.startswith("win"):
-        subprocess.Popen(["explorer", "/select,", os.path.normpath(tab.path)])
-    else:
-        QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(tab.path)))
+    opener.show(tab.path)
 
 
 def copy_path(win, tab=None):

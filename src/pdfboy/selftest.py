@@ -104,13 +104,32 @@ def _suite_step(win, out: str, step):
             os.environ["PDFBOY_SENDTO"] = old
 
 
+def _outside_step(step):
+    """Cizí program (Word, PicsViewer) spuštěný z hotového exe nesmí dostat naše knihovny (D-120)."""
+    from .core import outside
+    root, name = outside._root(), "cizí program se spustí bez knihoven PDF-boye"
+    shell = [os.environ.get("COMSPEC") or "cmd.exe", "/d", "/c", "set"] if os.name == "nt" else ["env"]
+    try:
+        seen = outside.run(shell, 30, **outside.quiet()).stdout.decode("oem" if os.name == "nt" else "utf-8", "replace").splitlines()
+        left = [line.split("=")[0] for line in seen if root and root in os.path.normcase(line)]
+        folder = inside = ""
+        if os.name == "nt":
+            folder = outside._library_folder(None)                 # co hotové exe nastavilo při startu
+            outside._library_folder(folder or None)
+            with outside.clean():
+                inside = outside._library_folder(None)
+        step(name, len(seen) > 3 and not left and not inside, f"proměnných {len(seen)}, s naší složkou {left}; složka knihoven {folder!r}, pro cizí program {inside!r}")
+    except Exception as e:
+        step(name, False, f"{type(e).__name__}: {e}")
+
+
 def _convert_step(app, win, out: str, step, pdf: str):
     """Převod do Wordu a Excelu tak, jak ho člověk používá: třikrát po sobě, mezi tím okno pracovní kopie zavřít
     (0.8.0: šlo to jen poprvé). Podruhé sken – nejistá místa, jejich potvrzení a uložení Wordu se značkami."""
     from PySide6.QtCore import QCoreApplication, QEvent
 
-    from .ui import convert_ui, dialogs
-    convert_ui.open_hook = lambda path: False                      # při zkoušce nespouštět Word ani Excel
+    from .ui import convert_ui, dialogs, opener
+    opener.hook = lambda path: False                               # při zkoušce nespouštět Word ani Excel
     dialogs.path_hook = lambda title, default: os.path.join(out, os.path.basename(default))
     notes, ok = [], True
 
@@ -163,7 +182,7 @@ def _convert_step(app, win, out: str, step, pdf: str):
     except Exception as e:
         step("převod do Wordu třikrát po sobě (okno se otevře pokaždé, kontrola, Word se značkami)", False, f"{type(e).__name__}: {e}")
     finally:
-        convert_ui.open_hook = None
+        opener.hook = None
         dialogs.path_hook = None
 
 
@@ -486,6 +505,7 @@ def run(app, win, out: str) -> int:
         settle()
         shot("04_zoom200.png")
         _suite_step(win, out, step)
+        _outside_step(step)
         _ocr_step(app, win, out, step, shot)
         _convert_step(app, win, out, step, pdf)
         _read_step(app, win, out, step)

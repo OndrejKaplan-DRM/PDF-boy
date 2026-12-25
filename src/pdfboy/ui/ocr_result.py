@@ -9,18 +9,15 @@ import os
 from html import escape
 
 import pymupdf
-from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QIcon, QImage, QPixmap
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QTreeWidget, QTreeWidgetItem, QVBoxLayout
 
+from . import opener
 from .ocr_ui import COLORS, MAX_ROWS, MEANING
 from .ops import plural
 
 OUT_NAMES = {"pdf": "kopie s textem (jde v ní hledat, označovat a kopírovat)", "txt": "text", "csv": "tabulky pro Excel (CSV)"}
-
-
-def reveal(path: str):
-    QDesktopServices.openUrl(QUrl.fromLocalFile(path if os.path.isdir(path) else os.path.dirname(path)))
 
 
 class ResultDialog(QDialog):
@@ -95,7 +92,7 @@ class ResultDialog(QDialog):
             self.copy_btn.clicked.connect(self.open_copy)
         if out.get("pdf") or out.get("txt") or out.get("csv"):
             target = out.get("pdf") or out.get("txt") or os.path.dirname(out["csv"][0])
-            box.addButton("Ukázat soubory ve složce", QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(lambda: reveal(target))
+            box.addButton("Ukázat soubory ve složce", QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(lambda: opener.show(target))
         box.button(QDialogButtonBox.StandardButton.Close).setText("Zavřít")
         box.rejected.connect(self.close)
         lay.addWidget(box)

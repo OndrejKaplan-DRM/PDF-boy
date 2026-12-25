@@ -73,7 +73,7 @@ def test_the_bar_explains_the_form_and_comes_back_with_its_tab(app, win, tmp_pat
 def test_the_button_opens_the_original_in_adobe_reader(app, win, tmp_path, monkeypatch):
     run = []
     monkeypatch.setattr(xfa_ui, "adobe", lambda: r"C:\Adobe\Acrobat.exe")
-    monkeypatch.setattr(xfa_ui.subprocess, "Popen", lambda argv: run.append(argv))
+    monkeypatch.setattr(xfa_ui.outside, "start", lambda argv: run.append(argv))
     path = make(tmp_path / "zadost.pdf")
     win.open_path(path)
     assert uihelp.wait(app, lambda: bar(win), 5)

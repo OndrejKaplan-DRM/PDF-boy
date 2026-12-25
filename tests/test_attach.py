@@ -6,7 +6,7 @@ import pytest
 
 from pdfboy.core import attach, recovery
 from pdfboy.core.vdoc import VDoc
-from pdfboy.ui import attach_ui, convert_ui, dialogs
+from pdfboy.ui import attach_ui, dialogs, opener
 
 ISDOC = "<?xml version='1.0'?><Invoice>vymyšlená faktura</Invoice>".encode()
 
@@ -129,7 +129,7 @@ def test_what_can_run_something_is_recognised():
 @pytest.fixture()
 def opened(monkeypatch):
     seen = []
-    monkeypatch.setattr(convert_ui, "open_hook", lambda p: seen.append(p) or True)
+    monkeypatch.setattr(opener, "hook", lambda p: seen.append(p) or True)
     return seen
 
 

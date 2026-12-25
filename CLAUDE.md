@@ -32,6 +32,7 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 | Rozpočet „běžný úkol ≤ 3 kroky“ | `tests/steps.py` (počítadlo), `tests/test_steps.py`, tabulka v `docs/FUNKCE.md` |
 | Strany mezi dokumenty (schránka, tažení přes záložku) a víc souborů přetažených do okna | `ui/ops_tabs.py`, `tests/test_pages_clip.py` (D-062, D-063) |
 | „Přečíst sken“: jedno tlačítko → čtení → pracovní kopie → Uložit Word / Excel / PDF s textem | `ui/read_ui.py`, `tests/test_read_ui.py` (D-065); běh čtení `ui/ocr_ui.py`, okno `ui/convert_win.py` (stavba `ui/convert_build.py`) |
+| Spuštění cizího programu, otevření souboru, složky a odkazu (čisté prostředí, D-120) | `core/outside.py`, `ui/opener.py` (jediná místa) |
 | Práce na pozadí (spuštění procesu, průběh, zrušení, úklid) pro čtení i převod | `ui/job.py` (jediné místo, D-066) |
 | Operace z okna: uložit a sloučit / strany / zobrazení a hledání / strany mezi dokumenty | `ui/ops.py` / `ops_pages.py` / `ops_view.py` / `ops_tabs.py` |
 | Víc oken programu: přesun dokumentu, co mají okna společné, zavírání a konec programu | `ui/windows.py`, `tests/test_windows.py` (D-113) |
@@ -71,7 +72,7 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
   `test_window_start_does_not_load_ocr`. Jazyková data stahuje `python packaging/get_tessdata.py` (při sestavení a před testy), do gitu nepatří.
 - Změna v rozpoznávání → znovu `python tests/ocr_bench.py --out docs/OCR_MERENI.md` (asi 10 minut) a porovnat souhrn; meze semaforu jsou v `core/ocr_out.py`.
 - Nová operace nad PDF patří i do náhodné práce v `tests/test_second_reader.py` (model a druhý čtenář pypdf: v souboru je přesně to,
-  co má), nový příkaz okna do `tests/test_random_window.py`. Volání knihovny, po kterých data mizí potichu, smějí být jen tam, kde to
+  co má), nový příkaz okna do `tests/test_random_window.py`; co smí změnit, patří do tabulky `MAY` v `tests/test_commands_keep.py`. Volání knihovny, po kterých data mizí potichu, smějí být jen tam, kde to
   dovolí `tests/test_guards.py`. Před vydáním delší běh: `NAHODA=20:26 NAHODA_KROKU=900 python -m pytest tests/test_random_window.py`
   a `NAHODA=20:220 python -m pytest tests/test_second_reader.py` (asi 5 minut).
 - Test okna nesmí otevřít skutečný modální dialog (visel by): hooky zruš až po zavření okna.

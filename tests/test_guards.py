@@ -113,6 +113,13 @@ def test_files_are_replaced_and_deleted_only_in_known_places():
     assert found == set(FILES), f"nové {sorted(found - set(FILES))}, navíc v tabulce {sorted(set(FILES) - found)}"
 
 
+def test_other_programs_start_only_from_one_place():
+    """Cizí program by zdědil naše knihovny a heslo dokumentu; prostředí mu čistí core/outside.py (ui/opener.py volá přes něj Windows)."""
+    launch = {("subprocess", n) for n in ("Popen", "run", "call", "check_call", "check_output")} | {("os", "startfile"), ("os", "system"), ("QDesktopServices", "openUrl")}
+    found = {m for m, tree in MODULES for attr, c in _calls(tree) if isinstance(c.func.value, ast.Name) and (c.func.value.id, attr) in launch}
+    assert found == {"core/outside.py", "ui/opener.py"}
+
+
 def test_application_never_touches_the_network():
     names = {"socket", "ssl", "http", "urllib.request", "ftplib", "smtplib", "requests", "PySide6.QtNetwork"}
     bad = []

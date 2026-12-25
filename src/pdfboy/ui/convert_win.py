@@ -277,10 +277,10 @@ class ConvertWindow(Review, QMainWindow):
 
     def _opened(self, path: str) -> None:
         """Po uložení výsledek otevřít ve Wordu nebo Excelu (volba convert.open, D-046) a říct, kde leží."""
-        from . import convert_ui
+        from . import opener
         cfg = getattr(self.win, "cfg", None)
         app = "ve Wordu" if path.endswith(".docx") else "v Excelu"
-        done = bool(cfg and cfg.get("convert.open")) and convert_ui.open_file(path)
+        done = bool(cfg and cfg.get("convert.open")) and opener.path(path)
         self.statusBar().showMessage((f"Uloženo a otevřeno {app}: " if done else "Uloženo: ") + path, 12000)
 
     def showEvent(self, e):

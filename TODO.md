@@ -15,8 +15,7 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 - [x] Záložka vytažená do vlastního okna (0.19.0, D-113).
 - [x] Zdvojená strana skenu ukládá obrázek dvakrát (0.14.4, D-087).
 - [ ] Tabulky ze skenů: sloučené buňky ve Wordu a Excelu opravdu sloučit (dnes text leží v první z nich).
-- [ ] Mrtvý kód podle kontroly standardů: `convert.body_size`, `sendto.link_path`, `suite.takes`, `tools.office_to_pdf`,
-      `convert_ui.outputs_exist`, `glyphs.clone` (ověřit, jestli je opravdu nikdo nevolá).
+- [x] Mrtvý kód podle kontroly standardů (0.19.3): pět funkcí, které nikdo nevolal, je pryč (`glyphs.clone` se používá).
 
 ## Učesat podle standardů (zbytek auditu 2026-12-24; U1–U8 hotové v 0.11.1, D-066)
 

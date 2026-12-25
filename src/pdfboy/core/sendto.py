@@ -15,6 +15,7 @@ import subprocess
 import sys
 
 from .. import paths
+from . import outside
 
 # jméno v nabídce „Odeslat do“, argumenty před vybranými soubory, popisek zástupce
 ENTRIES = (
@@ -50,11 +51,6 @@ def target() -> tuple[str, list[str]]:
         exe = win if os.path.isfile(win) else exe
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     return exe, [os.path.join(root, "spustit.py")]
-
-
-def link_path(name: str) -> str | None:
-    f = folder()
-    return os.path.join(f, name + ".lnk") if f else None
 
 
 def _contains(data: bytes, text: str) -> bool:
@@ -204,12 +200,11 @@ def _powershell() -> str:
 
 
 def _make_link_windows(path: str, exe: str, args: str, workdir: str, tip: str, icon: str) -> None:
-    env = dict(os.environ, PDFBOY_LNK=path, PDFBOY_LNK_CIL=exe, PDFBOY_LNK_ARG=args, PDFBOY_LNK_SLOZKA=workdir,
-               PDFBOY_LNK_POPIS=tip, PDFBOY_LNK_IKONA=icon)
+    link = {"PDFBOY_LNK": path, "PDFBOY_LNK_CIL": exe, "PDFBOY_LNK_ARG": args, "PDFBOY_LNK_SLOZKA": workdir, "PDFBOY_LNK_POPIS": tip,
+            "PDFBOY_LNK_IKONA": icon}
     try:
-        r = subprocess.run([_powershell(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", PS_SCRIPT],
-                           env=env, capture_output=True, timeout=TIMEOUT_S, stdin=subprocess.DEVNULL,
-                           creationflags=0x08000000)                  # CREATE_NO_WINDOW
+        r = outside.run([_powershell(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", PS_SCRIPT], TIMEOUT_S, link,
+                        **outside.quiet())
     except (OSError, subprocess.TimeoutExpired) as e:
         raise SendToError(f"Windows PowerShell se nepodařilo spustit ({e}).") from e
     if r.returncode != 0:

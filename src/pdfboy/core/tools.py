@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shutil
-import subprocess
 
 import pymupdf
 
@@ -199,31 +197,6 @@ def merge_files(paths: list[str], out_path: str, passwords: dict | None = None, 
 
 def images_to_pdf(paths: list[str], out_path: str, fit_a4: bool = False) -> int:
     return merge_files(paths, out_path, fit_a4=fit_a4)
-
-
-def find_office() -> str | None:
-    """Cesta k LibreOffice (soffice), pokud je v počítači."""
-    for name in ("soffice", "soffice.exe", "libreoffice"):
-        p = shutil.which(name)
-        if p:
-            return p
-    for root in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramFiles(x86)", "")):
-        p = os.path.join(root, "LibreOffice", "program", "soffice.exe") if root else ""
-        if p and os.path.isfile(p):
-            return p
-    return None
-
-
-def office_to_pdf(path: str, out_dir: str, timeout: int = 180) -> str:
-    exe = find_office()
-    if not exe:
-        raise RuntimeError("LibreOffice v počítači není – převod z Wordu/Excelu není k dispozici.")
-    subprocess.run([exe, "--headless", "--convert-to", "pdf", "--outdir", out_dir, path],
-                   check=True, timeout=timeout, capture_output=True)
-    out = os.path.join(out_dir, os.path.splitext(os.path.basename(path))[0] + ".pdf")
-    if not os.path.isfile(out):
-        raise RuntimeError("LibreOffice převod nedokončil.")
-    return out
 
 
 # ---------- metadata a hesla ----------

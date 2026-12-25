@@ -21,6 +21,7 @@ import time
 from dataclasses import dataclass, field
 
 from .. import APP_NAME, __version__, paths
+from . import outside
 
 FORMAT = 1                       # verze formátu nastroj.json (nepovinný klíč „sada“); vyšší se nečte
 OWN_ID = "pdf-boy"
@@ -67,9 +68,6 @@ class Tool:
     contract: int = 0                            # verze smlouvy modelu, kterou nástroj dává (OCR-boy: 1)
     manifest: bool = False                       # popsán souborem nastroj.json (jinak poznán podle jména exe)
     problem: str = ""                            # proč nejde použít (novější formát, chybí exe)
-
-    def takes(self, path: str) -> bool:
-        return os.path.splitext(path)[1].lower() in self.accepts
 
     def action(self, action_id: str) -> Action | None:
         return next((a for a in self.actions if a.id == action_id), None)
@@ -311,13 +309,8 @@ def command(tool: Tool, action: Action, files: list[str], output: str = "") -> l
 def launch(tool: Tool, action: Action, files: list[str]) -> list[str]:
     """Spustí sourozence odděleně od PDF-boy (jeho zavření druhý nástroj neukončí). Vrací použitý příkaz."""
     argv = command(tool, action, [os.path.abspath(f) for f in files])
-    kw: dict = {"cwd": tool.folder, "close_fds": True, "stdin": subprocess.DEVNULL,
-                "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-    if os.name == "nt":
-        kw["creationflags"] = 0x00000008 | 0x00000200                 # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
-    else:
-        kw["start_new_session"] = True
-    subprocess.Popen(argv, **kw)
+    alone = {"creationflags": 0x00000008 | 0x00000200} if os.name == "nt" else {"start_new_session": True}      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    outside.start(argv, cwd=tool.folder, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **alone)
     return argv
 
 

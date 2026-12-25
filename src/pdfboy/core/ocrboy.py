@@ -20,7 +20,7 @@ import tempfile
 import threading
 import time
 
-from . import suite
+from . import outside, suite
 
 CONTRACT = 1                     # hlavní verze smlouvy, kterou tento PDF-boy umí
 LEGACY_SCHEMA = 1                # OCR-boy 0.6.x: model bez „smlouva“, schema 1, rámečky v bodech upravené stránky
@@ -70,16 +70,11 @@ def status(tool: suite.Tool | None = None, timeout: float = 20.0) -> dict:
     if tool is None:
         return {"chyba": "OCR-boy vedle PDF-boy není"}
     try:
-        out = subprocess.run([tool.cli, "stav"], capture_output=True, timeout=timeout, **_quiet())
+        out = outside.run([tool.cli, "stav"], timeout, **outside.quiet())
         data = json.loads(out.stdout.decode("utf-8", "replace"))
         return dict(data, cesta=tool.cli) if isinstance(data, dict) else {"chyba": "OCR-boy vrátil nečitelný stav"}
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         return {"chyba": f"OCR-boy nejde spustit: {e}", "cesta": tool.cli}
-
-
-def _quiet() -> dict:
-    """Ve Windows bez okna konzole (PDFboy-cli běží z okna bez konzole; konzolový potomek by si jinak otevřel vlastní)."""
-    return {"creationflags": 0x08000000, "stdin": subprocess.DEVNULL} if os.name == "nt" else {"stdin": subprocess.DEVNULL}
 
 
 # ---------- smlouva ----------
@@ -173,9 +168,9 @@ class Run:
         if self.pages is not None:
             argv += ["--strany", page_spec(self.pages)]
         self._err = open(os.path.join(self.work, "stderr.txt"), "wb")
-        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
         try:
-            self.proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=self._err, env=env, **_quiet())
+            self.proc = outside.start(argv, {"PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                      stderr=self._err, **outside.quiet())
         except OSError as e:
             self._cleanup()
             raise OcrBoyError(f"OCR-boy nejde spustit ({self.cli}): {e}") from e
@@ -263,7 +258,7 @@ class Run:
             return
         if os.name == "nt":
             try:                                                   # strom procesů: samotné kill() potomky nechává běžet
-                subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], capture_output=True, timeout=15, **_quiet())
+                outside.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], 15, **outside.quiet())
             except (OSError, subprocess.TimeoutExpired):
                 pass
         try:

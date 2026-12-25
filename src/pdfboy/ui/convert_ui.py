@@ -6,22 +6,8 @@ import json
 import os
 import tempfile
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices
-
 from ..core import safeio
-from . import dialogs, job as jobs, ocr_ui
-
-open_hook = None                   # testy: místo spuštění Wordu/Excelu zavolat tohle (cesta)
-
-
-def open_file(path: str) -> bool:
-    """Otevře výstup aplikací, kterou má systém pro jeho příponu (Word, Excel, LibreOffice). Síť se nepoužívá."""
-    if open_hook is not None:
-        return open_hook(path)
-    if os.environ.get("PDFBOY_NO_OPEN"):
-        return False
-    return QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.abspath(path)))
+from . import dialogs, job as jobs, ocr_ui, opener
 
 
 def windows(win) -> list:
@@ -176,7 +162,7 @@ def _done(win, job: dict, rep: dict | None, err: str):
                                     "“. Uloží se až tlačítky Uložit Word / Uložit Excel.", 12000)
         return
     files = [p for k, p in rep.get("vystupy", {}).items() if k in ("docx", "xlsx") and os.path.exists(p)]
-    opened = [p for p in files if win.cfg.get("convert.open") and open_file(p)]
+    opened = [p for p in files if win.cfg.get("convert.open") and opener.path(p)]
     text = summary(rep)
     if opened:
         text += "\n\nOtevřeno ve " + " a ".join("Wordu" if p.endswith(".docx") else "Excelu" for p in opened) + \
@@ -216,10 +202,6 @@ def show_window(cw) -> None:
     cw.show()
     cw.raise_()
     cw.activateWindow()
-
-
-def outputs_exist(rep: dict) -> bool:
-    return all(os.path.exists(p) for p in rep.get("vystupy", {}).values())
 
 
 __all__ = ["start", "summary", "safeio", "windows", "close_all", "show_window", "ask_same"]

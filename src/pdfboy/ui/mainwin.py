@@ -7,14 +7,13 @@ import os
 import time
 import traceback
 
-from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, Qt, QTimer
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QMainWindow
 
 from .. import APP_NAME
 from ..core.vdoc import NeedsPassword, VDoc, WrongPassword
-from . import (chrome, dialogs, history_ui, job, link_ui, menus, mybar, ocr_ui, ops, ops_pages, ops_tabs, ops_view, theme, welcome,
-               windows, xfa_ui)
+from . import (chrome, dialogs, history_ui, job, link_ui, menus, mybar, ocr_ui, opener, ops, ops_pages, ops_tabs, ops_view, theme,
+               welcome, windows, xfa_ui)
 from .commands import Commands, Palette
 from .doctab import DocTab
 from .find import FindMixin
@@ -567,7 +566,7 @@ class MainWindow(FindMixin, QMainWindow):
     def open_external(self, url: str):
         if self.cfg.get("links.confirm") and not dialogs.confirm(self, "Otevřít odkaz", f"Otevřít ve výchozím prohlížeči?\n\n{url}"):
             return
-        QDesktopServices.openUrl(QUrl(url))
+        opener.url(url)
 
     def handle_message(self, paths: list[str], merge: bool = False):
         """Zpráva od druhé spuštěné instance: otevři soubory tady (nebo je slouč do nového dokumentu) a vystup do popředí."""

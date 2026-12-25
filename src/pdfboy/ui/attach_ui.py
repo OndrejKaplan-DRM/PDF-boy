@@ -10,7 +10,7 @@ from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QLabel, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout
 
 from ..core import attach, safeio
-from . import convert_ui, dialogs, ops
+from . import dialogs, opener, ops
 
 INTRO = "Soubory uložené uvnitř tohoto PDF. Nový přidáš tlačítkem nebo přetažením sem."
 folder_hook = None        # testy: funkce () → složka (místo dialogu)
@@ -161,7 +161,7 @@ def open_item(win, tab, item: attach.Item) -> bool:
     safeio.atomic_write_bytes(path, attach.read(tab.vdoc, item))
     safeio.mark_foreign(path)
     if not item.name.lower().endswith(".pdf"):
-        if convert_ui.open_file(path):
+        if opener.path(path):
             return True
         dialogs.info(win, "Přílohu nemá co otevřít", f"Pro „{item.name}“ není v počítači program. Uložit ji jde tlačítkem Uložit.")
         return False

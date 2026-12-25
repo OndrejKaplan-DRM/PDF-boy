@@ -4,10 +4,9 @@ ve žlutém pruhu a nabídne, co s tím."""
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 
-from ..core import attach, catalog
+from ..core import attach, catalog, outside
 from . import dialogs, job as jobs
 
 TEXT = ("Tohle je formulář Adobe XFA. Ukázat a vyplnit ho umí jen Adobe Reader na počítači, jinde je místo něj zpráva "
@@ -75,6 +74,6 @@ def hint(win) -> bool:
 
 def _open(win, exe: str, path: str) -> None:
     try:
-        subprocess.Popen([exe, path])
+        outside.start([exe, path])
     except OSError as e:
         dialogs.error(win, "Adobe Reader se nepodařilo spustit", str(e))

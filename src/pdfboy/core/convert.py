@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import io
 import os
-from statistics import median
 
 import pymupdf
 
@@ -288,7 +287,3 @@ def run(path: str, *, out_docx: str = "", out_xlsx: str = "", out_model: str = "
 def default_outputs(path: str) -> tuple[str, str]:
     base = os.path.splitext(path)[0]
     return base + " (převod).docx", base + " (převod).xlsx"
-
-
-def body_size(words: list) -> float:
-    return median([w.y1 - w.y0 for w in words]) if words else 10.0
