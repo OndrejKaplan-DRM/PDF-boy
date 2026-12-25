@@ -98,7 +98,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Atomický zápis | dočasný soubor vedle cíle → přejmenování; nezdařený zápis originál nepoškodí | ✔ |
 | Kontrola po uložení | uložený soubor se otevře a spočítají se strany | ✔ |
 | Podepsané PDF | příznak „podepsáno“; před uložením úprav varování, že podpis přestane platit | ✔ |
-| Začernění | značka → při uložení se obsah odstraní a ověří se, že pod značkou nezbyl text; barvy, čáry a rámečky vedle pruhu zůstanou (0.15.1); při uložení upozorní, kde všude údaj v dokumentu ještě je (0.17.0, D-102, D-114) | ✔ |
+| Začernění | značka → při uložení se obsah odstraní a ověří se, že pod značkou nezbyl text; barvy, čáry a rámečky vedle pruhu zůstanou (0.15.1); při uložení upozorní, kde všude údaj v dokumentu ještě je (0.17.0, D-102, D-114), i když není vidět: za ořezem, ve vypnuté vrstvě, ve skrytých hodnotách formuláře, v údajích podpisu (0.19.1, D-116) | ✔ |
 | Zaheslované PDF | heslo se zachová i po úpravách; odstranit ho jde jen výslovně | ✔ |
 | Žádná síť | aplikace nemá síťový kód; ze sestavení jsou vyhozeny knihovny TLS | ✔ (kód), ◐ (měření provozu na Windows neproběhlo) |
 

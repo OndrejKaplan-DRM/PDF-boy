@@ -55,6 +55,22 @@ def _quoted(items: list[str], most: int = 3) -> str:
     return ", ".join(short[:most]) + (f" a další ({len(short)})" if len(short) > most else "")
 
 
+def _look_elsewhere(win, vdoc, texts: list[str], stop: str):
+    """Hledání začerněného údaje jinde v dokumentu; u dlouhého je vidět průběh a tlačítkem `stop` jde ukončit."""
+    from ..core import leftover
+    prog = dialogs.Progress(win, "Hledám začerněný údaj i jinde v dokumentu…", stop=stop)
+    try:
+        return leftover.find(vdoc, texts, prog.step)
+    finally:
+        prog.close()
+
+
+def _cut_short(vdoc, found) -> str:
+    if found.done:
+        return ""
+    return f"prohledáno prvních {found.searched} z {vdoc.page_count} stran" if found.searched < vdoc.page_count else "strany prohledané, skryté údaje ne"
+
+
 def _elsewhere(win, tab, path: str, said: str) -> bool:
     """Začerněný údaj je v souboru ještě jinde (další strany, název dokumentu, záložky, komentáře, skryté údaje): řekne kde a nabídne, co s tím.
     Vrací, jestli se má ukládat."""
@@ -64,9 +80,9 @@ def _elsewhere(win, tab, path: str, said: str) -> bool:
     QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
     try:
         texts = leftover.secrets(vdoc)
-        found = leftover.find(vdoc, texts)
+        found = _look_elsewhere(win, vdoc, texts, "Nehledat")
     except Exception as e:                                         # hledání je pomoc navíc, uložení kvůli němu nesmí uvíznout
-        texts, found = [], leftover.Found()
+        texts, found = [], leftover.Found(done=True)
         said += f"\n\nNepodařilo se zjistit, jestli stejný údaj není v dokumentu i jinde ({e}). Zkontroluj ho hledáním."
     finally:
         QGuiApplication.restoreOverrideCursor()
@@ -74,6 +90,7 @@ def _elsewhere(win, tab, path: str, said: str) -> bool:
     named = leftover.mentions(texts, os.path.basename(path), login=True)
     rename = f"\n\nZačerněný údaj je i ve jménu souboru „{os.path.basename(path)}“. To neměním, ulož ho pod jiným." if named else ""
     if not found:
+        rename += f"\n\nHledání jinde v dokumentu nedoběhlo ({short}), stejný údaj tam může být." if (short := _cut_short(vdoc, found)) else ""
         return dialogs.confirm(win, "Začernění", said + rename + "\n\nPokračovat?", "Začernit a uložit", "Storno", danger=True)
     where = [f"• {_pages(list(found.marks))}: {plural(found.places, 'místo', 'místa', 'míst')}"] if found.marks else []
     where += [f"• vlastnosti dokumentu: {', '.join(found.title)}"] if found.title else []
@@ -82,7 +99,7 @@ def _elsewhere(win, tab, path: str, said: str) -> bool:
     where += [f"• adresa, na kterou vede odkaz: {_pages(found.links)}"] if found.links else []
     where += [f"• text, který na straně není vidět (za ořezem, ve vypnuté vrstvě): {_pages(found.behind)}"] if found.behind else []
     where += [f"• skryté údaje: {', '.join(found.unseen)}"] if found.unseen else []
-    where += [f"(prohledáno prvních {found.searched} z {vdoc.page_count} stran)"] if found.searched < vdoc.page_count else []
+    where += [f"({_cut_short(vdoc, found)})"] if not found.done else []
     every = ["Začernit i tam a uložit", "Nejdřív mi to ukaž"] if found.marks else ["Smazat i tam a uložit"]
     pick, _ = dialogs.choose(win, "Začerněný údaj je i jinde", f"{said}\n\nStejný údaj ({_quoted(found.what)}) je ale v dokumentu ještě jinde:\n"
                              + "\n".join(where) + rename, [*every, "Uložit jen s označenými"])
@@ -90,8 +107,10 @@ def _elsewhere(win, tab, path: str, said: str) -> bool:
         return False
     if pick == len(every):
         return True
-    if found.searched < vdoc.page_count:
-        found = win.guarded("Dokument nejde prohledat", leftover.find, vdoc, texts, float("inf")) or found
+    if not found.done:
+        found = win.guarded("Dokument nejde prohledat", _look_elsewhere, win, vdoc, texts, "Storno") or found
+        if not found.done:
+            return False
     if found.marks:
         annots.redact_many(vdoc, found.marks)
         _after_edit(win, tab)

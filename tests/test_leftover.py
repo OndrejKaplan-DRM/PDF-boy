@@ -297,10 +297,15 @@ def test_link_under_the_bar_is_not_reported(tmp_path):
     v.close()
 
 
-def test_long_document_says_how_far_it_got(tmp_path):
+def test_stopped_search_says_how_far_it_got(tmp_path):
+    """Dlouhý dokument se prohledává celý; ukončit to jde a výsledek pak ví, že je neúplný."""
     v = VDoc.open(_contract(str(tmp_path / "a.pdf")))
     _mark(v, 0, "Marek Dvorek")
-    assert leftover.find(v, limit=0).searched == 1
+    told = []
+    got = leftover.find(v, step=lambda k, n: told.append((k, n)) or True)
+    assert got.done and got.searched == 3 and told[0] == (0, 4) and got.marks
+    got = leftover.find(v, step=lambda k, n: k < 1)
+    assert not got.done and got.searched == 1 and not got.marks
     v.close()
 
 
@@ -375,6 +380,33 @@ def test_cancel_and_nothing_elsewhere(win, app, tmp_path, monkeypatch):
     tab.vdoc.undo()
     _mark(tab.vdoc, 0, "1 250")                                                      # tohle číslo jinde není
     assert ops._write(win, tab, out) and "jinde" not in said[1] and "Pokračovat?" in said[1]
+
+
+def test_unfinished_search_is_never_silent(win, app, tmp_path, monkeypatch):
+    """Do 0.19.0 se po dvou vteřinách přestalo hledat, a když se do té doby nic nenašlo, program to neřekl."""
+    stop = {"at": 1}
+
+    class Halted:
+        def __init__(self, *a, **k):
+            pass
+
+        def step(self, k, n):
+            return k < stop["at"]
+
+        def close(self):
+            pass
+    monkeypatch.setattr(dialogs, "Progress", Halted)
+    said = _choices(monkeypatch, "Začernit i tam", "Začernit i tam")
+    win.open_path(_contract(str(tmp_path / "smlouva.pdf")))
+    tab, out = win.tab(), str(tmp_path / "ven.pdf")
+    _mark(tab.vdoc, 0, "800101/1234")                              # je i na třetí straně, kam se hledání nedostalo
+    assert ops._write(win, tab, out) and "nedoběhlo (prohledáno prvních 1 z 3 stran)" in said[0]
+    win.open_path(_contract(str(tmp_path / "druha.pdf")))
+    tab, stop["at"] = win.tab(), 2
+    _mark(tab.vdoc, 0, "Marek Dvorek")
+    assert not ops._write(win, tab, out) and "(prohledáno prvních 2 z 3 stran)" in said[1] and tab.vdoc.redact_pending == 1
+    stop["at"] = 9
+    assert ops._write(win, tab, out) and "prohledáno" not in said[2] and "Dvork" not in _everything(out)
 
 
 def test_broken_bookmarks_do_not_stop_the_save(win, app, tmp_path, monkeypatch):

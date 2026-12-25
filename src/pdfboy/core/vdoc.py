@@ -11,7 +11,7 @@ from typing import Iterable, NamedTuple
 
 import pymupdf
 
-from . import assemble, catalog, safeio
+from . import assemble, catalog, owners, safeio
 from .savecheck import ink, verify_saved
 from .source import COPY, IMAGE_EXT, NeedsPassword, Source, WrongPassword, file_ext, image_to_pdf, is_encrypted  # noqa: F401 – berou se odsud
 
@@ -58,6 +58,7 @@ def open_source(path: str, password: str | None = None, *, fit_a4: bool = False,
         if not doc.authenticate(password):
             doc.close()
             raise WrongPassword(path)
+    owners.settle(doc)
     return Source(path, doc, data=data, password=password)
 
 

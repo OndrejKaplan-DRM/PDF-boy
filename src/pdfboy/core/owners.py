@@ -35,6 +35,25 @@ def _notes(page) -> tuple[list[int], int]:
     return [number(o) if mu.ll_pdf_is_dict(o) else 0 for o in each], number(items)
 
 
+def settle(doc) -> int:
+    """Poznámky a pole zapsané přímo v seznamu strany dostanou vlastní objekt; odkazy ne, těm se nic nedokresluje. Volá se hned po
+    otevření. Poznámku bez uloženého vzhledu si MuPDF při zobrazení dokreslí a číslo dočasného obrázku si k ní zapíše; u poznámky bez
+    vlastního objektu tam zůstane i při uložení, a pod tím číslem pak bývá něco úplně jiného (D-115). PyMuPDF navíc takové poznámky
+    neukazuje, takže nebyly ani v panelu Komentáře. Vrací, kolik jich bylo."""
+    pdf, moved = _pdf(doc), 0
+    for i in range(doc.page_count):
+        items = get(mu.ll_pdf_lookup_page_obj(pdf, i), "Annots")
+        for n in range(mu.ll_pdf_array_len(items) if items else 0):
+            o = mu.ll_pdf_array_get(items, n)
+            if number(o) or not mu.ll_pdf_is_dict(o) or mu.ll_pdf_to_name(get(o, "Subtype")) == "Link":
+                continue
+            own = mu.ll_pdf_add_object(pdf, o)
+            mu.ll_pdf_array_put(items, n, own)
+            mu.ll_pdf_drop_obj(own)
+            moved += 1
+    return moved
+
+
 def _split(pdf, page, shared: set[int]) -> int:
     """Strana dostane vlastní seznam a vlastní kopie poznámek ze `shared`. Vrací, kolik kopií vzniklo."""
     notes, _own = _notes(page)

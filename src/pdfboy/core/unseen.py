@@ -1,4 +1,4 @@
-"""Začerněný údaj tam, kde ho na straně nikdo neuvidí (D-114).
+"""Začerněný údaj tam, kde ho na straně nikdo neuvidí (D-116).
 
 Dvojí místa. Text strany, který se nekreslí: za ořezem, mimo papír, ve vypnuté vrstvě. A údaje mimo obsah stran: popis obrázku pro
 čtečky, skrytá nebo výchozí hodnota pole, nabídka jmen, adresa za tlačítkem, údaje podpisu, název vrstvy. Těch zná formát desítky a na
@@ -73,38 +73,59 @@ def _owner(o, kind: str) -> str | None:
     return LEAD if get(o, "Title") and get(o, "Parent") else OTHER if of == "Page" else None
 
 
-def _texts(doc, live: set[int], skip: set[int] = frozenset(), only: tuple = ()) -> Iterator[Text]:
+def _texts(doc, live: set[int], skip: set[int] = frozenset(), only: tuple = (), go: Callable[[], bool] = lambda: True) -> Iterator[Text]:
     """Texty všech objektů, ke kterým se dá dojít, bez písem a barev. `live` = strany, které v dokumentu zůstanou, `skip` = objekty, do
-    kterých se nejde, `only` = jen tyhle klíče dokumentu."""
+    kterých se nejde, `only` = jen tyhle klíče dokumentu, `go` = občasný dotaz, jestli pokračovat (při něm okno žije: vykresluje se)."""
     root = get(mu.ll_pdf_trailer(_pdf(doc)), "Root")
-    todo = [(get(root, k), KINDS.get(k, OTHER), root, (k,), root, k) for n in range(mu.ll_pdf_dict_len(root))
+    tops = [(get(root, k), KINDS.get(k, OTHER), root, (k,), root, k) for n in range(mu.ll_pdf_dict_len(root))
             if (k := name(mu.ll_pdf_dict_get_key(root, n))) not in CLOSED and k != "Metadata" and (not only or k in only)]
-    seen = {number(root)}
-    while todo:
-        o, kind, owner, way, at, key = todo.pop()
-        if x := number(o):
-            if x in seen or x in skip:
+    seen, held, todo, steps = {number(root)}, [mu.ll_pdf_keep_obj(root)], [iter(tops)], 0
+    try:                                                           # held = kudy se právě jde; bez podržení by ukazatele mohly zaniknout
+        while todo:
+            if (step := next(todo[-1], None)) is None:
+                todo.pop()
+                mu.ll_pdf_drop_obj(held.pop())
                 continue
-            seen.add(x)
-        if mu.ll_pdf_is_string(o):
-            text = _certificate(doc, at) if kind == SIGNED and key == "Contents" else mu.ll_pdf_to_text_string(o)
-            if text:
-                yield Text(at, key, text, kind, owner, way)
-        elif mu.ll_pdf_is_array(o):
-            todo += [(mu.ll_pdf_array_get(o, n), kind, owner, way, o, n) for n in range(mu.ll_pdf_array_len(o))]
-        elif mu.ll_pdf_is_dict(o):
-            if way[-1:] and (way[-1] in ("JS", "RC", "Metadata") or kind == SIGNED) and mu.ll_pdf_is_stream(o):
-                yield Text(at, key, (doc.xref_stream(x) or b"").decode("utf-8", "replace"), kind, owner, way)
-                continue
-            if own := _owner(o, kind):
-                kind, owner, way = own, o, ()
-                if own == OTHER and x not in live:                 # strana, která v dokumentu nezůstane
+            if not (steps := steps + 1) % 500 and not go():
+                return
+            o, kind, owner, way, at, key = step
+            if x := number(o):
+                if x in seen or x in skip:
                     continue
-            dead = own == SPEECH and get(o, "Pg") and number(get(o, "Pg")) not in live
-            for n in range(mu.ll_pdf_dict_len(o)):
-                k = name(mu.ll_pdf_dict_get_key(o, n))
-                if k not in CLOSED and (not dead or k == "K"):
-                    todo.append((mu.ll_pdf_dict_get_val(o, n), kind if kind == SPEECH else KINDS.get(k, kind), owner, (*way, k), o, k))
+                seen.add(x)
+            if mu.ll_pdf_is_string(o):
+                text = _certificate(doc, at) if kind == SIGNED and key == "Contents" else mu.ll_pdf_to_text_string(o)
+                if text:
+                    yield Text(at, key, text, kind, owner, way)
+            elif mu.ll_pdf_is_array(o):
+                held.append(mu.ll_pdf_keep_obj(o))
+                todo.append(_inside_array(o, kind, owner, way))
+            elif mu.ll_pdf_is_dict(o):
+                if way[-1:] and (way[-1] in ("JS", "RC", "Metadata") or kind == SIGNED) and mu.ll_pdf_is_stream(o):
+                    yield Text(at, key, (doc.xref_stream(x) or b"").decode("utf-8", "replace"), kind, owner, way)
+                    continue
+                if own := _owner(o, kind):
+                    kind, owner, way = own, o, ()
+                    if own == OTHER and x not in live:             # strana, která v dokumentu nezůstane
+                        continue
+                dead = own == SPEECH and get(o, "Pg") and number(get(o, "Pg")) not in live
+                held.append(mu.ll_pdf_keep_obj(o))
+                todo.append(_inside_dict(o, kind, owner, way, ("K",) if dead else ()))
+    finally:
+        for o in held:
+            mu.ll_pdf_drop_obj(o)
+
+
+def _inside_array(o, kind: str, owner, way: tuple) -> Iterator[tuple]:
+    for n in range(mu.ll_pdf_array_len(o)):
+        yield mu.ll_pdf_array_get(o, n), kind, owner, way, o, n
+
+
+def _inside_dict(o, kind: str, owner, way: tuple, only: tuple) -> Iterator[tuple]:
+    for n in range(mu.ll_pdf_dict_len(o)):
+        k = name(mu.ll_pdf_dict_get_key(o, n))
+        if k not in CLOSED and (not only or k in only):
+            yield mu.ll_pdf_dict_get_val(o, n), kind if kind == SPEECH else KINDS.get(k, kind), owner, (*way, k), o, k
 
 
 def _certificate(doc, sig) -> str:
@@ -120,7 +141,7 @@ def _told(t: Text, shown: set[int], dark: set[int]) -> bool:
         return number(t.owner) in shown and t.way[0] in ("V", "RV", "MK")
     if sub == "Link":
         return t.way in (("Contents",), ("A", "URI"), ("A", "F"), ("A", "F", "F"), ("A", "F", "UF"))
-    if get(t.owner, "Rect") and number(t.owner):                   # poznámky zapsané přímo v seznamu strany PyMuPDF nevidí
+    if get(t.owner, "Rect"):
         unseen = sub == "FreeText" and mu.ll_pdf_to_int(get(t.owner, "F")) & HIDDEN
         return t.way in (("T",), ("Subj",)) or t.way == ("Contents",) and not unseen
     if t.kind == SPEECH and t.way[-1] in SPOKEN:                   # náhradní text začerněné strany maže redact._unspeak vždy
@@ -128,10 +149,11 @@ def _told(t: Text, shown: set[int], dark: set[int]) -> bool:
     return t.way == ("Title",) and bool(get(t.owner, "Parent"))
 
 
-def find(doc, live: set[int], hit: Ask, shown: set[int], gone: set[int], dark: set[int], whole: bool = True) -> list[str]:
+def find(doc, live: set[int], hit: Ask, shown: set[int], gone: set[int], dark: set[int], whole: bool = True,
+         go: Callable[[], bool] = lambda: True) -> list[str]:
     """Ve kterých skrytých údajích je text, na který odpoví `hit`. `gone` = poznámky a pole, které zmizí s pruhem; `whole` = z dokumentu
     se bere všechno, jinak jen strany s formulářem."""
-    return list(dict.fromkeys(t.kind for t in _texts(doc, live, gone, () if whole else ("Pages", "AcroForm"))
+    return list(dict.fromkeys(t.kind for t in _texts(doc, live, gone, () if whole else ("Pages", "AcroForm"), go)
                               if not _told(t, shown, dark) and hit(t.text, t.login)))
 
 

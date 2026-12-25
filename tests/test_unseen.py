@@ -1,4 +1,4 @@
-"""Začerněný údaj tam, kde ho na straně nikdo neuvidí: za ořezem, ve vypnuté vrstvě, ve skrytých polích, popisech a podpisu (D-114).
+"""Začerněný údaj tam, kde ho na straně nikdo neuvidí: za ořezem, ve vypnuté vrstvě, ve skrytých polích, popisech a podpisu (D-116).
 Všechna jména jsou vymyšlená."""
 import unicodedata
 from urllib.parse import unquote
@@ -98,8 +98,7 @@ PLACES = {
     "příloha": ("jméno přílohy", lambda d: d.embfile_add("Smlouva_Pihovaty.txt", b"nic", desc="Pro: Jan Pihovaty")),
     "číslování": ("označení stran", lambda d: _root(d, "PageLabels", f"<</Nums[0<</S/D/P{NAME}>>]>>")),
     "článek": ("jiné údaje mimo stránky", lambda d: _root(d, "Threads", f"[<</I<</Title{NAME}>>>>]")),
-    "formátovaný komentář": ("poznámka", lambda d: _note(d, "<</Subtype/Square/Rect[100 100 200 200]/RC(<p>Jan Pihovaty</p>)>>")),
-    "komentář bez objektu": ("poznámka", lambda d: d.xref_set_key(d[1].xref, "Annots", f"[<</Subtype/Text/Rect[9 9 29 29]/Contents{NAME}>>]"))}
+    "formátovaný komentář": ("poznámka", lambda d: _note(d, "<</Subtype/Square/Rect[100 100 200 200]/RC(<p>Jan Pihovaty</p>)>>"))}
 
 
 def _paper(path: str, make=None, second: str = "Druhá strana beze jmena.") -> str:
@@ -144,6 +143,19 @@ def test_hidden_place_is_reported_and_cleaned(tmp_path, place):
     assert _left(_save(v, str(tmp_path / "jen.pdf"), everywhere=False))        # bez souhlasu se nemaže nic
     d = _save(v, str(tmp_path / "vse.pdf"))
     assert not _left(d) and d.page_count == 3 and "Konec." in d[2].get_text()
+
+
+def test_search_through_hidden_data_can_be_stopped(tmp_path):
+    def make(d):
+        _tag(d, "")
+        top = int(d.xref_get_key(d.pdf_catalog(), "StructTreeRoot")[1].split()[0])
+        kids = [_obj(d, f"<</Type/StructElem/S/Figure/P {top} 0 R/Pg {d[1].xref} 0 R/Alt(Obrazek {n})>>") for n in range(400)]
+        kids.append(_obj(d, f"<</Type/StructElem/S/Figure/P {top} 0 R/Pg {d[1].xref} 0 R/Alt{NAME}>>"))
+        d.xref_set_key(top, "K", "[" + " ".join(f"{x} 0 R" for x in kids) + "]")
+    v = _open(_paper(str(tmp_path / "a.pdf"), make))
+    assert leftover.find(v, step=lambda k, n: True).unseen == ["popis pro čtečky"]
+    got = leftover.find(v, step=lambda k, n: k < v.page_count)
+    assert not got.done and got.searched == 3
 
 
 def test_nothing_hidden_means_nothing_reported(tmp_path):

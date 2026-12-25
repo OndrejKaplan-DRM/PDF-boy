@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import time
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication, QPixmap
@@ -227,12 +228,13 @@ def error(parent, title: str, text: str):
 
 
 class Progress:
-    """Průběh dlouhé operace se stornem: for …: if not prog.step(k, n): break"""
+    """Průběh dlouhé operace se stornem: for …: if not prog.step(k, n): break. Volat se smí i po tisících, překreslí se nejvýš
+    pětadvacetkrát za vteřinu."""
 
-    def __init__(self, parent, title: str, total: int = 0):
-        self.dlg = None
+    def __init__(self, parent, title: str, total: int = 0, stop: str = "Storno"):
+        self.dlg, self._at = None, 0.0
         if confirm_hook is None:
-            self.dlg = QProgressDialog(title, "Storno", 0, max(total, 0), parent)
+            self.dlg = QProgressDialog(title, stop, 0, max(total, 0), parent)
             self.dlg.setWindowTitle("PDF-boy")
             self.dlg.setWindowModality(Qt.WindowModality.WindowModal)
             self.dlg.setMinimumDuration(400)
@@ -242,8 +244,12 @@ class Progress:
             return True
         if n is not None and self.dlg.maximum() != n:
             self.dlg.setMaximum(n)
+        now = time.perf_counter()
         if text:
             self.dlg.setLabelText(text)
+        elif now - self._at < 0.04 and k < self.dlg.maximum():
+            return not self.dlg.wasCanceled()
+        self._at = now
         self.dlg.setValue(k)
         QGuiApplication.processEvents()
         return not self.dlg.wasCanceled()

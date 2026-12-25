@@ -52,12 +52,20 @@ def put_back(doc, kept: dict, labels: list[dict]) -> None:
 
 
 # ---------- formulář ----------
+def existing(doc, text: str) -> list[int]:
+    """Odkazy v zápisu objektu, jen na objekty, které v dokumentu jsou. Poškozený soubor odkazuje i na čísla, která v něm chybí,
+    a dotaz na takové číslo by uložení zastavil chybou „bad xref“."""
+    top = doc.xref_length()
+    return [x for x in map(int, REF.findall(text)) if 0 < x < top]
+
+
 def refs(doc, xref: int, key: str) -> list[int]:
+    """Odkazy v seznamu pod klíčem, i když je seznam samostatný objekt."""
     kind, val = doc.xref_get_key(xref, key)
     if kind == "xref":
-        val = doc.xref_object(int(val.split()[0]), compressed=1)
-        return [int(x) for x in REF.findall(val)] if val.lstrip().startswith("[") else []
-    return [int(x) for x in REF.findall(val)] if kind == "array" else []
+        val = doc.xref_object(at[0], compressed=1) if (at := existing(doc, val)) else ""
+        kind = "array" if val.lstrip().startswith("[") else ""
+    return existing(doc, val) if kind == "array" else []
 
 
 def unset(doc, xref: int, *keys: str) -> None:

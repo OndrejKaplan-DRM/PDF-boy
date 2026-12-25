@@ -10,12 +10,11 @@ MuPDF jakkoli. Díky tomu jde vrátit i oprava textu, ořez nebo vyplněné pole
 from __future__ import annotations
 
 import itertools
-import re
 from contextlib import contextmanager
 
 from . import catalog, owners
+from .catalog import existing
 
-REF = re.compile(r"(\d+) \d+ R\b")
 _uid = itertools.count(1)
 
 
@@ -23,24 +22,14 @@ def _obj(doc, xref: int) -> str:
     return doc.xref_object(xref, compressed=1, ascii=1)
 
 
-def _refs(text: str) -> list[int]:
-    return [int(m) for m in REF.findall(text)]
-
-
-def _live(doc, text: str) -> list[int]:
-    """Odkazy na objekty, které v souboru opravdu jsou: poškozený soubor odkazuje i na čísla, která v něm nejsou."""
-    top = doc.xref_length()
-    return [x for x in _refs(text) if 0 < x < top]
-
-
 def _key_refs(doc, xref: int, key: str) -> list[int]:
     """Odkazy v hodnotě klíče; když je hodnota sama odkaz na pole nebo slovník, i odkazy v něm."""
     kind, val = doc.xref_get_key(xref, key)
     if kind == "null":
         return []
-    out = _live(doc, val)
+    out = existing(doc, val)
     if kind == "xref" and out and not doc.xref_is_stream(out[0]):
-        out += _live(doc, _obj(doc, out[0]))
+        out += existing(doc, _obj(doc, out[0]))
     return out
 
 
@@ -50,10 +39,10 @@ def _annot_closure(doc, page_xref: int) -> set[int]:
     if kind == "null":
         return set()
     out: set[int] = set()
-    items = _live(doc, val)
+    items = existing(doc, val)
     if kind == "xref" and items:                                   # pole poznámek je samostatný objekt
         out.add(items[0])
-        items = _live(doc, _obj(doc, items[0]))
+        items = existing(doc, _obj(doc, items[0]))
     for x in items:
         if x in out:
             continue
@@ -90,7 +79,7 @@ class PageState:
                 for sub in ("Font", "XObject", "ExtGState"):
                     kind, val = doc.xref_get_key(res[0], sub)
                     if kind == "xref":
-                        want.add(_refs(val)[0])
+                        want.update(existing(doc, val))
         top = doc.xref_length()
         for x in want:
             if 0 < x < top:
@@ -185,8 +174,8 @@ def _own_list(doc, page_xref: int) -> None:
     """Seznam částí obsahu mívají stejné strany společný (tentýž objekt) a co se do něj přidá na jedné, přibude na všech.
     Upravovaná strana dostane vlastní; po kroku zpět platí zase ten původní."""
     kind, val = doc.xref_get_key(page_xref, "Contents")
-    if kind == "xref" and not doc.xref_is_stream(_refs(val)[0]):
-        doc.xref_set_key(page_xref, "Contents", _obj(doc, _refs(val)[0]))
+    if kind == "xref" and (at := existing(doc, val)) and not doc.xref_is_stream(at[0]):
+        doc.xref_set_key(page_xref, "Contents", _obj(doc, at[0]))
 
 
 @contextmanager

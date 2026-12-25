@@ -8,7 +8,7 @@ skoro každá věta; jen v e-mailech, webových adresách, jménech souborů a p
 from __future__ import annotations
 
 import re
-import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import lru_cache
 from html import unescape
@@ -58,7 +58,8 @@ class Found:
     unseen: list[str] = field(default_factory=list)                # skryté údaje mimo strany, slovy: popis pro čtečky, údaje podpisu…
     marks: dict[int, list] = field(default_factory=dict)           # strana → obdélníky nezačerněných výskytů
     places: int = 0                                                # kolik jich je
-    searched: int = 0                                              # kolik stran se stihlo prohledat
+    searched: int = 0                                              # kolik stran se prohledalo
+    done: bool = False                                             # prohledalo se všechno, i skryté údaje
 
     def __bool__(self) -> bool:
         return bool(self.title or self.outline or self.notes or self.links or self.behind or self.unseen or self.marks)
@@ -333,11 +334,19 @@ def _more(doc) -> tuple[int, dict[str, str]]:
     return x, {k: v for k in (doc.xref_get_keys(x) if x else ()) if k not in known for t, v in [doc.xref_get_key(x, k)] if t == "string"}
 
 
-def find(vdoc, texts: list[str] | None = None, limit: float = 2.0) -> Found:
-    """Kde v dokumentu ještě jsou údaje, které leží pod značkami začernění. Strany se prohledávají nejvýš `limit` sekund."""
+def find(vdoc, texts: list[str] | None = None, step: Callable[[int, int], bool] | None = None) -> Found:
+    """Kde v dokumentu ještě jsou údaje, které leží pod značkami začernění. step(hotovo, celkem) se volá průběžně; když vrátí False,
+    hledání skončí a výsledek je neúplný (`done`)."""
     found, known = Found(), [Secret(t) for t in (secrets(vdoc) if texts is None else texts)]
     if not known:
+        found.done = True
         return found
+    total, going = vdoc.page_count + 1, True
+
+    def go() -> bool:
+        nonlocal going
+        going = going and (step is None or step(found.searched, total))
+        return going
     meta, names = tools.current_meta(vdoc), dict(tools.META_KEYS[:5])
     found.title = [names[k].lower() for k in names if _mentions(known, meta.get(k) or "", found.what, _file_like(meta.get(k) or "", k))]
     if vdoc.main and vdoc.meta_override != {}:
@@ -345,20 +354,20 @@ def find(vdoc, texts: list[str] | None = None, limit: float = 2.0) -> Found:
     if not found.title and not vdoc.strip_xmp and vdoc.main and _mentions(known, _plain(vdoc.main.doc.get_xml_metadata()), found.what):
         found.title = ["skryté vlastnosti"]
     found.outline = [m.title for m, _row in outline.shown(vdoc) if _mentions(known, m.title, found.what, _file_like(m.title))]
-    end = time.perf_counter() + limit
     base = outline.base_of(vdoc, vdoc.pages)
     told = {src: Told(unseen.has_hidden_layer(vdoc.sources[src].doc)) for src in {base, *(ref.src for ref in vdoc.pages)}}
     for row, ref in enumerate(vdoc.pages):
+        if not go():
+            return found
         _search_page(vdoc.load(row), row, known, found, told[ref.src])
         _search_links(vdoc, row, known, found)
         found.searched = row + 1
-        if time.perf_counter() > end:
-            break
     hit = _asker(known, found.what)
     for src, t in told.items():
         doc = vdoc.sources[src].doc
         live = {doc.page_xref(ref.index) for ref in vdoc.pages if ref.src == src}
-        found.unseen += [k for k in unseen.find(doc, live, hit, t.shown, t.gone, t.dark, src == base) if k not in found.unseen]
+        found.unseen += [k for k in unseen.find(doc, live, hit, t.shown, t.gone, t.dark, src == base, go) if k not in found.unseen]
+    found.done = going
     return found
 
 

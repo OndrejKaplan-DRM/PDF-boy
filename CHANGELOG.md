@@ -1,5 +1,20 @@
 # Změny
 
+## 0.19.1 – 2026-12-25 (začerněný údaj i tam, kde na straně není vidět)
+
+**„Začerněný údaj je i jinde“ hledá i na skrytých místech.** V textu za ořezem strany nebo mimo papír, ve vypnuté vrstvě, ve skrytých a
+výchozích hodnotách polí, v jejich jménech a nápovědě, v nabídkách se jmény, v adresách a skriptech za tlačítky, v popisech obrázků pro
+čtečky, v údajích elektronického podpisu a ve jménech vrstev, příloh a cílů odkazů. „Smazat i tam“ je odstraní a vzhled stran nezmění.
+
+**Dlouhý dokument se prohledá celý.** Dřív hledání po dvou vteřinách skončilo, a když se do té doby nic nenašlo, program to neřekl. Teď je
+vidět průběh, jde ho ukončit a dialog pak napíše, kam se hledání dostalo.
+
+**Poznámky, které jiné programy píšou přímo do seznamu strany.** V panelu Komentáře nebyly, po začernění jiné strany mohly v uloženém
+souboru dostat cizí vzhled a formulář s nimi nešel uložit („bad xref“). Teď jsou to poznámky jako každé jiné: jde je číst, posunout i smazat.
+
+**Koho se to týká:** dokumentů začerněných ve verzi 0.19.0 a starší, které mají oříznuté strany, vypnuté vrstvy, formulář nebo elektronický
+podpis. Začerni je znovu z originálu; v už začerněném souboru se jméno, které v něm zbylo skrytě, tímhle hledáním nenajde.
+
 ## 0.19.0 – 2026-12-25 (dokument ve vlastním okně, i na druhém monitoru)
 
 **Záložku jde vytáhnout myší do vlastního okna.** Chyť ji a pusť mimo pruh záložek, třeba na druhém monitoru. Popisek u myši předem řekne,

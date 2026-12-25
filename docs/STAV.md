@@ -53,6 +53,9 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
   `ae53b04d04b1422f71643cb825ce904d41b4d7a3919560c285180698498488b9`): začerněné jméno přilepené k jinému slovu a v názvu dokumentu.
   1 161 testů ve Windows (266 s; jeden napoprvé spadl pod zátěží: po zavření okna zůstala chvíli dočasná složka čtení, spraveno v 0.19.0),
   start 823 ms první, další 538 až 554 ms, zkouška sestavené aplikace 21 kroků.
+- **0.19.0** (`e1b7370`, běh 51827020934, 2026-12-25 18:18 UTC, zip 111 MB, sha256
+  `adae625e0faeeea2f654445c6582060cf3bb27313228cbbc23d9b78ee325c7ee`): dokument ve vlastním okně (D-113). 1 188 testů ve Windows (285 s),
+  start 864 ms první, další 547 až 561 ms, zkouška sestavené aplikace 22 kroků (snímek `13_vlastni_okno.png` prohlédnutý).
 
 ## Verze 0.15.0 – dva dokumenty vedle sebe (2026-12-25)
 
@@ -185,13 +188,12 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 18:15 UTC:** ve Windows ověřená je 0.18.1 (`dae8346`), **0.19.0 se vydává** (push do `main`, ověřit `ci-results`:
-   `stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`, snímek `13_vlastni_okno.png`). Obsahuje dokument ve vlastním okně (D-113,
-   `ui/windows.py`) a úklid dočasné složky při zavření okna během čtení. Místně: celá sada bez písem 1 187 prošlo, zkouška okna 22 kroků
-   (končí se dvěma okny), náhodná práce s víc okny 16 387 akcí bez chyby.
-0b. **Čeká se na druhý díl návrhu 13** od vlákna rešerše (nový `core/unseen.py`: skryté a výchozí hodnoty polí, popisy pro čtečky, adresy
-   za tlačítky, jména vrstev); do té doby na `core/leftover.py` jinak nesahat. Návrh 12, kopírování poznámky a razítka mezi soubory, dělá
-   také vlákno rešerše.
+0a. **Stav k 2026-12-25 18:35 UTC:** ve Windows ověřená je 0.19.0 (`e1b7370`), **0.19.1 se vydává** (push do `main`, ověřit `ci-results`:
+   `stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`). Obsahuje začerněný údaj na skrytých místech (D-116, `core/unseen.py`, návrh
+   vlákna rešerše), hledání v celém dokumentu s průběhem a poznámky bez vlastního objektu (D-115, `owners.settle`).
+0b. **Rozdělané nápady kolem poškozených souborů:** strana, která v souboru chybí (dokument se otevře, ale neuloží: „cycle in page tree“),
+   a `/Count` větší než skutečný počet stran (neotevře se). Oprava stromu stran patří do `vdoc.open_source` vedle `owners.settle`.
+   Návrh 12, kopírování poznámky a razítka mezi soubory, dělá vlákno rešerše.
 0c. **Na řadě:** spouštění cizích programů z hotového exe bez vlastních knihoven (upozornilo vlákno PicsVieweru, vzor je v jeho repu
    `src/picsviewer/core/outside.py`): zdědí se `SetDllDirectoryW` a `QT_PLUGIN_PATH`, jiný program na Qt pak nemusí otevřít okno. Potom
    oprava celého odstavce se zalomením (P6).

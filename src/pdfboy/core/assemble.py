@@ -40,6 +40,7 @@ def clone(src: Source, locked: bool = True) -> pymupdf.Document:
     if src.encrypted and not locked:
         whole, doc = doc, pymupdf.open("pdf", doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_NONE))
         whole.close()
+    owners.settle(doc)
     return doc
 
 
