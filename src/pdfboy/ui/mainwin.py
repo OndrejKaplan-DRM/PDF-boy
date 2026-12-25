@@ -6,13 +6,14 @@ import json
 import os
 import time
 
-from PySide6.QtCore import QByteArray, QFileSystemWatcher, Qt, QTimer, QUrl
+from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QMainWindow
 
 from .. import APP_NAME
 from ..core.vdoc import NeedsPassword, VDoc, WrongPassword
-from . import chrome, dialogs, history_ui, job, link_ui, menus, mybar, ocr_ui, ops, ops_pages, ops_tabs, ops_view, theme, welcome, xfa_ui
+from . import (chrome, dialogs, history_ui, job, link_ui, menus, mybar, ocr_ui, ops, ops_pages, ops_tabs, ops_view, theme, welcome,
+               windows, xfa_ui)
 from .commands import Commands, Palette
 from .doctab import DocTab
 from .find import FindMixin
@@ -25,16 +26,23 @@ OPEN_FILTER = ("Dokumenty (*.pdf *.xps *.epub *.cbz *.png *.jpg *.jpeg *.tif *.t
 
 
 class MainWindow(FindMixin, QMainWindow):
-    def __init__(self, cfg):
+    keeper = property(lambda self: self.shared.keeper)             # záchrana neuložené práce, společná pro všechna okna
+    page_clip = property(lambda self: self.shared.page_clip, lambda self, clip: setattr(self.shared, "page_clip", clip))
+
+    def __init__(self, cfg, shared=None):
         super().__init__()
         self.cfg = cfg
         self.t_start = time.perf_counter()
+        self.shared = shared or windows.Shared()                   # další okno téhož programu dostane, co mají okna společné
+        self.extra = bool(self.shared.windows)                     # vytažené okno; hlavní je to první
+        self.used = time.monotonic()                               # kdy s ním člověk naposled pracoval
+        self.shared.windows.append(self)
         self.renderer = Renderer(cfg.get("view.cache_mb"))
         self.renderer.set_mode(cfg.get("view.colors"))
         self.cmd = Commands(self)
         self._find_job = None
         self._closing = False
-        self.keeper = self.recovery_bar = None                     # záchrana neuložené práce (ui/recovery_ui.py), až po startu
+        self.recovery_bar = None                                   # nabídka zachráněné práce (ui/recovery_ui.py), až po startu
         self.beside = None                                         # druhý dokument vpravo (ui/beside), až při prvním použití
         self.dock_quiet = False                                    # panel se schoval kvůli místu, do nastavení to nepatří
         self.setWindowTitle(APP_NAME)
@@ -68,15 +76,8 @@ class MainWindow(FindMixin, QMainWindow):
         if self._closing or self.keeper is not None:
             return
         from . import recovery_ui
-        self.keeper = recovery_ui.Keeper(self)
+        self.shared.keeper = recovery_ui.Keeper(self)
         recovery_ui.offer(self)
-
-    def note_session(self):
-        """Seznam otevřených souborů průběžně na disk: po pádu se otevře to, co bylo otevřené naposled."""
-        now = [t.path for t in self.all_tabs() if t.path]
-        if now != self.cfg.state.get("session"):
-            self.cfg.state["session"] = now
-            self.cfg.save_state()
 
     def _forget_recovery(self, tab):
         if self.keeper is not None:
@@ -84,7 +85,7 @@ class MainWindow(FindMixin, QMainWindow):
 
     def _sweep_temp(self):
         from ..core import safeio
-        if not self._closing:
+        if not self._closing and not self.extra:
             safeio.sweep_temp()
 
     # ---------- záložky dokumentů ----------
@@ -124,9 +125,11 @@ class MainWindow(FindMixin, QMainWindow):
 
     def open_path(self, path: str, page: int | None = None) -> DocTab | None:
         path = os.path.abspath(path)
-        for t in self.all_tabs():
+        for t in windows.tabs(self):                               # i v jiném okně: dvě kopie téhož souboru by si práci přepisovaly
             if t.path == path:
-                self.tabs.setCurrentWidget(t)
+                t.win.tabs.setCurrentWidget(t)
+                if t.win is not self:
+                    windows.lift(t.win)
                 if page is not None:
                     t.view.goto(page)
                 return t
@@ -152,7 +155,7 @@ class MainWindow(FindMixin, QMainWindow):
             self.statusBar().showMessage("Soubor byl poškozený, podařilo se ho načíst v opraveném stavu.", 8000)
         self.open_ms = round((time.perf_counter() - t0) * 1000)      # ukáže se ve stavovém řádku (chrome.show_times)
         # až po vykreslení (a bez odkazu na záložku): formulář jen pro Adobe Reader? rozbitý sken?
-        QTimer.singleShot(400, lambda: xfa_ui.hint(self) or ocr_ui.hint(self, "open"))
+        QTimer.singleShot(400, lambda: self._closing or xfa_ui.hint(self) or ocr_ui.hint(self, "open"))
         chrome.show_times(self)
         self.update_ui()
         return tab
@@ -197,12 +200,20 @@ class MainWindow(FindMixin, QMainWindow):
             answer = dialogs.save_changes(self, [tab.vdoc.name])       # vždy nabídne uložit (D-037)
             if answer == "cancel" or (answer == "save" and not ops.save_over(self, asked=True)):
                 return False
-        self._remember(tab)
         self._forget_recovery(tab)
+        self.release(tab, close=True)
+        if self.extra and not self.tabs.count():                   # vytažené okno zmizí s posledním dokumentem
+            windows.close_empty(self)
+        return True
+
+    def release(self, tab: DocTab, close: bool = False):
+        """Odebere záložku; bez `close` zůstane dokument otevřený, protože odchází do jiného okna (ui/windows.py)."""
+        self._remember(tab)
         if tab.path:
             self.watcher.removePath(tab.path)
-        tab.dispose()
-        return self._drop_tab(index, tab)
+        getattr(self, "marked_tabs", set()).discard(tab)
+        tab.dispose(close)
+        self._drop_tab(self.tabs.indexOf(tab), tab)
 
     def close_others(self, keep) -> bool:
         """Zavře ostatní dokumenty; na neuložené se zeptá po jednom a zrušený dotaz zavírání ukončí."""
@@ -290,6 +301,8 @@ class MainWindow(FindMixin, QMainWindow):
             self.cmd["view.facing"].blockSignals(True)
             self.cmd["view.facing"].setChecked(tab.view.mode == "facing")
             self.cmd["view.facing"].blockSignals(False)
+        self.cmd["view.move_out"].setEnabled(tab is not None and self.tabs.count() > 1)
+        self.cmd["view.move_other"].setEnabled(tab is not None and len(self.shared.windows) > 1)
         for cid in ("go.next_diff", "go.prev_diff"):
             self.cmd[cid].setEnabled(self.beside is not None and self.beside.count() > 0)
         self.cmd["view.beside"].blockSignals(True)
@@ -351,7 +364,7 @@ class MainWindow(FindMixin, QMainWindow):
         if not tab.vdoc.dirty:
             idx = self.tabs.currentIndex()
             new = self.open_path(nxt)
-            if new is not None and new is not tab:
+            if new is not None and new is not tab and new.win is self:
                 self.close_tab(self.tabs.indexOf(tab), force=True)
                 self.tabs.tabBar().moveTab(self.tabs.indexOf(new), idx)
                 self.tabs.setCurrentWidget(new)
@@ -474,9 +487,8 @@ class MainWindow(FindMixin, QMainWindow):
 
     def _restore_window(self):
         st = self.cfg.state
+        self.placed = windows.set_geometry(self, st.get("geometry_2" if self.extra else "geometry"))
         try:
-            if st.get("geometry"):
-                self.restoreGeometry(QByteArray(base64.b64decode(st["geometry"])))
             if st.get("dock"):                                 # rozložení lišt se pamatuje zvlášť pro každý vzhled (číslo verze)
                 self.restoreState(QByteArray(base64.b64decode(st["dock"])), STATE_VERSION[theme.modern()])
         except Exception:
@@ -496,44 +508,49 @@ class MainWindow(FindMixin, QMainWindow):
         for p in self.cfg.state.get("session", []):
             if os.path.isfile(p):
                 self.open_path(p)
+        if self.cfg.state.get("windows"):                          # vytažená okna až potom, co je tohle vidět
+            QTimer.singleShot(60, lambda: self._closing or windows.restore(self))
 
     def save_session(self):
         for t in self.all_tabs():
             self._remember(t)
-        self.cfg.state["session"] = [t.path for t in self.all_tabs() if t.path]
-        self.cfg.state["geometry"] = base64.b64encode(bytes(self.saveGeometry())).decode()
-        self.cfg.state["dock"] = base64.b64encode(bytes(self.saveState(STATE_VERSION[theme.modern()]))).decode()
+        if not self.shared.leaving:
+            windows.remember(self, without=self if len(self.shared.windows) > 1 else None)
+        self.cfg.state["geometry_2" if self.extra else "geometry"] = windows.geometry(self)
+        if not self.extra:
+            self.cfg.state["dock"] = base64.b64encode(bytes(self.saveState(STATE_VERSION[theme.modern()]))).decode()
         self.cfg.save_state()
 
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
+            self.used = time.monotonic()
+
     def closeEvent(self, e):
-        self.cmd.finish_typing()                                   # rozepsané pole: napřed zapsat, pak se ptát na uložení
-        dirty = [t for t in self.all_tabs() if t.vdoc.dirty]
-        answer = dialogs.save_changes(self, [t.vdoc.name for t in dirty]) if dirty else "discard"
-        if answer == "save":
-            for t in dirty:
-                self.tabs.setCurrentWidget(t)
-                if not ops.save_over(self, asked=True):
-                    answer = "cancel"
-                    break
-        if answer == "cancel":
-            e.ignore()
+        if self._closing:
             return
-        from . import convert_ui
-        if not convert_ui.close_all(self):                         # pracovní kopie převodu s neuloženými úpravami
+        if not self.shared.leaving and not windows.may_close([self]):
             e.ignore()
             return
         ocr_ui.close_result(self)                                  # okno výsledku OCR (uklidí nepoužitý model kontroly)
         self._closing = True
-        if self.keeper is not None:
+        last = len(self.shared.windows) == 1
+        if last and self.keeper is not None:
             self.keeper.close()                                    # vše je uložené nebo vědomě zahozené
-        ops_tabs.forget_clip(self)
+        if last:
+            ops_tabs.forget_clip(self)
         job.close(self)                                            # běžící OCR nebo převod: ukončit i s potomky a uklidit
         self.save_session()
+        self._find_stop()
         for i in range(self.tabs.count()):
             if not isinstance(self.tabs.widget(i), DocTab):
                 self.tabs.widget(i).shutdown()                     # Průzkumník: ukončit proces náhledů
         for t in self.all_tabs():
+            self._forget_recovery(t)
             t.dispose()
+        self.shared.windows.remove(self)
+        if not last:
+            windows.closed(self)
         e.accept()
 
     def open_external(self, url: str):
@@ -543,12 +560,10 @@ class MainWindow(FindMixin, QMainWindow):
 
     def handle_message(self, paths: list[str], merge: bool = False):
         """Zpráva od druhé spuštěné instance: otevři soubory tady (nebo je slouč do nového dokumentu) a vystup do popředí."""
+        tab = None
         if merge and paths:
-            from . import ops
             ops.merge_new(self, paths)
         else:
             for p in paths:
-                self.open_path(p)
-        self.setWindowState((self.windowState() & ~Qt.WindowState.WindowMinimized) | Qt.WindowState.WindowActive)
-        self.raise_()
-        self.activateWindow()
+                tab = self.open_path(p) or tab
+        windows.lift(tab.win if tab else self)                     # soubor už mohl být otevřený v jiném okně

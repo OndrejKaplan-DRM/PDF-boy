@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QFileDialog
 
 from ..core import catalog, safeio
 from ..core.vdoc import IMAGE_EXT, NeedsPassword, VDoc, WrongPassword
-from . import dialogs
+from . import dialogs, windows
 
 INSERT_FILTER = ("PDF a obrázky (*.pdf *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp);;PDF (*.pdf);;Vše (*)")
 
@@ -236,7 +236,7 @@ def target_ok(win, path: str, what: str = "soubor") -> bool:
 
 def _open_elsewhere(win, path: str, tab=None) -> bool:
     here = os.path.normcase(os.path.abspath(path))
-    return any(t is not tab and t.path and os.path.normcase(os.path.abspath(t.path)) == here for t in win.all_tabs())
+    return any(t is not tab and t.path and os.path.normcase(os.path.abspath(t.path)) == here for t in windows.tabs(win))
 
 
 def save_copy(win, path: str | None = None) -> bool:
@@ -291,7 +291,7 @@ def save_over(win, asked: bool = False) -> bool:
         if pick == 0:
             return _write(win, tab, copy)
     bak = win.cfg.get("files.backup") or foreign
-    done = win.__dict__.setdefault("saved_over", {})          # soubory přepsané v této relaci: záloha originálu už existuje…
+    done = win.shared.saved_over                              # soubory přepsané v této relaci: záloha originálu už existuje…
     key = os.path.abspath(tab.path)
     again = done.get(key) is not None and done[key] == _stamp(key) and not foreign      # …a na disku je pořád naše verze
     if not asked and not again and not foreign and not dialogs.confirm(

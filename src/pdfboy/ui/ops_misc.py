@@ -40,13 +40,14 @@ def settings(win):
         if k in SCHEMA:                                            # tlačítka a poznámky formuláře hodnotu nemají
             win.cfg.set(k, v, save=False)
     win.cfg.save()
-    win.renderer.cache_bytes = win.cfg.get("view.cache_mb") * 1024 * 1024
     from ..core import vdoc
     vdoc.MEM_LIMIT = win.cfg.get("files.mem_limit_mb") * 1024 * 1024
-    set_colors(win, win.cfg.get("view.colors"))
-    win.toolbar.setVisible(win.cfg.get("ui.toolbar"))
-    win.fkeys.setVisible(win.cfg.get("ui.fkeys"))
-    win.dock.setVisible(win.cfg.get("ui.sidebar"))
+    colors, bars = win.cfg.get("view.colors"), [win.cfg.get(k) for k in ("ui.toolbar", "ui.fkeys", "ui.sidebar")]
+    for w in win.shared.windows:
+        w.renderer.cache_bytes = win.cfg.get("view.cache_mb") * 1024 * 1024
+        set_colors(w, colors)
+        for bar, on in zip((w.toolbar, w.fkeys, w.dock), bars):
+            bar.setVisible(on)
 
 
 def edit_keys(win):
@@ -80,7 +81,8 @@ def edit_keys(win):
             over[cid] = ks
     win.cfg.state["keys"] = over
     win.cfg.save_state()
-    win.cmd.apply_keys(over)
+    for w in win.shared.windows:
+        w.cmd.apply_keys(over)
 
 
 def keys_text(win) -> str:

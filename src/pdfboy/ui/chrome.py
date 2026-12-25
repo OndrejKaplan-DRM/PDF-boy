@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLin
 
 from ..core import annots, attach, docinfo, safeio
 from ..core.source import COPY
-from . import annot_ui, chrome_modern, history_ui, menus, mybar, narrow, ocr_ui, ops, ops_pages, ops_tabs, theme, welcome
+from . import annot_ui, chrome_modern, history_ui, menus, mybar, narrow, ocr_ui, ops, ops_pages, ops_tabs, theme, welcome, windows
 from .doctab import SIDE_THUMB
 from .pagegrid import MIME as PAGES_DRAG
 from .pagegrid import PageGrid
@@ -67,6 +67,8 @@ def build_central(win):
     win.tabs.tabBar().setObjectName("docs")                    # výrazná aktivní záložka (ui/style.py)
     win.tab_marks = TabMarks(win)                              # Ctrl/Shift+klik označí záložky ke sloučení
     win.tabs.tabBar().installEventFilter(win.tab_marks)
+    win.tear_off = windows.TearOff(win)                        # záložka vytažená myší z pruhu dostane vlastní okno (D-113)
+    win.tabs.tabBar().installEventFilter(win.tear_off)
     win.tabs.tabBar().setAcceptDrops(True)                     # tažené strany: záložka pod kurzorem se sama přepne (D-063)
     win.tabs.tabBar().setChangeCurrentOnDrag(True)
     win.tabs.tabBar().setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)

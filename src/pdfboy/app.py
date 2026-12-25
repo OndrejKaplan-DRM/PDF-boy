@@ -33,13 +33,17 @@ def _send_to_running(paths: list[str], merge: bool = False) -> bool:
 
 
 def _listen(win):
+    """Soubory z dalšího spuštění přijdou sem a otevřou se v okně, se kterým člověk pracoval naposled. Patří programu, ne oknu."""
+    from PySide6.QtCore import QCoreApplication
     from PySide6.QtNetwork import QLocalServer
+
+    from .ui import windows
     QLocalServer.removeServer(_server_name())
-    server = QLocalServer(win)
+    server, shared = QLocalServer(QCoreApplication.instance()), win.shared
 
     def incoming():
-        conn = server.nextPendingConnection()
-        if conn is None:
+        conn, win = server.nextPendingConnection(), windows.front(shared)
+        if conn is None or win is None:
             return
         conn.waitForReadyRead(500)
         try:
@@ -53,7 +57,7 @@ def _listen(win):
 
     server.newConnection.connect(incoming)
     server.listen(_server_name())
-    win._server = server
+    shared.server = server
 
 
 def main(argv: list[str] | None = None) -> int:

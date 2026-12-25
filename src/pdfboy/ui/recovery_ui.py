@@ -10,19 +10,19 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton
 
 from ..core import recovery
-from . import dialogs
+from . import dialogs, windows
 
 TICK_MS = 5000
 MIN_GAP_S = 15.0                   # nejčastěji po čtvrt minutě; pomalé dokumenty podle toho, jak dlouho otisk trvá
 
 
 class Keeper(QObject):
-    """Hlídá neuložené dokumenty okna a jednou za čas uloží jejich otisk. Nejčastěji to stojí pár milisekund: kopie
-    souboru se zapisuje jednou a mimo okno, potom už jen pořadí stran a změněné části."""
+    """Hlídá neuložené dokumenty všech oken a jednou za čas uloží jejich otisk. Nejčastěji to stojí pár milisekund: kopie
+    souboru se zapisuje jednou a mimo okno, potom už jen pořadí stran a změněné části. Patří programu, ne oknu, ve kterém vznikl."""
 
     def __init__(self, win):
-        super().__init__(win)
-        self.win = win
+        super().__init__(QApplication.instance())
+        self.cfg, self.shared = win.cfg, win.shared
         self.session = recovery.Session(win.cfg.folder)
         self.next: dict[str, float] = {}
         self.thread: threading.Thread | None = None
@@ -34,7 +34,8 @@ class Keeper(QObject):
 
     @staticmethod
     def key(tab) -> str:
-        return f"dokument-{id(tab):x}"
+        """Podle dokumentu, ne podle záložky: při přesunu do jiného okna zůstává otisk platný."""
+        return f"dokument-{id(tab.vdoc):x}"
 
     def busy(self) -> bool:
         return bool(QGuiApplication.mouseButtons() != Qt.MouseButton.NoButton or QApplication.activeModalWidget()
@@ -42,10 +43,10 @@ class Keeper(QObject):
 
     def tick(self, force: bool = False) -> int:
         """Uloží otisky dokumentů, které se od minule změnily. Vrací jejich počet."""
-        if not force and (self.busy() or not self.win.cfg.get("files.recovery")):
+        if not self.shared.windows or not force and (self.busy() or not self.cfg.get("files.recovery")):
             return 0
-        jobs, now = [], time.monotonic()
-        tabs = {self.key(t): t for t in self.win.all_tabs()}
+        jobs, now, win = [], time.monotonic(), self.shared.windows[0]
+        tabs = {self.key(t): t for t in windows.tabs(win)}
         for key in [k for k in self.session.docs if k not in tabs or not tabs[k].vdoc.dirty]:
             self.session.drop(key)                                 # uloženo, vráceno zpátky nebo zavřeno
             self.next.pop(key, None)
@@ -63,7 +64,8 @@ class Keeper(QObject):
             self.next[key] = now + max(MIN_GAP_S, 40 * took)
         if jobs:
             self._write(jobs, force)
-        self.win.note_session()                                    # po pádu se otevře to, co bylo otevřené teď
+        if windows.remember(win):                                  # po pádu se otevře to, co bylo otevřené teď
+            self.cfg.save_state()
         return len(jobs)
 
     def _write(self, jobs: list, wait: bool) -> None:
@@ -153,8 +155,9 @@ def open_note(win, note: dict):
         return win.password_hook(name, wrong) if win.password_hook else win._ask_password(name, wrong)
     vdoc, d = recovery.load(note["slozka"], ask)
     if vdoc.path:
-        for t in win.all_tabs():
+        for t in windows.tabs(win):
             if t.path and os.path.normcase(t.path) == os.path.normcase(vdoc.path) and not t.vdoc.dirty:
+                win = t.win
                 win.close_tab(win.tabs.indexOf(t), force=True)
     tab = win.add_tab(vdoc)
     tab.mtime = d["cas_souboru"]                                   # cizí změna souboru od té doby se pozná při uložení

@@ -128,11 +128,13 @@ class DocTab(QWidget):
             self.vdoc.main.size = st.st_size
         self.vdoc.mark_clean()
 
-    def dispose(self):
+    def dispose(self, close: bool = True):
+        """Uklidí zobrazení a zavře dokument; bez `close` dokument zůstane otevřený, protože odchází do jiného okna."""
         self.win.tell_beside("tab_gone", self)
         self.win.renderer.drop_owner(self.view)
         self.grid_model.detach()
         self.side_model.detach()
         for s in self.vdoc.sources:
             self.win.renderer.forget(s)
-        self.vdoc.close()
+        if close:
+            self.vdoc.close()

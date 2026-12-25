@@ -23,6 +23,7 @@ QListView#pages { background: #B8B5A8; }
 QListView#pages::item { color: #000000; }
 QListView#pages::item:selected { background: #316AC5; color: #FFFFFF; }
 QToolTip { background: #FFFFE1; color: #000000; border: 1px solid #000000; }
+QLabel#vytazena { background: #FFFFE1; color: #000000; border: 1px solid #000000; padding: 3px 6px; }
 QPushButton#fkey { padding: 3px 4px; text-align: left; }
 QLineEdit#palette { font-size: 11pt; padding: 4px; }
 QWidget#vedle_hlava QToolButton, QWidget#vedle_pata QToolButton { padding: 2px 5px; }
@@ -124,6 +125,7 @@ QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 
 QToolTip {{ background: {tip}; color: #FFFFFF; border: 0; padding: 4px 7px; }}
+QLabel#vytazena {{ background: {tip}; color: #FFFFFF; padding: 5px 9px; }}
 QPushButton#fkey {{ padding: 3px 6px; text-align: left; border: 1px solid {line}; border-radius: 5px; background: {paper}; }}
 QPushButton#fkey:hover {{ background: {hover}; }}
 QLineEdit#palette {{ font-size: 11pt; padding: 6px 8px; border: 1px solid {accent}; border-radius: 6px; background: {paper}; }}

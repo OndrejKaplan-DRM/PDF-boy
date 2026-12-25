@@ -6,7 +6,7 @@ import os
 from PySide6.QtWidgets import QMenu
 
 from . import (annot_ui, beside, convert_ui, glyphs, link_ui, mybar, ocr_ui, ops, ops_misc, ops_pages, ops_tabs, ops_view, outline_ui,
-               printing, read_ui, sendto_ui, suite_ui, tools_ui)
+               printing, read_ui, sendto_ui, suite_ui, tools_ui, windows)
 
 FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hledat další"),
          ("F4", "view.organizer", "Organizér"), ("F5", "page.insert", "Vložit soubor"),
@@ -17,6 +17,8 @@ FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hl
 READ_MORE = ["tool.read_page", "tool.read_full", None, "tool.ocr", "tool.ocr_trial"]
 
 OUTLINE = ["outline.add", "outline.rename", "outline.aim", "outline.remove"]
+WINDOWS = ["view.move_out", "view.move_other", "view.new_window"]
+
 MENUS = [
     ("&Soubor", ["file.open", "file.explorer", "@recent", "file.merge", "file.merge_open", None, "file.save_over", "file.save_copy", "file.save_flat", None,
                  ("Exportovat", ["file.export_images", "file.export_text"]), "file.print", "file.print_preview", None,
@@ -25,7 +27,7 @@ MENUS = [
                  "edit.fix_text", ("Odkazy", ["link.add", None, "link.from_text", "link.remove_all"]), ("Osnova (záložky)", OUTLINE), None, "edit.find", "edit.find_next", "edit.find_prev", "edit.find_folder", None,
                  "edit.settings", "edit.keys", "edit.sendto"]),
     ("&Zobrazení", ["view.zoom_in", "view.zoom_out", "view.actual", "view.fit_page", "view.fit_width", None,
-                    "view.facing", "view.beside", ("Barvy čtení", ["view.colors_normal", "view.colors_sepia", "view.colors_dark"]), None,
+                    "view.facing", "view.beside", ("Okna", WINDOWS), ("Barvy čtení", ["view.colors_normal", "view.colors_sepia", "view.colors_dark"]), None,
                     "view.organizer", "view.sidebar", "view.toolbar", "view.my_buttons", "view.bar_buttons", "view.fkeys", "view.menubar", "view.fullscreen"]),
     ("Pře&jít", ["go.first", "go.prev", "go.next", "go.last", "go.page", None, "go.back", "go.fwd", None,
                  "go.prev_file", "go.next_file", None, "go.next_tab", "go.prev_tab", None, "go.next_diff", "go.prev_diff"]),
@@ -54,7 +56,7 @@ TASKS = [
     ("Text ze skenu", ["tool.read", "tool.read_page", "tool.read_full", None, "tool.ocr", "tool.ocr_trial", None, "tool.convert"]),
     ("Heslo a metadata", ["tool.password", "tool.unlock", None, "tool.meta", "tool.meta_clean"]),
     ("Exportovat", ["file.export_images", "file.export_text", "edit.copy_page_image"]),
-    None, "tool.shrink", "view.beside", "tool.compare", "file.open_in", None, "tool.palette",
+    None, "tool.shrink", "view.beside", "view.move_out", "tool.compare", "file.open_in", None, "tool.palette",
 ]
 
 
@@ -82,7 +84,7 @@ def register(win):
     c("file.copy_path", "Kopírovat cestu k souboru", lambda: ops_view.copy_path(win), group="Soubor")
     c("file.open_in", "Otevřít v jiném nástroji sady Boy…", lambda: suite_ui.popup(win), group="Soubor").setIconText("Otevřít v…")
     c("file.close", "&Zavřít záložku", lambda: win.close_tab(), ["Ctrl+W", "Ctrl+F4"], group="Soubor")
-    c("file.quit", "&Konec", win.close, "Ctrl+Q", doc=False, group="Soubor")
+    c("file.quit", "&Konec", lambda: windows.quit_all(win), "Ctrl+Q", doc=False, group="Soubor")
 
     c("edit.undo", "Zpět", lambda: ops_pages.undo(win, 1), "Ctrl+Z", group="Úpravy")
     c("edit.redo", "Znovu", lambda: ops_pages.undo(win, -1), ["Ctrl+Y", "Ctrl+Shift+Z"], group="Úpravy")
@@ -107,6 +109,9 @@ def register(win):
     c("view.fit_width", "Na šířku okna", viewdo(lambda v: v.set_fit("width")), "Ctrl+2", group="Zobrazení").setIconText("Šířka")
     c("view.facing", "Dvě strany vedle sebe", lambda on: ops_view.set_facing(win, on), "Ctrl+3", checkable=True, group="Zobrazení")
     c("view.beside", "Dva dokumenty vedle sebe", lambda on: beside.toggle(win, on), "Ctrl+4", checkable=True, group="Zobrazení")
+    c("view.move_out", "Dokument do vlastního okna", lambda: windows.move_out(win), doc=False, group="Zobrazení")
+    c("view.move_other", "Dokument do druhého okna", lambda: windows.move_other(win), doc=False, group="Zobrazení")
+    c("view.new_window", "Nové okno", lambda: windows.another(win), "Ctrl+N", doc=False, group="Zobrazení")
     for mode, label, key in (("normal", "Běžné", ""), ("sepia", "Sépie (šetří oči)", ""), ("dark", "Tmavé (fotky zůstanou)", "Ctrl+Shift+N")):
         c(f"view.colors_{mode}", label, lambda m=mode: ops_view.toggle_colors(win, m), key, doc=False, group="Barvy čtení")
     c("view.organizer", "Organizér stránek", lambda on: ops_view.set_organizer(win, on), "F4", checkable=True, group="Zobrazení").setIconText("Organizér")
@@ -237,6 +242,9 @@ def tab_menu(win, index: int) -> QMenu:
             m.addAction(win.cmd["view.beside"])
         else:
             m.addAction("Ukázat vedle dokumentu, který je vpředu", lambda: beside.show(win, tab=tab)).setEnabled(win.tab() is not None)
+        m.addAction("Přesunout do vlastního okna", lambda: windows.move_out(win, tab)).setEnabled(win.tabs.count() > 1)
+        for w in windows.others(win):
+            m.addAction(f"Přesunout do okna „{windows.name(w)}“", lambda to=w: windows.move(tab, to))
         m.addSeparator()
         for text, fn in (("Otevřít umístění souboru", ops_view.reveal), ("Kopírovat cestu k souboru", ops_view.copy_path)):
             m.addAction(text, lambda f=fn: f(win, tab)).setEnabled(bool(tab.path))

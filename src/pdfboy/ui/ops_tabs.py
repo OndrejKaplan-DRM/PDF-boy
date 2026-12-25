@@ -12,7 +12,7 @@ from PySide6.QtGui import QGuiApplication
 
 from ..core import safeio
 from ..core.vdoc import VDoc
-from . import dialogs
+from . import dialogs, windows
 from .ops import _msg, plural
 
 PAGES_MIME = "application/x-pdfboy-strany"     # ve schránce systému jen značka; strany samy drží okno (win.page_clip)
@@ -23,7 +23,7 @@ def merge_open(win, tabs: list | None = None):
     """Sloučí otevřené dokumenty (v jejich aktuálním stavu, i neuložené změny) do nového dokumentu. Které: záložky
     označené Ctrl/Shift+klikem, jinak výběr v dialogu (Ondřej 2026-12-10 čekal sloučení přímo ze záložek)."""
     from ..core.vdoc import PageRef, Source
-    every = win.all_tabs()
+    every = windows.tabs(win)
     if tabs is None:
         marked = [t for t in every if t in getattr(win, "marked_tabs", set())]
         tabs = marked if len(marked) >= 2 else None
@@ -206,7 +206,7 @@ def drop_pages(win, info: dict, dest: int | None) -> list[int]:
     """Strany přetažené myší z jiného dokumentu (záložka se při tažení nad ní sama přepne): zkopírují se sem, zdroj
     zůstane, jak byl. `dest` je místo v mřížce stran, None = puštěno na stránku při čtení (za aktuální stranu)."""
     tab = win.tab()
-    src = next((t for t in win.all_tabs() if info.get("model") in (id(t.grid_model), id(t.side_model))), None)
+    src = next((t for t in windows.tabs(win) if info.get("model") in (id(t.grid_model), id(t.side_model))), None)
     if tab is None or src is None:
         return []
     rows = sorted(r for r in info.get("rows", []) if 0 <= r < src.vdoc.page_count)

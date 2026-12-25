@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QPainter
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QMenu, QSplitter, QToolButton, QVBoxLayout, QWidget
 
 from ...core import textdiff
-from .. import glyphs, link_ui, theme
+from .. import glyphs, link_ui, theme, windows
 from ..view import PageView
 from . import ask_file
 from .diffs import Differences
@@ -140,6 +140,8 @@ class Pane(QWidget):
         self._held = True
         try:
             tab = self.win.open_path(path)
+            if tab is not None and tab.win is not self.win:        # byl otevřený v jiném okně: vedle se ukáže, jen když přejde sem
+                tab = windows.move(tab, self.win)
             self.win.tabs.setCurrentWidget(front)
         finally:
             self._held = False

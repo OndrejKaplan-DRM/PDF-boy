@@ -93,7 +93,8 @@ def fill(win) -> None:
 def _store(win, ids: list[str]) -> None:
     win.cfg.state["buttons"] = ids
     win.cfg.save_state()
-    fill(win)
+    for w in win.shared.windows:
+        fill(w)
 
 
 def pin(win, cid: str) -> bool:
@@ -201,7 +202,8 @@ def show(win, key: str, on: bool) -> None:
 def _hide(win, keys: list[str]) -> None:
     win.cfg.state["buttons_off"] = keys
     win.cfg.save_state()
-    _arrange(win)
+    for w in win.shared.windows:
+        _arrange(w)
 
 
 def _arrange(win) -> None:

@@ -25,11 +25,12 @@ def reset_hooks() -> None:
 
 
 def close(*windows) -> None:
-    """Zavře okna bez dotazu (skutečný dialog by test zavěsil) a teprve potom zruší háčky."""
+    """Zavře okna (i ta, která z nich test vytáhl) bez dotazu, skutečný dialog by test zavěsil, a teprve potom zruší háčky."""
     from pdfboy.ui import dialogs
     dialogs.confirm_hook = lambda title, text: True
     for w in windows:
-        w.close()
+        for one in [*reversed(w.shared.windows), w]:
+            one.close()
     reset_hooks()
 
 
