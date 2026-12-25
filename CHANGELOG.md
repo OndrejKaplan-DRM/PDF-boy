@@ -1,6 +1,6 @@
 # Změny
 
-## 0.19.4 – 2026-12-25 (čitelné kopie po stornu, prázdné písmeno po opravě textu)
+## 0.19.4 – 2026-12-25 (čitelné kopie po stornu, prázdné písmeno po opravě textu, pravý klik na poznámku)
 
 **Po zrušeném začernění nezůstane vedle další čitelná kopie.** Kopie původní verze („smlouva (1).pdf“) vznikala ještě před dotazem na
 začernění. Po každém stornu, po „Nejdřív mi to ukaž“ i po každém nepovedeném zápisu tak přibyla další, všechny čitelné. Teď vznikne jedna,
@@ -14,6 +14,10 @@ posílej jen začerněný soubor.“
 poznával podle toho, jestli na místě písmene něco přibylo, a přesah sousedního písmene ho spletl: z „však“ zbylo na straně „v ak“, v textu
 přitom bylo celé. Teď se takové písmeno zkouší samo. **Koho se to týká:** řádků opravených ve verzích 0.14.0 až 0.19.3, do kterých přibylo
 písmeno, které na téže straně jinde nebylo. Projdi je očima.
+
+**Pravý klik na poznámku mění tu, na kterou jsi klikl.** Když byla na straně vybraná jiná poznámka, „Upravit“ a „Odškrtnout“ z nabídky
+změnily ji. „Smazat poznámku pod kurzorem“ spuštěné z F10 mazalo, co se po posunu strany dostalo na místo dávného pravého kliku. Teď pravý
+klik poznámku vybere, rámeček ukáže, čeho se nabídka týká, a zpráva po smazání řekne, co a na které straně zmizelo.
 
 **Popisky tlačítek po skrytí v úzkém okně.** Kdo v okně na půl obrazovky skryl tlačítko a okno roztáhl, přišel o popisky lišty až do
 nového spuštění. Vrácené „Zpět“ navíc zčernalo, i když nebylo co vracet.

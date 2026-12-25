@@ -175,8 +175,14 @@ class InputMixin:
         super().wheelEvent(e)
 
     def contextMenuEvent(self, e):
-        self.menu_pos = e.pos()                    # místo kliknutí (pro „smazat poznámku pod kurzorem“)
+        pos = e.pos()
+        if e.reason() == e.Reason.Keyboard and self.picked:        # klávesa Nabídka patří poznámce, která je vybraná
+            pos = self.on_screen(self.picked["row"], self.picked["rect"]).center()
+        elif self.vdoc is not None and not self.readonly and not self.sel_range():
+            self.pick_at(pos)
+        self.menu_pos = pos                        # místo, kterého se příkazy z nabídky týkají…
         self.menuRequested.emit(e.globalPos())
+        self.menu_pos = None                       # …ale jen dokud je otevřená, ne příkaz spuštěný později z klávesnice
 
     # ---------- klávesy ----------
     def keyPressEvent(self, e):

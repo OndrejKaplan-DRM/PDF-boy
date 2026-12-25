@@ -8,7 +8,7 @@ from PySide6.QtCore import QEvent, QPoint, QRect, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QLineEdit, QPlainTextEdit
 
-from ..core import comments
+from ..core import annots, comments
 
 MOVABLE = {"FreeText": "text", "Stamp": "razítko nebo obrázek", "Ink": "kresba", "Line": "čára", "Square": "obdélník",
            "Circle": "elipsa", "Polygon": "tvar", "PolyLine": "tvar", "Text": "komentář", "Redact": "značka začernění"}
@@ -163,6 +163,14 @@ class ObjectsMixin:
             size += " (se Shiftem i poměr stran)" if self.picked["type"] in KEEP_RATIO else ""
             edit = "" if self.picked["type"] in comments.FIXED else ", dvojklikem přepíšeš text"
             self.statusText.emit(f"Vybráno: {MOVABLE[self.picked['type']]}. Tažením přesuneš{size}{edit}, Delete smaže, Esc zruší výběr.")
+        self.viewport().update()
+
+    def pick_at(self, pos: QPoint):
+        """Pravý klik vybere poznámku, které se nabídka bude týkat, ať je to vidět; jinde výběr zruší."""
+        i = self.page_at(pos)
+        hit = annots.annot_at(self.vdoc, i, self.to_page(i, pos)) if i >= 0 else None
+        self._ghost = None
+        self.picked = next((n for n in self.things(i)[0] if n["xref"] == hit["xref"]), None) if hit else None
         self.viewport().update()
 
     def drop_pick(self):

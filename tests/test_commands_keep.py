@@ -24,7 +24,7 @@ PANEL = "panel zvětšení ui.sidebar"
 MAY = (                                                            # první vzor, který sedí, platí; „obsah“ znamená úpravu dokumentu vpředu
     ("file.explorer", "vpředu"), ("file.merge_open", "vpředu záložky"), ("file.save_copy", "vpředu záložky"), ("file.save_over", "neuložené"),
     ("file.close", "vpředu záložky"), ("file.quit", "konec"),
-    ("edit.undo", "obsah"), ("edit.redo", "obsah"), ("edit.select_all", "výběr"), ("edit.find*", "hledání"), ("edit.fix_text", "nástroj"),
+    ("edit.undo", "obsah"), ("edit.redo", "obsah"), ("edit.select_all", "výběr"), ("edit.find*", "hledání"), ("edit.fix_*", "nástroj"),
     ("view.facing", "zvětšení místo view.mode"), ("view.move_out", "vpředu záložky okna zvětšení"), ("view.new_window", "okna"),
     ("view.colors_*", "view.colors"), ("view.organizer", "organizér"), ("view.sidebar", PANEL), ("view.toolbar", "zvětšení ui.toolbar"),
     ("view.fkeys", "zvětšení ui.fkeys"), ("view.menubar", "zvětšení ui.menubar"), ("view.*", "zvětšení"),
