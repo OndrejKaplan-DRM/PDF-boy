@@ -45,6 +45,10 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
   `a90bf62807a9b0ab5c59a14356830c7fb78caf5619849e5ac64664c234ccf1bc`): záložky, odkazy, přílohy, vyřízené komentáře, začerněný údaj jinde,
   stejná razítka zvlášť. 1 049 testů ve Windows (325 s), start 1448 ms první, další 760 až 931 ms (pomalejší stroj: testy trvaly o třetinu
   déle než u 0.16.2), zkouška sestavené aplikace 21 kroků. První pokus (`e8368a0`) se zastavil na výpadku serveru s jazykovými daty.
+- **0.18.0** (`49c49f3`, běh 51821021387, 2026-12-25 17:27 UTC, zip 111 MB, sha256
+  `2a5fea2314c152419249753f3d055acf76e063c5d70eade98e2562baceacb914`): skrytí výchozích tlačítek, vzhled polí vyplněných webem, šetrné
+  zmenšení černobílých skenů, začerněné jméno v adresách odkazů. 1 111 testů ve Windows (208 s), start 775 ms první, další 489 až 493 ms,
+  zkouška sestavené aplikace 21 kroků.
 
 ## Verze 0.15.0 – dva dokumenty vedle sebe (2026-12-25)
 
@@ -177,14 +181,13 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 17:20 UTC:** ve Windows ověřená je 0.17.0 (`cb1bce2`), **0.18.0 se vydává** (push do `main`, ověřit `ci-results`:
-   `stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`). Obsahuje skrytí výchozích tlačítek (D-111), vzhled polí vyplněných webem
-   (D-109), šetrné zmenšení černobílých skenů (D-110), smazané klíče místo prázdných (`catalog.unset`), začerněné jméno v adresách
-   odkazů (D-112). Místně: celá sada bez písem 1 110 prošlo, zkouška okna 21 kroků, náhodná práce 16 700 akcí bez chyby (našla předtím
-   jednu: Alt+↓ po smazání stran), 200 případů osnov, 2 217 odkazů (2 rozdíly stejné jako v 0.17.0: která ze dvou kopií strany).
-0b. **Čeká se na návrh 13 vlákna rešerše** pro `core/leftover.py` (jméno přilepené k jinému slovu, „Microsoft Word - Novák.docx“ v názvu
-   dokumentu): do té doby na soubor nesahat. Potom je na řadě záložka ve vlastním okně (P23) a oprava odstavce (P6). Návrh 12, kopírování
-   poznámky a razítka mezi soubory, dělá také vlákno rešerše.
+0a. **Stav k 2026-12-25 18:00 UTC:** ve Windows ověřená je 0.18.0 (`49c49f3`), **0.18.1 se vydává** (push do `main`, ověřit `ci-results`:
+   `stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`). Obsahuje první díl návrhu 13 od vlákna rešerše (D-114): začerněné jméno
+   přilepené k jinému slovu, v názvu dokumentu a v dalších vlastnostech. Druhý díl přijde zvlášť (nový `core/unseen.py`: skryté a výchozí
+   hodnoty polí, popisy pro čtečky, adresy za tlačítky, jména vrstev), do té doby na `core/leftover.py` jinak nesahat.
+0b. **Na větvi `claude/project-thread-mrz4zj` je 0.19.0:** dokument ve vlastním okně (D-113, téma P23, `ui/windows.py`,
+   `tests/test_windows.py`). Do `main` až po celé sadě bez písem, zkoušce okna a náhodné práci s víc okny. Potom oprava odstavce (P6).
+   Návrh 12, kopírování poznámky a razítka mezi soubory, dělá vlákno rešerše.
    Zkouška ve Windows bez vydání: posunout větev `vzhled-0.14` na nový stav a do zprávy commitu dát „[cela-sada]“, výsledek je ve větvi
    `ci-nahled` (`nahled/pytest_vse.txt`, snímky `nahled/moderni_125/`).
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava

@@ -53,9 +53,26 @@ def _everything(path: str) -> str:
     ("Dvorek", "Dvorka"), ("Dvorkem", "Dvorkovi"), ("Zlatného", "Zlatným"), ("Zajdoba", "Zajdobou"), ("Pavel Krutec", "Pavla Krutce"),
     ("Pavel Lesní", "Pavla Lesního"), ("Eliška Dlouhá", "Elišce Dlouhé"), ("Eva Pihovatá", "Evy Pihovaté"), ("Dvořáček", "(Dvořáčkem),"),
     ("Jan Horníček", "JANA HORNÍČKA"), ("800101/1234", "8001011234"), ("8001011234", "r. č. 800101 / 1234."), ("+420 777 000 111", "tel. 777000111"),
-    ("jan.hornicek@example.cz", "(jan.hornicek@example.cz)"), ("12 500", "12500 Kč")])
+    ("jan.hornicek@example.cz", "(jan.hornicek@example.cz)"), ("12 500", "12500 Kč"), ("8001011234", "DIČ CZ8001011234"), ("12345678", "IČ12345678"),
+    ("Dvorková-Zlatná", "Dvorkové-Zlatné"), ("Eva O'Pihovatá", "Evy O’Pihovaté"), ("CZ65 0800 0000 1920 0014 5399", "CZ6508000000192000145399")])
 def test_the_same_person_is_found_in_every_case(hidden, other):
     assert leftover.mentions([hidden], other)
+
+
+@pytest.mark.parametrize("other", [
+    "MUDr.Pihovatý", "MUDr.Jan Pihovatý,CSc.", "J.Pihovatý", "J.P.Pihovatý", "Pihovatý,Ph.D.", "Dvorek/Pihovatý", "Pihovatý-Dvorek", "Dvorek–Pihovatý",
+    "Pihovatý:", "Pihovatý2", "Smlouva_Pihovatý.docx", "smlouva_pihovaty_2024.pdf", "Microsoft Word - Pihovatý.docx", "D:\\Smlouvy\\pihovaty\\Dodatek",
+    "facebook.com/jan.pihovaty", "linkedin.com/in/janpihovaty"])
+def test_name_glued_to_something_else_is_found(other):
+    """Mezera za titulem nebo čárkou v českých textech často chybí a název dokumentu bývá jméno souboru."""
+    assert leftover.mentions(["Jan Pihovatý", "Pihovatý"], other)
+
+
+@pytest.mark.parametrize("text, wanted", [
+    ("MUDr.Pihovatý a Dvorek", "MUDr.█████ a Dvorek"), ("Dvorek/Pihovatý/Dvorek", "Dvorek/█████/Dvorek"), ("Pihovatý+Pihovatá: Jan Pihovatý.", "█████+█████: █████."),
+    ("smlouva_pihovaty.pdf", "█████"), ("bez jména", "bez jména")])
+def test_only_the_name_is_blocked(text, wanted):
+    assert leftover._blocked([leftover.Secret("Jan Pihovatý"), leftover.Secret("Pihovatý")], text) == wanted
 
 
 @pytest.mark.parametrize("hidden, other", [
@@ -68,7 +85,10 @@ def test_other_people_and_numbers_are_left_alone(hidden, other):
 @pytest.mark.parametrize("line, wanted", [
     ("Jméno: Ing. Jan Horníček, Ph.D.", ["Jan Horníček", "Horníček"]), ("J. Horníček", ["Horníček"]), ("Horníčková Kateřina", ["Horníčková Kateřina", "Horníčková"]),
     ("Jméno a příjmení:", []), ("Telefon", []), ("strany se dohodly, že cena je 5 000 Kč", []), ("Strany se dohodly na dodání do konce roku", []),
-    ("tel. +420 777 000 111", ["+420 777 000 111"])])
+    ("tel. +420 777 000 111", ["+420 777 000 111"]), ("MUDr.Pihovatý", ["Pihovatý"]), ("Ing. Jan Pihovatý,CSc.", ["Jan Pihovatý", "Pihovatý"]),
+    ("J.Pihovatý", ["Pihovatý"]), ("prof. MUDr. Pihovatý, DrSc.", ["Pihovatý"]), ("Jméno:Jan Pihovatý", ["Jan Pihovatý", "Pihovatý"]),
+    ("Eva O'Pihovatá", ["Eva O'Pihovatá", "O'Pihovatá"]), ("RČ:800101/1234", ["800101/1234"]), ("IČO:12345678,", ["12345678"]), ("CZ8001011234", ["8001011234"]), ("tel.777 000 111", ["777 000 111"]),
+    ("CZ65 0800 0000 1920 0014 5399", ["CZ65 0800 0000 1920 0014 5399"]), ("č.5", [])])
 def test_labels_and_sentences_are_not_personal_data(line, wanted):
     words = line.split()
     assert leftover._numbers(words) + leftover._names(words) == wanted
@@ -91,6 +111,99 @@ def test_finds_every_other_place(tmp_path, turn):
     v.close()
 
 
+def _lines(path: str, *pages, turn: int = 0) -> str:
+    d = pymupdf.open()
+    for lines in pages:
+        p = d.new_page()
+        for n, line in enumerate(lines):
+            p.insert_text((72, 100 + 30 * n), line, fontname="hebo", encoding=pymupdf.TEXT_ENCODING_LATIN)
+        p.set_rotation(turn)
+    d.save(path)
+    d.close()
+    return path
+
+
+def _left(page, bars) -> str:
+    """Písmena, která značky nezakrývají, i kousky slov."""
+    raw = page.get_text("rawdict", flags=pymupdf.TEXTFLAGS_WORDS)
+    chars = [ch for b in raw["blocks"] for ln in b["lines"] for s in ln["spans"] for ch in s["chars"]]
+    return "".join(ch["c"] for ch in chars if not any((pymupdf.Rect(ch["bbox"]).tl + pymupdf.Rect(ch["bbox"]).br) / 2 in b for b in bars))
+
+
+@pytest.mark.parametrize("turn", [0, 90])
+def test_bar_covers_only_the_name_in_a_glued_word(tmp_path, turn):
+    v = VDoc.open(_lines(str(tmp_path / "a.pdf"), ["Lékař: MUDr.Jan Pihovatý,CSc."],
+                         ["strany Dvorek/Pihovatý/Zlatný", "podepsán J.Pihovatý, také Piho-", "vatý a Zlatný"], turn=turn))
+    _mark(v, 0, "Jan Pihovatý")
+    assert leftover.secrets(v) == ["Jan Pihovatý", "Pihovatý"]                       # titul a čárka k údaji nepatří
+    got = leftover.find(v)
+    assert got.places == 3 and "strany Dvorek//Zlatný" in _left(v.load(1), got.marks[1])
+    assert "podepsán J., také  a Zlatný" in _left(v.load(1), got.marks[1])            # i jméno rozdělené na konci řádku
+    annots.redact_many(v, got.marks)
+    assert not leftover.find(v)                                                      # všechno je zakryté, i když jen kus slova
+    v.close()
+
+
+def test_names_without_a_space_between_them():
+    """Některá PDF mají mezi slovy mezeru nulové šířky: slova na sebe navazují, a přece jsou dvě."""
+    words = [(72, 100, 90, 112, "Jan", 0, 0, 0), (90, 100, 130, 112, "Pihovatý", 0, 0, 1), (130, 100, 170, 112, "Zlatný", 0, 0, 2)]
+    assert [h for _s, h in leftover._hits([leftover.Secret("Pihovatý")], words)] == [(1, 0, 1, 7)]
+    broken = [(72, 100, 90, 112, "Piho", 0, 0, 0), (90, 100, 110, 112, "vatý", 0, 0, 1)]          # rozseknuté slovo
+    assert [h for _s, h in leftover._hits([leftover.Secret("Pihovatý")], broken)] == [(0, 0, 1, 3)]
+
+
+def test_half_of_a_word_under_the_bar(tmp_path):
+    """Pruh jen přes druhé jméno ve slově: hledá se to pod ním, sousední ne."""
+    v = VDoc.open(_lines(str(tmp_path / "a.pdf"), ["Dvorek/Pihovatý"], ["Dvorek a Pihovatý"]))
+    _mark(v, 0, "Pihovatý")
+    assert leftover.secrets(v) == ["Pihovatý"]
+    assert "Dvorek a" in _left(v.load(1), leftover.find(v).marks[1])
+    v.close()
+
+
+def test_properties_nobody_sees(tmp_path):
+    """Vlastnosti, které ukládá Outlook a Acrobat ve Wordu, atributy XMP, přihlašovací jméno v komentáři a záložka ze jména souboru."""
+    path, out = _lines(str(tmp_path / "a.pdf"), ["Jan Pihovatý"], ["Bez jména"]), str(tmp_path / "b.pdf")
+    d = pymupdf.open(path)
+    d.set_metadata({"title": "Microsoft Word - Pihovatý.docx", "author": "jpihovaty", "subject": "Smlouva"})
+    info = int(d.xref_get_key(-1, "Info")[1].split()[0])
+    for key, value in (("_AuthorEmailDisplayName", "Jan Pihovatý"), ("_AuthorEmail", "jan.pihovaty@example.cz"), ("Company", "Firma")):
+        d.xref_set_key(info, key, pymupdf.get_pdf_str(value))
+    d.set_xml_metadata('<x xmlns:p="http://example.cz/1"><y p:CaptionWriter="Jan Pihovat&#253;"/></x>')
+    d.set_toc([[1, "smlouva-pihovaty", 2]])
+    a = d[1].add_text_annot((400, 100), "Doplnit cenu")
+    a.set_info(title="pihovatyj")
+    a.update()
+    d.saveIncr()
+    d.close()
+    v = VDoc.open(path)
+    _mark(v, 0, "Jan Pihovatý")
+    texts = leftover.secrets(v)
+    got = leftover.find(v, texts)
+    assert got.title == ["název", "autor", "_AuthorEmailDisplayName", "_AuthorEmail"] and got.outline == ["smlouva-pihovaty"] and got.notes == [1]
+    v.redact_clean = texts
+    v.save_as(out)
+    v.close()
+    assert "pihovat" not in search.fold(_everything(out))
+    d = pymupdf.open(out)
+    assert d.metadata["subject"] == "Smlouva" and "Firma" in _everything(out) and d[1].first_annot.info["content"] == "Doplnit cenu"
+    d.close()
+
+
+def test_only_the_hidden_copy_in_xmp(tmp_path):
+    path = _lines(str(tmp_path / "a.pdf"), ["Jan Pihovatý"])
+    d = pymupdf.open(path)
+    d.set_xml_metadata('<x xmlns:Pihovaty="http://example.cz/Pihovaty"><y/></x>')
+    d.saveIncr()
+    d.close()
+    v = VDoc.open(path)
+    _mark(v, 0, "Jan Pihovatý")
+    assert not leftover.find(v)                                    # deklarace jmenného prostoru údaj není
+    v.main.doc.set_xml_metadata("<x><y kdo='Jan Pihovatý'/></x>")
+    assert leftover.find(v).title == ["skryté vlastnosti"]
+    v.close()
+
+
 def test_bookmark_that_will_not_be_in_the_file_is_not_reported(tmp_path):
     path = _contract(str(tmp_path / "a.pdf"))
     d = pymupdf.open(path)
@@ -108,6 +221,8 @@ def test_bookmark_that_will_not_be_in_the_file_is_not_reported(tmp_path):
 @pytest.mark.parametrize("hidden, address", [
     ("Jan Pihovatý", "mailto:jan.pihovaty@example.cz"), ("Pihovatý", "jpihovaty@example.cz"), ("Pihovatá", "eva-pihovata2@example.cz"),
     ("Jan Pihovatý", "https://www.example.cz/lide/pihovaty-jan"), ("Jan Horníček", "file:///C:/Smlouvy/Jan%20Horn%C3%AD%C4%8Dek.pdf"),
+    ("Pihovatým", "mailto:jpihovaty@example.cz"), ("Pihovatý", "https://www.mudrpihovaty.cz"), ("Jan Pihovatý", "https://example.cz/pihovatyjan"),
+    ("Pihovatý", "file:///D:/Smlouvy/pihovatyj/Dodatek.docx"),
     ("Jan.Hornicek@example.cz", "mailto:jan.hornicek@example.cz?subject=Smlouva"), ("777 000 111", "tel:+420777000111"),
     ("+420 777 000 111", "tel:777-000-111"), ("800101/1234", "https://example.cz/karta/8001011234"), ("12 500", "https://example.cz/?cena=12500")])
 def test_address_with_the_data_is_recognised(hidden, address):
@@ -116,7 +231,8 @@ def test_address_with_the_data_is_recognised(hidden, address):
 
 @pytest.mark.parametrize("hidden, address", [
     ("Jan Pihovatý", "mailto:info@example.cz"), ("Jan Pihovatý", "jana.dvorska@example.cz"), ("Dvorek", "https://www.example.cz/dvorana"),
-    ("Malý", "malysek@example.cz"), ("12 500", "https://example.cz/clanek/4512500"), ("777 000 111", "tel:+420777000112"),
+    ("Malý", "malysek@example.cz"), ("Novák", "https://example.cz/novacek"), ("Horák", "horacek@example.cz"),
+    ("12 500", "https://example.cz/clanek/4512500"), ("777 000 111", "tel:+420777000112"),
     ("jan.hornicek@example.cz", "mailto:hornicek@example.cz")])
 def test_other_addresses_are_left_alone(hidden, address):
     assert not leftover.Secret(hidden).inside(address)

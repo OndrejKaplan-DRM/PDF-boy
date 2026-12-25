@@ -2,14 +2,17 @@
 
 Pruh odstraní jen to, co je pod ním. Jméno ale bývá i ve vlastnostech dokumentu nebo v záložce, kde ho člověk nevidí. Z textu pod
 pruhy se proto vyberou údaje, podle kterých jde někoho poznat (jména, čísla, e-maily), a hledají se jinde, jména i skloňovaná
-(Nováka, Novákem). Slova psaná s malým písmenem se nehledají, jinak by se našla skoro každá věta; jen v e-mailech a webových
-adresách se jméno píše malými a bez háčků (jan.novak@…, /lide/novak-jan), tam se hledá i tak (D-112)."""
+(Nováka, Novákem) a přilepená k jinému slovu (MUDr.Novák, Novák/Dvořák). Slova psaná s malým písmenem se nehledají, jinak by se našla
+skoro každá věta; jen v e-mailech, webových adresách, jménech souborů a přihlašovacích jménech se jméno píše malými a bez háčků
+(jan.novak@…, /lide/novak-jan, D:\\Smlouvy\\jnovak), tam se hledá i tak (D-112)."""
 from __future__ import annotations
 
 import re
 import time
 from dataclasses import dataclass, field
 from functools import lru_cache
+from html import unescape
+from typing import NamedTuple
 from urllib.parse import unquote
 
 import pymupdf
@@ -20,7 +23,8 @@ DIGITS = 5                                                         # od tolika �
 ALONE = 3                                                          # jedno slovo se hledá, jen když je pruh krátký (nejvýš tolik slov)
 MOST = 80                                                          # kolik údajů se hledá, když je začerněná celá strana
 EDGE = " .,;:!?()[]{}<>„“”\"'‚‘’«»…*–-|/\\"
-TITLES = set("ing mgr bc mudr judr phdr rndr mvdr pharmdr thdr paeddr doc prof phd ph.d csc drsc mba dis dr ll.m pan pani pana panu panem".split())
+TITLES = set("""ing mgr bc mudr judr phdr rndr mvdr pharmdr thdr paeddr doc prof phd ph.d ph th.d th csc drsc mba dis dr ll.m ll arch
+pan pani pana panu panem""".split())
 GIVEN = set("""jan jana jiri petr petra pavel pavla josef martin martina tomas jaroslav jaroslava miroslav miroslava zdenek zdenka frantisek
 frantiska vaclav vaclava karel karla milan milana jakub lukas michal michaela ondrej david vladimir ladislav roman stanislav marek radek daniel
 daniela filip antonin vojtech adam matej dominik ales miloslav milos jindrich bohumil libor lubos vit rudolf patrik robert oldrich ivan ivana
@@ -33,6 +37,11 @@ zakaznik dodavatel odberatel faktura objednavka zadatel ceska republika name sur
 contract""".split())                                               # popisky a běžná slova: velké písmeno mají, údaj to není
 ENDINGS = """a u e i y o ou em um im ym am ovi ove ova ovou ovu uv ech ich ych ach ami ymi eho emu iho imu ama ovy""".split()
 BLOCK = "█████"
+LETTERS = re.compile(r"[^\W\d_]+")
+PART = re.compile(r"[^.,;:/\\|()+=&–—]+[.,;:/\\|()+=&–—]*|[.,;:/\\|()+=&–—]+")     # MUDr.Novák,CSc. → MUDr.| Novák,| CSc.
+LABEL = re.compile(r"[^\W\d_]+(?:[./][^\W\d_]+)*[.:]*(?=\+?\d[\d\s./+-]{2,}$)")     # popisek přilepený k číslu: RČ:800101/1234, tel.777123456
+# adresa, cesta, jméno souboru nebo přihlašovací jméno: píše se malými a bez háčků
+ADDRESS = re.compile(r"@|^(?:www\.|https?:|ftp:|file:|[a-z]:\\|\\\\)|[\w-]\.[a-z]{2,4}(?:[/?#]|$)|[^\W_]_[^\W_]", re.I)
 
 
 @dataclass
@@ -59,21 +68,44 @@ def _number(text: str) -> bool:
     return sum(c.isdigit() for c in text) >= DIGITS
 
 
-def _address(word: str) -> bool:
-    return "@" in word or word.lower().lstrip(EDGE).startswith(("www.", "http:", "https:"))
+def _cut(word: str) -> set[str]:
+    """Slovo a jeho podoby bez koncovky."""
+    return {word} | {word[:-len(end)] for end in ENDINGS if word.endswith(end) and len(word) - len(end) >= 2}
 
 
 @lru_cache(maxsize=20000)
 def _stems(word: str) -> frozenset[str]:
     """Slovo a jeho možné kmeny: Novákovi → novak, Marek i Marka → mark, Elišce → elisk."""
-    out = {word}
-    for end in ENDINGS:
-        if word.endswith(end) and len(word) - len(end) >= 2:
-            out.add(word[:-len(end)])
+    out = _cut(word)
     if len(word) > 3 and word[-2] == "e" and word[-1] not in "aeiouy":
         out.add(word[:-2] + word[-1])
     out |= {word[:-2] + hard for soft, hard in (("ce", "k"), ("ze", "h"), ("ze", "g")) if word.endswith(soft)}
     return frozenset(out)
+
+
+class Name(NamedTuple):
+    """Sled písmen na straně. Slovo jich může mít víc (MUDr.Novák, Novák/Dvořák) a jeden může přetéct přes řádek (No-vák)."""
+    word: str                                                      # malými a bez háčků
+    start: tuple[int, int]                                         # (slovo, znak v něm)
+    end: tuple[int, int]
+    big: bool
+
+
+def _letters(words: list) -> list[list[Name]]:
+    """Sledy písmen, jak je dělí slova, a navíc jak je čte hledání: to spojí jméno rozdělené na konci řádku (No-vák) a kusy, které na
+    sebe navazují bez mezery. Dvě jména bez mezery (šířka nula) by naopak splynula, proto platí obojí čtení."""
+    out = [[Name(search.fold(m[0]), (k, m.start()), (k, m.end() - 1), m[0][0].isupper())
+            for k, w in enumerate(words) for m in LETTERS.finditer(w[4])]]
+    for hyphens in (False, True) if any(w[4][-1:] in search.HYPHENS for w in words) else (False,):
+        text, at = search.stream(words, hyphens=hyphens)
+        spans = [m.span() for m in LETTERS.finditer(text)]
+        out.append([Name(text[a:b], at[a][:2], at[b - 1][:2], words[at[a][0]][4][at[a][1]].isupper()) for a, b in spans])
+    return out
+
+
+def _unglued(part: str) -> list[str]:
+    """Co může být příjmení ve slepeném slově: jnovak, novakj, mudrnovak."""
+    return [part[1:], part[2:], part[:-1], part[:-2]] + [part[len(t):] for t in TITLES if part.startswith(t)]
 
 
 class Secret:
@@ -82,24 +114,27 @@ class Secret:
     def __init__(self, text: str):
         self.text = text
         self.exact = "@" in text or _number(text)
-        self.words = [_stems(search.fold(_bare(w))) for w in text.split()]
+        self.words = [_stems(w) for w in LETTERS.findall(search.fold(text))]
         self.short = 2 if len(self.words) > 1 else 3               # jak krátký smí být společný kmen
 
-    def hits(self, words: list, folded: list[str]) -> list[tuple[int, int, int, int]]:
-        """Výskyty ve slovech strany ve tvaru `search.matches`."""
+    def likely(self, flat: str) -> bool:
+        """Rychlé síto: může údaj být v textu strany (bez háčků, mezer a spojovníků)?"""
         if self.exact:
-            return [h for form in self._forms() for h in search.matches(words, form, whole=True)]
-        n, out = len(self.words), []
-        for k in range(len(folded) - n + 1):
-            if all(self._same(stems, folded[k + j]) for j, stems in enumerate(self.words)):
-                a, b = words[k][4], words[k + n - 1][4]
-                start = len(a) - len(a.lstrip(EDGE))
-                if a[start].isupper():
-                    out.append((k, start, k + n - 1, len(b.rstrip(EDGE)) - 1))
-        return out
+            return all(c in flat for c in LETTERS.findall(search.fold(self.text))) and re.sub(r"\D", "", self._forms()[-1]) in re.sub(r"\D", "", flat)
+        return all(min(stems, key=len)[:-1] in flat for stems in self.words)
+
+    def hits(self, words: list, letters: list[list[Name]]) -> list[tuple[int, int, int, int]]:
+        """Výskyty ve slovech strany ve tvaru `search.matches`; `letters` viz _letters."""
+        if self.exact:
+            plain = not any(c.isalpha() for c in self.text)
+            return [h for form in self._forms() for h in search.matches(words, form, whole=not plain, number=plain)]
+        n = len(self.words)
+        return [(*names[k].start, *names[k + n - 1].end) for names in letters for k in range(len(names) - n + 1) if n and names[k].big
+                and all(self._same(stems, names[k + j].word) for j, stems in enumerate(self.words))]
 
     def inside(self, address: str) -> bool:
-        """Je údaj v e-mailu, webové adrese nebo cestě k souboru? jan.novak@…, jnovak@…, /lide/novak-jan, tel:+420777123456"""
+        """Je údaj v e-mailu, webové adrese, cestě k souboru nebo přihlašovacím jménu? jan.novak@…, jnovak@…, /lide/novak-jan,
+        /in/jannovak, D:\\Smlouvy\\novakj, tel:+420777123456"""
         said = search.fold(unquote(address))
         if "@" in self.text:
             return search.fold(self.text) in said
@@ -108,14 +143,20 @@ class Secret:
             digits = digits[-9:] if re.match(r"(\+|00)420", self.text) else digits
             runs = re.findall(r"\d+", said) + re.findall(r"\d+", re.sub(r"(?<=\d)[\s/().-]+(?=\d)", "", said))
             return any(run == digits or len(digits) >= 9 and run.endswith(digits) for run in runs)
-        parts = [p.strip("0123456789") for p in re.split(r"[^a-z0-9]+", said)]
-        if all(any(self._same(stems, p) for p in parts if p) for stems in self.words):
+        parts = [p for p in re.split(r"[^a-z]+", said) if p]
+        if self.words and all(any(self._same(stems, p) for p in parts) for stems in self.words):
             return True
-        name = max(self.words[-1], key=len)                        # jnovak@…, novakj@…: iniciála přilepená k příjmení
-        return len(self.words) == 1 and len(name) >= 5 and "@" in said and name in said.split("@")[0]
+        if len(self.words) == 2:                                   # jannovak, novakjan
+            both = {a + b for one, two in (self.words, self.words[::-1]) for a in one for b in two if min(len(a), len(b)) >= 3}
+            return any(b in p for b in both for p in parts)
+        if len(self.words) != 1:
+            return False
+        name = max(self.words[0], key=len)
+        return any(len(q) >= 5 and any(len(s) >= 4 for s in self.words[0] & _cut(q)) for p in parts for q in _unglued(p)) \
+            or len(name) >= 5 and "@" in said and name in said.split("@")[0]
 
     def _same(self, stems: frozenset[str], word: str) -> bool:
-        return word[:2] == min(stems, key=len)[:2] and any(len(s) >= self.short for s in stems & _stems(word))
+        return word[:2] == min(stems, key=len)[:2] and (word == max(stems, key=len) or any(len(s) >= self.short for s in stems & _stems(word)))
 
     def _forms(self) -> list[str]:
         """Rodné číslo se píše s lomítkem i bez něj, telefon s předvolbou i bez ní."""
@@ -129,10 +170,11 @@ class Secret:
 
 # ---------- co je pod pruhem ----------
 def _numbers(line: list[str]) -> list[str]:
-    """Čísla a e-maily z řádku; číslo psané s mezerami patří k sobě: 777 123 456."""
+    """Čísla a e-maily z řádku; číslo psané s mezerami patří k sobě: 777 123 456. Popisek přilepený k číslu k němu nepatří."""
     out, run = [], []
     for w in [*line, ""]:
-        if w and any(c.isdigit() for c in w) and not any(c.isalpha() for c in w):
+        w = LABEL.sub("", _bare(w)) if "@" not in w else w
+        if any(c.isdigit() for c in w) and not any(c.isalpha() for c in w) or re.fullmatch(r"[A-Z]{2}\d\d", w):          # CZ65 0800 …
             run.append(w)
             continue
         if _number("".join(run)):
@@ -145,16 +187,19 @@ def _numbers(line: list[str]) -> list[str]:
 
 def _names(line: list[str]) -> list[str]:
     """Slova s velkým písmenem, která stojí za sebou (Jan Novák). Popisky, tituly a iniciály se vynechají."""
+    line = [p for w in line for p in ([w] if search.fold(_bare(w)) in TITLES else PART.findall(w))]
     colon = max((k for k, w in enumerate(line) if w.endswith(":")), default=-1)
+    line = line[colon + 1:]
+    few = sum(search.fold(_bare(w)) not in TITLES for w in line) <= ALONE
     runs: list[list[str]] = [[]]
-    for w in line[colon + 1:]:
+    for w in line:
         bare = _bare(w)
-        if bare[:1].isupper() and bare.replace("-", "").isalpha() and search.fold(bare) not in LABELS:
+        if bare[:1].isupper() and re.sub("[-'’]", "", bare).isalpha() and search.fold(bare) not in LABELS:
             if len(bare) > 1 and search.fold(bare) not in TITLES:
                 runs[-1].append(bare)
         elif search.fold(bare) not in TITLES:
             runs.append([])
-        if w[-1:] in ",;)":
+        if w[-1:] in ",;)/\\|+=&–—":
             runs.append([])
     out = []
     for run in runs:
@@ -163,7 +208,7 @@ def _names(line: list[str]) -> list[str]:
         family = [w for w in run if search.fold(w) not in GIVEN]
         if len(run) == 2 or 1 < len(run) != len(family):           # člověk: jinde bývá jen jeho příjmení
             out += [w for w in family[-1:] if len(w) > 3]
-        if len(run) == 1 and len(run[0]) > 3 and len(line) - colon - 1 <= ALONE:
+        if len(run) == 1 and len(run[0]) > 3 and few:
             out.append(run[0])
     return out
 
@@ -177,33 +222,46 @@ def _under(w, bars) -> bool:
     return any(mid in bar for bar in bars)
 
 
+def _covered(page, bars) -> dict[tuple, list[str]]:
+    """Slova pod pruhy po řádcích. Ze slova, přes které vede pruh jen zčásti (Dvořák/Novák), jen písmena pod ním."""
+    out: dict[tuple, list[str]] = {}
+    words = textfix.words(page, sort=False)
+    for w, own in zip(words, search.letters(page, words, bars)):
+        text = w[4] if _under(w, bars) else ""
+        if own:
+            text = "".join(c if any(abs(b & bar) > 0.3 * abs(b) for bar in bars) else " " for c, b in zip(w[4], map(pymupdf.Rect, own)))
+        if text.strip():
+            out.setdefault((w[5], w[6]), []).extend(text.split())
+    return out
+
+
 def secrets(vdoc) -> list[str]:
     """Údaje pod všemi značkami začernění v dokumentu."""
     out: dict[str, None] = {}
     for row in range(vdoc.page_count):
         page = vdoc.load(row)
-        bars = _bars(page)
-        lines: dict[tuple, list[str]] = {}
-        for w in textfix.words(page, sort=False) if bars else ():
-            if _under(w, bars):
-                lines.setdefault((w[5], w[6]), []).append(w[4])
-        for line in lines.values():
-            out.update(dict.fromkeys(_numbers(line) + _names(line)))
+        if bars := _bars(page):
+            for line in _covered(page, bars).values():
+                out.update(dict.fromkeys(_numbers(line) + _names(line)))
     return list(out)[:MOST]
 
 
 # ---------- kde je ještě ----------
 def _as_words(text: str) -> list[tuple]:
-    return [(0, 0, 0, 0, w, 0, 0, n) for n, w in enumerate(re.sub(r"[_\s]+", " ", text or "").split())]
+    return [(0, 0, 0, 0, w, 0, 0, n) for n, w in enumerate((text or "").split())]
 
 
-def _hits(known: list[Secret], words: list) -> list[tuple[Secret, tuple]]:
-    """Výskyty všech údajů; každé slovo se počítá jednou („Jan Novák“ není ještě jednou „Novák“)."""
-    folded, taken, out = [search.fold(_bare(w[4])) for w in words], set(), []
-    addresses = [k for k, w in enumerate(words) if _address(w[4])]
+def _hits(known: list[Secret], words: list, login: bool = False) -> list[tuple[Secret, tuple]]:
+    """Výskyty všech údajů; každé místo se počítá jednou („Jan Novák“ není ještě jednou „Novák“). login: jméno může být psané
+    malými a slepené (autor komentáře, jméno souboru)."""
+    flat = re.sub(rf"[\s{re.escape(''.join(search.HYPHENS))}]+", "", search.fold(" ".join(w[4] for w in words)))
+    likely = {s for s in known if s.likely(flat)}
+    letters, taken, out = _letters(words) if any(not s.exact for s in likely) else [], set(), []
+    addresses = [k for k, w in enumerate(words) if login or ADDRESS.search(w[4].strip(EDGE))]
     for s in sorted(known, key=lambda s: -len(s.text)):
-        for h in s.hits(words, folded) + [_whole(words, k) for k in addresses if s.inside(words[k][4])]:
-            span = set(range(h[0], h[2] + 1))
+        for h in [_whole(words, k) for k in addresses if s.inside(words[k][4])] + (s.hits(words, letters) if s in likely else []):
+            span = {(k, c) for k in range(h[0], h[2] + 1)
+                    for c in range(h[1] if k == h[0] else 0, h[3] + 1 if k == h[2] else len(words[k][4]))}
             if not span <= taken:
                 taken |= span
                 out.append((s, h))
@@ -216,20 +274,35 @@ def _whole(words: list, k: int) -> tuple[int, int, int, int]:
     return k, len(text) - len(text.lstrip(EDGE)), k, len(text.rstrip(EDGE)) - 1
 
 
-def mentions(texts: list[str], text: str) -> bool:
-    """Je v textu (třeba ve jménu souboru) některý z údajů?"""
-    return _mentions([Secret(t) for t in texts], text)
+def mentions(texts: list[str], text: str, login: bool = False) -> bool:
+    """Je v textu některý z údajů? login=True pro jméno souboru: bývá v něm malými písmeny."""
+    return _mentions([Secret(t) for t in texts], text, login=login)
 
 
-def _mentions(known: list[Secret], text: str, what: list[str] | None = None) -> bool:
-    got = [s.text for s, _h in _hits(known, _as_words(text))]
+def _mentions(known: list[Secret], text: str, what: list[str] | None = None, login: bool = False) -> bool:
+    got = [s.text for s, _h in _hits(known, _as_words(text), login)]
     if what is not None:
         what += [t for t in got if t not in what]
     return bool(got)
 
 
 def _plain(xmp: str) -> str:
-    return re.sub(r"<[^>]*>", " ", xmp or "")
+    """Texty z XMP: obsah značek i hodnoty atributů (bez deklarací jmenných prostorů)."""
+    said = re.findall(r"""\s(?!xmlns)[\w:.-]+\s*=\s*(?:"([^"]*)"|'([^']*)')""", xmp or "")
+    return unescape(" ".join([re.sub(r"<[^>]*>", " ", xmp or ""), *(a or b for a, b in said)]))
+
+
+def _file_like(text: str, key: str = "") -> bool:
+    """Může v textu být jméno malými písmeny? Text bez mezer bývá jméno souboru, autor přihlašovací jméno."""
+    return key == "author" or len(text.split()) == 1
+
+
+def _more(doc) -> tuple[int, dict[str, str]]:
+    """(objekt, další vlastnosti dokumentu mimo obvyklé): Outlook a Acrobat ve Wordu sem píšou jméno a e-mail odesílatele."""
+    kind, val = doc.xref_get_key(-1, "Info")
+    x = int(val.split()[0]) if kind == "xref" else 0
+    known = {"Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate", "Trapped"}
+    return x, {k: v for k in (doc.xref_get_keys(x) if x else ()) if k not in known for t, v in [doc.xref_get_key(x, k)] if t == "string"}
 
 
 def find(vdoc, texts: list[str] | None = None, limit: float = 2.0) -> Found:
@@ -237,11 +310,13 @@ def find(vdoc, texts: list[str] | None = None, limit: float = 2.0) -> Found:
     found, known = Found(), [Secret(t) for t in (secrets(vdoc) if texts is None else texts)]
     if not known:
         return found
-    meta, names = tools.current_meta(vdoc), dict(tools.META_KEYS[:4])
-    found.title = [names[k].lower() for k in names if _mentions(known, meta[k], found.what)]
+    meta, names = tools.current_meta(vdoc), dict(tools.META_KEYS[:5])
+    found.title = [names[k].lower() for k in names if _mentions(known, meta.get(k) or "", found.what, _file_like(meta.get(k) or "", k))]
+    if vdoc.main and vdoc.meta_override != {}:
+        found.title += [k for k, v in _more(vdoc.main.doc)[1].items() if _mentions(known, v, found.what, True)]
     if not found.title and not vdoc.strip_xmp and vdoc.main and _mentions(known, _plain(vdoc.main.doc.get_xml_metadata()), found.what):
         found.title = ["skryté vlastnosti"]
-    found.outline = [m.title for m, _row in outline.shown(vdoc) if _mentions(known, m.title, found.what)]
+    found.outline = [m.title for m, _row in outline.shown(vdoc) if _mentions(known, m.title, found.what, _file_like(m.title))]
     end = time.perf_counter() + limit
     for row in range(vdoc.page_count):
         _search_page(vdoc.load(row), row, known, found)
@@ -254,14 +329,17 @@ def find(vdoc, texts: list[str] | None = None, limit: float = 2.0) -> Found:
 
 def _search_page(page, row: int, known: list[Secret], found: Found) -> None:
     bars, words = _bars(page), textfix.words(page, sort=False)
-    left = [(s, h) for s, h in _hits(known, words) if not all(_under(w, bars) for w in words[h[0]:h[2] + 1])]
+    hits = _hits(known, words)
+    spots = search.places(page, words, [h for _s, h in hits])
+    left = [(s, boxes) for (s, _h), boxes in zip(hits, spots) if not all(_under(b, bars) for b in boxes)]
     if left:
-        found.marks[row] = [r for boxes in search.places(page, words, [h for _s, h in left]) for r in boxes]
+        found.marks[row] = [r for _s, boxes in left for r in boxes]
         found.places += len(left)
-        found.what += [t for t in dict.fromkeys(s.text for s, _h in left) if t not in found.what]
+        found.what += [t for t in dict.fromkeys(s.text for s, _boxes in left) if t not in found.what]
     for a in page.annots():
-        said = " ".join(_said(a).values())
-        if said and not any(a.rect.intersects(bar) for bar in bars) and _mentions(known, said, found.what):
+        said = _said(a)
+        if said and not any(a.rect.intersects(bar) for bar in bars) \
+                and any([_mentions(known, v, found.what, k == "title") for k, v in said.items()]):
             found.notes.append(row)
             break
 
@@ -298,38 +376,40 @@ def clean(doc: pymupdf.Document, texts: list[str]) -> None:
     """V sestaveném dokumentu dá místo údajů v záložkách a komentářích černé čtverečky a smaže vlastnosti, ve kterých jsou,
     a odkazy na adresy s nimi. Skryté vlastnosti (XMP) nesou tytéž údaje podruhé, zahodí se proto celé."""
     known, meta = [Secret(t) for t in texts], dict(doc.metadata or {})
-    bad = [k for k, _name in tools.META_KEYS[:4] if _mentions(known, meta.get(k) or "")]
+    bad = [k for k, _name in tools.META_KEYS[:5] if _mentions(known, meta.get(k) or "", None, _file_like(meta.get(k) or "", k))]
     if bad:
         doc.set_metadata({k: "" if k in bad else meta.get(k) or "" for k, _name in tools.META_KEYS})
-    if bad or _mentions(known, _plain(doc.get_xml_metadata())):
+    x, more = _more(doc)
+    catalog.unset(doc, x, *(worse := [k for k, v in more.items() if _mentions(known, v, None, True)]))
+    if bad or worse or _mentions(known, _plain(doc.get_xml_metadata())):
         doc.del_xml_metadata()
     for item in doc.get_toc(False):
-        if (new := _blocked(known, item[1])) != item[1]:
+        if (new := _blocked(known, item[1], _file_like(item[1]))) != item[1]:
             doc.xref_set_key(item[3]["xref"], "Title", pymupdf.get_pdf_str(new))
     bad = {n: [k for k, address, note in links.hidden(doc, n) if _in_link(known, address, note)] for n in range(doc.page_count)}
     links.wipe(doc, {n: which for n, which in bad.items() if which})
     for page in doc:
         for a in page.annots():
             said = _said(a)
-            new = {k: _blocked(known, v) for k, v in said.items()}
+            new = {k: _blocked(known, v, k == "title") for k, v in said.items()}
             for key, k in (("Contents", "content"), ("T", "title"), ("Subj", "subject")):
                 if new.get(k) != said.get(k):
                     doc.xref_set_key(a.xref, key, pymupdf.get_pdf_str(new[k]))
                     catalog.unset(doc, a.xref, "RC")               # naformátovaná kopie téhož textu
 
 
-def _blocked(known: list[Secret], text: str) -> str:
+def _blocked(known: list[Secret], text: str, login: bool = False) -> str:
     """Text s čtverečky místo údajů; bez nálezu se vrátí, jak je."""
     words = _as_words(text)
-    hits = [h for _s, h in _hits(known, words)]
+    starts = [0]
+    for w in words:
+        starts.append(starts[-1] + len(w[4]) + 1)
+    hits = sorted((starts[h[0]] + h[1], starts[h[2]] + h[3] + 1) for _s, h in _hits(known, words, login))
     if not hits:
         return text
-    first, gone = {h[0]: h for h in hits}, {k for h in hits for k in range(h[0], h[2] + 1)}
-    out = []
-    for k, w in enumerate(words):
-        if k in first:
-            _a, c0, last, c1 = first[k]
-            out.append(w[4][:c0] + BLOCK + words[last][4][c1 + 1:])
-        elif k not in gone:
-            out.append(w[4])
-    return " ".join(out)
+    flat, out, at = " ".join(w[4] for w in words), "", 0
+    for a, b in hits:
+        if a >= at:
+            out += flat[at:a] + BLOCK
+        at = max(at, b)
+    return out + flat[at:]
