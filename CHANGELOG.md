@@ -1,6 +1,6 @@
 # Změny
 
-## 0.18.0 – rozpracováno (lišta podle tebe, vyplněný formulář není prázdný, zmenšení nerozbije skeny)
+## 0.18.0 – 2026-12-25 (lišta podle tebe, vyplněný formulář není prázdný, zmenšení nerozbije skeny)
 
 **Tlačítka, která nepoužíváš, jdou skrýt.** Pravé tlačítko na horní liště nebo v levém pruhu → Skrýt „Tisk“; pod „Výchozí tlačítka“ je
 seznam všech k zaškrtnutí a „Vrátit všechna“ je vrátí na původní místa. Totéž je v Zobrazení → Skrýt nebo vrátit tlačítka… a pod F10.
@@ -21,6 +21,8 @@ zapsané prázdné údaje (třeba prázdný rozměr strany) a některé jiné pr
 **Začerněné jméno se hledá i v e-mailech a pod odkazy.** Text „Napište nám“ může vést na adresu se jménem člověka, kterého jsi začernil,
 a na straně to vidět není. Upozornění teď takové odkazy najde (i jnovak@…, /lide/novak-jan nebo tel:+420…) a na přání je smaže, text zůstane.
 E-mail se jménem, který je na straně vidět, nabídne začernit jako každé jiné místo.
+
+Opraveno: Alt+↓ na další rozdíl mezi dvěma dokumenty hned po smazání stran nic neudělal.
 
 ## 0.17.0 – 2026-12-25 (záložky, odkazy, přílohy, vyřízené komentáře, co zůstává po začernění)
 

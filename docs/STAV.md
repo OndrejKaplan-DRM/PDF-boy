@@ -177,11 +177,14 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 17:10 UTC:** vydaná a ve Windows ověřená je 0.17.0 (`main` = `cb1bce2`). Ondřej, přehled i vlákno rešerše to vědí.
-0b. **0.18.0 je rozpracovaná na větvi `claude/project-thread-mrz4zj`**: skrytí výchozích tlačítek (D-111), vzhled polí vyplněných webem
-   (D-109), šetrné zmenšení černobílých skenů (D-110), smazané klíče místo prázdných (`catalog.unset`), začerněné jméno v adresách odkazů
-   (D-112). Bez D-112 prošla celá sada ve Windows (1 084). Potom je na řadě záložka ve vlastním okně (P23) a oprava odstavce (P6),
-   poslední dvě věci z rešerše, které proti placeným programům citelně chybí. Vlákno rešerše připravuje návrh 12: kopírování poznámky a razítka mezi soubory (zde nedělat souběžně).
+0a. **Stav k 2026-12-25 17:20 UTC:** ve Windows ověřená je 0.17.0 (`cb1bce2`), **0.18.0 se vydává** (push do `main`, ověřit `ci-results`:
+   `stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`). Obsahuje skrytí výchozích tlačítek (D-111), vzhled polí vyplněných webem
+   (D-109), šetrné zmenšení černobílých skenů (D-110), smazané klíče místo prázdných (`catalog.unset`), začerněné jméno v adresách
+   odkazů (D-112). Místně: celá sada bez písem 1 110 prošlo, zkouška okna 21 kroků, náhodná práce 16 700 akcí bez chyby (našla předtím
+   jednu: Alt+↓ po smazání stran), 200 případů osnov, 2 217 odkazů (2 rozdíly stejné jako v 0.17.0: která ze dvou kopií strany).
+0b. **Čeká se na návrh 13 vlákna rešerše** pro `core/leftover.py` (jméno přilepené k jinému slovu, „Microsoft Word - Novák.docx“ v názvu
+   dokumentu): do té doby na soubor nesahat. Potom je na řadě záložka ve vlastním okně (P23) a oprava odstavce (P6). Návrh 12, kopírování
+   poznámky a razítka mezi soubory, dělá také vlákno rešerše.
    Zkouška ve Windows bez vydání: posunout větev `vzhled-0.14` na nový stav a do zprávy commitu dát „[cela-sada]“, výsledek je ve větvi
    `ci-nahled` (`nahled/pytest_vse.txt`, snímky `nahled/moderni_125/`).
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
