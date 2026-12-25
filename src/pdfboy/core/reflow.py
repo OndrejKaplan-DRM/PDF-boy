@@ -17,6 +17,7 @@ from .flow import HYPHENS, ITEM
 DEEP = re.compile(r"\d{1,3}(\.\d{1,3})+\.?$")                       # číslo podrobnějšího bodu (2.1, 2.1.3.)
 LONE = re.compile(r"[kKsSvVzZoOuUaAiI§]|(č|čl|odst|písm|str|p|tel|tj|tzv|cca)\.", re.I)      # tímhle řádek nekončí: patří to k dalšímu slovu
 UNIT = re.compile(r"(%|‰|°C|Kč|CZK|EUR|€|tis\.|mil\.|mld\.|ks|kg|g|km|m|cm|mm|ml|l|let|dnů|dní|hod\.|h|min\.)[.,;:)]*")      # tímhle nezačíná, stojí-li před tím číslo
+MONTH = re.compile(r"(ledna|února|března|dubna|května|června|července|srpna|září|října|listopadu|prosince)[.,;:)]*")      # ani tímhle, je-li před tím den
 SQUEEZE = ((1.0, 1.0), (0.8, 1.0), (0.8, 0.97), (0.8, 0.94), (0.8, 0.91))      # (nejmenší mezera, velikost písma), když pod odstavcem není místo
 
 
@@ -75,8 +76,10 @@ def _head(row: Row) -> float:
 
 
 def _glued(a: str, b: str) -> bool:
-    """Patří slova a b na jeden řádek? (předložka a slovo, číslo a jednotka, tisíce v čísle)"""
-    return bool(LONE.fullmatch(a) or a[-1:].isdigit() and (UNIT.fullmatch(b) or re.fullmatch(r"\d{1,3}", a) and re.fullmatch(r"\d{3}([.,;:)]|,\d+)?", b)))
+    """Patří slova a b na jeden řádek? (předložka a slovo, číslo a jednotka, tisíce v čísle, den a měsíc)"""
+    number = re.fullmatch(r"\(?\d{1,3}", a) and re.fullmatch(r"\d{3}([.,;:)]|,\d+)*", b)
+    return bool(LONE.fullmatch(a) or number or (a[-1:].isdigit() or a in ("tis.", "mil.", "mld.")) and UNIT.fullmatch(b)
+                or re.fullmatch(r"\(?\d{1,2}\.", a) and MONTH.fullmatch(b))
 
 
 def _full(a: Row, b: Row, right: float) -> bool:
@@ -127,15 +130,18 @@ def paragraph(rows: list[Row], pick: Row, rules: list = ()) -> Paragraph | None:
     chain = _chain(rows, pick, rules)
     if len(chain) < 2:
         return None
-    right, parts = max(r.x1 for r in chain), [[chain[0]]]
+
+    def right_of(some: list[Row]) -> float:                        # pravý okraj podle řádků, které začínají stejně jako tyhle
+        return max(r.x1 for r in chain if any(abs(r.x0 - s.x0) <= 0.35 * r.size for s in some))
+    parts = [[chain[0]]]
     for row in chain[1:]:
         now = parts[-1]
         shift = row.x0 - now[-1].x0
-        new = (not _full(now[-1], row, right) or _labelled(now[0]) and _labelled(row)
+        new = (not _full(now[-1], row, right_of([now[-1], row])) or _labelled(now[0]) and _labelled(row)
                or (abs(shift) > 0.35 * row.size if len(now) > 1 else shift > 0.35 * row.size and not _labelled(now[0]) or abs(shift) > 8 * row.size))
         parts.append([row]) if new else now.append(row)
     mine = next(p for p in parts if pick in p)
-    left = mine[-1].x0
+    left, right = mine[-1].x0, right_of(mine)
     words = [w["text"] for r in mine[:-1] for w in r.words]
     if len(mine) < 2 or right - left < 12 * pick.size or len(words) < 3 * (len(mine) - 1) or not any(re.search(r"[^\W\d_]{3}", w) for w in words):
         return None

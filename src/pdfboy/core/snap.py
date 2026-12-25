@@ -12,9 +12,12 @@ from __future__ import annotations
 import itertools
 from contextlib import contextmanager
 
+import pymupdf
+
 from . import catalog, owners
 from .catalog import existing
 
+mu = pymupdf.mupdf
 _uid = itertools.count(1)
 
 
@@ -60,6 +63,17 @@ def _annot_closure(doc, page_xref: int) -> set[int]:
     return out
 
 
+def _spoken(doc, page_xref: int) -> set[int]:
+    """Prvky struktury dokumentu, které k textu strany drží náhradní znění pro čtečky a kopírování. Když se z textu maže, MuPDF je mění."""
+    kind, n = doc.xref_get_key(page_xref, "StructParents")
+    if kind != "int":
+        return set()
+    tree = mu.pdf_dict_getp(mu.pdf_trailer(pymupdf._as_pdf_document(doc)), "Root/StructTreeRoot/ParentTree")
+    row = mu.pdf_lookup_number(tree, int(n))
+    items = [mu.pdf_array_get(row, k) for k in range(mu.pdf_array_len(row))]
+    return {mu.pdf_to_num(o) for o in items if any(mu.pdf_dict_gets(o, key).m_internal for key in ("ActualText", "Alt", "E"))} - {0}
+
+
 class PageState:
     """Otisk jedné stránky: {číslo objektu: (zápis objektu, proud dat nebo None)}."""
 
@@ -71,7 +85,7 @@ class PageState:
         streams = set(want)
         if content:
             body = set(_key_refs(doc, xref, "Contents"))
-            want |= body
+            want |= body | _spoken(doc, xref)
             streams |= body
             res = _key_refs(doc, xref, "Resources")
             if doc.xref_get_key(xref, "Resources")[0] == "xref" and res:
