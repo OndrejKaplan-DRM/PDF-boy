@@ -59,7 +59,7 @@ def build(vdoc, refs: list, whole: bool, pins: bool = False) -> pymupdf.Document
     if out.is_form_pdf:
         from . import annots                                       # až tady: poznámky se při startu nenačítají
         annots.draw_blank(out)
-    moved = order != list(range(out.page_count))
+    moved = not whole or order != list(range(out.page_count))      # výtah i tehdy, když bere celý soubor: přílohy do něj nepatří
     links.carry(vdoc, out, refs, order, base, moved, pins)
     marks = labels(vdoc, refs) if whole and (moved or foreign) else []
     before = dropped.listed(out) if moved else set()

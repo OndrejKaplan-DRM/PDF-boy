@@ -112,11 +112,12 @@ class VDoc:
 
     def add_source(self, path: str, password: str | None = None, fit_a4: bool = False) -> int:
         """Otevře soubor jako zdroj stran. Soubor, ze kterého už strany v dokumentu jsou, se otevře znovu: druhý exemplář
-        téhož formuláře má mít vlastní políčka a úprava jednoho nesmí změnit druhý (D-087)."""
+        téhož formuláře má mít vlastní políčka a úprava jednoho nesmí změnit druhý (D-087). Totéž platí pro soubor, jehož strany
+        se mezitím upravily a z dokumentu zmizely: podruhé se vloží tak, jak je na disku, ne s vyplněnými poli nebo pruhy z prvně."""
         path = os.path.abspath(path)
         used = {p.src for p in self.pages}
         for i, s in enumerate(self.sources):
-            if s.path == path and i not in used and not (s.kind == "image" and fit_a4) and s.unchanged():
+            if s.path == path and i not in used and not s.modified and not (s.kind == "image" and fit_a4) and s.unchanged():
                 return i
         self.sources.append(open_source(path, password, fit_a4=fit_a4))
         return len(self.sources) - 1
