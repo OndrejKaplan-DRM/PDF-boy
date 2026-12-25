@@ -29,6 +29,7 @@ class Shared:
         self.page_clip: dict | None = None                         # zkopírované strany (ui/ops_tabs.py)
         self.clip_watched = False                                  # sleduje se schránka? (od prvního zkopírování stran)
         self.saved_over: dict = {}                                 # soubory přepsané v této relaci (ui/ops.py)
+        self.kept: dict = {}                                       # přepsaný soubor → kopie jeho původní verze (ui/ops.py)
         self.server = None                                         # tudy přijdou soubory otevřené v Průzkumníku (app.py)
         self.leaving = False                                       # program končí, co se má příště otevřít, už je zapsané
 

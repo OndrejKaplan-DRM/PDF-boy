@@ -139,7 +139,7 @@ def pick_image(win, path: str | None = None):
 
 
 def at_cursor(win) -> dict | None:
-    """Poznámka na místě, kde se otevřela místní nabídka."""
+    """Poznámka na místě, kde je otevřená místní nabídka."""
     tab = win.tab()
     pos = getattr(tab.view, "menu_pos", None) if tab else None
     i = tab.view.page_at(pos) if pos is not None else -1
@@ -147,24 +147,26 @@ def at_cursor(win) -> dict | None:
 
 
 def _target(win) -> dict | None:
-    """Poznámka, které se příkaz týká: vybraná na straně, pod kurzorem, nebo vybraná v panelu."""
+    """Poznámka, které se příkaz týká: ta pod otevřenou místní nabídkou, jinak vybraná na straně, jinak vybraná v panelu."""
     tab = win.tab()
     picked = tab.view.picked if tab else None
     listed = win.annot_panel if win.side.currentWidget() is win.annot_panel else None      # skrytý panel může patřit jinému dokumentu
-    hit = annots.annot(tab.vdoc, picked["row"], picked["xref"]) if picked else at_cursor(win) or (listed and listed.current())
+    hit = at_cursor(win) or (annots.annot(tab.vdoc, picked["row"], picked["xref"]) if picked else listed and listed.current())
     if not hit:
         _msg(win, "Nejdřív klikni na poznámku na straně nebo ji vyber v panelu Komentáře.")
     return hit
 
 
-def delete_at_cursor(win):
-    hit = at_cursor(win)
+def delete_note(win, hit: dict | None = None) -> bool:
+    """Smaže poznámku a řekne kterou: vybraná může být odrolovaná mimo okno."""
+    tab, hit = win.tab(), hit or _target(win)
     if not hit:
-        _msg(win, "Pod kurzorem není žádná poznámka.")
         return False
-    annots.delete_annot(win.tab().vdoc, hit["row"], hit["xref"])
-    _after_edit(win, win.tab())
-    _msg(win, f"Poznámka smazána ({NAMES.get(hit['type'], hit['type'])}).")
+    tab.view.drop_pick()
+    if not win.guarded("Poznámku nejde smazat", annots.delete_annot, tab.vdoc, hit["row"], hit["xref"]):
+        return False
+    _after_edit(win, tab)
+    _msg(win, f"Smazáno: {NAMES.get(hit['type'], hit['type'])} na straně {hit['row'] + 1}. Vrátit jde přes Ctrl+Z.")
     return True
 
 
@@ -479,7 +481,7 @@ def register(win):
     c("file.save_flat", "Uložit kopii s podpisem napevno…", lambda: _save_flat(win), group="Soubor")
     c("annot.edit", "Upravit poznámku…", lambda: edit_note(win), group=g)
     c("annot.done", "Odškrtnout poznámku jako hotovou", lambda: tick(win), group=g)
-    c("annot.delete", "Smazat poznámku pod kurzorem", lambda: delete_at_cursor(win), group=g)
+    c("annot.delete", "Smazat poznámku", lambda: delete_note(win), group=g)
     c("annot.panel", "Seznam poznámek", lambda: show_panel(win), group=g)
     c("form.fill", "Vyplnit formulář (tabulka polí)…", lambda: fill_form(win), group="Formulář")
     c("sig.verify", "Ověřit elektronické podpisy…", lambda: verify_signatures(win), group="Podpisy")

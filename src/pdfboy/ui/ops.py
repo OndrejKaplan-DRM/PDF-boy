@@ -143,8 +143,8 @@ def _theirs(win, tab, n: int) -> bool | None:
     return None if pick is None else pick == 0
 
 
-def _redact_ok(win, tab, path: str = "") -> bool:
-    """Zeptá se na začernění, které se při uložení provede. Vrací, jestli se má ukládat."""
+def _redact_ok(win, tab, path: str = "", stays: str = "") -> bool:
+    """Zeptá se na začernění, které se při uložení provede. Vrací, jestli se má ukládat. `stays` = kopie vedle s čitelnou verzí."""
     vdoc = tab.vdoc
     own, theirs = vdoc.marked()
     if theirs and not own and not vdoc.redact_theirs:
@@ -152,13 +152,13 @@ def _redact_ok(win, tab, path: str = "") -> bool:
         if not go:
             return go is False
         vdoc.redact_theirs = True
-    if not vdoc.redact_pending or _black_out(win, tab, path, own, theirs):
+    if not vdoc.redact_pending or _black_out(win, tab, path, own, theirs, stays):
         return True
     vdoc.redact_theirs = False
     return False
 
 
-def _black_out(win, tab, path: str, own: int, theirs: int) -> bool:
+def _black_out(win, tab, path: str, own: int, theirs: int, stays: str) -> bool:
     from ..core import attach, redact
     fields, notes = redact.losses(tab.vdoc)
     text = f"V ukládaném souboru bude nevratně začerněno oblastí: {own + theirs}."
@@ -170,6 +170,8 @@ def _black_out(win, tab, path: str, own: int, theirs: int) -> bool:
         text += f"\n\nS obsahem zmizí i to, co na něm leží ({', '.join(gone)})."
     if attached := attach.count(tab.vdoc):
         text += f"\n\nSoubor má v sobě přílohy ({attached}). Těch se začernění netýká, zkontroluj, co v nich je."
+    if stays:
+        text += f"\n\nPůvodní čitelná verze zůstane vedle jako „{stays}“. Dál posílej jen začerněný soubor."
     return _elsewhere(win, tab, path, text)
 
 
@@ -214,28 +216,41 @@ def _write_locked(win, tab, path: str) -> None:
     win.reload_tab(tab, path)
 
 
-def _write(win, tab, path: str, again: bool = True) -> bool:
+def _original(win, tab, path: str, keep: bool) -> str:
+    """Jméno kopie vedle, ve které po přepsání vlastního souboru zůstane jeho původní verze: ta, která teď vznikne, nebo ta z dřívějška."""
+    here = os.path.abspath(path)
+    if not tab.path or os.path.normcase(os.path.abspath(tab.path)) != os.path.normcase(here):
+        return ""
+    copy = safeio.backup_name(here) if keep else win.shared.kept.get(here, "")
+    return os.path.basename(copy) if keep or os.path.isfile(copy) else ""
+
+
+def _write(win, tab, path: str, again: bool = True, keep: bool = False) -> bool:
     """Uloží dokument do souboru. Zapisuje se vedle a ověřuje před výměnou (VDoc.save_as), takže nepovedené uložení nechá
     cíl i práci v okně, jak byly. Záložka jede dál i s historií; znovu se načítá, jen když se uložením mění i dokument
-    v paměti (začernění, heslo, metadata)."""
+    v paměti (začernění, heslo, metadata). `keep` = dosavadní soubor zůstane vedle jako očíslovaná kopie; vzniká až po
+    všech otázkách, aby po zrušeném uložení nezbyla."""
     vdoc = tab.vdoc
-    if not _redact_ok(win, tab, path):
+    if not _redact_ok(win, tab, path, _original(win, tab, path, keep)):
         return False
     reload = bool(vdoc.redact_pending or vdoc.encrypt is not None or vdoc.meta_override is not None or vdoc.strip_xmp)
     QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
     try:
-        if _own_locked(vdoc, path):
-            _write_locked(win, tab, path)
-        else:
-            vdoc.save_as(path, expect=vdoc.page_count)
-            if reload:
-                win.reload_tab(tab, path)
+        with safeio.keeping(path, keep) as kept:
+            if _own_locked(vdoc, path):
+                _write_locked(win, tab, path)
             else:
-                win.tab_saved(tab, path)
+                vdoc.save_as(path, expect=vdoc.page_count)
+                if reload:
+                    win.reload_tab(tab, path)
+                else:
+                    win.tab_saved(tab, path)
     except Exception as e:
         QGuiApplication.restoreOverrideCursor()
         return _save_failed(win, tab, path, e, again)
     QGuiApplication.restoreOverrideCursor()
+    if kept:
+        win.shared.kept[os.path.abspath(path)] = kept
     _msg(win, f"Uloženo: {path} ({safeio.human_size(os.path.getsize(path))})", 8000)
     if vdoc.redact_pictures:
         _tell_pictures(win, vdoc.redact_pictures)
@@ -267,12 +282,18 @@ def _save_failed(win, tab, path: str, e: Exception, again: bool) -> bool:
     if pick == 0:
         return _write(win, tab, beside, again=False)
     other = dialogs.save_path(win, "Uložit kopii", beside, "pdf")
-    return bool(other) and _write(win, tab, other if other.lower().endswith(".pdf") else other + ".pdf", again=False)
+    if not other:
+        return False
+    other += "" if other.lower().endswith(".pdf") else ".pdf"
+    over = os.path.exists(other)
+    if over and _open_elsewhere(win, other, tab) and not target_ok(win, other, keep=False):
+        return False
+    return _write(win, tab, other, again=False, keep=over)
 
 
-def target_ok(win, path: str, what: str = "soubor") -> bool:
+def target_ok(win, path: str, what: str = "soubor", keep: bool = True) -> bool:
     """Smí se do cesty zapsat výstup příkazu (vytažené strany, text…)? Otevřený dokument se nepřepíše nikdy, jiný existující
-    soubor jen po potvrzení; předchozí verze zůstane jako očíslovaná kopie."""
+    soubor jen po potvrzení; předchozí verze zůstane jako očíslovaná kopie (keep=False: udělá ji až zápis)."""
     if _open_elsewhere(win, path):
         dialogs.error(win, "Tenhle soubor je otevřený", f"{path}\n\nDokument otevřený v okně výstupem nepřepíšu. Zvol jiné jméno.")
         return False
@@ -282,7 +303,8 @@ def target_ok(win, path: str, what: str = "soubor") -> bool:
                            f"„{os.path.basename(safeio.backup_name(path))}“.", "Přepsat", "Storno", danger=True):
         return False
     try:
-        safeio.backup(path)
+        if keep:
+            safeio.backup(path)
     except OSError as e:
         dialogs.error(win, "Zálohu nejde vytvořit", f"{e}\n\nSoubor nepřepisuji.")
         return False
@@ -312,16 +334,10 @@ def save_copy(win, path: str | None = None) -> bool:
     path = os.path.abspath(path)
     if tab.path and os.path.normcase(path) == os.path.normcase(os.path.abspath(tab.path)):
         return save_over(win, asked=False)
-    if os.path.exists(path):
-        if asked and not _open_elsewhere(win, path, tab):
-            try:
-                safeio.backup(path)                                # přepsaný soubor zůstane vedle jako očíslovaná kopie
-            except OSError as e:
-                dialogs.error(win, "Zálohu nejde vytvořit", f"{e}\n\nSoubor nepřepisuji.")
-                return False
-        elif not target_ok(win, path):
-            return False
-    return _write(win, tab, path)
+    over = os.path.exists(path)
+    if over and (not asked or _open_elsewhere(win, path, tab)) and not target_ok(win, path, keep=False):
+        return False
+    return _write(win, tab, path, keep=over)
 
 
 def save_over(win, asked: bool = False) -> bool:
@@ -356,14 +372,8 @@ def save_over(win, asked: bool = False) -> bool:
              else "Záloha je v nastavení vypnutá!"),
             "Uložit", "Storno", danger=not bak):
         return False
-    if bak and not again:
-        try:
-            safeio.backup(tab.path)
-        except OSError as e:
-            dialogs.error(win, "Zálohu nejde vytvořit", f"{e}\n\nOriginál nepřepisuji.")
-            return False
     path = tab.path
-    ok = _write(win, tab, path)
+    ok = _write(win, tab, path, keep=bool(bak and not again))
     if ok and win.tab() and win.tab().path == path:
         done[key] = _stamp(key)                                 # další Ctrl+S už se neptá ani nezálohuje znovu (D-037)
     return ok

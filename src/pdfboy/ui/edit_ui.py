@@ -48,11 +48,11 @@ def fix_text(win):
 
 
 def fix_here(win):
-    """Opraví řádek pod myší (pravé tlačítko)."""
+    """Opraví řádek pod otevřenou místní nabídkou; spuštěno odjinud se chová jako „Opravit text“."""
     tab = win.tab()
     pos = getattr(tab.view, "menu_pos", None) if tab else None
     row = tab.view.page_at(pos) if pos is not None else -1
-    return _fix(win, tab, row, [_spot(tab.view.to_page(row, pos))]) if row >= 0 else None
+    return _fix(win, tab, row, [_spot(tab.view.to_page(row, pos))]) if row >= 0 else fix_text(win)
 
 
 def _spot(p) -> pymupdf.Rect:
@@ -323,9 +323,9 @@ def on_pick(win, tab, kind: str, i: int, data):
     if kind == "move":
         win.guarded("Poznámku nejde přesunout", edits.place_annot, tab.vdoc, i, data[0], data[1])
     elif kind == "drop":
-        tab.view.drop_pick()
-        win.guarded("Poznámku nejde smazat", annots.delete_annot, tab.vdoc, i, data)
-        _msg(win, "Smazáno. Vrátit jde přes Ctrl+Z.")
+        if hit := annots.annot(tab.vdoc, i, data):
+            annot_ui.delete_note(win, hit)
+        return
     elif kind == "field":
         _field(win, tab, i, data)
         return

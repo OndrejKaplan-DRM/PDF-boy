@@ -1,5 +1,27 @@
 # Změny
 
+## 0.19.4 – 2026-12-25 (čitelné kopie po stornu, prázdné písmeno po opravě textu, pravý klik na poznámku)
+
+**Po zrušeném začernění nezůstane vedle další čitelná kopie.** Kopie původní verze („smlouva (1).pdf“) vznikala ještě před dotazem na
+začernění. Po každém stornu, po „Nejdřív mi to ukaž“ i po každém nepovedeném zápisu tak přibyla další, všechny čitelné. Teď vznikne jedna,
+až těsně před zápisem, a když se soubor nakonec nepřepíše, zmizí. **Koho se to týká:** složek, ve kterých jsi začernění při ukládání
+rušil a zkoušel znovu; kopie „(1)“, „(2)“ … jsou tam čitelné.
+
+**Dotaz na začernění řekne, ve kterém souboru čitelná verze zůstává.** „Původní čitelná verze zůstane vedle jako „smlouva (1).pdf“. Dál
+posílej jen začerněný soubor.“
+
+**Oprava textu nevytiskne místo písmene prázdné místo.** Písmo v dokumentu někdy písmeno jen slibuje a obrys k němu nemá. Program to
+poznával podle toho, jestli na místě písmene něco přibylo, a přesah sousedního písmene ho spletl: z „však“ zbylo na straně „v ak“, v textu
+přitom bylo celé. Teď se takové písmeno zkouší samo. **Koho se to týká:** řádků opravených ve verzích 0.14.0 až 0.19.3, do kterých přibylo
+písmeno, které na téže straně jinde nebylo. Projdi je očima.
+
+**Pravý klik na poznámku mění tu, na kterou jsi klikl.** Když byla na straně vybraná jiná poznámka, „Upravit“ a „Odškrtnout“ z nabídky
+změnily ji. „Smazat poznámku pod kurzorem“ spuštěné z F10 mazalo, co se po posunu strany dostalo na místo dávného pravého kliku. Teď pravý
+klik poznámku vybere, rámeček ukáže, čeho se nabídka týká, a zpráva po smazání řekne, co a na které straně zmizelo.
+
+**Popisky tlačítek po skrytí v úzkém okně.** Kdo v okně na půl obrazovky skryl tlačítko a okno roztáhl, přišel o popisky lišty až do
+nového spuštění. Vrácené „Zpět“ navíc zčernalo, i když nebylo co vracet.
+
 ## 0.19.3 – 2026-12-25 (spouštění jiných programů)
 
 **Word, PicsViewer a další programy otevřené z PDF-boye už nedostanou jeho knihovny.** Hotový program si při startu nastaví vlastní složku

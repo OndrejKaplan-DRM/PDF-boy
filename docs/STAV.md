@@ -20,6 +20,14 @@ předávka: `docs/archiv/STAV_do_0.10.md`; verze 0.11 až 0.17: `docs/archiv/STA
 - **0.19.1** (`f3b3077`, běh 51829761921, 2026-12-25 18:40 UTC, zip 111 MB, sha256
   `8e746ee59ec8aa9c48a4b40735966097c0db1d44c4b7c83d30b524eebcdb9e11`): začerněný údaj na skrytých místech (D-115, D-116). 1 252 testů ve
   Windows (268 s), start 851 ms první, další 563 až 595 ms, zkouška sestavené aplikace 22 kroků.
+- **0.19.2** (`d4d8e67`, běh 51837628300, 2026-12-25 19:45 UTC, zip 111 MB (116 908 774 B), sha256
+  `29814a16b7862dcfa5f9d67fdd7caf34227c94a553a6aef5053987ae7f2fbef4`): označené k začernění nejde ven čitelné žádnou cestou (D-119),
+  poškozené PDF, záchrana práce, hledání. 1 377 testů ve Windows (314 s), start 885 ms první, další 576 až 590 ms, zkouška sestavené
+  aplikace 22 kroků. Vlákno rešerše ji prošlo nezávisle: 132 příkazů nad dokumentem s neprovedenými značkami, jméno nikde čitelné nebylo.
+- **0.19.3** (`1462c15`, běh 51840064202, 2026-12-25 20:09 UTC, zip 111 MB (116 914 881 B), sha256
+  `f950c169446a6a685e8cca1d3fdbbd40f0ffc8fff0a58d989695e6b98b692279`): cizí programy se spouštějí bez knihoven PDF-boye (D-120). 1 398 testů
+  ve Windows (402 s, pomalejší stroj), start 1,02 s první, další 0,66 až 0,68 s, zkouška sestavené aplikace 23 kroků; nový krok potvrdil,
+  že cizí program složku našich knihoven nedostane.
 
 ## Co je hotové
 

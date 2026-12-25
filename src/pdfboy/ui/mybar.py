@@ -5,6 +5,8 @@ skončilo schované. V klasickém vzhledu jsou na konci lišty. Výchozí tlač�
 funkce zůstane v nabídkách, v F10 a na klávese. Skrýt nejde ☰, „Co chceš udělat?“ ani „Všechny nástroje“, tudy se najde všechno."""
 from __future__ import annotations
 
+from contextlib import nullcontext
+
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMenu, QToolButton
@@ -210,27 +212,30 @@ def _arrange(win) -> None:
     """Srovná lišty podle toho, co je skryté; vrácené tlačítko přijde na původní místo. Příkaz na liště je tatáž akce jako v nabídkách
     a neviditelný by zmizel i z nich, proto se z lišty odebírá; ostatní prvky patří jen liště a stačí je zneviditelnit."""
     gone, fitter = hidden(win), getattr(win, "fitter", None)
-    if fitter:
-        fitter.set(0)
-    for bar, row in win.bar_rows:
-        after = None
-        for act in reversed(row):
-            key, there = act.objectName(), act in bar.actions()
-            if key not in win.cmd.actions:
-                if key:
-                    act.setVisible(key not in gone)
-            elif key in gone:
-                bar.removeAction(act)
-                continue
-            elif not there:
-                bar.insertAction(after, act)
-                if hasattr(win, "bar_dress"):
-                    win.bar_dress(win, bar, key)
-            after = act
-        _lines(win, bar, row)
-    if fitter:
-        fitter.read()
-        fitter.refit()
+    with fitter.changing() if fitter else nullcontext():
+        for bar, row in win.bar_rows:
+            after = None
+            for act in reversed(row):
+                key, there = act.objectName(), act in bar.actions()
+                if key not in win.cmd.actions:
+                    if key:
+                        _reveal(bar.widgetForAction(act), act, key not in gone)
+                elif key in gone:
+                    bar.removeAction(act)
+                    continue
+                elif not there:
+                    bar.insertAction(after, act)
+                    if hasattr(win, "bar_dress"):
+                        win.bar_dress(win, bar, key)
+                after = act
+            _lines(win, bar, row)
+
+
+def _reveal(button, act: QAction, on: bool) -> None:
+    """Qt při změně viditelnosti prvek i zpřístupní; „Zpět“ by se vrátilo černé, i když není co vracet."""
+    usable = button.isEnabledTo(button.parentWidget())
+    act.setVisible(on)
+    button.setEnabled(usable)
 
 
 def _lines(win, bar, row: list[QAction]) -> None:
