@@ -72,6 +72,7 @@ class VDoc:
         self.rev = 0                              # roste s každou změnou seznamu stránek
         self.redact_pending = 0                   # počet oblastí označených k začernění (odstraní se při uložení)
         self.redact_pictures: list[int] = []      # strany, které se při začernění musely převést na obraz (poslední sestavení)
+        self.redact_clean: list[str] = []         # začerněné údaje, které se mají smazat i z vlastností, záložek a komentářů
         self._undo: list[tuple] = []              # (popis, seznam stran | None, úprava poznámek | None)
         self._redo: list[tuple] = []
         self._branch: tuple | None = None         # (hloubka rozvětvení, odložené kroky „znovu“)

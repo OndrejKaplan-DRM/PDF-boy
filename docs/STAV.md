@@ -31,6 +31,10 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
 - **0.15.1** (`14e80e6`, běh 51760904625, 2026-12-25 09:18 UTC, zip 111 MB, sha256
   `37405d908da45e65a2a6cfb5d3e1f326f803dbe3f75647632826d99adf37cf84`): začernění nechá okolí pruhu, WebP. 746 testů ve Windows (205 s), start
   835 ms první, další 524 až 537 ms.
+- **0.16.0** (`f7f84bc`, běh 51784639853, 2026-12-25 12:33 UTC, zip 111 MB (116 500 656 B), sha256
+  `f62130ae6c8adb2946912fe783aa1901b945bf24b9f4493749df15fdc5aa0546`): odpovědi na komentáře se neztratí, tmavé čtení, půl obrazovky, stejná
+  velikost stran. 829 testů ve Windows (300 s), start 1080 ms první, další 657 až 663 ms, zkouška sestavené aplikace 21 kroků (snímky
+  `12_pul_obrazovky_*.png` prohlédnuté, hledání v nich ale nebylo otevřené: krok běžel bez dokumentu).
 
 ## Verze 0.15.0 – dva dokumenty vedle sebe (2026-12-25)
 

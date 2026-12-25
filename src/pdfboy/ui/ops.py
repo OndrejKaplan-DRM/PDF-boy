@@ -42,7 +42,67 @@ def plural(n: int, one: str = "strana", few: str = "strany", many: str = "stran"
     return f"{n} {one if n == 1 else few if 2 <= n <= 4 else many}"
 
 
-def _redact_ok(win, tab) -> bool:
+def _pages(rows: list[int], most: int = 8) -> str:
+    """Čísla stran do věty: strana 3; strany 2, 5 a 9."""
+    names = [str(r + 1) for r in rows]
+    if len(names) > most:
+        return f"strany {', '.join(names[:most])} a další ({len(names)} stran)"
+    return f"strany {', '.join(names[:-1])} a {names[-1]}" if len(names) > 1 else f"strana {names[0]}"
+
+
+def _quoted(items: list[str], most: int = 3) -> str:
+    short = [f"„{t if len(t) <= 40 else t[:39] + '…'}“" for t in items]
+    return ", ".join(short[:most]) + (f" a další ({len(short)})" if len(short) > most else "")
+
+
+def _elsewhere(win, tab, path: str, said: str) -> bool:
+    """Začerněný údaj je v souboru ještě jinde (další strany, název dokumentu, záložky, komentáře): řekne kde a nabídne, co s tím.
+    Vrací, jestli se má ukládat."""
+    from ..core import annots, leftover
+    from .annot_ui import _after_edit
+    vdoc = tab.vdoc
+    QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+    try:
+        texts = leftover.secrets(vdoc)
+        found = leftover.find(vdoc, texts)
+    except Exception as e:                                         # hledání je pomoc navíc, uložení kvůli němu nesmí uvíznout
+        texts, found = [], leftover.Found()
+        said += f"\n\nNepodařilo se zjistit, jestli stejný údaj není v dokumentu i jinde ({e}). Zkontroluj ho hledáním."
+    finally:
+        QGuiApplication.restoreOverrideCursor()
+    vdoc.redact_clean = []
+    named = leftover.mentions(texts, os.path.splitext(os.path.basename(path))[0].replace("-", " "))
+    rename = f"\n\nZačerněný údaj je i ve jménu souboru „{os.path.basename(path)}“. To neměním, ulož ho pod jiným." if named else ""
+    if not found:
+        return dialogs.confirm(win, "Začernění", said + rename + "\n\nPokračovat?", "Začernit a uložit", "Storno", danger=True)
+    where = [f"• {_pages(list(found.marks))}: {plural(found.places, 'místo', 'místa', 'míst')}"] if found.marks else []
+    where += [f"• vlastnosti dokumentu: {', '.join(found.title)}"] if found.title else []
+    where += [f"• {'záložka' if len(found.outline) == 1 else 'záložky'}: {_quoted(found.outline)}"] if found.outline else []
+    where += [f"• komentář: {_pages(found.notes)}"] if found.notes else []
+    where += [f"(prohledáno prvních {found.searched} z {vdoc.page_count} stran)"] if found.searched < vdoc.page_count else []
+    every = ["Začernit i tam a uložit", "Nejdřív mi to ukaž"] if found.marks else ["Smazat i tam a uložit"]
+    pick, _ = dialogs.choose(win, "Začerněný údaj je i jinde", f"{said}\n\nStejný údaj ({_quoted(found.what)}) je ale v dokumentu ještě jinde:\n"
+                             + "\n".join(where) + rename, [*every, "Uložit jen s označenými"])
+    if pick is None:
+        return False
+    if pick == len(every):
+        return True
+    if found.searched < vdoc.page_count:
+        found = win.guarded("Dokument nejde prohledat", leftover.find, vdoc, texts, float("inf")) or found
+    if found.marks:
+        annots.redact_many(vdoc, found.marks)
+        _after_edit(win, tab)
+    if pick == 1:
+        row = min(found.marks)
+        tab.set_organizer(False)
+        tab.view.show_rect(row, found.marks[row][0])
+        _msg(win, f"K začernění přidáno: {plural(found.places, 'místo', 'místa', 'míst')}. Projdi je a ulož znovu (F2). Ctrl+Z je vrátí.", 0)
+        return False
+    vdoc.redact_clean = texts
+    return True
+
+
+def _redact_ok(win, tab, path: str = "") -> bool:
     n = tab.vdoc.redact_pending
     if n <= 0:
         return True
@@ -54,7 +114,7 @@ def _redact_ok(win, tab) -> bool:
         text += f"\n\nS obsahem zmizí i to, co na něm leží ({', '.join(gone)})."
     if attached := catalog.attachments(tab.vdoc):
         text += f"\n\nSoubor má v sobě přílohy ({attached}). Těch se začernění netýká, zkontroluj, co v nich je."
-    return dialogs.confirm(win, "Začernění", text + "\n\nPokračovat?", "Začernit a uložit", "Storno", danger=True)
+    return _elsewhere(win, tab, path, text)
 
 
 def _tell_pictures(win, rows: list[int]) -> None:
@@ -103,7 +163,7 @@ def _write(win, tab, path: str, again: bool = True) -> bool:
     cíl i práci v okně, jak byly. Záložka jede dál i s historií; znovu se načítá, jen když se uložením mění i dokument
     v paměti (začernění, heslo, metadata)."""
     vdoc = tab.vdoc
-    if not _redact_ok(win, tab):
+    if not _redact_ok(win, tab, path):
         return False
     reload = bool(vdoc.redact_pending or vdoc.encrypt is not None or vdoc.meta_override is not None or vdoc.strip_xmp)
     QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)

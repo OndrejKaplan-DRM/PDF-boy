@@ -156,7 +156,11 @@ def find_on_page(page: pymupdf.Page, needle: str, *, case: bool = False, whole: 
     exact: okraje podle skutečných písmen (pomalejší, pro začernění). Otočená strana je potřebuje vždy: text na ní běží
     v jejích souřadnicích svisle nebo pozpátku a počet znaků by ukázal na opačný konec slova."""
     words = textfix.words(page, sort=False)                        # x0,y0,x1,y1,slovo,blok,řádek,pořadí
-    hits = matches(words, needle, case=case, whole=whole, accents=accents)
+    return places(page, words, matches(words, needle, case=case, whole=whole, accents=accents), exact)
+
+
+def places(page: pymupdf.Page, words: list, hits: list[tuple[int, int, int, int]], exact: bool = True) -> list[list[pymupdf.Rect]]:
+    """Kde na straně leží nálezy ve slovech (`matches`): pro každý seznam obdélníků."""
     letters = _letters(page) if hits and (exact or page.rotation) else None
     return [_boxes(words, h, letters) for h in hits]
 

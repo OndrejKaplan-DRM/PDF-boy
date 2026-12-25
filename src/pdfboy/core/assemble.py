@@ -80,6 +80,9 @@ def build(vdoc, refs: list, whole: bool) -> pymupdf.Document:
         out.set_metadata(vdoc.meta_override)
     if vdoc.strip_xmp:
         out.del_xml_metadata()
+    if vdoc.redact_pending > 0 and vdoc.redact_clean:
+        from . import leftover
+        leftover.clean(out, vdoc.redact_clean)
     return out
 
 
