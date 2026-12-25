@@ -137,9 +137,9 @@ def copy_pages(win, cut: bool = False) -> int:
     QGuiApplication.clipboard().setMimeData(mime)
     clip["solo"] = not _marked(clip)                               # schránka systému značku nevzala → strany drží jen okno
     win.page_clip = clip
-    if not getattr(win, "_clip_watch", False):                     # jiné kopírování strany z paměti uvolní
-        win._clip_watch = True
-        QGuiApplication.clipboard().dataChanged.connect(win.clip_changed)
+    if not win.shared.clip_watched:                                # jiné kopírování strany z paměti uvolní, i když se tohle okno zavře
+        win.shared.clip_watched = True
+        QGuiApplication.clipboard().dataChanged.connect(win.shared.clip_changed)
     if cut:
         tab.vdoc.delete(rows)
         tab.refresh([min(rows[0], tab.vdoc.page_count - 1)])

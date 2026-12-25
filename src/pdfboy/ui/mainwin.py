@@ -484,9 +484,6 @@ class MainWindow(FindMixin, QMainWindow):
         except Exception as ex:
             dialogs.error(self, title, f"{type(ex).__name__}: {ex}")
 
-    def clip_changed(self):
-        ops_tabs.clip(self)                                    # ve schránce je něco jiného → zkopírované strany z paměti
-
     def _restore_window(self):
         st = self.cfg.state
         self.placed = windows.set_geometry(self, st.get("geometry_2" if self.extra else "geometry"))

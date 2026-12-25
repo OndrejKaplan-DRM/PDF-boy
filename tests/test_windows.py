@@ -3,6 +3,7 @@ import os
 
 import pymupdf
 import pytest
+import shiboken6
 import uihelp
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
@@ -213,6 +214,18 @@ def test_pages_travel_between_windows(win, pair, app):
     assert ops_tabs.paste_pages(other), "zkopírované strany přežijí zavření okna, ze kterého jsou"
 
 
+def test_copied_pages_are_released_after_their_window_is_gone(win, pair, app, monkeypatch):
+    """Schránku sleduje program, ne okno, ze kterého se kopírovalo: po jeho zavření jiné kopírování strany z paměti pořád uvolní."""
+    monkeypatch.setattr(windows, "REST_MS", 0)
+    two = windows.move_out(win).win
+    assert ops_tabs.copy_pages(two) == 1 and not win.page_clip["solo"]
+    two.close()
+    pump(app, 20, delete=True)
+    assert not shiboken6.isValid(two) and win.page_clip["count"] == 1        # zkopírované strany zavřením okna nezmizí
+    QApplication.clipboard().setText("něco jiného")
+    assert wait(app, lambda: win.page_clip is None, 5)
+
+
 def test_merge_offers_documents_of_all_windows(win, pair, app):
     windows.move_out(win)
     seen = []
@@ -375,7 +388,6 @@ def test_failed_cleanup_does_not_keep_the_window(win, pair, app, monkeypatch, ca
 
 
 def test_closed_window_is_freed(win, pair, app, monkeypatch):
-    import shiboken6
     monkeypatch.setattr(windows, "REST_MS", 0)
     other = windows.move_out(win).win
     windows.move_other(other)

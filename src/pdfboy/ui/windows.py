@@ -27,9 +27,15 @@ class Shared:
         self.windows: list = []                                    # otevřená okna v pořadí, jak vznikla
         self.keeper = None                                         # záchrana neuložené práce (ui/recovery_ui.py)
         self.page_clip: dict | None = None                         # zkopírované strany (ui/ops_tabs.py)
+        self.clip_watched = False                                  # sleduje se schránka? (od prvního zkopírování stran)
         self.saved_over: dict = {}                                 # soubory přepsané v této relaci (ui/ops.py)
         self.server = None                                         # tudy přijdou soubory otevřené v Průzkumníku (app.py)
         self.leaving = False                                       # program končí, co se má příště otevřít, už je zapsané
+
+    def clip_changed(self) -> None:
+        """Ve schránce je něco jiného: zkopírované strany z paměti pryč."""
+        from .ops_tabs import clip
+        clip(self)
 
 
 def tabs(win) -> list[DocTab]:
