@@ -225,6 +225,15 @@ def form_fields(vdoc) -> list[dict]:
     return out
 
 
+def _name_state(doc: pymupdf.Document, w) -> None:
+    """PyMuPDF zapíše hodnotu skupiny přepínačů jako text („(Choice2)“); podle normy je to jméno stavu („/Choice2“)
+    a program, který normu bere vážně, by jinak ukázal skupinu nevyplněnou."""
+    kind, ref = doc.xref_get_key(w.xref, "Parent")
+    state = w.on_state()
+    if kind == "xref" and isinstance(state, str) and state:
+        doc.xref_set_key(int(ref.split()[0]), "V", "/" + state)
+
+
 def radio_groups(vdoc, fields: list[dict]) -> list[dict]:
     """Přepínače téhož jména jako jedna otázka: [{"name", "row", "value": xref zapnutého | None, "choices": [(xref, popisek)]}].
     Popisek je text vedle kolečka na straně; ve jménech stavů bývá jen „Choice1“."""
@@ -288,6 +297,8 @@ def set_fields(vdoc, values: dict) -> int:
                 if w.field_value != new:
                     w.field_value = new
                     w.update()
+                    if w.field_type == pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON:
+                        _name_state(page.parent, w)
                     if w.field_type in TEXT_FIELDS and isinstance(new, str) and look.needs_own(new):
                         look.set_look(page.parent, w.xref, look.text_field(page.parent, w, new))
                     changed += 1

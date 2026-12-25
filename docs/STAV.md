@@ -11,6 +11,20 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
   `09_precist_sken.png`; 07 už má vykreslené náhledy), složka 258 MB. Sada ve Windows: vydaný OCR-boy 0.7.0, 23 zkoušek (73 s).
 - **0.11.1** (učesání, níže): stav sestavení viz větev `ci-results`; „prubezne“ se přepisuje.
 
+## Verze 0.14.0 – úpravy přímo v PDF (2026-12-25, noční zadání Ondřeje)
+
+Obsahuje i 0.13.0 (bezpečné ukládání, záchrana po pádu, začernění na otočených stranách), která samostatně nevyšla: test ve
+Windows našel dočasný soubor zapomenutý po nepovedeném uložení. Co přibylo: `CHANGELOG.md`; proč takhle: D-068 až D-078.
+Moduly: `core/edits.py` (vodoznak, čísla, ořez, razítka, tvary), `core/retype.py` a `core/faces.py` (oprava textu), `core/redact.py`
+(začernění), `core/search.py` a `core/flow.py` (hledání, kopírování, pořadí čtení), `core/savecheck.py`, `core/source.py`,
+`ui/edit_ui.py`, `ui/view_objects.py` (poznámky a pole myší), `ui/words.py` (slovník palety).
+Zkoušky: 480 testů, hromadná zkouška na 180 skutečných veřejných PDF (0 chyb), oprava textu na 20 z 20 listin, únik po začernění 32 z 32.
+Nezávisle zkoušelo vlákno rešerše (skripty a návrhy ve sdílené složce projektu `reserse/zkousky_pdfboy`).
+
+**Známé meze 0.14.0:** oprava textu pracuje po řádcích (delší text může přejít přes linku tabulky a odstavec se znovu nezalomí);
+text v obrázku skenu opravit nejde; certifikátem podepisovat neumí (záměr, Ondřej 2026-12-07); dva dokumenty vedle sebe, knihovna
+podpisů a úprava záložek chybí; na T460 nic z toho neběželo.
+
 ## Verze 0.12.0 – Průzkumník (D-067), 2026-12-24
 
 Vydaná bez čekání na schválení snímků (Ondřej 2026-12-24 22:32: „rozhoduj ve všem za mě“). Testy `tests/test_explorer.py`,
@@ -78,6 +92,7 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
+1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“.
 1. **Průzkumník (3d)** – vydaný v 0.12.0; Ondřejův verdikt ke vzhledu dodatečně (snímky `nahled.yml` → `ci-nahled`),
    další nápady: velikost dlaždic kolečkem, tažení souborů vyzkoušet skutečnou myší ve Windows.
 2. **Volba k „Přečíst sken“:** vydáno tak, že se samo neuloží nic. Ondřej v jiném chatu týž den chtěl i ukládat kopii PDF

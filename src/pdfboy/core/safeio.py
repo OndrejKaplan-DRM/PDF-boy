@@ -1,6 +1,7 @@
 """Bezpečný zápis: dočasný soubor vedle cíle → na disk → ověření → teprve pak výměna; záloha originálu."""
 from __future__ import annotations
 
+import atexit
 import os
 import re
 import shutil
@@ -94,11 +95,28 @@ def atomic_write(path: str, write_fn, verify=None) -> None:
         if os.path.getsize(path) != size:                          # síťový disk: výměna prošla, ale data ne
             raise OSError("soubor na disku má po uložení jinou velikost, než jakou měl zapsaný soubor")
     finally:
-        if os.path.exists(tmp):
-            try:
-                os.remove(tmp)
-            except OSError:
-                pass
+        _discard(tmp)
+
+
+_left: set[str] = set()          # dočasné soubory, které hned smazat nešly (Windows: něco je ještě drží)
+
+
+def _discard(tmp: str | None = None) -> None:
+    """Smaže dočasný soubor. Když to nejde, zkusí to znovu při dalším uložení a při ukončení programu, aby vedle
+    dokumentu nezůstal nepořádek."""
+    if tmp:
+        _left.add(tmp)
+    for p in list(_left):
+        try:
+            os.remove(p)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            continue
+        _left.discard(p)
+
+
+atexit.register(_discard)
 
 
 def atomic_write_bytes(path: str, data: bytes) -> None:

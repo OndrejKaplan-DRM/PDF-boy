@@ -209,7 +209,7 @@ def _read_step(app, win, out: str, step):
             w.close()
         for _ in range(30):
             app.processEvents()
-        same = sorted(os.listdir(out)) == sorted(before + ["08_sken_nabidka.png", "09_precist_sken.png"])
+        same = set(os.listdir(out)) == set(before) | {"08_sken_nabidka.png", "09_precist_sken.png"}
         step("Přečíst sken jedním příkazem dvakrát po sobě (pracovní kopie se otevře, samo se nic neuloží)", ok and same,
              "; ".join(notes) + ("" if same else f"; přibylo: {sorted(set(os.listdir(out)) - set(before))}"))
     except Exception as e:

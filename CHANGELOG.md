@@ -1,6 +1,44 @@
 # Změny
 
-## 0.13.0 – 2026-12-24 (nic se neztratí: ukládání, začernění, záchrana po pádu)
+## 0.14.0 – 2026-12-25 (úpravy přímo v PDF)
+
+**Začernění odstraní i skryté kopie** (D-074, opravená závažná chyba verzí do 0.13.0). Pod pruhem zůstával v souboru text a autor
+komentáře ke zvýraznění, u značkovaných PDF náhradní text pro předčítání a uložený náhled strany. Teď zmizí všechno, i vyplněné pole
+a odkaz pod pruhem. Naopak pozadí strany, rámečky tabulek a řádek pod pruhem zůstanou, dřív mizely s ním. Nově jde
+**začernit všechny nálezy hledání** najednou. **Co jsi začerňoval přes zvýrazněný text s komentářem, zkontroluj.**
+
+**Opravit text na straně** (D-073, klávesa E, nebo pravé tlačítko na řádku). Ukáže se celý řádek, přepíšeš, co je potřeba. Program píše
+písmem dokumentu; slova, kterých ses nedotkl, se nezmění, a když se oprava vejde na místo starého slova, zbytek řádku se ani nehne.
+Když písmo dokumentu potřebné písmeno nemá, použije podobné a řekne to. Starý text ze souboru opravdu zmizí.
+
+**Razítka** (schváleno, zaplaceno, kopie, vlastní text, s datem), **kreslení** (pero, čára, šipka, obdélník, elipsa, barva a tloušťka),
+**vodoznak**, **čísla stran, záhlaví a pata**, **ořez** a jeho zrušení (D-072). Najdeš je v nabídkách Stránky a Nástroje, ve Všech nástrojích
+a pod F10; úvodní obrazovka zůstala, jak byla. Poznámky a razítka jde **myší posunout, zvětšit a klávesou Delete smazat**.
+
+**Formulář se vyplňuje přímo na straně**: klikneš do pole a píšeš, Tab skočí na další, zaškrtávátka a přepínače reagují na kliknutí.
+V tabulce polí jsou přepínače jako jedna otázka s popisky ze strany („1 měsíc / 3 měsíce“), dřív to byly čtyři stejné řádky.
+
+**Hledání** (D-075) nehledí na háčky a čárky (jde zapnout), najde slovo rozdělené na konci řádku, text s proloženými písmeny i částku
+s mezerami. **Kopírování** spojí řádky zpátky do odstavců; po řádcích, jak jsou na straně, kopíruje Ctrl+Shift+C.
+
+**F10 rozumí běžným slovům** (D-076): „spojit“, „vytisknout“, „zaheslovat“, „tmavý režim“, „podepsat“. Bez otevřeného dokumentu ukáže,
+že funkce existuje a že je nejdřív potřeba otevřít PDF.
+
+**Porovnání skenů** pozná i jednu změněnou číslici, dřív u skenů s drobnou změnou tvrdilo „shodné“. **Záchrana po pádu** už nesmaže
+zachráněnou práci, když se její popis zrovna nedá přečíst.
+
+**Vložený formulář se neztratí** (opravená závažná chyba 0.13.0 a starších). Když jsi do dokumentu bez formuláře vložil vyplněný
+formulář, bylo v pořádku jen první uložení, od druhého pole ze souboru tiše zmizela. Zdvojená strana s přepínači má teď vlastní
+sadu a jde znovu vkládat; soubory, kterým se to stalo dřív, program při vkládání opraví.
+
+**Zmenšení velikosti a příkazová řádka** nechají předchozí verzi přepsaného souboru vedle, jako „soubor (1).pdf“.
+
+**Uložení, které selhalo**, po sobě už ve Windows nenechá vedle dokumentu dočasný soubor (našla to zkouška 0.13.0, která proto
+nevyšla samostatně; její změny jsou poprvé v této verzi).
+
+Vyzkoušeno na 180 skutečných veřejných PDF (otevřít, upravit, vrátit, uložit, znovu otevřít): bez chyby.
+
+## 0.13.0 – 2026-12-24 (nic se neztratí: ukládání, začernění, záchrana po pádu; vyšlo až v 0.14.0)
 
 **Začernění na otočených stranách** (opravená závažná chyba, všechny verze do 0.12.0). U strany, která měla v souboru uložené
 otočení (skeny naležato, strany otočené a uložené), se obdélník začernění položil jinam, než kam jsi ho nakreslil, a údaj pod ním

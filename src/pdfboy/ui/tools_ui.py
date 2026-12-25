@@ -137,8 +137,10 @@ def shrink(win, preset: str | None = None, target_mb: float = 0, path: str | Non
         path, _ = QFileDialog.getSaveFileName(win, "Uložit zmenšenou kopii", safeio.copy_name(base, "zmenšeno"), "PDF (*.pdf)")
         if not path:
             return None
+    kept = safeio.backup(path)                             # zmenšené obrázky nejdou vrátit: přepsaný soubor zůstane vedle jako kopie
     safeio.atomic_write_bytes(path, data)
-    _msg(win, f"Zmenšeno: {safeio.human_size(src_size)} → {safeio.human_size(len(data))} ({pct:.0f} %) → {path}", 12000)
+    path_note = f" (předchozí verze: {os.path.basename(kept)})" if kept else ""
+    _msg(win, f"Zmenšeno: {safeio.human_size(src_size)} → {safeio.human_size(len(data))} ({pct:.0f} %) → {path}{path_note}", 12000)
     return {"path": path, "before": src_size, "after": len(data), "same_text": same_text, "step": step}
 
 

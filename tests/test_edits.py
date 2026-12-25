@@ -249,3 +249,76 @@ def test_form_is_filled_right_on_the_page(win, app, pdfs, work):
         mid = (box["rect"].tl + box["rect"].br) / 2
         _click(tab.view, _at(tab.view, 0, *mid))
         assert annots.field(tab.vdoc, 0, box["xref"])["on"] != was
+
+
+def _radio_doc(path):
+    """Otázka se dvěma přepínači, jak ji dělá Acrobat: jedno pole, dvě kolečka, popisek vedle kolečka."""
+    d = pymupdf.open()
+    page = d.new_page(width=400, height=300)
+    group = d.get_new_xref()
+    d.update_object(group, "<<>>")
+    kids = []
+    for k, text in enumerate(("1 měsíc", "3 měsíce")):
+        y = 60 + 30 * k
+        page.insert_htmlbox((92, y - 2, 200, y + 16), text)
+        looks = []
+        for body in (b"0 0 12 12 re f", b"0 0 12 12 re S"):
+            x = d.get_new_xref()
+            d.update_object(x, "<</Type/XObject/Subtype/Form/BBox[0 0 12 12]>>")
+            d.update_stream(x, body)
+            looks.append(x)
+        w = d.get_new_xref()
+        d.update_object(w, f"<</Type/Annot/Subtype/Widget/Rect[72 {300 - y - 12} 84 {300 - y}]/F 4/Parent {group} 0 R/P {page.xref} 0 R"
+                           f"/AS/{'Choice1' if k == 0 else 'Off'}/MK<</CA(l)>>/AP<</N<</Choice{k + 1} {looks[0]} 0 R/Off {looks[1]} 0 R>>>>>>")
+        kids.append(f"{w} 0 R")
+    d.update_object(group, f"<</FT/Btn/Ff 49152/T(obdobi)/V/Choice1/Kids[{' '.join(kids)}]>>")
+    d.xref_set_key(page.xref, "Annots", f"[{' '.join(kids)}]")
+    form = d.get_new_xref()                                        # samostatný objekt jako z Acrobatu (vkládání PyMuPDF ho umělo vymazat)
+    d.update_object(form, f"<</Fields[{group} 0 R]/DA(/Helv 0 Tf 0 g)>>")
+    d.xref_set_key(d.pdf_catalog(), "AcroForm", f"{form} 0 R")
+    d.save(path)
+    return VDoc.open(path), group
+
+
+def test_radio_buttons_are_one_question(work):
+    """Přepínače téhož pole jsou v tabulce jedna otázka s popisky ze strany; hodnota se uloží jako jméno stavu a druhý zhasne."""
+    v, _ = _radio_doc(str(work / "volby.pdf"))
+    fields = annots.form_fields(v)
+    (g,) = annots.radio_groups(v, fields)
+    assert [t for _, t in g["choices"]] == ["1 měsíc", "3 měsíce"] and g["value"] == g["choices"][0][0]
+    other = g["choices"][1][0]
+    assert annots.set_fields(v, {(0, other): True}) == 1
+    out = str(work / "volby2.pdf")
+    v.save_as(out)
+    d = pymupdf.open(out)
+    page = d[0]
+    states = {w.on_state(): w.field_value for w in page.widgets()}
+    kid = next(iter(page.widgets()))
+    parent = int(d.xref_get_key(kid.xref, "Parent")[1].split()[0])
+    assert d.xref_get_key(parent, "V") == ("name", "/Choice2"), "hodnota skupiny je jméno stavu"
+    assert states["Choice1"] in (False, "Off") and states["Choice2"] not in (False, "Off")
+    v.undo()
+    assert annots.radio_groups(v, annots.form_fields(v))[0]["value"] is not None
+
+
+def test_radio_buttons_in_the_form_window(win, app, work, monkeypatch):
+    """Okno Vyplnit formulář: jeden řádek na otázku, výběr z popisků."""
+    from PySide6.QtWidgets import QComboBox, QDialog, QTableWidget
+    _radio_doc(str(work / "volby.pdf"))
+    win.open_path(str(work / "volby.pdf"))
+    settle(win, app)
+    seen = {}
+
+    def answer(dlg):
+        table = dlg.findChild(QTableWidget)
+        box = table.cellWidget(0, 2)
+        seen["rows"], seen["texts"] = table.rowCount(), [box.itemText(i) for i in range(box.count())]
+        assert isinstance(box, QComboBox)
+        box.setCurrentIndex(1)
+        return QDialog.DialogCode.Accepted
+    monkeypatch.setattr(QDialog, "exec", answer)
+    assert annot_ui.fill_form(win) == 1
+    assert seen == {"rows": 1, "texts": ["1 měsíc", "3 měsíce"]}
+    v = win.tab().vdoc
+    (g,) = annots.radio_groups(v, annots.form_fields(v))
+    assert g["value"] == g["choices"][1][0]

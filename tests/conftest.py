@@ -15,6 +15,37 @@ os.environ.pop("PDFBOY_OCRBOY", None)
 os.environ.pop("PDFBOY_OCR_MOTOR", None)
 
 
+@pytest.fixture(autouse=True)
+def windows_locks(monkeypatch):
+    """Windows nesmaže ani nepřepíše soubor, který má někdo otevřený, Linux ano. Aby se takové chyby poznaly už tady, odmítnou
+    os.remove a os.replace soubor, který tenhle proces právě drží (0.13.0: po nepovedeném uložení zbyl vedle originálu .tmp)."""
+    if not os.path.isdir("/proc/self/fd"):
+        return
+
+    def held(path) -> bool:
+        real = os.path.realpath(path)
+        for fd in os.listdir("/proc/self/fd"):
+            try:
+                if os.readlink(f"/proc/self/fd/{fd}") == real:
+                    return True
+            except OSError:
+                pass
+        return False
+    remove, replace = os.remove, os.replace
+
+    def _remove(path, *a, **k):
+        if held(path):
+            raise PermissionError(13, "soubor je otevřený (jako ve Windows)", path)
+        return remove(path, *a, **k)
+
+    def _replace(src, dst, *a, **k):
+        if held(src) or held(dst):
+            raise PermissionError(13, "soubor je otevřený (jako ve Windows)", src)
+        return replace(src, dst, *a, **k)
+    monkeypatch.setattr(os, "remove", _remove)
+    monkeypatch.setattr(os, "replace", _replace)
+
+
 @pytest.fixture(scope="session")
 def pdfs():
     import gen_pdfs

@@ -60,6 +60,39 @@ def _array(xrefs: list[int]) -> str:
     return "[" + " ".join(f"{x} 0 R" for x in xrefs) + "]"
 
 
+def mend_form(doc) -> None:
+    """Srovná odkazy mezi stranami a poli: každé políčko ví, na které straně leží (P), a skupina o něm ví (Kids). Vkládání
+    stran v PyMuPDF údaj P maže a skládání stran v MuPDF pak políčka bez něj ze skupin vyhodí; přepínače vložené nebo
+    zdvojené strany by přestaly být jedna otázka a soubor by už nešlo vložit do jiného."""
+    if not doc.is_form_pdf:
+        return
+    for i in range(doc.page_count):
+        at = doc.page_xref(i)
+        for x in _refs(doc, at, "Annots"):
+            if doc.xref_get_key(x, "Subtype")[1] != "/Widget":
+                continue
+            if doc.xref_get_key(x, "P")[1] != f"{at} 0 R":
+                doc.xref_set_key(x, "P", f"{at} 0 R")
+            kind, up = doc.xref_get_key(x, "Parent")
+            if kind == "xref":
+                kids = _refs(doc, int(up.split()[0]), "Kids")
+                if x not in kids:
+                    doc.xref_set_key(int(up.split()[0]), "Kids", _array([*kids, x]))
+
+
+def insert_pages(out, doc, a: int, b: int, final: int) -> None:
+    """insert_pdf, po kterém má zdroj zpátky svůj seznam polí. PyMuPDF ho při vkládání do dokumentu bez formuláře vymaže
+    přímo ve zdroji, takže by další vložený kus i každé další uložení byly tiše bez polí."""
+    kind, val = doc.xref_get_key(doc.pdf_catalog(), "AcroForm")
+    form = int(val.split()[0]) if kind == "xref" else 0
+    saved = {k: doc.xref_get_key(form, k) for k in ("Fields", "CO")} if form else {}
+    try:
+        out.insert_pdf(doc, from_page=a, to_page=b, final=final)
+    finally:
+        for k, (kind, val) in saved.items():
+            doc.xref_set_key(form, k, val if kind != "null" else "null")
+
+
 def prune_form(doc) -> None:
     """Z formuláře vyřadí pole, jejichž strany v dokumentu nejsou. Odkaz z pole na stranu by jinak nechal v souboru
     i obsah smazané strany."""

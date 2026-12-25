@@ -13,10 +13,10 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | 4 | Zkontrolovat a vyčistit metadata | ✔ | Alt+Enter, Nástroje → Metadata / Vymazat všechna metadata |
 | 5 | Najít text v dokumentu i ve složce | ✔ | Ctrl+F, F3, Ctrl+Shift+F |
 | 6 | Porovnat dvě verze (text + vizuálně) | ◐ | Nástroje → Porovnat (jádro testováno, okno porovnání jen ručně) |
-| 7 | Psací stroj, formulář, obrázek podpisu, zvýraznění, komentář | ✔ | T, Nástroje → Vyplnit formulář, I, H, N |
+| 7 | Psací stroj, formulář, obrázek podpisu, zvýraznění, komentář | ✔ | T, kliknutí do pole na straně, I, H, N |
 | 8 | Ověřit elektronický podpis | ✔ | Nástroje → Ověřit elektronické podpisy |
 | 9 | OCR skenu (česky + anglicky): prohledávatelná kopie, text, tabulky do CSV, semafor spolehlivosti, místa ke kontrole | ✔ | tlačítko **Přečíst sken** (Ctrl+Shift+R; přečte, ukáže kontrolu, ukládá až pracovní kopie – D-065), `Nástroje → Čtení skenu: další možnosti → OCR s volbami…`, `PDFboy-cli ocr`; sken s rozbitou textovou vrstvou nebo s vrstvou z mobilní skenovací aplikace se pozná a nabídne „Rozpoznat znovu“ (kopie s novou vrstvou, D-039); fotka z mobilu se narovná (0.5.0, D-040); druhé čtení hlasuje a sporná slova a čísla rozhodne třetí čtení, slovo bez háčků dostane návrh s háčky (0.6.2, D-044); textová vrstva po řádcích (D-045); popis a meze `docs/OCR.md`, měření `docs/OCR_MERENI.md` |
-| 10 | Začernit tak, aby to nešlo obnovit | ✔ | Nástroje → Začernění (ověřuje se po uložení) |
+| 10 | Začernit tak, aby to nešlo obnovit | ✔ | Nástroje → Začernění (i komentáře, pole a skryté kopie textu; ověřuje se po uložení, D-074) |
 | 11 | PDF ↔ obrázky, PDF → text; Word/Excel → PDF přes LibreOffice | ◐ | Soubor → Exportovat; F5 vloží obrázky. Word/Excel: funkce v jádře je, příkaz v okně chybí |
 | 12 | Tisk: rozsah, měřítko, oboustranně, víc stran na list | ◐ | Ctrl+P (rozsah a přizpůsobení ano; oboustranně a víc stran na list nechává na ovladači tiskárny) |
 
@@ -102,7 +102,15 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Info okno: soubor, dokument, metadata, zabezpečení, podpisy, písma, obrázky a DPI, JavaScript, přílohy, co zabírá místo | ✔ |
 | Heslo AES-256 a oprávnění; odstranění hesla a omezení | ✔ |
 | Poznámky: zvýraznění (4 barvy), podtržení, přeškrtnutí, psací stroj, komentář, obrázek; panel se seznamem a mazáním | ✔ |
-| Formulář: tabulka polí (text, zaškrtávátko, výběr) | ✔ (bez kroku zpět; přepínače ne) |
+| Poznámky a razítka myší na straně: posunout, zvětšit, Delete smaže | ✔ (0.14.0) |
+| Formulář: vyplnění kliknutím přímo na straně (Tab na další pole), nebo tabulka polí; přepínače jako jedna otázka s popisky ze strany; krok zpět | ✔ (0.14.0; návrhář formulářů ne) |
+| Opravit text na straně (klávesa E, pravé tlačítko): celý řádek písmem dokumentu, nedotčená slova beze změny | ✔ (0.14.0, D-073; po řádcích, odstavec se znovu nezalomí) |
+| Razítka (schváleno, zaplaceno, kopie, vlastní, s datem), kreslení (pero, čára, šipka, obdélník, elipsa) | ✔ (0.14.0) |
+| Vodoznak, čísla stran, záhlaví a pata, ořez a zrušení ořezu | ✔ (0.14.0) |
+| Hledání bez háčků a čárek, přes konec řádku, proložený text, částky s mezerami; kopírování po odstavcích, Ctrl+Shift+C po řádcích | ✔ (0.14.0, D-075) |
+| Začernit všechny nálezy hledání | ✔ (0.14.0) |
+| Záchrana neuložené práce po pádu programu nebo počítače | ✔ (0.13.0, D-071) |
+| Průzkumník: strom složek a náhledy PDF | ✔ (0.12.0, D-067) |
 | Tisk a náhled tisku; samočinné otočení na šířku; strop rozlišení pro obří formáty | ◐ – cesta testována tiskem do PDF, skutečná tiskárna ne |
 | Paleta příkazů (F10), přemapování zkratek, lišta funkčních kláves, klasický vzhled | ✔ |
 | Moderní vzhled (výchozí od 0.3.0, od 0.4.0 o 30 % k PicsVieweru a Total Commanderu): řádek nabídek Soubor, Úpravy… vždy dostupný (☰ jen když ho uživatel schová), horní lišta s popisky (Otevřít, Uložit, Tisk, Zpět, Znovu, Export ▾, Strany, OCR), lišta F2–F10 vidět, pole „Co chceš udělat?“ | ✔ – na Windows ověřeno snímky z CI, Ondřej schválil 2026-12-08 |
@@ -118,13 +126,13 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Jedna instance: další soubor = nová záložka (pro F3 v Total Commanderu) | ◐ – bez testu |
 | Příkazová řádka `PDFboy-cli.exe`: info, sloucit, rozdelit, vytahnout, otocit, zmensit, obrazky, text, bez-metadat | ✔ |
 | Přiřazení k příponě .pdf z aplikace | ✘ (ručně: Otevřít v programu → PDFboy.exe) |
-| Vodoznak, číslování stran, záhlaví a zápatí, ořez stran, brožura, kontrola shody PDF/A | ✘ (PDF/A se jen čte z metadat) |
+| Brožura, víc stran na list, kontrola shody PDF/A | ✘ (PDF/A se jen čte z metadat) |
 
 ## Mimo rozsah (schválně)
 
 Plná úprava textu s přetékáním odstavců, PDF → Word se zachováním vzhledu, návrhář formulářů, podepisování certifikátem.
 
-## Přečíst sken (0.11.0 – větev `vzhled-0.11`, čeká na schválení)
+## Přečíst sken (0.11.0, vydáno 2026-12-24)
 
 | Funkce | Stav | Kde |
 |---|---|---|

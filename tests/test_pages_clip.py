@@ -366,3 +366,16 @@ def test_text_fields_keep_their_own_copy_cut_and_paste(win, app, pdfs, tmp_path)
     a.grid.select_rows([13])
     QTest.keyClick(a.grid, Qt.Key.Key_X, Qt.KeyboardModifier.ControlModifier)
     assert a.vdoc.page_count == 13 and win.page_clip["count"] == 1
+
+
+def test_closed_window_leaves_no_pages_on_the_clipboard(win, app, pdfs, tmp_path):
+    """Při zavření okna program strany ze schránky vezme zpět. Kdyby tam zůstaly, sáhne po nich Qt až po konci programu
+    a proces spadne (0.12.0 a starší, návratový kód 139)."""
+    a = win.open_path(copy_of(pdfs, "text", tmp_path, "a.pdf"))
+    a.set_organizer(True)
+    a.grid.select_rows([1])
+    win.cmd.run("edit.copy")
+    assert QGuiApplication.clipboard().mimeData().formats()
+    ops_tabs.forget_clip(win)
+    left = QGuiApplication.clipboard().mimeData()
+    assert win.page_clip is None and (left is None or not left.formats())

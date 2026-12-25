@@ -6,26 +6,16 @@ Zdrojové soubory zůstávají netknuté; nové PDF vzniká až v build()/save_a
 from __future__ import annotations
 
 import os
-import time
 from typing import Iterable, NamedTuple
 
 import pymupdf
 
 from . import catalog, safeio
+from .savecheck import ink, verify_saved
+from .source import IMAGE_EXT, NeedsPassword, Source, WrongPassword, file_ext, image_to_pdf, is_encrypted  # noqa: F401 – berou se odsud
 
 MANY_OBJECTS = 8000            # od tolika objektů se při uložení nehledají stejné objekty (5000 stran: 10 s místo 0,05 s)
 MEM_LIMIT = 256 * 1024 * 1024  # do této velikosti se soubor čte do paměti a na disku se nezamyká
-IMAGE_EXT = {"png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp", "jp2", "jpx", "pnm", "pgm", "ppm", "pbm"}
-OTHER_EXT = {"xps", "oxps", "epub", "cbz", "fb2", "mobi", "svg", "txt"}
-A4 = (595.276, 841.89)
-
-
-class NeedsPassword(Exception):
-    """Soubor je zaheslovaný a heslo nebylo zadáno."""
-
-
-class WrongPassword(Exception):
-    """Zadané heslo neplatí."""
 
 
 class PageRef(NamedTuple):
@@ -40,48 +30,6 @@ def page_matrix(w_pt: float, h_pt: float, rot: int, scale: float) -> pymupdf.Mat
     b = pymupdf.Rect(0, 0, w_pt, h_pt) * m
     m.e, m.f = -b.x0, -b.y0
     return m
-
-
-class Source:
-    """Jeden otevřený zdrojový soubor (vždy jako PDF; obrázky a jiné formáty se převedou)."""
-
-    def __init__(self, path: str, doc: pymupdf.Document, *, data: bytes | None = None,
-                 password: str | None = None, kind: str = "pdf"):
-        self.path = path
-        self.doc = doc
-        self.data = data            # původní bajty (None = otevřeno z disku, soubor je zamčený)
-        self.password = password
-        self.kind = kind            # "pdf" | "image" | jiný původní formát
-        self.encrypted = is_encrypted(doc)
-        self.modified = False       # změněn obsah zdroje (poznámky, oprava textu…), ne jen pořadí stránek
-        self.hard = 0               # úpravy, které neumí krok zpět (jen starší cesty); roste s každou
-        self.ver = 0                # roste s každou změnou obsahu (zneplatní vykreslené dlaždice)
-        try:
-            st = os.stat(path)
-            self.size, self.mtime = st.st_size, st.st_mtime
-        except OSError:
-            self.size, self.mtime = (len(data) if data else 0), 0.0
-
-    @property
-    def synthetic(self) -> bool:
-        return self.kind != "pdf"
-
-    def unchanged(self) -> bool:
-        """Je na disku ještě ten soubor, který je načtený? (Po uložení nebo po zásahu jiného programu už ne.)"""
-        try:
-            return os.stat(self.path).st_mtime == self.mtime
-        except OSError:
-            return False
-
-
-def is_encrypted(doc: pymupdf.Document) -> bool:
-    """Dokument je šifrovaný (i když už je odemčený heslem).
-    POZOR: po authenticate() se nesmí volat doc.needs_pass – MuPDF při něm zkusí prázdné heslo,
-    zahodí platný klíč a uložení s PDF_ENCRYPT_KEEP pak vyrobí nečitelný soubor."""
-    try:
-        return bool(doc.is_encrypted or (doc.metadata or {}).get("encryption"))
-    except Exception:
-        return False
 
 
 def _blocks(rows: list[int], slack: int = 4) -> list[tuple[int, int]]:
@@ -101,37 +49,10 @@ def _blocks(rows: list[int], slack: int = 4) -> list[tuple[int, int]]:
     return [(a, b) for a, b in out]
 
 
-def _ext(path: str) -> str:
-    return os.path.splitext(path)[1].lower().lstrip(".")
-
-
-def image_to_pdf(path: str, fit_a4: bool = False) -> pymupdf.Document:
-    """Obrázek (i vícestránkový TIFF) → PDF v paměti. fit_a4: stránka A4, obrázek vepsaný s okrajem."""
-    img = pymupdf.open(path)
-    try:
-        raw = pymupdf.open("pdf", img.convert_to_pdf())
-    finally:
-        img.close()
-    if not fit_a4:
-        return raw
-    out = pymupdf.open()
-    margin = 28.35  # 1 cm
-    for pg in raw:
-        w, h = pg.rect.width, pg.rect.height
-        pw, ph = (A4[1], A4[0]) if w > h else A4
-        page = out.new_page(width=pw, height=ph)
-        scale = min((pw - 2 * margin) / w, (ph - 2 * margin) / h)
-        tw, th = w * scale, h * scale
-        rect = pymupdf.Rect((pw - tw) / 2, (ph - th) / 2, (pw + tw) / 2, (ph + th) / 2)
-        page.show_pdf_page(rect, raw, pg.number)
-    raw.close()
-    return out
-
-
 def open_source(path: str, password: str | None = None, *, fit_a4: bool = False,
                 mem_limit: int | None = None) -> Source:
     path = os.path.abspath(path)
-    ext = _ext(path)
+    ext = file_ext(path)
     if ext in IMAGE_EXT:
         return Source(path, image_to_pdf(path, fit_a4), kind="image")
     size = os.path.getsize(path)
@@ -510,6 +431,7 @@ class VDoc:
         base = 0 if whole and not self.sources[0].synthetic else refs[0].src
         out = self._clone(self.sources[base])
         order, foreign = self._gather(out, base, refs)
+        catalog.mend_form(out)
         if order != list(range(out.page_count)):
             keep = catalog.take(out) if whole else None
             labels = self._labels(refs) if whole else []
@@ -547,7 +469,10 @@ class VDoc:
                 extra.setdefault(r.src, []).append((r.index, n))
             seen.add((r.src, r.index))
         for s, want in extra.items():
-            doc = self.sources[s].doc
+            doc, copy = self.sources[s].doc, None
+            if doc.is_form_pdf:                                    # insert_pdf zasahuje do polí ve zdroji, proto bere z kopie
+                doc = copy = self._clone(self.sources[s])
+                catalog.mend_form(copy)
             first: dict[int, int] = {}                             # první výskyt každé strany; další jsou zdvojené
             again: list[tuple[int, int]] = []
             for index, n in want:
@@ -560,11 +485,15 @@ class VDoc:
             hidden = catalog.layers(doc)
             for k, ((a, b), at) in enumerate(zip(blocks, places)):
                 start, top = out.page_count, out.xref_length()
-                out.insert_pdf(doc, from_page=a, to_page=b, final=1 if k == len(blocks) - 1 else 0)
+                # zdvojená strana formuláře potřebuje vlastní políčka, ne odkaz na ta z první kopie (final=1 = nesdílet objekty)
+                alone = k == len(blocks) - 1 or copy is not None and k >= len(blocks) - len(again) - 1
+                catalog.insert_pages(out, doc, a, b, final=1 if alone else 0)
                 if hidden:
                     catalog.adopt_layers(out, top, hidden)
                 for index, n in at.items():
                     order[n] = start + index - a
+            if copy is not None:
+                copy.close()
         return order, set(extra) - {base}
 
     def _labels(self, refs: list[PageRef]) -> list[dict]:
@@ -656,40 +585,3 @@ class VDoc:
             safeio.atomic_write(path, lambda tmp: out.save(tmp, **kw), lambda tmp: verify_saved(tmp, pages, password, before))
         finally:
             out.close()
-
-
-# ---------- ověření uloženého souboru ----------
-INK_PAGES = 5            # kolik stran se po uložení porovná obrazem (první, poslední a něco mezi)
-INK_SECONDS = 1.5        # déle porovnávání netrvá, u obřích skenů se zkontroluje méně stran
-
-
-def ink(doc: pymupdf.Document, rows: list[int] | None = None) -> dict[int, float]:
-    """Kolik „inkoustu“ je na vzorku stran: {strana: průměrná tmavost 0–255}. Slouží k poznání, že se při ukládání
-    neztratil obsah stran (Acrobat uměl uložit prázdné strany)."""
-    n = doc.page_count
-    if rows is None:
-        rows = sorted({0, n - 1, *(round(k * (n - 1) / (INK_PAGES - 1)) for k in range(INK_PAGES))}) if n else []
-    out: dict[int, float] = {}
-    end = time.perf_counter() + INK_SECONDS
-    for i in rows:
-        page = doc[i]
-        k = 150 / max(page.rect.width, page.rect.height, 1)
-        pix = page.get_pixmap(matrix=pymupdf.Matrix(k, k), colorspace=pymupdf.csGRAY, alpha=False)
-        data = pix.samples
-        out[i] = 255 - sum(data) / max(1, len(data))
-        if time.perf_counter() > end:
-            break
-    return out
-
-
-def verify_saved(path: str, pages: int, password: str | None, before: dict[int, float]) -> None:
-    """Zkontroluje právě zapsaný soubor (ještě dočasný): jde otevřít, má všechny strany a na vzorku stran stejný obsah.
-    Když něco nesedí, vyhodí výjimku a původní soubor se nevymění."""
-    with pymupdf.open(path, filetype="pdf") as doc:
-        if doc.needs_pass and not (password and doc.authenticate(password)):
-            raise OSError("uložený soubor nejde otevřít zadaným heslem")
-        if doc.page_count != pages:
-            raise OSError(f"uložený soubor má {doc.page_count} stran místo {pages}")
-        for i, now in ink(doc, list(before)).items():
-            if before[i] > 0.05 and now < before[i] * 0.6:
-                raise OSError(f"na straně {i + 1} uloženého souboru chybí část obsahu")

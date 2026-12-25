@@ -2,6 +2,19 @@
 
 Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 
+## Po noci 2026-12-25 (co proti placenému Acrobatu ještě chybí; pořadí podle toho, jak často si o to lidé píšou)
+
+- [ ] Dva dokumenty vedle sebe se společným posunem.
+- [ ] Lišta podle sebe: vybrat, která tlačítka na ní jsou.
+- [ ] Knihovna podpisů a parafa (obrázek podpisu si pamatovat, i s průhledným pozadím).
+- [ ] Úprava záložek (přejmenovat, přesunout, přidat z nadpisů) a odkazů.
+- [ ] Oprava textu přes celý odstavec s novým zalomením; oprava textu ve skenu (z přečteného textu).
+- [ ] Start pod 1 s i napoprvé po zapnutí počítače (dnes 1,0 s studený, 0,55 s teplý ve Windows na serveru; na T460 neměřeno).
+- [ ] Zdvojená strana skenu ukládá obrázek dvakrát (soubor naroste).
+- [ ] Porovnání dvou verzí: vedle obrazu i seznam změn v textu.
+- [ ] Mrtvý kód podle kontroly standardů: `convert.body_size`, `sendto.link_path`, `suite.takes`, `tools.office_to_pdf`,
+      `convert_ui.outputs_exist`, `glyphs.clone` (ověřit, jestli je opravdu nikdo nevolá).
+
 ## Učesat podle standardů (zbytek auditu 2026-12-24; U1–U8 hotové v 0.11.1, D-066)
 
 - [ ] U9 Klasický vzhled nemá tlačítko „Přečíst sken“ na liště (jen nabídka a žlutý pruh dole) – rozhodnout s Ondřejem.

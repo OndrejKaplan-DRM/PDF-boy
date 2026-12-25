@@ -150,3 +150,72 @@ def test_interrupted_write_leaves_no_garbage_and_keeps_target(tmp_path):
     with pytest.raises(OSError):
         safeio.atomic_write(p, half)
     assert open(p, "rb").read() == b"puvodni" and os.listdir(tmp_path) == ["a.pdf"]
+
+
+def _groups(path):
+    """Přepínače v souboru: {strana: [(hodnota skupiny, zapnutá kolečka, ví o nich skupina?)]}."""
+    d = pymupdf.open(path)
+    out = {}
+    for page in d:
+        for w in page.widgets():
+            up = int(d.xref_get_key(w.xref, "Parent")[1].split()[0])
+            out.setdefault(page.number, []).append((d.xref_get_key(up, "V")[1], w.field_value not in (False, "Off"),
+                                                    f"{w.xref} 0 R" in d.xref_get_key(up, "Kids")[1]))
+    n = d.is_form_pdf
+    d.close()
+    return n, out
+
+
+def test_inserted_form_survives_every_save(work, pdfs):
+    """Formulář vložený do dokumentu bez formuláře musí být i ve druhém a třetím uložení (0.13.0 ho od druhého tiše ztratila)."""
+    from test_edits import _radio_doc
+    _radio_doc(str(work / "formular.pdf"))
+    v = VDoc.open(pdfs["text"])
+    v.insert_file(2, str(work / "formular.pdf"))
+    seen = []
+    for k in range(3):
+        v.save_as(str(work / f"ulozeno{k}.pdf"))
+        seen.append(_groups(str(work / f"ulozeno{k}.pdf")))
+    assert seen[0] == seen[1] == seen[2]
+    n, groups = seen[0]
+    assert n and groups == {2: [("/Choice1", True, True), ("/Choice1", False, True)]}
+    v.close()
+
+
+def test_doubled_form_page_can_be_used_again(work, pdfs):
+    """Zdvojená strana s přepínači: skupina ví o svých kolečkách a uložený soubor jde vložit do jiného i znovu zdvojit."""
+    from test_edits import _radio_doc
+    v, _ = _radio_doc(str(work / "formular.pdf"))
+    v.duplicate([0])
+    v.save_as(str(work / "zdvojeny.pdf"))
+    n, groups = _groups(str(work / "zdvojeny.pdf"))
+    assert n and sorted(groups) == [0, 1] and all(known for page in groups.values() for *_x, known in page)
+    other = VDoc.open(pdfs["druhy"])
+    other.insert_file(1, str(work / "zdvojeny.pdf"))
+    other.duplicate([1])
+    other.save_as(str(work / "dal.pdf"))
+    n, groups = _groups(str(work / "dal.pdf"))
+    assert n and len(groups) == 3 and all(known for page in groups.values() for *_x, known in page)
+
+
+def test_shrinking_over_a_file_keeps_the_old_one(win, pdfs, tmp_path):
+    """Zmenšené obrázky nejdou vrátit: když se zmenšená kopie uloží přes existující soubor, jeho verze zůstane vedle."""
+    from pdfboy.ui import tools_ui
+    src = copy_of(pdfs, "sken", tmp_path)
+    before = open(src, "rb").read()
+    win.open_path(src)
+    assert tools_ui.shrink(win, preset="email", path=src)
+    kept = [f for f in os.listdir(tmp_path) if f.endswith(".pdf") and f != os.path.basename(src)]
+    assert len(kept) == 1 and open(tmp_path / kept[0], "rb").read() == before
+    assert open(src, "rb").read() != before
+
+
+def test_command_line_never_overwrites_silently(pdfs, tmp_path, capsys):
+    """`sloucit a.pdf b.pdf c.pdf` bez jména výstupu bere jako výstup a.pdf: jeho původní verze musí zůstat vedle."""
+    from pdfboy import cli
+    a, b = copy_of(pdfs, "text", tmp_path, "a.pdf"), copy_of(pdfs, "druhy", tmp_path, "b.pdf")
+    before = open(a, "rb").read()
+    assert not cli.main(["sloucit", a, b])
+    assert open(tmp_path / "a (1).pdf", "rb").read() == before and "a (1).pdf" in capsys.readouterr().err
+    assert not cli.main(["otocit", b, "90", b])
+    assert (tmp_path / "b (1).pdf").exists()

@@ -29,6 +29,15 @@ def _stem(path: str) -> str:
     return os.path.splitext(os.path.basename(path))[0]
 
 
+def _keep(path: str) -> str:
+    """Než se výstup zapíše přes existující soubor, zůstane jeho verze vedle jako „soubor (1).pdf“. Stačí zapomenout jméno
+    výstupu u `sloucit` a přepsal by se první ze slučovaných dokumentů."""
+    kept = safeio.backup(path)
+    if kept:
+        print(f"{path} už existoval, předchozí verze: {kept}", file=sys.stderr)
+    return path
+
+
 # ---------- slovesa: každé má svou funkci; vrací kód ukončení (None = v pořádku) ----------
 def _info(a) -> int | None:
     doc = pymupdf.open(a.pdf)
@@ -39,7 +48,7 @@ def _info(a) -> int | None:
 
 
 def _sloucit(a) -> None:
-    n = tools.merge_files(_expand(a.vstupy), a.vystup, fit_a4=a.a4)
+    n = tools.merge_files(_expand(a.vstupy), _keep(a.vystup), fit_a4=a.a4)
     print(f"{a.vystup}: {n} stran")
 
 
@@ -55,14 +64,14 @@ def _vytahnout(a) -> None:
     idx = ranges.parse(a.strany, v.page_count)
     t = VDoc()
     t.sources, t.pages = v.sources, [v.pages[i] for i in idx]
-    t.save_as(a.vystup)
+    t.save_as(_keep(a.vystup))
     print(f"{a.vystup}: {len(idx)} stran")
 
 
 def _otocit(a) -> None:
     v = VDoc.open(a.pdf)
     v.rotate(ranges.parse(a.strany, v.page_count), a.stupne)
-    v.save_as(a.vystup)
+    v.save_as(_keep(a.vystup))
     print(a.vystup)
 
 
@@ -89,13 +98,13 @@ def _obrazky(a) -> None:
 
 def _text(a) -> None:
     v = VDoc.open(a.pdf)
-    print(f"{tools.export_text(v, range(v.page_count), a.vystup)} znaků → {a.vystup}")
+    print(f"{tools.export_text(v, range(v.page_count), _keep(a.vystup))} znaků → {a.vystup}")
 
 
 def _bez_metadat(a) -> None:
     v = VDoc.open(a.pdf)
     tools.clean_meta(v)
-    v.save_as(a.vystup)
+    v.save_as(_keep(a.vystup))
     print(a.vystup)
 
 

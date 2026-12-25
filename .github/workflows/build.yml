@@ -31,28 +31,22 @@ jobs:
         shell: pwsh
         run: |
           python packaging/get_tessdata.py
-          # Čeština pro OCR z Windows se stahuje z Windows Update a na serveru může viset: nejvýš 4 minuty, pak se pokračuje bez ní.
-          $job = Start-Job { Add-WindowsCapability -Online -Name 'Language.OCR~~~cs-CZ~0.0.1.0' -ErrorAction Stop | Out-String }
-          if (Wait-Job $job -Timeout 240) { (Receive-Job $job -ErrorAction SilentlyContinue -ErrorVariable e | Out-String) + "$e" | Set-Content out\ocr_win_instalace.txt -Encoding UTF8 }
-          else { Stop-Job $job; "instalace českého OCR do Windows nedoběhla do 4 minut (Windows Update na serveru)" | Set-Content out\ocr_win_instalace.txt -Encoding UTF8 }
-          Get-Content out\ocr_win_instalace.txt
+          # Čeština pro OCR z Windows (zmrazené nouzové čtení) se stahuje z Windows Update a na serveru visí 4 minuty: jen při ručním spuštění.
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
+            $job = Start-Job { Add-WindowsCapability -Online -Name 'Language.OCR~~~cs-CZ~0.0.1.0' -ErrorAction Stop | Out-String }
+            if (Wait-Job $job -Timeout 240) { (Receive-Job $job -ErrorAction SilentlyContinue -ErrorVariable e | Out-String) + "$e" | Set-Content out\ocr_win_instalace.txt -Encoding UTF8 }
+            else { Stop-Job $job; "instalace českého OCR do Windows nedoběhla do 4 minut (Windows Update na serveru)" | Set-Content out\ocr_win_instalace.txt -Encoding UTF8 }
+            Get-Content out\ocr_win_instalace.txt
+          }
           python -X utf8 spustit.py --cli ocr-stav | Tee-Object -FilePath out\ocr_stav.txt
           exit 0
       - name: kontrola kódu (nepoužité importy, neznámá jména)
         shell: bash
         run: ruff check src tests packaging build.py spustit.py
-      - name: testy jádra a okna na Windows (bez pomalého OCR)
-        timeout-minutes: 20          # celá sada 2026-12-17: 919 s, z toho třetina vestavěné OCR; meze jednoho testu jsou v pyproject.toml
+      - name: testy na Windows (všechny, ve čtyřech procesech)
+        timeout-minutes: 20          # jeden proces potřeboval 20 minut (2026-12-25); meze jednoho testu jsou v pyproject.toml
         shell: bash
-        run: |
-          set -o pipefail
-          python -m pytest tests -q -m "not slow" --durations=8 2>&1 | tee out/pytest.txt
-      - name: testy vestavěného OCR na Windows
-        timeout-minutes: 15
-        shell: bash
-        run: |
-          set -o pipefail
-          python -m pytest tests -q -m slow --durations=8 2>&1 | tee out/pytest_ocr.txt
+        run: python -X utf8 packaging/testy.py --vypis out/pytest.txt
       - name: sestavení
         shell: bash
         run: |
@@ -91,7 +85,7 @@ jobs:
         run: |
           ./dist/PDFboy/PDFboy-cli.exe info out/selftest/kopie.pdf | head -12 | tee out/cli.txt
           ./dist/PDFboy/PDFboy-cli.exe sloucit out/slouceno.pdf out/selftest/kopie.pdf out/selftest/tisk.pdf | tee -a out/cli.txt
-      - name: OCR v sestavené aplikaci (i fotka) a měření na 120 případech
+      - name: OCR v sestavené aplikaci (i fotka)
         shell: bash
         run: |
           ./dist/PDFboy/PDFboy-cli.exe ocr-stav | tee out/ocr_cli.txt
@@ -103,6 +97,10 @@ jobs:
           # převod do Wordu a Excelu (D-041) v sestavené aplikaci
           ./dist/PDFboy/PDFboy-cli.exe prevod out/foto_stul.pdf --docx out/prevod.docx --xlsx out/prevod.xlsx --json 2>&1 | tail -1 > out/prevod.json || true
           if [ -s out/prevod.docx ]; then echo "převod: docx $(stat -c %s out/prevod.docx) B, xlsx $(stat -c %s out/prevod.xlsx 2>/dev/null || echo 0) B" | tee -a out/ocr_cli.txt; else echo "POZOR: převod v sestavené aplikaci nevytvořil docx" | tee -a out/ocr_cli.txt; fi
+      - name: měření vestavěného OCR na 120 případech (8 minut, čtení je zmrazené, proto jen při ručním spuštění)
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        shell: bash
+        run: |
           python -X utf8 tests/ocr_bench.py --engines tess --out out/OCR_MERENI_tess.md --json out/ocr_tess.json 2>/dev/null || true
           if grep -q '"win"' out/ocr_stav.txt; then
             python -X utf8 tests/ocr_bench.py --engines tess,win --out out/OCR_MERENI_tess_win.md --json out/ocr_tess_win.json 2>/dev/null || true
@@ -152,6 +150,8 @@ jobs:
         run: |
           echo "sha $GITHUB_SHA, běh $GITHUB_RUN_ID, stav ${{ job.status }}, $(date -u +%FT%TZ)" > out/stav.txt
           grep -h "VAROVÁNÍ" out/start.txt >> out/stav.txt 2>/dev/null || true
+          grep -h "POZOR\|SPADLO I SAMO" out/pytest.txt >> out/stav.txt 2>/dev/null || true
+          tail -n 1 out/pytest.txt >> out/stav.txt 2>/dev/null || true
           rm -f out/selftest/*.pdf out/slouceno.pdf out/selftest/*.txt
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
           git checkout --orphan ci-results
