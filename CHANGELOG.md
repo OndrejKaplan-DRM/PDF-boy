@@ -14,6 +14,13 @@ a ukáže se i to, co odškrtl kolega. Odpovědi jsou v panelu pod svým koment�
 otevřít, uložit po jedné i všechny najednou, přidat (i přetažením) a odebrat. PDF se otevře v nové záložce, soubor připnutý na stranu
 otevře dvojklik na jeho ikonku. Co umí spustit program nebo makro, se neotevře, jen uloží, a program řekne proč. U „portfolia“, kde je na
 straně jen zpráva o Acrobatu, nabídne žlutý pruh soubory uvnitř. Dřív se přílohy některých fakturačních programů při slučování ztratily.
+## 0.16.2 – 2026-12-25 (smazané komentáře nezůstanou v souboru skrytě)
+
+**Smazaný komentář, zvýraznění ani odkaz už v uloženém souboru nezůstane skrytě** (opravený únik údajů, měly ho všechny starší verze).
+Zůstával tam celý i s textem ve dvou případech: v PDF se značkami pro přístupnost, jaké ukládá Word a Acrobat, a v každém PDF, když na
+komentář byla odpověď a na ni další odpověď. **I takový soubor stačí otevřít v téhle verzi a uložit.** Platí to i pro kopii „napevno“.
+
+Smazání komentáře teď vezme celé vlákno odpovědí, Zpět ho celé vrátí.
 
 ## 0.16.1 – 2026-12-25 (smazané strany nezůstanou v souboru skrytě, záložky se neztratí)
 

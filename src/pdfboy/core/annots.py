@@ -246,15 +246,24 @@ def annot_at(vdoc, row: int, point) -> dict | None:
     return {**hit, "done": comments.done(said.get(hit["xref"], {}))}
 
 
+def _thread(page, xref: int) -> list[int]:
+    """Poznámka a za ní všechno, co na ni odpovídá, i odpovědi na odpovědi. Kdyby jediná zbyla, držela by v souboru i smazaný text."""
+    up, out = {a.xref: page.parent.xref_get_key(a.xref, "IRT")[1] for a in page.annots()}, [xref]
+    for x in out:                                                  # seznam přitom roste
+        out += [y for y, to in up.items() if to == f"{x} 0 R" and y not in out]
+    return out
+
+
 def delete_annot(vdoc, row: int, xref: int) -> bool:
-    """Smaže poznámku; jde vrátit krokem zpět, i když byla v souboru už před otevřením."""
+    """Smaže poznámku i s odpověďmi; jde vrátit krokem zpět, i když byla v souboru už před otevřením."""
     with snap.edit(vdoc, "Smazání poznámky", [row], content=False) as ed:
         for page in ed.pages():
-            for a in page.annots():
-                if a.xref == xref:
-                    ed.redact = -1 if a.type[0] == pymupdf.PDF_ANNOT_REDACT and vdoc.redact_pending else 0
-                    page.delete_annot(a)
-                    break
+            for x in reversed(_thread(page, xref)):
+                for a in page.annots():
+                    if a.xref == x:
+                        ed.redact = -1 if a.type[0] == pymupdf.PDF_ANNOT_REDACT and vdoc.redact_pending else 0
+                        page.delete_annot(a)
+                        break
     return ed.result is not None
 
 

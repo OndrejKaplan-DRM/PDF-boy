@@ -9,7 +9,7 @@ import time
 
 import pymupdf
 
-from . import catalog, comments, look, paper, snap
+from . import catalog, comments, dropped, look, paper, snap
 
 STAMPS = {"SCHVÁLENO": (0.05, 0.5, 0.15), "ZAPLACENO": (0.05, 0.5, 0.15), "KOPIE": (0.1, 0.3, 0.7), "VZOR": (0.1, 0.3, 0.7),
           "KONCEPT": (0.45, 0.45, 0.45), "DŮVĚRNÉ": (0.8, 0.1, 0.1), "NEPLATNÉ": (0.8, 0.1, 0.1), "OVĚŘENO": (0.05, 0.5, 0.15)}
@@ -253,4 +253,5 @@ def flatten(doc) -> tuple[int, int]:
         doc.bake(annots=True, widgets=True)
     for i, loose in aside.items():
         put(mu.pdf_lookup_page_obj(pdf, i), loose)
+    dropped.clean(doc)                                             # text poznámky, která je napevno, drží strom značek nebo odpověď na ni
     return done, notes
