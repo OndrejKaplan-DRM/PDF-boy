@@ -1,5 +1,31 @@
 # Změny
 
+## 0.13.0 – 2026-12-24 (nic se neztratí: ukládání, začernění, záchrana po pádu)
+
+**Začernění na otočených stranách** (opravená závažná chyba, všechny verze do 0.12.0). U strany, která měla v souboru uložené
+otočení (skeny naležato, strany otočené a uložené), se obdélník začernění položil jinam, než kam jsi ho nakreslil, a údaj pod ním
+**v souboru zůstal**. Totéž dělalo zvýraznění, podtržení, psaní a obrázky. Teď sedí všechno tam, kde to vidíš, u všech osmi
+kombinací otočení. **Co jsi začerňoval na otočených stranách ve starší verzi, zkontroluj.**
+
+**Ukládání** (D-068). Soubor se napřed zapíše vedle, na disk, otevře se a zkontroluje (počet stran, začernění, čitelnost) a teprve
+potom vystřídá původní. Když to nejde (soubor drží jiný program, plný disk, odpojený disk), původní zůstane beze změny a okno nabídne
+uložit vedle. Když soubor mezitím změnil někdo jiný, zeptá se a jeho verzi nepřepíše bez zálohy. Po uložení zůstává krok zpět
+i historie. Velké soubory se ukládají rychleji (5 000 stran: 15,8 s → 1,5 s).
+
+**Záchrana po pádu** (D-071). Neuložené úpravy se samy odkládají stranou (nejčastěji po 15 s, mimo tvé soubory). Když program nebo
+počítač spadne, po dalším startu nahoře uvidíš pruh s tím, co se zachránilo: Obnovit, Zahodit, nebo × a rozhodneš se příště.
+Po uložení se odložená data smažou. Vypnout jde v Nastavení.
+
+**Přesun, mazání a slučování stran nic neztratí** (D-069). Dřív po takovém uložení zmizely přílohy, vlastní číslování stran,
+formulář přestal být vyplnitelný a ztratil se jazyk a nastavení zobrazení dokumentu. Vložené a sloučené soubory si nechají záložky.
+Pole ze smazaných stran se ze souboru odstraní i s tím, co v nich bylo vyplněné.
+
+**Čeština v polích a v psaní na stranu** (D-070). Písmena ě, č, ř, ů, ť, ď, ň se v uloženém souboru zobrazovala posunutá nebo uříznutá.
+Teď má text vlastní písmo uložené v souboru a vypadá všude stejně. Text psaný na stranu se zalomí, aby z ní nevypadl.
+
+Vložení souboru, který nejde přečíst: okno řekne, který to byl a proč, ostatní se vloží. Program už nespadne při ukončení po
+kopírování stran. Poškozený soubor s nastavením se odloží stranou a program se spustí s výchozím.
+
 ## 0.12.0 – 2026-12-24 (volba 3d: Průzkumník)
 
 **Průzkumník** (D-067). Tlačítko na liště vedle Otevřít, Ctrl+Shift+O, „Procházet složky“ na úvodní stránce, nebo složka

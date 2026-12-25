@@ -194,9 +194,12 @@ class InputMixin:
             self.statusText.emit(f"Výřez zkopírován do schránky ({img.width()} × {img.height()} px)")
 
     def render_clip(self, i: int, clip: pymupdf.Rect | None = None, dpi: int | None = None) -> QImage | None:
-        """Stránka (nebo její část) jako obrázek; bez dpi se použije dvojnásobek zobrazení (nejvýš 300 DPI)."""
+        """Stránka (nebo její část) jako obrázek; bez dpi se použije dvojnásobek zobrazení (nejvýš 300 DPI).
+        clip je v souřadnicích strany bez otočení (jako vrací to_page)."""
         ref = self.vdoc.pages[i]
         page = self.vdoc.load(i)
+        if clip is not None:                                       # get_pixmap chce výřez v souřadnicích otočené strany
+            clip = (pymupdf.Rect(clip) * page.rotation_matrix).normalize()
         scale = (dpi / 72) if dpi else min(max(self.scale() * 2, 150 / 72), 300 / 72)
         m = pymupdf.Matrix(scale, scale).prerotate(ref.rot)
         try:

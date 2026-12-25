@@ -1,3 +1,3 @@
 """PDF-boy: přenosná čtečka a sada nástrojů pro PDF."""
-__version__ = "0.12.0"
+__version__ = "0.13.0"
 APP_NAME = "PDF-boy"

@@ -34,6 +34,7 @@ class MainWindow(FindMixin, QMainWindow):
         self.cmd = Commands(self)
         self._find_job = None
         self._closing = False
+        self.keeper = self.recovery_bar = None                     # záchrana neuložené práce (ui/recovery_ui.py), až po startu
         self.setWindowTitle(APP_NAME)
         self.setAcceptDrops(True)
         self.resize(1180, 820)
@@ -57,7 +58,26 @@ class MainWindow(FindMixin, QMainWindow):
         self._find_timer.timeout.connect(self._find_tick)
         self._restore_window()
         self.update_ui()
+        QTimer.singleShot(700, self._start_recovery)                # hned po prvním vykreslení: zbylo něco po pádu?
         QTimer.singleShot(5000, self._sweep_temp)                   # až dlouho po startu: úklid zapomenutých dočasných složek
+
+    def _start_recovery(self):
+        if self._closing or self.keeper is not None:
+            return
+        from . import recovery_ui
+        self.keeper = recovery_ui.Keeper(self)
+        recovery_ui.offer(self)
+
+    def note_session(self):
+        """Seznam otevřených souborů průběžně na disk: po pádu se otevře to, co bylo otevřené naposled."""
+        now = [t.path for t in self.all_tabs() if t.path]
+        if now != self.cfg.state.get("session"):
+            self.cfg.state["session"] = now
+            self.cfg.save_state()
+
+    def _forget_recovery(self, tab):
+        if self.keeper is not None:
+            self.keeper.forget(tab)
 
     def _sweep_temp(self):
         from ..core import safeio
@@ -169,6 +189,7 @@ class MainWindow(FindMixin, QMainWindow):
             if answer == "cancel" or (answer == "save" and not ops.save_over(self, asked=True)):
                 return False
         self._remember(tab)
+        self._forget_recovery(tab)
         if tab.path:
             self.watcher.removePath(tab.path)
         tab.dispose()
@@ -310,6 +331,7 @@ class MainWindow(FindMixin, QMainWindow):
         path = path or tab.path
         st = tab.state()
         idx = self.tabs.indexOf(tab)
+        front = self.tabs.currentWidget()                          # záložka na pozadí se načte, ale dopředu nevyskočí
         was_org = tab.organizer()
         if tab.path:
             self.watcher.removePath(tab.path)
@@ -328,13 +350,26 @@ class MainWindow(FindMixin, QMainWindow):
         tab.deleteLater()
         new = self.add_tab(vdoc)
         self.tabs.tabBar().moveTab(self.tabs.indexOf(new), idx)
-        self.tabs.setCurrentWidget(new)
+        self.tabs.setCurrentWidget(new if front is tab else front)
         new.apply_state(st)
         new.set_organizer(was_org)
         self.watcher.addPath(path)
         self.cfg.add_recent(path)
         self.update_ui()
         return new
+
+    def tab_saved(self, tab: DocTab, path: str):
+        """Po uložení: záložka zůstává (i s krokem zpět), jen patří k uloženému souboru."""
+        if tab.path:
+            self.watcher.removePath(tab.path)
+        tab.saved(path)
+        self._forget_recovery(tab)
+        self.watcher.addPath(path)                                 # výměnou souboru sledování skončilo
+        self.cfg.add_recent(path)
+        self.tabs.setTabToolTip(self.tabs.indexOf(tab), path)
+        if tab is self.tab():
+            self.folder.set_folder(os.path.dirname(path), path)
+        self.update_ui()
 
     def _file_changed(self, path: str):
         self._reload_timer.start()
@@ -346,11 +381,17 @@ class MainWindow(FindMixin, QMainWindow):
             if not os.path.isfile(tab.path):
                 continue
             if tab.vdoc.dirty or not self.cfg.get("files.autoreload"):
-                tab.mtime = os.path.getmtime(tab.path)
-                self.statusBar().showMessage(f"Soubor „{tab.vdoc.name}“ se na disku změnil (máš neuložené změny, nenačítám).", 8000)
+                now = os.path.getmtime(tab.path)
+                self.watcher.addPath(tab.path)
+                if tab.told_mtime != now:                          # říct jednou; při uložení se okno zeptá, co s cizí verzí
+                    tab.told_mtime = now
+                    self.statusBar().showMessage(f"Soubor „{tab.vdoc.name}“ se na disku změnil. Máš v něm neuložené úpravy, "
+                                                 "proto ho nenačítám; při uložení se zeptám.", 12000)
+                    self.update_ui()
             else:
+                name = tab.vdoc.name
                 self.reload_tab(tab)
-                self.statusBar().showMessage("Soubor se na disku změnil – načten znovu.", 5000)
+                self.statusBar().showMessage(f"Soubor „{name}“ se na disku změnil, načetla se nová verze.", 6000)
 
     # ---------- okno, relace, puštění souborů ----------
     def show_palette(self):
@@ -448,6 +489,9 @@ class MainWindow(FindMixin, QMainWindow):
             return
         ocr_ui.close_result(self)                                  # okno výsledku OCR (uklidí nepoužitý model kontroly)
         self._closing = True
+        if self.keeper is not None:
+            self.keeper.close()                                    # vše je uložené nebo vědomě zahozené
+        ops_tabs.forget_clip(self)
         job.close(self)                                            # běžící OCR nebo převod: ukončit i s potomky a uklidit
         self.save_session()
         for i in range(self.tabs.count()):

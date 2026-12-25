@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 
-import pymupdf
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QFileDialog
@@ -52,57 +51,142 @@ def _redact_ok(win, tab) -> bool:
                            "a po uložení ověřím, že tam žádný text nezbyl.\n\nPokračovat?", "Začernit a uložit", "Storno", danger=True)
 
 
-def _write(win, tab, path: str) -> bool:
+class SavedBeside(OSError):
+    """Originál nešlo vyměnit, ale nová verze je celá uložená vedle (args[0] = cesta)."""
+
+
+def _stamp(path: str) -> tuple | None:
+    """Podle čeho se pozná, že soubor na disku je pořád ten, který jsme zapsali: (čas změny, velikost)."""
+    try:
+        st = os.stat(path)
+        return st.st_mtime_ns, st.st_size
+    except OSError:
+        return None
+
+
+def _own_locked(vdoc, path: str) -> bool:
+    """Cíl je náš vlastní soubor, který kvůli velikosti čteme rovnou z disku (na disku je proto zamčený)."""
+    here = os.path.abspath(path)
+    return any(os.path.abspath(s.path) == here and s.data is None and s.kind == "pdf" for s in vdoc.sources)
+
+
+def _write_locked(win, tab, path: str) -> None:
+    """Uložení přes vlastní zamčený soubor: hotová kopie vedle, pustit originál, vyměnit a otevřít znovu."""
+    tmp = safeio.unique_path(os.path.splitext(path)[0] + " (nová verze).pdf")
+    tab.vdoc.save_as(tmp)
+    for s in tab.vdoc.sources:
+        s.doc.close()
+    try:
+        safeio.swap(tmp, path)
+    except OSError as e:
+        win.reload_tab(tab, tmp)                                   # práce je celá v kopii vedle, záložka jede dál nad ní
+        raise SavedBeside(tmp) from e
+    win.reload_tab(tab, path)
+
+
+def _write(win, tab, path: str, again: bool = True) -> bool:
+    """Uloží dokument do souboru. Zapisuje se vedle a ověřuje před výměnou (VDoc.save_as), takže nepovedené uložení nechá
+    cíl i práci v okně, jak byly. Záložka jede dál i s historií; znovu se načítá, jen když se uložením mění i dokument
+    v paměti (začernění, heslo, metadata)."""
     vdoc = tab.vdoc
     if not _redact_ok(win, tab):
         return False
-    n = vdoc.page_count
-    locked = any(os.path.abspath(s.path) == os.path.abspath(path) and s.data is None and s.kind == "pdf" for s in vdoc.sources)
+    reload = bool(vdoc.redact_pending or vdoc.encrypt is not None or vdoc.meta_override is not None or vdoc.strip_xmp)
     QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
     try:
-        if locked:                                   # cíl je náš vlastní otevřený (zamčený) soubor
-            tmp = safeio.unique_path(path + ".nove.pdf")
-            vdoc.save_as(tmp)
-            for s in vdoc.sources:
-                s.doc.close()
-            os.replace(tmp, path)
+        if _own_locked(vdoc, path):
+            _write_locked(win, tab, path)
         else:
-            vdoc.save_as(path)
-        check = pymupdf.open(path)                   # kontrola: uložený soubor jde otevřít a má všechny strany
-        ok = True
-        if check.needs_pass:
-            pw = vdoc.saved_password()
-            ok = bool(pw is not None and check.authenticate(pw))
-        if ok and check.page_count != n:
-            check.close()
-            raise OSError("uložený soubor nemá očekávaný počet stran")
-        check.close()
+            vdoc.save_as(path, expect=vdoc.page_count)
+            if reload:
+                win.reload_tab(tab, path)
+            else:
+                win.tab_saved(tab, path)
     except Exception as e:
         QGuiApplication.restoreOverrideCursor()
-        dialogs.error(win, "Uložení se nepodařilo", f"{path}\n\n{e}\n\nOriginál zůstal beze změny.")
-        return False
+        return _save_failed(win, tab, path, e, again)
     QGuiApplication.restoreOverrideCursor()
-    win.reload_tab(tab, path)
     _msg(win, f"Uloženo: {path} ({safeio.human_size(os.path.getsize(path))})", 8000)
     return True
+
+
+def _save_failed(win, tab, path: str, e: Exception, again: bool) -> bool:
+    """Nepovedené uložení: řekne proč, že se nic neztratilo, a nabídne uložit jinam."""
+    if isinstance(e, SavedBeside):
+        dialogs.error(win, "Originál nejde přepsat", f"{path}\n\nSoubor má otevřený jiný program, nebo je jen pro čtení. Originál zůstal "
+                      f"beze změny.\n\nNová verze je uložená vedle jako „{os.path.basename(e.args[0])}“ a okno teď pracuje s ní.")
+        return False
+    why = str(e) or type(e).__name__
+    if isinstance(e, safeio.TargetBusy):
+        why = "Soubor má otevřený jiný program (třeba Acrobat nebo Word), nebo je jen pro čtení."
+    elif isinstance(e, OSError) and e.strerror:
+        why = {13: "Do té složky nejde zapisovat.", 28: "Na disku není místo."}.get(e.errno, e.strerror)
+    text = f"{path}\n\n{why}\n\nOriginál zůstal beze změny a tvoje úpravy jsou dál v okně."
+    beside = safeio.unique_path(path)
+    if not again:
+        dialogs.error(win, "Uložení se nepodařilo", text)
+        return False
+    pick, _ = dialogs.choose(win, "Uložení se nepodařilo", text,
+                             [f"Uložit vedle jako „{os.path.basename(beside)}“", "Vybrat jiné místo…"], cancel="Zpět k dokumentu")
+    if pick is None:
+        return False
+    if pick == 0:
+        return _write(win, tab, beside, again=False)
+    other = dialogs.save_path(win, "Uložit kopii", beside, "pdf")
+    return bool(other) and _write(win, tab, other if other.lower().endswith(".pdf") else other + ".pdf", again=False)
+
+
+def target_ok(win, path: str, what: str = "soubor") -> bool:
+    """Smí se do cesty zapsat výstup příkazu (vytažené strany, text…)? Otevřený dokument se nepřepíše nikdy, jiný existující
+    soubor jen po potvrzení; předchozí verze zůstane jako očíslovaná kopie."""
+    if _open_elsewhere(win, path):
+        dialogs.error(win, "Tenhle soubor je otevřený", f"{path}\n\nDokument otevřený v okně výstupem nepřepíšu. Zvol jiné jméno.")
+        return False
+    if not os.path.exists(path):
+        return True
+    if not dialogs.confirm(win, "Soubor už existuje", f"{path}\n\nPřepsat ho? Dosavadní {what} zůstane vedle jako "
+                           f"„{os.path.basename(safeio.backup_name(path))}“.", "Přepsat", "Storno", danger=True):
+        return False
+    try:
+        safeio.backup(path)
+    except OSError as e:
+        dialogs.error(win, "Zálohu nejde vytvořit", f"{e}\n\nSoubor nepřepisuji.")
+        return False
+    return True
+
+
+def _open_elsewhere(win, path: str, tab=None) -> bool:
+    here = os.path.normcase(os.path.abspath(path))
+    return any(t is not tab and t.path and os.path.normcase(os.path.abspath(t.path)) == here for t in win.all_tabs())
 
 
 def save_copy(win, path: str | None = None) -> bool:
     tab = win.tab()
     if not tab or not _sign_ok(win, tab):
         return False
+    asked = False
     if path is None:
         folder, base = _base(tab)
         default = safeio.copy_name(os.path.join(folder, base + ".pdf"), win.cfg.get("save.suffix")) if tab.path \
             else safeio.unique_path(os.path.join(folder, base + ".pdf"))
-        path, _ = QFileDialog.getSaveFileName(win, "Uložit kopii", default, "PDF (*.pdf)")
+        path = dialogs.save_path(win, "Uložit kopii", default, "pdf")
         if not path:
             return False
+        asked = True                                               # na existující jméno se zeptal už dialog systému
     if not path.lower().endswith(".pdf"):
-        path += ".pdf"
+        path, asked = path + ".pdf", False                         # …ale na jméno s doplněnou příponou ne
     path = os.path.abspath(path)
-    if tab.path and path == os.path.abspath(tab.path):
+    if tab.path and os.path.normcase(path) == os.path.normcase(os.path.abspath(tab.path)):
         return save_over(win, asked=False)
+    if os.path.exists(path):
+        if asked and not _open_elsewhere(win, path, tab):
+            try:
+                safeio.backup(path)                                # přepsaný soubor zůstane vedle jako očíslovaná kopie
+            except OSError as e:
+                dialogs.error(win, "Zálohu nejde vytvořit", f"{e}\n\nSoubor nepřepisuji.")
+                return False
+        elif not target_ok(win, path):
+            return False
     return _write(win, tab, path)
 
 
@@ -114,10 +198,24 @@ def save_over(win, asked: bool = False) -> bool:
         return save_copy(win)
     if not _sign_ok(win, tab):
         return False
-    bak = win.cfg.get("files.backup")
-    done = win.__dict__.setdefault("saved_over", set())       # soubory přepsané v této relaci: záloha originálu už existuje
-    again = os.path.abspath(tab.path) in done
-    if not asked and not again and not dialogs.confirm(
+    foreign = tab.changed_on_disk()                            # soubor mezitím přepsal jiný program
+    if foreign:
+        copy = safeio.copy_name(tab.path, win.cfg.get("save.suffix"))
+        pick, _ = dialogs.choose(
+            win, "Na disku je novější verze",
+            f"„{tab.vdoc.name}“ se od otevření změnil na disku (uložil ho jiný program nebo někdo jiný).\n\n"
+            f"Můžu tvoje úpravy uložit jako kopii vedle, nebo soubor přepsat. Verze, která je teď na disku, pak zůstane jako "
+            f"„{os.path.basename(safeio.backup_name(tab.path))}“.",
+            [f"Uložit jako kopii „{os.path.basename(copy)}“", "Přepsat, cizí verzi zazálohovat"])
+        if pick is None:
+            return False
+        if pick == 0:
+            return _write(win, tab, copy)
+    bak = win.cfg.get("files.backup") or foreign
+    done = win.__dict__.setdefault("saved_over", {})          # soubory přepsané v této relaci: záloha originálu už existuje…
+    key = os.path.abspath(tab.path)
+    again = done.get(key) is not None and done[key] == _stamp(key) and not foreign      # …a na disku je pořád naše verze
+    if not asked and not again and not foreign and not dialogs.confirm(
             win, "Uložit do původního souboru",
             f"Uložit změny do souboru?\n\n{tab.path}\n\n" +
             (f"Původní verzi nejdřív schovám vedle něj jako {os.path.basename(safeio.backup_name(tab.path))}." if bak
@@ -130,9 +228,10 @@ def save_over(win, asked: bool = False) -> bool:
         except OSError as e:
             dialogs.error(win, "Zálohu nejde vytvořit", f"{e}\n\nOriginál nepřepisuji.")
             return False
-    ok = _write(win, tab, tab.path)
-    if ok:
-        done.add(os.path.abspath(tab.path))                     # další Ctrl+S už se neptá ani nezálohuje znovu (D-037)
+    path = tab.path
+    ok = _write(win, tab, path)
+    if ok and win.tab() and win.tab().path == path:
+        done[key] = _stamp(key)                                 # další Ctrl+S už se neptá ani nezálohuje znovu (D-037)
     return ok
 
 
@@ -144,32 +243,51 @@ def merge_new(win, files: list[str] | None = None):
     if not files:
         return None
     v = VDoc()
-    for p in files:
-        _insert_one(win, v, v.page_count, p, False)
+    trouble: list[str] = []
+    done = sum(bool(_insert_one(win, v, v.page_count, p, False, trouble)) for p in files)
+    tab = None
     if v.page_count == 0:
         v.close()
-        return None
-    v._undo.clear()
-    tab = win.add_tab(v)
-    tab.set_organizer(True)
-    win.update_ui()
-    _msg(win, f"Sloučeno {len(files)} souborů, {v.page_count} stran. Pořadí uprav tažením, pak Uložit kopii (F2).", 10000)
+    else:
+        v._undo.clear()
+        tab = win.add_tab(v)
+        tab.set_organizer(True)
+        win.update_ui()
+        _msg(win, f"Sloučeno: {plural(done, 'soubor', 'soubory', 'souborů')}" + (f" z {len(files)}" if done < len(files) else "") +
+             f", {plural(v.page_count)}. Pořadí uprav tažením, pak Uložit kopii (F2).", 10000)
+    _report(win, trouble, done, len(files))
     return tab
 
 
-def _insert_one(win, vdoc, at: int, path: str, fit_a4: bool) -> list[int]:
+def _report(win, trouble: list[str], done: int, total: int) -> None:
+    """Soubory, které se nevložily nebo se vložily z poškozeného originálu: vypsat jmenovitě (nic se nevynechá potichu)."""
+    if trouble:
+        dialogs.error(win, "Zkontroluj vložené soubory", f"Vloženo {done} z {total}.\n\n" + "\n".join(trouble[:12]) +
+                      (f"\n… a dalších {len(trouble) - 12}" if len(trouble) > 12 else ""))
+
+
+def _insert_one(win, vdoc, at: int, path: str, fit_a4: bool, trouble: list[str]) -> list[int]:
+    """Vloží jeden soubor; co se nepovedlo nebo je podezřelé, připíše do `trouble` (ukáže se najednou až na konci)."""
+    name = os.path.basename(path)
     pw, wrong = None, False
     while True:
         try:
-            return vdoc.insert_file(at, path, pw, fit_a4)
+            rows = vdoc.insert_file(at, path, pw, fit_a4)
         except (NeedsPassword, WrongPassword) as e:
             wrong = isinstance(e, WrongPassword)
             pw = win.password_hook(path, wrong) if win.password_hook else win._ask_password(path, wrong)
             if pw is None:
+                trouble.append(f"• {name}: nevložen, je zaheslovaný")
                 return []
+            continue
         except Exception as e:
-            dialogs.error(win, "Soubor nejde vložit", f"{path}\n\n{e}")
+            trouble.append(f"• {name}: nejde otevřít ({e})")
             return []
+        if not rows:
+            trouble.append(f"• {name}: nevložen, soubor je poškozený a nemá žádnou stranu")
+        elif vdoc.sources[vdoc.pages[rows[0]].src].doc.is_repaired:
+            trouble.append(f"• {name}: soubor je poškozený, podařilo se z něj načíst {plural(len(rows))}; zkontroluj, jestli nějaká nechybí")
+        return rows
 
 
 def insert_files(win, files: list[str] | None = None, at: int | None = None, fit_a4: bool | None = None):
@@ -192,11 +310,15 @@ def insert_files(win, files: list[str] | None = None, at: int | None = None, fit
             return None
         fit_a4 = ans["a4"]
     new: list[int] = []
+    trouble: list[str] = []
+    done = 0
     for p in files:
-        rows = _insert_one(win, tab.vdoc, at, p, bool(fit_a4))
+        rows = _insert_one(win, tab.vdoc, at, p, bool(fit_a4), trouble)
         new += rows
         at += len(rows)
+        done += bool(rows)
     if new:
         tab.refresh(new)
         _msg(win, f"Vloženo: {plural(len(new))} (Ctrl+Z vrátí).")
+    _report(win, trouble, done, len(files))
     return new

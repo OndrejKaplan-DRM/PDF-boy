@@ -288,6 +288,8 @@ def update_status(win):
     flags = []
     if vd.dirty:
         flags.append("neuložené změny" if theme.modern() else "ZMĚNĚNO")
+    if vd.dirty and tab.changed_on_disk():
+        flags.append("na disku je novější verze")
     if vd.has_signatures():
         flags.append("podepsáno")
     if src and src.encrypted:

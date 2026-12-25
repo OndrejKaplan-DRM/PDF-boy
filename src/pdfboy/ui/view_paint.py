@@ -92,4 +92,4 @@ class PaintMixin:
         live = getattr(self, "live", None)                         # čtecí rámeček OCR na pozadí (ui/ocr_live.py)
         if live is not None and live.page == i:
             _x, _y, w, h = self._rects[i]
-            live.paint(p, m or self._matrix(i), dx, dy, w, h)
+            live.paint(p, self._shown_matrix(i), dx, dy, w, h)

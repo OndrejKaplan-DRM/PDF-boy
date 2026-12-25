@@ -107,7 +107,7 @@ jobs:
           if grep -q '"win"' out/ocr_stav.txt; then
             python -X utf8 tests/ocr_bench.py --engines tess,win --out out/OCR_MERENI_tess_win.md --json out/ocr_tess_win.json 2>/dev/null || true
           fi
-      - name: sada Boy – vydaný OCR-boy vedle sestavené aplikace (nezávazné; výsledek v out/sada.txt)
+      - name: sada Boy – vydaný OCR-boy vedle sestavené aplikace (nezávazné; repo OCR je od 2026-12-24 soukromé, bez přihlášení se nestáhne)
         shell: bash
         continue-on-error: true
         timeout-minutes: 15

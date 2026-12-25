@@ -373,7 +373,7 @@ def run(app, win, out: str) -> int:
         n = printing.print_to_pdf(tab.vdoc, os.path.join(out, "tisk.pdf"), [0, 1], dpi=100)
         step("tisková cesta (do PDF)", n == 2 and os.path.getsize(os.path.join(out, "tisk.pdf")) > 2000)
         from .core import docinfo
-        sec = dict(docinfo.collect(tab.vdoc.main.doc, tab.path, deep=True))
+        sec = dict(docinfo.collect(tab.vdoc.file_source().doc, tab.path, deep=True))
         step("info okno", sec["Dokument"][1][1] == "7", str(sec["Dokument"][:2]))
         win.cmd.run("view.organizer")
         tab.view.set_zoom(2.0)

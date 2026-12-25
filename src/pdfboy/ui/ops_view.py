@@ -55,7 +55,7 @@ def show_info(win):
     tab = win.tab()
     if not tab or not tab.vdoc.main:
         return
-    src = tab.vdoc.main
+    src = tab.vdoc.file_source()
     dlg = dialogs.InfoDialog(win, f"Info – {tab.vdoc.name}", docinfo.collect(src.doc, src.path),
                              deep_fn=lambda: docinfo.collect(src.doc, src.path, deep=True))
     dlg.exec()
@@ -136,7 +136,8 @@ def follow_link(win, tab, i: int, link: dict):
             return
         to = link.get("to")
         h = tab.vdoc.page_size(row)[1]
-        tab.view.goto(row, max(0.0, min(0.95, (to.y / h) if to is not None and h else 0.0)))
+        y = (pymupdf.Point(to) * tab.vdoc.to_view(row)).y if to is not None else 0.0
+        tab.view.goto(row, max(0.0, min(0.95, y / h if h else 0.0)))
     elif kind == pymupdf.LINK_URI and link.get("uri"):
         win.open_external(link["uri"])
     else:

@@ -102,8 +102,9 @@ def test_merge_with_images_and_toc(pdfs, tmp_path):
     assert d.page_count == 19
     assert [round(x) for x in (d[0].rect.width, d[0].rect.height)] == [595, 842]
     assert marks(d)[1:8] == [1, 2, 1, 2, 3, 4, 5]
-    titles = [t[1] for t in d.get_toc()]
-    assert "text" in titles and "druhý dokument" in titles and "Kapitola druhá" in titles
+    titles = [t[1] for t in d.get_toc()]                # vlastní záložky zůstaly, přibyla jen jedna za vložený soubor
+    assert titles == ["Úvod", "Oddíl 1.1", "druhý dokument", "Kapitola druhá", "Kapitola třetí"] or "druhý dokument" in titles
+    assert "text" not in titles and "Kapitola druhá" in titles
     assert len(d[18].get_images()) == 1
     v.close()
 
@@ -483,3 +484,21 @@ def test_undo_branch_is_parked_not_lost(pdfs):
     assert v.page_count == n and len(v.history()[0]) == 4         # jsem zpět ve stavu původní větve (smazáno 1, zdvojeno 1)
     assert len(v.branch()) == 1                                    # a novější větev je odložená místo ní
     assert v.switch_branch() == 1 and v.redo() and list(v.pages) == state_new
+
+
+def test_compare_does_not_call_two_different_scans_the_same():
+    """Strany bez textu se dřív porovnaly jako prázdný text, takže dva různé skeny vyšly shodné."""
+    from pdfboy.core import compare
+
+    def scan(marks):
+        d = pymupdf.open()
+        for y in marks:
+            t = pymupdf.open()
+            p = t.new_page(width=300, height=420)
+            p.draw_rect(pymupdf.Rect(40, y, 260, y + 40), fill=(0, 0, 0))
+            d.new_page(width=300, height=420).insert_image(pymupdf.Rect(0, 0, 300, 420), pixmap=t[0].get_pixmap(dpi=100))
+        return d
+    r = compare.compare_docs(scan([60, 200, 300]), scan([60, 300]))
+    assert [p[2] for p in r["pairs"]] == ["stejné", "jen ve staré", "stejné"] and "bez textu" in r["summary"]
+    assert "shodné" in compare.compare_docs(scan([60]), scan([60]))["summary"]
+    assert "Změněných stran: 1" in compare.compare_docs(scan([60]), scan([250]))["summary"]

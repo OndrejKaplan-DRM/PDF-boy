@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog
 from ..core import ranges, safeio, tools
 from ..core.vdoc import VDoc
 from . import dialogs
-from .ops import INSERT_FILTER, _base, _msg, plural
+from .ops import INSERT_FILTER, _base, _msg, plural, target_ok
 
 
 def rotate(win, deg: int):
@@ -74,6 +74,10 @@ def extract(win):
         {"key": "remove", "label": "", "kind": "bool", "text": "odebrat tyto strany z dokumentu", "default": False},
         {"key": "open", "label": "", "kind": "bool", "text": "otevřít nový soubor", "default": False}], ok_text="Vytáhnout")
     if not ans or not ans["path"]:
+        return
+    if not ans["path"].lower().endswith(".pdf"):
+        ans["path"] += ".pdf"
+    if not target_ok(win, ans["path"]):
         return
     try:
         idx = ranges.parse(ans["rows"], tab.vdoc.page_count)

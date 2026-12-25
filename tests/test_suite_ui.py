@@ -153,7 +153,7 @@ def test_merge_message_builds_new_document(win, tmp_path):
     win.handle_message(files, merge=True)
     tab = win.tab()
     assert tab.path is None and tab.vdoc.page_count == 4 and tab.organizer()
-    assert "Sloučeno 3 souborů, 4 stran" in win.statusBar().currentMessage()
+    assert "Sloučeno: 3 soubory, 4 strany" in win.statusBar().currentMessage()
     win.handle_message([files[0]])                                                        # bez sloučení se soubor jen otevře
     assert win.tab().path == files[0]
 

@@ -31,6 +31,7 @@ SCHEMA: dict[str, tuple] = {
     "files.mem_limit_mb": (256, "Soubory do této velikosti číst do paměti (nezamykat)", (0, 4096)),
     "files.autoreload": (True, "Znovu načíst soubor změněný na disku", None),
     "files.backup": (True, "Při přepisu originálu nechat předchozí verzi jako očíslovanou kopii (soubor (1).pdf)", None),
+    "files.recovery": (True, "Průběžně schovávat neuložené změny pro případ pádu (složka config/obnova; po uložení se mažou)", None),
     "files.recent_max": (30, "Počet pamatovaných souborů", (0, 200)),
     "files.drop_many": ("zeptat", "Když přetáhnu do okna víc souborů najednou (PDF a obrázky)", ["zeptat", "sloucit", "zvlast"]),
     "convert.open": (True, "Po převodu otevřít výsledek ve Wordu a Excelu (aplikací, která má v systému .docx a .xlsx)", None),
@@ -61,7 +62,13 @@ class Config:
             with open(path, encoding="utf-8") as f:
                 data = json.load(f)
             return data if isinstance(data, dict) else {}
-        except (OSError, ValueError):
+        except ValueError:                                         # poškozený soubor nepřepsat: odložit ho vedle
+            try:
+                os.replace(path, os.path.splitext(path)[0] + ".vadny.json")
+            except OSError:
+                pass
+            return {}
+        except OSError:
             return {}
 
     def load(self):

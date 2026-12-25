@@ -1,9 +1,14 @@
-"""Bezpečný zápis: nejdřív dočasný soubor vedle cíle, pak přejmenování; záloha originálu."""
+"""Bezpečný zápis: dočasný soubor vedle cíle → na disk → ověření → teprve pak výměna; záloha originálu."""
 from __future__ import annotations
 
 import os
 import re
 import shutil
+import time
+
+
+class TargetBusy(OSError):
+    """Cílový soubor drží jiný program (nebo je jen pro čtení), takže ho nejde vyměnit. Nic se nezměnilo."""
 
 
 def unique_path(path: str) -> str:
@@ -49,8 +54,31 @@ def backup(path: str) -> str | None:
     return bak
 
 
-def atomic_write(path: str, write_fn) -> None:
-    """write_fn(tmp_path) zapíše soubor; teprve hotový se přejmenuje na cíl."""
+def _to_disk(path: str) -> None:
+    """Obsah souboru opravdu na disk, ne jen do paměti systému (výpadek proudu hned po uložení)."""
+    try:
+        with open(path, "r+b") as f:
+            os.fsync(f.fileno())
+    except OSError:
+        pass                                                       # některé síťové disky fsync neumí; zápis tím není horší
+
+
+def swap(tmp: str, path: str, tries: int = 6, pause_s: float = 0.15) -> None:
+    """Vymění hotový soubor za cíl. Antivir nebo indexace drží čerstvý soubor jen chvilku, proto několik pokusů;
+    když ho drží jiný program (Acrobat, Word), vyhodí TargetBusy a cíl zůstane, jak byl."""
+    for k in range(tries):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError as e:
+            if k == tries - 1:
+                raise TargetBusy("Soubor drží jiný program, nebo je jen pro čtení.") from e
+            time.sleep(pause_s)
+
+
+def atomic_write(path: str, write_fn, verify=None) -> None:
+    """write_fn(tmp_path) zapíše soubor vedle cíle; verify(tmp_path) ho zkontroluje (vyhodí výjimku, když nesedí) a teprve
+    ověřený soubor vystřídá cíl. Ať selže cokoli, cíl zůstane beze změny."""
     folder = os.path.dirname(os.path.abspath(path))
     os.makedirs(folder, exist_ok=True)
     tmp = os.path.join(folder, f".~{os.path.basename(path)}.{os.getpid()}.tmp")
@@ -58,7 +86,13 @@ def atomic_write(path: str, write_fn) -> None:
         write_fn(tmp)
         if not os.path.isfile(tmp) or os.path.getsize(tmp) == 0:
             raise OSError("zápis nevytvořil žádná data")
-        os.replace(tmp, path)
+        _to_disk(tmp)
+        if verify is not None:
+            verify(tmp)
+        size = os.path.getsize(tmp)
+        swap(tmp, path)
+        if os.path.getsize(path) != size:                          # síťový disk: výměna prošla, ale data ne
+            raise OSError("soubor na disku má po uložení jinou velikost, než jakou měl zapsaný soubor")
     finally:
         if os.path.exists(tmp):
             try:

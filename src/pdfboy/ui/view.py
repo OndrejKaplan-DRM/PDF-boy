@@ -326,6 +326,12 @@ class PageView(InputMixin, TextMixin, PaintMixin, QAbstractScrollArea):
 
     # ---------- převody souřadnic ----------
     def _matrix(self, i: int) -> pymupdf.Matrix:
+        """Souřadnice textu a poznámek (strana bez otočení) → pixely strany na obrazovce."""
+        s = self.scale()
+        return self.vdoc.to_view(i) * pymupdf.Matrix(s, s)
+
+    def _shown_matrix(self, i: int) -> pymupdf.Matrix:
+        """Souřadnice zobrazené strany (s otočením uloženým v souboru; tak je hlásí OCR) → pixely strany na obrazovce."""
         ref = self.vdoc.pages[i]
         w, h = self.vdoc.page_size(i)
         if ref.rot in (90, 270):

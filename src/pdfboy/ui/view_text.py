@@ -36,7 +36,8 @@ class TextMixin:
         ln = self._links.get(key)
         if ln is None:
             try:
-                ln = self.vdoc.load(i).get_links()
+                page = self.vdoc.load(i)
+                ln = [dict(x, **{"from": (pymupdf.Rect(x["from"]) * page.derotation_matrix).normalize()}) for x in page.get_links()]
             except Exception:
                 ln = []
             self._links[key] = ln
@@ -50,13 +51,14 @@ class TextMixin:
 
     def _word_at(self, i: int, pt: pymupdf.Point, nearest: bool = False) -> int:
         best, bestd = -1, 1e18
+        side = nearest and self.vdoc.turn(i) in (90, 270)           # na otočené straně běží řádky v souřadnicích strany svisle
         for k, w in enumerate(self.words(i)):
             if w[0] <= pt.x <= w[2] and w[1] <= pt.y <= w[3]:
                 return k
             if nearest:
                 dy = max(w[1] - pt.y, 0, pt.y - w[3])
                 dx = max(w[0] - pt.x, 0, pt.x - w[2])
-                dist = dy * 4 + dx
+                dist = dx * 4 + dy if side else dy * 4 + dx
                 if dist < bestd:
                     best, bestd = k, dist
         return best if nearest else -1

@@ -18,6 +18,7 @@ class DocTab(QWidget):
         self.win = win
         self.vdoc = vdoc
         self.mtime = vdoc.main.mtime if vdoc.main else 0.0
+        self.told_mtime = 0.0                    # o které cizí verzi na disku už okno řeklo
         self.tool_name: str | None = None        # zapnutý nástroj poznámek (psací stroj, začernění…)
         self.image_path = ""
         self.view = PageView(win.renderer)
@@ -112,10 +113,19 @@ class DocTab(QWidget):
         self.view.goto(int(st.get("page", 0)), float(st.get("fy", 0.0)), record=False)
 
     def changed_on_disk(self) -> bool:
+        """Soubor na disku už není ten, který je v okně (přepsal ho jiný program). Platí, dokud se nenačte nebo neuloží."""
         try:
             return bool(self.path) and os.path.getmtime(self.path) != self.mtime
         except OSError:
             return False
+
+    def saved(self, path: str):
+        """Dokument je uložený v `path`: záložka jede dál i s historií kroků, jen už nemá co ukládat."""
+        st = os.stat(path)
+        self.vdoc.path, self.mtime = path, st.st_mtime
+        if self.vdoc.main:
+            self.vdoc.main.size = st.st_size
+        self.vdoc.mark_clean()
 
     def dispose(self):
         self.grid_model.detach()

@@ -8,17 +8,11 @@ import pymupdf
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 
+from ..core.vdoc import page_matrix
+
 TILE = 1024                       # hrana dlaždice v pixelech obrazovky
 SEPIA = (0x3C2814, 0xF4ECD8)      # barva „černé“ a „bílé“ v sépiovém režimu
 PAPER = {"normal": 0xFFFFFF, "sepia": 0xF4ECD8, "dark": 0x000000}
-
-
-def page_matrix(w_pt: float, h_pt: float, rot: int, scale: float) -> pymupdf.Matrix:
-    """Bod stránky (v bodech, před přidaným otočením) → pixel stránky na obrazovce (počátek vlevo nahoře)."""
-    m = pymupdf.Matrix(scale, scale).prerotate(rot)
-    b = pymupdf.Rect(0, 0, w_pt, h_pt) * m
-    m.e, m.f = -b.x0, -b.y0
-    return m
 
 
 def to_qpixmap(pix: pymupdf.Pixmap, mode: str = "normal") -> QPixmap:

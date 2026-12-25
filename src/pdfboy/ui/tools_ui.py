@@ -310,11 +310,12 @@ def compare(win, other: str | None = None):
         return None
     QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
     try:
-        result = ccompare.compare_docs(tab.vdoc.main.doc, vd.main.doc)
+        mine = tab.vdoc.as_shown()
+        result = ccompare.compare_docs(mine, vd.main.doc)
     finally:
         QGuiApplication.restoreOverrideCursor()
     if dialogs.confirm_hook is None:
-        CompareDialog(win, tab.vdoc.main.doc, vd.main.doc, (tab.vdoc.name, os.path.basename(other)), result).exec()
+        CompareDialog(win, mine, vd.main.doc, (tab.vdoc.name, os.path.basename(other)), result).exec()
     vd.close()
     _msg(win, result["summary"])
     return result

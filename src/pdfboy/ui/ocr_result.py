@@ -184,6 +184,7 @@ class ResultDialog(QDialog):
             return
         self.win.tabs.setCurrentIndex(idx)
         if rect:
-            self.tab.view.show_rect(page, pymupdf.Rect(rect))
+            shown = pymupdf.Rect(rect)                             # místa hlásí OCR na zobrazené straně
+            self.tab.view.show_rect(page, (shown * self.tab.vdoc.load(page).derotation_matrix).normalize())
         else:
             self.tab.view.goto(page)

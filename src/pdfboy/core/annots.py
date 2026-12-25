@@ -1,7 +1,7 @@
 """Poznámky do dokumentu: zvýraznění, psací stroj, komentář, obrázek (podpis, razítko), začernění.
 
-Každá úprava je objekt Edit s apply/revert, takže jde vrátit krokem zpět. Zapisuje se do zdrojového
-dokumentu v paměti; na disk se dostane až uložením. Začernění se jen označí – obsah se nevratně
+Každá úprava jde vrátit krokem zpět (core/snap.py). Zapisuje se do zdrojového dokumentu v paměti;
+na disk se dostane až uložením. Začernění se jen označí – obsah se nevratně
 odstraní při sestavení ukládané kopie (finalize_redactions)."""
 from __future__ import annotations
 
@@ -9,56 +9,56 @@ import random
 
 import pymupdf
 
+from . import look, snap
+
 COLORS = {"žlutá": (1, 0.92, 0.23), "zelená": (0.55, 0.93, 0.55), "růžová": (1, 0.6, 0.8), "modrá": (0.55, 0.8, 1)}
 KINDS = {"highlight": "Zvýraznění", "underline": "Podtržení", "strikeout": "Přeškrtnutí"}
 
 
-class Edit:
-    """Jedna vratná úprava poznámek na stránce zdroje."""
-
-    def __init__(self, label: str, src: int, index: int, make):
-        self.label, self.src, self.index, self._make = label, src, index, make
-        self.xref = 0
-
-    def apply(self, vdoc):
-        source = vdoc.sources[self.src]
-        annot = self._make(source.doc[self.index])
-        self.xref = annot.xref
-        _touch(source)
-
-    def revert(self, vdoc):
-        source = vdoc.sources[self.src]
-        page = source.doc[self.index]
-        for a in page.annots():
-            if a.xref == self.xref:
-                page.delete_annot(a)
-                break
-        _touch(source)
+def _add(vdoc, row: int, label: str, make) -> snap.PageEdit:
+    """Přidá na stranu poznámku, kterou vyrobí make(page); vrací provedenou úpravu (s číslem objektu poznámky)."""
+    with snap.edit(vdoc, label, [row], content=False) as ed:
+        for page in ed.pages():
+            annot = make(page)
+            xref = annot.xref
+    ed.result.xref = xref
+    return ed.result
 
 
-def _touch(source):
-    source.modified = True
-    source.ver = getattr(source, "ver", 0) + 1
+def _upright(page, rects: list, fallback: int) -> list[pymupdf.Matrix]:
+    """Pro každý obdélník textu matice, po které jeho řádek běží zleva doprava (text na straně může stát i svisle nebo
+    vzhůru nohama: otočený sken, popisek na boku). Bez textu platí otočení strany."""
+    found: list[tuple[pymupdf.Rect, int]] = []
+    try:
+        for block in page.get_text("dict", flags=0)["blocks"]:
+            for ln in block.get("lines", ()):
+                dx, dy = ln["dir"]
+                found.append((pymupdf.Rect(ln["bbox"]), (0 if dx > 0 else 180) if abs(dx) >= abs(dy) else (90 if dy < 0 else 270)))
+    except Exception:
+        pass
+    out = []
+    for r in rects:
+        turn = max(((abs(box & r), t) for box, t in found if not (box & r).is_empty), default=(0, fallback))[1]
+        out.append(pymupdf.Matrix(1, 1).prerotate(turn))
+    return out
 
 
-def _do(vdoc, edit: Edit) -> Edit:
-    edit.apply(vdoc)
-    vdoc.push_edit(edit)
-    return edit
-
-
-def _marker(page, rects: list, color):
+def _marker(page, rects: list, color, frames: list):
     """Zvýraznění jako od skutečné fixy: tah po každém řádku se zaoblenými konci, lehce nakřivo, nestejně dlouhý
-    a pokaždé jinak sytý. Nepravidelnost se odvozuje z polohy, takže krok zpět a znovu dá stejný tah."""
-    rects = [pymupdf.Rect(r) for r in rects if pymupdf.Rect(r).width > 1]
+    a pokaždé jinak sytý. Nepravidelnost se odvozuje z polohy, takže krok zpět a znovu dá stejný tah.
+    `frames` narovnají řádek (viz _upright), takže tah vede podél textu i na otočené straně."""
+    pairs = [((pymupdf.Rect(r) * m).normalize(), ~m) for r, m in zip(rects, frames)]
+    pairs = [(r, back) for r, back in pairs if r.width > 1]
+    rects = [r for r, _b in pairs]
     rnd = random.Random(int(sum(r.x0 * 7 + r.y0 * 13 for r in rects)))
     strokes = []
-    for r in rects:
+    for r, back in pairs:
         h, y = r.height, (r.y0 + r.y1) / 2
         n = max(2, int(r.width / 60))
         tilt = rnd.uniform(-0.04, 0.04) * h
-        strokes.append([(r.x0 + 0.25 * h + (r.width - 0.5 * h) * k / n + (rnd.uniform(-1.5, 1.5) if 0 < k < n else rnd.uniform(-2.5, 2.5)),
-                         y + tilt * (2 * k / n - 1) + rnd.uniform(-0.05, 0.05) * h) for k in range(n + 1)])
+        line = [(r.x0 + 0.25 * h + (r.width - 0.5 * h) * k / n + (rnd.uniform(-1.5, 1.5) if 0 < k < n else rnd.uniform(-2.5, 2.5)),
+                         y + tilt * (2 * k / n - 1) + rnd.uniform(-0.05, 0.05) * h) for k in range(n + 1)]
+        strokes.append([tuple(pymupdf.Point(pt) * back) for pt in line])
     a = page.add_ink_annot(strokes)
     a.set_border(width=sum(r.height for r in rects) / len(rects) * rnd.uniform(0.80, 0.92))
     a.set_colors(stroke=color)
@@ -69,15 +69,14 @@ def _marker(page, rects: list, color):
 
 
 def markup(vdoc, row: int, rects: list, kind: str = "highlight", color=COLORS["žlutá"], content: str = "",
-           style: str = "rovné") -> Edit:
+           style: str = "rovné") -> snap.PageEdit:
     """Zvýraznění / podtržení / přeškrtnutí obdélníků textu (souřadnice stránky), volitelně s komentářem.
     style: „fixa“ (tah jako od zvýrazňovače) nebo „rovné“ (běžné zvýraznění PDF)."""
-    ref = vdoc.pages[row]
-    quads = [pymupdf.Rect(r).quad for r in rects]
-
     def make(page):
+        frames = _upright(page, rects, vdoc.turn(row))
+        quads = [(pymupdf.Rect(r) * m).normalize().quad * ~m for r, m in zip(rects, frames)]      # rohy podle směru textu
         if kind == "highlight" and style == "fixa" and rects:
-            a = _marker(page, rects, color)
+            a = _marker(page, rects, color, frames)
         else:
             fn = {"highlight": page.add_highlight_annot, "underline": page.add_underline_annot,
                   "strikeout": page.add_strikeout_annot}[kind]
@@ -88,84 +87,80 @@ def markup(vdoc, row: int, rects: list, kind: str = "highlight", color=COLORS["�
             a.set_info(content=content)
         a.update()
         return a
-    return _do(vdoc, Edit(KINDS[kind], ref.src, ref.index, make))
+    return _add(vdoc, row, KINDS[kind], make)
 
 
-def typewriter(vdoc, row: int, point, text: str, fontsize: float = 11, color=(0, 0, 0)) -> Edit:
-    """Text psaný přímo na stránku (vyplnění formuláře, který není formulář)."""
-    ref = vdoc.pages[row]
+def typewriter(vdoc, row: int, point, text: str, fontsize: float = 11, color=(0, 0, 0)) -> snap.PageEdit:
+    """Text psaný přímo na stránku (vyplnění formuláře, který není formulář). Stojí rovně tak, jak je strana vidět,
+    a vejde se na ni: u pravého okraje se zalomí, u dolního posune nahoru."""
+    view, turn = vdoc.to_view(row), vdoc.turn(row)
+    pw, ph = vdoc.page_size(row)
+    at = pymupdf.Point(point) * view                               # místo kliknutí je účaří prvního řádku
     lines = text.split("\n")
-    width = max(pymupdf.get_text_length(ln, "helv", fontsize) for ln in lines) * 1.12 + 8
-    height = len(lines) * fontsize * 1.35 + 6
-    rect = pymupdf.Rect(point.x, point.y - fontsize, point.x + width, point.y - fontsize + height)
-
-    def make(page):
-        r = rect & page.rect if not (rect & page.rect).is_empty else rect
-        a = page.add_freetext_annot(r, text, fontsize=fontsize, fontname="helv", text_color=color, rotate=page.rotation)
-        a.update()
-        return a
-    return _do(vdoc, Edit("Text na stránku", ref.src, ref.index, make))
+    if at.x + look.box_for(lines, fontsize)[0] > pw - 2:           # nevejde se na šířku: zalomit, případně začít víc vlevo
+        room = max(pw - 2 - at.x, min(160.0, pw - 8))
+        lines = look.wrap(text, fontsize, room - 4)
+    w, h = look.box_for(lines, fontsize)
+    x = max(2.0, min(at.x - 2, pw - 2 - w))
+    y = max(2.0, min(at.y - fontsize * 1.05 - 2, ph - 2 - h))
+    return _add(vdoc, row, "Text na stránku",
+                lambda page: _text_box(page, (x, y, x + w, y + h), lines, text, fontsize, color, view, turn))
 
 
-def note(vdoc, row: int, point, text: str) -> Edit:
-    ref = vdoc.pages[row]
+def _text_box(page, box, lines: list[str], text: str, size: float, color, view: pymupdf.Matrix, turn: int):
+    """Textová poznámka s vlastním vzhledem; `box` je v souřadnicích zobrazené strany."""
+    shown = pymupdf.Rect(box)
+    a = page.add_freetext_annot((shown * ~view).normalize(), text, fontsize=size, fontname="helv", text_color=color, rotate=turn)
+    a.set_info(content=text)
+    a.update()
+    cv = look.Canvas(page.parent, shown.width, shown.height)
+    look.paragraph(cv, lines, size, color)
+    look.set_look(page.parent, a.xref, cv.form(turn))
+    return a
+
+
+def note(vdoc, row: int, point, text: str) -> snap.PageEdit:
 
     def make(page):
         a = page.add_text_annot(pymupdf.Point(point), text, icon="Comment")
         a.update()
         return a
-    return _do(vdoc, Edit("Komentář", ref.src, ref.index, make))
+    return _add(vdoc, row, "Komentář", make)
 
 
-def image(vdoc, row: int, rect, path: str) -> Edit:
-    """Obrázek (podpis, razítko) jako razítková poznámka – jde přesunout, smazat i vrátit."""
-    ref = vdoc.pages[row]
+def image(vdoc, row: int, rect, path: str) -> snap.PageEdit:
+    """Obrázek (podpis, razítko) jako razítková poznámka – jde přesunout, smazat i vrátit. Stojí rovně tak, jak je strana vidět."""
     pix = pymupdf.Pixmap(path)
-    box = pymupdf.Rect(rect)
+    view, turn = vdoc.to_view(row), vdoc.turn(row)
+    box = (pymupdf.Rect(rect) * view).normalize()
     if box.width > 0 and box.height > 0 and pix.width and pix.height:          # zachovat poměr stran obrázku
         k = min(box.width / pix.width, box.height / pix.height)
         cx, cy = (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2
         box = pymupdf.Rect(cx - pix.width * k / 2, cy - pix.height * k / 2, cx + pix.width * k / 2, cy + pix.height * k / 2)
 
     def make(page):
-        a = page.add_stamp_annot(box, stamp=pix)
+        a = page.add_stamp_annot((box * ~view).normalize(), stamp=pix)
+        a.set_info(content="")
         a.update()
+        a.set_rect((box * ~view).normalize())                      # razítko si PyMuPDF zmenší podle neotočeného obrázku
+        doc = page.parent
+        old = int(doc.xref_get_key(a.xref, "AP/N")[1].split()[0])
+        cv = look.Canvas(doc, box.width, box.height)
+        cv.picture(int(doc.xref_get_key(old, "Resources/XObject/I")[1].split()[0]))
+        look.set_look(doc, a.xref, cv.form(turn))
         return a
-    return _do(vdoc, Edit("Vložení obrázku", ref.src, ref.index, make))
+    return _add(vdoc, row, "Vložení obrázku", make)
 
 
-def redact_mark(vdoc, row: int, rects: list) -> Edit:
+def redact_mark(vdoc, row: int, rects: list) -> snap.PageEdit | None:
     """Označí oblasti k začernění (zatím jen značka; obsah se odstraní při uložení)."""
-    ref = vdoc.pages[row]
     boxes = [pymupdf.Rect(r) for r in rects]
-
-    def make(page):
-        first = None
-        for b in boxes:
-            a = page.add_redact_annot(b.quad, fill=(0, 0, 0), cross_out=False)
-            a.update()
-            first = first or a
-        return first
-
-    class RedactEdit(Edit):
-        def apply(self, vd):
-            source = vd.sources[self.src]
-            page = source.doc[self.index]
-            before = {a.xref for a in page.annots()}
-            self._make(page)
-            self.xrefs = [a.xref for a in page.annots() if a.xref not in before]
-            _touch(source)
-            vd.redact_pending += len(self.xrefs)
-
-        def revert(self, vd):
-            source = vd.sources[self.src]
-            page = source.doc[self.index]
-            for a in list(page.annots()):
-                if a.xref in self.xrefs:
-                    page.delete_annot(a)
-            _touch(source)
-            vd.redact_pending -= len(self.xrefs)
-    return _do(vdoc, RedactEdit("Označení k začernění", ref.src, ref.index, make))
+    with snap.edit(vdoc, "Označení k začernění", [row], content=False) as ed:
+        for page in ed.pages():
+            for b in boxes:
+                page.add_redact_annot(b.quad, fill=(0, 0, 0), cross_out=False).update()
+        ed.redact = len(boxes)
+    return ed.result
 
 
 def finalize_redactions(doc: pymupdf.Document) -> int:
@@ -216,20 +211,21 @@ def annot_at(vdoc, row: int, point) -> dict | None:
 
 
 def delete_annot(vdoc, row: int, xref: int) -> bool:
-    ref = vdoc.pages[row]
-    source = vdoc.sources[ref.src]
-    page = source.doc[ref.index]
-    for a in page.annots():
-        if a.xref == xref:
-            if a.type[0] == pymupdf.PDF_ANNOT_REDACT:
-                vdoc.redact_pending = max(0, vdoc.redact_pending - 1)
-            page.delete_annot(a)
-            _touch(source)
-            return True
-    return False
+    """Smaže poznámku; jde vrátit krokem zpět, i když byla v souboru už před otevřením."""
+    with snap.edit(vdoc, "Smazání poznámky", [row], content=False) as ed:
+        for page in ed.pages():
+            for a in page.annots():
+                if a.xref == xref:
+                    ed.redact = -1 if a.type[0] == pymupdf.PDF_ANNOT_REDACT and vdoc.redact_pending else 0
+                    page.delete_annot(a)
+                    break
+    return ed.result is not None
 
 
 # ---------- formuláře ----------
+TEXT_FIELDS = (pymupdf.PDF_WIDGET_TYPE_TEXT, pymupdf.PDF_WIDGET_TYPE_COMBOBOX)
+
+
 def form_fields(vdoc) -> list[dict]:
     out = []
     for row in range(vdoc.page_count):
@@ -246,22 +242,20 @@ def form_fields(vdoc) -> list[dict]:
 
 
 def set_fields(vdoc, values: dict) -> int:
-    """values: {(řádek, xref): hodnota}. Vrací počet změněných polí."""
+    """values: {(řádek, xref): hodnota}. Vrací počet změněných polí; celé vyplnění je jeden krok zpět."""
     changed = 0
-    for row in sorted({k[0] for k in values}):
-        ref = vdoc.pages[row]
-        source = vdoc.sources[ref.src]
-        page = source.doc[ref.index]
-        for w in page.widgets():
-            key = (row, w.xref)
-            if key not in values:
-                continue
-            new = values[key]
-            if w.field_type == pymupdf.PDF_WIDGET_TYPE_CHECKBOX:
-                new = bool(new) if not isinstance(new, str) else new.strip().lower() in ("1", "ano", "true", "yes", "x")
-            if w.field_value != new:
-                w.field_value = new
-                w.update()
-                changed += 1
-                _touch(source)
+    with snap.edit(vdoc, "Vyplnění formuláře", sorted({k[0] for k in values}), content=False) as ed:
+        for row, page in ed.rows():
+            for w in page.widgets():
+                if (row, w.xref) not in values:
+                    continue
+                new = values[(row, w.xref)]
+                if w.field_type == pymupdf.PDF_WIDGET_TYPE_CHECKBOX:
+                    new = bool(new) if not isinstance(new, str) else new.strip().lower() in ("1", "ano", "true", "yes", "x")
+                if w.field_value != new:
+                    w.field_value = new
+                    w.update()
+                    if w.field_type in TEXT_FIELDS and isinstance(new, str) and look.needs_own(new):
+                        look.set_look(page.parent, w.xref, look.text_field(page.parent, w, new))
+                    changed += 1
     return changed

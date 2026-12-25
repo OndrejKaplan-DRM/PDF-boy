@@ -170,6 +170,15 @@ def clip(win) -> dict | None:
     return c
 
 
+def forget_clip(win) -> None:
+    """Okno se zavírá: strany z paměti pustit a ze schránky vzít naši značku (bez okna k ničemu není; kdyby v ní zůstala,
+    Qt by po ní při ukončení programu sáhlo a proces by spadl)."""
+    c = getattr(win, "page_clip", None)
+    if c and _marked(c):
+        QGuiApplication.clipboard().clear()
+    win.page_clip = None
+
+
 def paste_pages(win) -> list[int]:
     """Vloží zkopírované strany za označené (nebo za aktuální) stranu; bez otevřeného dokumentu z nich udělá nový."""
     c = clip(win)

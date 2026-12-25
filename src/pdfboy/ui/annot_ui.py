@@ -271,10 +271,10 @@ def fill_form(win, values: dict | None = None):
 # ---------- podpisy ----------
 def verify_signatures(win):
     tab = win.tab()
-    src = tab.vdoc.main if tab else None
-    if not src:
+    if not tab or not tab.vdoc.main:
         return None
     try:
+        src = tab.vdoc.file_source()                               # podpis platí pro soubor na disku, ne pro rozdělanou práci
         data = src.data if src.data is not None else open(src.path, "rb").read()
         results = sigs.verify(src.doc, data)
     except Exception as e:
