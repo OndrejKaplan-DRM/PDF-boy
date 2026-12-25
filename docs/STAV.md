@@ -88,9 +88,9 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 22:40 UTC:** ve Windows ověřená je 0.19.5 (`9a5292c`). Rozdělaná **0.20.0**: kopírování poznámek (D-128),
-   text z míst k začernění jde do schránky jako █ (D-129), a oprava začernění na stranách, které mají v souboru jinou jednotku
-   (`UserUnit`) a uložené otočení: začerní se vedle a údaj zůstane čitelný (poslední známý únik, platí i v 0.19.5).
+0a. **Stav k 2026-12-25 22:40 UTC:** ve Windows ověřená je 0.19.5 (`9a5292c`). Hotová a zkoušená **0.20.0**: kopírování poznámek
+   (D-128), text z míst k začernění jde do schránky jako █ (D-129) a strany s jinou jednotkou (`UserUnit`, D-130; do 0.19.5 se na
+   takové straně otočené v souboru začernilo vedle a údaj zůstal čitelný). Jiný únik začernění už znám není.
    Známé a neopravené: soubor otevřený přes symbolický odkaz se bere jako jiný a uložení odkaz nahradí souborem; tmavé čtení přepnuté
    klávesou platí jen pro jedno okno, po příštím spuštění pro všechna; nepojmenovaný dokument z druhého okna se po obnově vrátí do prvního.
 0b. Návrh 12 vlákna rešerše (kopírování poznámky a razítka mezi soubory) je převzatý do 0.20.0.

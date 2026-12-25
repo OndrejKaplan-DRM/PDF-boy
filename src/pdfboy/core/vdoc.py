@@ -13,6 +13,7 @@ from typing import Iterable, NamedTuple
 import pymupdf
 
 from . import assemble, catalog, owners, pagetree, safeio, steady
+from . import paper  # noqa: F401 – při načtení opraví v PyMuPDF matice stran s vlastní jednotkou
 from .savecheck import ink, verify_saved
 from .source import COPY, IMAGE_EXT, NeedsPassword, Source, WrongPassword, file_ext, image_to_pdf, is_encrypted  # noqa: F401 – berou se odsud
 

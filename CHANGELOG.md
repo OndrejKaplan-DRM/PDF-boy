@@ -1,6 +1,13 @@
 # Změny
 
-## 0.20.0 – 2026-12-26 (podpis, razítko nebo komentář jde kopírovat; označená místa jdou do schránky začerněná)
+## 0.20.0 – 2026-12-26 (začernění na velkých výkresech, kopírování podpisu a razítka, začerněná schránka)
+
+**Začernění sedí i na stranách s vlastní jednotkou.** PDF může mít strany zapsané v jiné jednotce než ostatní soubory, typicky velké
+výkresy a výstup některých tiskáren. Když byla taková strana v souboru zároveň otočená, černá plocha padla vedle, slovo zůstalo čitelné
+a program ohlásil, že je uloženo. Stejně vedle tam šel ořez, poznámky, dopsaný text i oprava textu. Teď všechny úpravy dopadnou na místo,
+kde je vidíš. **Koho se to týká:** všech starších verzí a jen stran s jinou jednotkou a otočením uloženým v souboru (z 384 veřejných PDF
+měla jinou jednotku dvě, otočené nebylo ani jedno). Pozná se to snadno: začerněný výkres otevři a podívej se, jestli černá plocha leží na
+tom, co jsi označil. Když ne, začerni ho znovu z originálu.
 
 **Ctrl+C a Ctrl+V na poznámce.** Klikni na podpis, razítko, komentář, text, kresbu nebo značku začernění, Ctrl+C, a na jiné straně, v jiném
 dokumentu nebo v jiném okně Ctrl+V. Vloží se na totéž místo strany; z nabídky pod pravým tlačítkem tam, kam klikneš. Když v organizéru

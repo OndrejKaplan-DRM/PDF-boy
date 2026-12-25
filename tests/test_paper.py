@@ -1,10 +1,13 @@
 """Strana, která nezačíná v rohu listu (ořez), a k tomu otočená: pruh začernění, posunutý podpis, razítko, opravené slovo
-i vrstva po čtení musí padnout tam, kde je uživatel vidí (D-089). Míří se body zobrazené strany, měří se hotový obrázek."""
+i vrstva po čtení musí padnout tam, kde je uživatel vidí (D-089). Míří se body zobrazené strany, měří se hotový obrázek.
+
+Totéž platí pro strany s vlastní jednotkou (UserUnit, D-130)."""
 from types import SimpleNamespace
 
 import pymupdf
 import pytest
 
+from all_edits import EDITS, SECRET, in_units, make, word
 from pdfboy.core import annots, edits, ocrboy_out, redact, retype
 from pdfboy.core.ocr_common import strip_text
 from pdfboy.core.vdoc import VDoc
@@ -108,3 +111,52 @@ def test_big_area_is_removed_in_one_sweep(monkeypatch):
     monkeypatch.setattr(pymupdf.Page, "add_redact_annot", lambda page, *a, **k: marks.append(1) or add(page, *a, **k))
     assert redact.finalize_redactions(d) == 1
     assert len(marks) == 2 and d[0].get_text().strip() == ""
+
+
+# ---------- strany s vlastní jednotkou ----------
+def edited(raw, name, path):
+    """Uložený dokument po jedné úpravě: jestli v něm je a co je kde vidět. Lísteček poznámky má všude svou velikost, proto se neměří."""
+    do, there = EDITS[name]
+    v = VDoc()
+    v.insert_bytes(0, raw, "smlouva.pdf", "Otevření")
+    do(v)
+    v.save_as(str(path))
+    v.close()
+    doc, boxes, shots = pymupdf.open(path), [], []
+    done = there(doc)
+    for page in doc:
+        found = [(a.type[1], a.rect) for a in page.annots()]
+        boxes += [("strana", page.rect), *((w[4], w[:4]) for w in page.get_text("words")), *(("odkaz", ln["from"]) for ln in page.get_links())]
+        boxes += [f for f in found if f[0] != "Text"]
+        shots.append(None if any(kind == "Text" for kind, _r in found) else page.get_pixmap(dpi=72))
+    return done, [b[0] for b in boxes], [tuple(b[1]) for b in boxes], shots
+
+
+def off(a, b) -> int:
+    """Kolik bodů dvou obrázků se výrazně liší."""
+    assert (a is None) == (b is None)
+    return sum(abs(x - y) > 120 for x, y in zip(a.samples[::3], b.samples[::3], strict=True)) if a else 0
+
+
+@pytest.mark.parametrize("name", EDITS)
+def test_edit_lands_the_same_on_a_page_with_its_own_unit(tmp_path, name):
+    turn, raw = list(EDITS).index(name) % 4 * 90, open(make(tmp_path / "a.pdf", whole=True), "rb").read()
+    done, what, where, shots = edited(in_units(raw, 1, turn), name, tmp_path / "b.pdf")
+    done2, what2, where2, shots2 = edited(in_units(raw, 2, turn), name, tmp_path / "c.pdf")
+    assert done == done2 and what == what2 and all(near(a, b) for a, b in zip(where, where2))
+    if name != "formulář":                                          # text v poli odsazuje od rámečku prohlížeč, v jednotkách strany
+        assert max(off(a, b) for a, b in zip(shots, shots2, strict=True)) < 60
+
+
+@pytest.mark.parametrize("unit", [0.5, 10])
+@pytest.mark.parametrize("turn", [0, 90, 180, 270])
+def test_marked_word_leaves_a_page_with_its_own_unit(tmp_path, turn, unit):
+    """Na otočené straně padla značka vedle, slovo v souboru zůstalo a program ohlásil uloženo."""
+    raw = open(make(tmp_path / "a.pdf", whole=True), "rb").read()
+    v = VDoc()
+    v.insert_bytes(0, in_units(raw, unit, turn), "vykres.pdf", "Otevření")
+    annots.redact_mark(v, 0, [word(v, 0, SECRET)])
+    v.save_as(str(tmp_path / "b.pdf"))
+    v.close()
+    page = pymupdf.open(tmp_path / "b.pdf")[0]
+    assert SECRET not in page.get_text() and "Smlouva strana 1" in page.get_text()

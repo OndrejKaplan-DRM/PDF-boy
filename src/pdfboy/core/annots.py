@@ -9,7 +9,7 @@ import random
 
 import pymupdf
 
-from . import catalog, comments, look, owners, snap
+from . import catalog, comments, look, owners, paper, snap
 from .source import known_to_mupdf
 
 COLORS = {"žlutá": (1, 0.92, 0.23), "zelená": (0.55, 0.93, 0.55), "růžová": (1, 0.6, 0.8), "modrá": (0.55, 0.8, 1)}
@@ -61,7 +61,7 @@ def _marker(page, rects: list, color, frames: list):
                          y + tilt * (2 * k / n - 1) + rnd.uniform(-0.05, 0.05) * h) for k in range(n + 1)]
         strokes.append([tuple(pymupdf.Point(pt) * back) for pt in line])
     a = page.add_ink_annot(strokes)
-    a.set_border(width=sum(r.height for r in rects) / len(rects) * rnd.uniform(0.80, 0.92))
+    a.set_border(width=sum(r.height for r in rects) / len(rects) * rnd.uniform(0.80, 0.92) / paper.unit(page))
     a.set_colors(stroke=color)
     a.set_opacity(rnd.uniform(0.42, 0.58))
     a.set_blendmode(pymupdf.PDF_BM_Multiply)

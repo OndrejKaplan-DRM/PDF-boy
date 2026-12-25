@@ -27,7 +27,7 @@ def make(path, words="Smlouva", pages=3, whole=False, **save) -> str:
         if i == 1:
             p.insert_image(PICTURE, pixmap=_signature())
     w = pymupdf.Widget()
-    w.field_name, w.field_type, w.rect = "misto", pymupdf.PDF_WIDGET_TYPE_TEXT, pymupdf.Rect(72, 200, 300, 220)
+    w.field_name, w.field_type, w.rect, w.text_fontsize = "misto", pymupdf.PDF_WIDGET_TYPE_TEXT, pymupdf.Rect(72, 200, 300, 220), 11
     doc[0].add_widget(w)
     doc[pages - 1].add_text_annot((400, 60), "Stará")
     doc.set_toc([[1, "Úvod", 1], [1, "Závěr", pages]])
@@ -37,6 +37,21 @@ def make(path, words="Smlouva", pages=3, whole=False, **save) -> str:
     with open(path, "wb") as f:
         f.write(raw if whole else damage(raw, unused))
     return str(path)
+
+
+def in_units(raw: bytes, unit: float, turn: int = 0) -> bytes:
+    """Tentýž dokument, jehož strany jsou zapsané v jednotce `unit` bodů a v souboru otočené. Vypadá stejně a souřadnice má stejné."""
+    doc, moved, m = pymupdf.open(stream=raw, filetype="pdf"), set(), pymupdf.Matrix(1 / unit, 1 / unit)
+    for page in doc:
+        if unit != 1:
+            page.wrap_contents()
+            pymupdf.TOOLS._insert_contents(page, f"q {m.a} 0 0 {m.d} 0 0 cm\n".encode(), 0)
+            pymupdf.TOOLS._insert_contents(page, b"\nQ\n", 1)
+            resize._annots(page, m, moved)
+            doc.xref_set_key(page.xref, "MediaBox", f"[0 0 {page.rect.width / unit} {page.rect.height / unit}]")
+            doc.xref_set_key(page.xref, "UserUnit", str(unit))
+        page.set_rotation(turn)
+    return doc.tobytes()
 
 
 def _signature() -> pymupdf.Pixmap:

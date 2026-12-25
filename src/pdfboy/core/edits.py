@@ -98,6 +98,7 @@ def crop(vdoc, rows, row: int, rect) -> int:
             box = pymupdf.Rect(seen.x0 / w0 * w, seen.y0 / h0 * h, seen.x1 / w0 * w, seen.y1 / h0 * h)
             part = (box * ~vdoc.to_view(r)).normalize()
             old = page.cropbox
+            part *= pymupdf.Matrix(1 / paper.unit(page), 1 / paper.unit(page))      # ořez se zapisuje v jednotkách strany
             page.set_cropbox(pymupdf.Rect(part.x0 + old.x0, part.y0 + old.y0, part.x1 + old.x0, part.y1 + old.y0))
             n += 1
     return n
@@ -161,7 +162,7 @@ def shape(vdoc, row: int, kind: str, points: list, color=(0.85, 0.1, 0.1), width
         else:
             box = pymupdf.Rect(pts[0], pts[-1]).normalize()
             a = page.add_rect_annot(box) if kind == "obdélník" else page.add_circle_annot(box)
-        a.set_border(width=width)
+        a.set_border(width=width / paper.unit(page))
         a.set_colors(stroke=color, fill=color if kind == "šipka" else None)
         a.update()
         return a
