@@ -235,6 +235,38 @@ def uncrop(win):
     return n or 0
 
 
+def same_size(win):
+    """Sjednotit velikost stran: všechny na A4 (nebo jinou velikost), obsah se zmenší nebo zvětší a nic se neořízne."""
+    from ..core import docinfo, resize
+    tab = win.tab()
+    if not tab:
+        return 0
+    cur, last = tab.view.current, win.cfg.state.get("page_size", {})
+    here = tab.vdoc.page_size(cur)
+    sizes = [(k, docinfo.format_name(*size).replace(" na výšku", "")) for k, size in resize.SIZES.items()]
+    ans = dialogs.ask(win, "Sjednotit velikost stran", [
+        {"key": "size", "label": "Nová velikost", "kind": "choice", "default": last.get("size", "A4"),
+         "choices": [*sizes, ("here", f"jako strana {cur + 1}: {docinfo.format_name(*here)}")]},
+        {"key": "grow", "label": "Menší strany", "kind": "choice", "default": last.get("grow", True),
+         "choices": [(True, "zvětšit na celý list"), (False, "nechat velké, jak jsou, uprostřed listu")]},
+        {"key": "rows", "label": "Strany", "kind": "str", "default": "vše", "tip": "např. 1-3, 5, 8- · liché · sudé · vše"}],
+        "Obsah se zmenší nebo zvětší podle nového listu, nic se neořízne. Strany na šířku zůstanou na šířku. "
+        f"Teď v dokumentu: {resize.overview(tab.vdoc)}.", ok_text="Sjednotit")
+    if ans is None:
+        return 0
+    win.cfg.state["page_size"] = {k: ans[k] for k in ("size", "grow")}
+
+    def work():
+        rows = sorted(set(ranges.parse(ans["rows"], tab.vdoc.page_count)))
+        return resize.unify(tab.vdoc, rows, resize.SIZES.get(ans["size"], here), ans["grow"])
+    n = win.guarded("Velikost stran se nepodařilo změnit", work)
+    if n:
+        _done(win, tab, f"Nová velikost na {n} str.")
+    elif n == 0:
+        _msg(win, "Strany už tuhle velikost mají.")
+    return n or 0
+
+
 def redact_hits(win):
     """Označí k začernění všechny nálezy hledání v celém dokumentu."""
     tab = win.tab()
@@ -349,6 +381,7 @@ def register(win):
     c("page.watermark", "Vodoznak…", lambda: watermark(win), group="Stránky")
     c("page.crop", "Oříznout strany…", lambda: set_tool(win, "crop"), group="Stránky")
     c("page.uncrop", "Zrušit ořez", lambda: uncrop(win), group="Stránky")
+    c("page.same_size", "Sjednotit velikost stran (A4…)…", lambda: same_size(win), group="Stránky")
     c("redact.hits", "Začernit všechny nálezy hledání…", lambda: redact_hits(win), group="Začernění")
     annot_ui.HINTS.update(HINTS)
     annot_ui.KINDS.update(KINDS)

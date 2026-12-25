@@ -115,6 +115,7 @@ WORDS = {
     "page.watermark": "vodotisk podtisk kopie koncept watermark",
     "page.crop": "ořezat ořez oříznutí okraje výřez crop margins",
     "page.uncrop": "vrátit okraje celá strana",
+    "page.same_size": "sjednocení formát papíru rozměr a3 a5 zmenšit zvětšit stejné stejná měřítko přizpůsobit resize scale",
     "help.keys": "klávesy shortcuts nápověda návod",
     "help.about": "verze programu licence nápověda",
 }
