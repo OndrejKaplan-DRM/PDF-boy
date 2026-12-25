@@ -25,6 +25,13 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
   `6d274dd8f555211ddca4cc56ec9cc6e386e3d2b823c3af6944fe8aa65d158aca`): začerněné pole formuláře (D-092), 674 testů ve Windows (256 s),
   start 1005 ms první, další 655 až 680 ms.
 - **0.15.0**: dva dokumenty vedle sebe (D-093), čísla ve větvi `ci-results`.
+- **0.15.0** (`91d8326`, běh 51759537215, 2026-12-25 09:10 UTC, zip 111 MB (116 402 878 B), sha256
+  `e3684cc11da135f9292f35786882bcb413a87a97d362dd8d4da13d0721f99bee`): dva dokumenty vedle sebe. 712 testů ve Windows (284 s), start 1008 ms
+  první, další 656 až 689 ms, zkouška sestavené aplikace 20 kroků (snímek `11_vedle_sebe.png` prohlédnutý). Napoprvé (4bcb69b) spadl krok
+  „vedle sebe“ této zkoušky: byl otevřený ještě jiný dokument z předchozích kroků; od té doby pouštím před pushem celý `--selftest`.
+- **0.15.1** (`14e80e6`, běh 51760904625, 2026-12-25 09:18 UTC, zip 111 MB, sha256
+  `37405d908da45e65a2a6cfb5d3e1f326f803dbe3f75647632826d99adf37cf84`): začernění nechá okolí pruhu, WebP. 746 testů ve Windows (205 s), start
+  835 ms první, další 524 až 537 ms.
 
 ## Verze 0.15.0 – dva dokumenty vedle sebe (2026-12-25)
 
@@ -157,12 +164,10 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 09:06 UTC (čeká se přerušení na limitu):** 0.15.0 (dva dokumenty vedle sebe) je v `main` a sestavuje se podruhé;
-   poprvé prošlo všech 712 testů ve Windows a spadl jen krok `--selftest`, který jsem předtím nepustila celý. 0.15.1 (WebP, začernění
-   nechá okolí pruhu, háčky z Cambrie) je hotová na větvi `claude/project-thread-mrz4zj`: 746 testů, `--selftest` i 139 skutečných
-   souborů v pořádku. Zbývá: počkat na konec sestavení 0.15.0, větev sloučit do `main`, ověřit ve Windows, čísla do „Vydané verze“,
-   snímek `11_vedle_sebe.png`, novinky do dokumentu pro Ondřeje. Potom návrhy 1–6 vlákna rešerše
-   (`/mnt/project-files/reserse/zkousky_pdfboy/navrhy/navrh*_0146.diff`, jdou použít v tomhle pořadí) a odkazy.
+0a. **Stav k 2026-12-25 12:05 UTC (po přerušení na limitu 9:20–12:02):** 0.15.1 je vydaná a ověřená ve Windows, 0.16.0 (návrhy rešerše 1–6
+   a oprava mizejících odpovědí na komentáře) jde do `main` a sestavuje se. Zbývá: ověřit ji (`ci-results`), čísla do „Vydané verze“,
+   novinky od 0.14.3 do dokumentu pro Ondřeje. Potom úprava odkazů (já) a návrhy 7 (odškrtávání a přepis komentáře) a 8 (záložky)
+   od vlákna rešerše (`/mnt/project-files/reserse/zkousky_pdfboy/navrhy/`).
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
    záložek a odkazů. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.
    **Průzkumník (3d)** – vydaný v 0.12.0; Ondřejův verdikt ke vzhledu dodatečně (snímky `nahled.yml` → `ci-nahled`),
