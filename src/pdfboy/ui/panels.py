@@ -1,60 +1,15 @@
-"""Boční panely (Záložky, Hledání, Složka), lišta hledání a stav hledání v dokumentu."""
+"""Boční panely (Hledání, Složka), lišta hledání a stav hledání v dokumentu."""
 from __future__ import annotations
 
 import os
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
-                               QPushButton, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QPushButton, QToolButton, QVBoxLayout, QWidget)
 
-from ..core import outline
 from ..core import search as csearch
 from ..core.safeio import human_size
 from .narrow import Part
-
-
-class OutlinePanel(QTreeWidget):
-    """Osnova (záložky) dokumentu, přesně jak bude v uloženém souboru; u sloučeného dokumentu osnova každého zdroje."""
-    jump = Signal(int)
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setHeaderHidden(True)
-        self.itemClicked.connect(self._clicked)
-        self.itemActivated.connect(self._clicked)
-
-    def fill(self, vdoc):
-        self.clear()
-        if vdoc is None:
-            return
-        try:
-            marks = outline.shown(vdoc)
-        except Exception:                                          # poškozená osnova nesmí zabránit otevření dokumentu
-            marks = []
-        above: list[tuple[int, QTreeWidgetItem]] = []
-        for m, row in marks:
-            item = QTreeWidgetItem([m.title or "(bez názvu)"])
-            item.setData(0, Qt.ItemDataRole.UserRole, row)
-            item.setToolTip(0, f"strana {row + 1}" if row >= 0 else m.web or "nevede na žádnou stranu")
-            if row < 0:
-                item.setDisabled(True)
-            while above and above[-1][0] >= m.level:
-                above.pop()
-            if above:
-                above[-1][1].addChild(item)
-            else:
-                self.addTopLevelItem(item)
-            above.append((m.level, item))
-        self.expandToDepth(0 if vdoc.opened else 1)
-        if not marks:
-            empty = QTreeWidgetItem(["(dokument nemá záložky)"])
-            empty.setDisabled(True)
-            self.addTopLevelItem(empty)
-
-    def _clicked(self, item, _col=0):
-        row = item.data(0, Qt.ItemDataRole.UserRole)
-        if isinstance(row, int) and row >= 0:
-            self.jump.emit(row)
 
 
 class SearchState:

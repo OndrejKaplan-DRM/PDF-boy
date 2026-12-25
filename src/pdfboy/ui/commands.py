@@ -41,6 +41,7 @@ class Commands:
         ani nabídka políčku nevezmou klávesnici, takže by se o napsaném textu jinak nedozvěděly."""
         for tab in self.win.all_tabs():
             tab.view.close_field()
+        self.win.outline.finish()                                  # rozepsaný název záložky v osnově
 
     def __getitem__(self, cid: str) -> QAction:
         return self.actions[cid]

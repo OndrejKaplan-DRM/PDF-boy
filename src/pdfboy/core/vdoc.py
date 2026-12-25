@@ -83,6 +83,7 @@ class VDoc:
         self.uid = uuid.uuid4().hex               # značka dokumentu v odkazech na strany jiných zdrojů (core/links.py)
         self.opened = False                       # dokument otevřený ze souboru (False = vznikl sloučením)
         self.instead: dict[tuple, tuple] = {}     # strana (zdroj, strana) → výměna nebo kopie, která bez ní převezme její záložky
+        self.marks: tuple | None = None           # osnova, kterou uživatel upravil: (záložky, zdroje, které v ní už jsou); None = ze souborů
         self._dropped: tuple = ()                 # úpravy, které už z historie vypadly (strop 200 kroků)
         self._clean: tuple = ()                   # stav při otevření nebo posledním uložení (state_key)
 

@@ -14,7 +14,8 @@ from . import annot_ui, chrome_modern, history_ui, menus, narrow, ocr_ui, ops, o
 from .doctab import SIDE_THUMB
 from .pagegrid import MIME as PAGES_DRAG
 from .pagegrid import PageGrid
-from .panels import FindBar, FolderPanel, OutlinePanel, ResultsPanel
+from .outline_ui import OutlinePanel
+from .panels import FindBar, FolderPanel, ResultsPanel
 
 
 class TabMarks(QObject):
@@ -120,7 +121,7 @@ def build_side(win):
     win.side.setObjectName("panel")
     win.side.setDocumentMode(True)
     win.side_grid = PageGrid(SIDE_THUMB, big=False)
-    win.outline = OutlinePanel()
+    win.outline = OutlinePanel(win)
     win.results = ResultsPanel()
     win.folder = FolderPanel(win.cfg)
     win.side.setUsesScrollButtons(False)
@@ -148,7 +149,7 @@ def build_side(win):
     win.side_grid.pagesDropped.connect(lambda info, at: win.guarded("Strany se nepodařilo vložit", ops_tabs.drop_pages, win, info, at))
     win.side_grid.deleteRequested.connect(lambda: ops_pages.delete_pages(win))
     win.side_grid.menuRequested.connect(lambda pos: menus.page_menu(win).exec(pos))
-    win.outline.jump.connect(lambda row: win.tab() and (win.tab().set_organizer(False), win.tab().view.goto(row)))
+    win.outline.jump.connect(lambda row, high: win.tab() and (win.tab().set_organizer(False), win.tab().view.goto(row, high)))
     win.results.jump.connect(win._result_jump)
     win.folder.openFile.connect(lambda p: win.open_path(p))
     win.dock.visibilityChanged.connect(lambda v: None if win._closing or win.dock_quiet else win.cfg.set("ui.sidebar", bool(v)))

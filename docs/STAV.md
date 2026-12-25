@@ -173,13 +173,13 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 13:45 UTC:** vydaná je řada 0.16 (`main`). 0.16.1 opravuje smazané strany, které v souboru zůstávaly skrytě
+0a. **Stav k 2026-12-25 13:52 UTC:** vydaná je řada 0.16 (`main`). 0.16.1 opravuje smazané strany, které v souboru zůstávaly skrytě
    (D-107), a mizející záložky (D-103), 0.16.2 totéž pro smazané komentáře a odkazy (doplněk D-107). Obě jsou ve Windows ověřené.
    **0.17.0 je na větvi `claude/project-thread-mrz4zj`, hotové a s testy:** odškrtávání a přepis komentářů (D-101), upozornění na
-   začerněný údaj jinde v souboru (D-102), přílohy v PDF (D-105), odkazy (D-106). **Zbývá před vydáním:** celá sada bez písem
-   (s písmy 983 testů prošlo), `--selftest`, náhodná práce s oknem, snímky nových dialogů, rychlost skládání u dokumentu s tisíci
-   odkazů, `std.py check`.
-   Úpravu záložek chystá vlákno rešerše (návrh 8, D-104; `/mnt/project-files/reserse/zkousky_pdfboy/navrhy/`).
+   začerněný údaj jinde v souboru (D-102), přílohy v PDF (D-105), odkazy (D-106). **Zbývá před vydáním:** celá sada
+   znovu (před úpravou záložek prošla s písmy i bez nich, 983 testů, i `--selftest`), náhodná práce s oknem, snímky nových dialogů,
+   `std.py check`.
+   Úprava záložek (D-104, návrh vlákna rešerše) je na větvi také, její testy prošly, ale kód jsem ještě neprošla: udělat před vydáním.
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
    záložek a odkazů. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.
    **Průzkumník (3d)** – vydaný v 0.12.0; Ondřejův verdikt ke vzhledu dodatečně (snímky `nahled.yml` → `ci-nahled`),

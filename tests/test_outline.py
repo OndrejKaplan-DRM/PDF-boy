@@ -200,9 +200,10 @@ def test_panel_shows_what_will_be_saved(win, app, contract):
     tab = win.open_path(contract)
     tab.vdoc.delete([0])
     tab.refresh()
-    top = [win.outline.topLevelItem(k) for k in range(win.outline.topLevelItemCount())]
+    tree = win.outline.tree
+    top = [tree.topLevelItem(k) for k in range(tree.topLevelItemCount())]
     assert [(t.text(0), t.toolTip(0), t.childCount()) for t in top] == [("Smlouva", "strana 1", 3), ("Přílohy", "strana 5", 0)]
-    win.outline.itemClicked.emit(top[1], 0)
+    tree.itemClicked.emit(top[1], 0)
     assert tab.view.current == 4
 
 

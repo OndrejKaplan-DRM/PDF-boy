@@ -72,10 +72,7 @@ def test_window_does_not_call_a_doubled_page_another_file(win, app, work):
     win.cmd.run("page.duplicate")
     settle(win, app)
     assert win.tab().vdoc.page_count == 4 and "sloučeno" not in win.lbl["flags"].text()
-    from pdfboy.ui.panels import OutlinePanel
-    panel = OutlinePanel()
-    panel.fill(win.tab().vdoc)
-    assert [panel.topLevelItem(k).text(0) for k in range(panel.topLevelItemCount())] == ["První", "Druhá", "Třetí"]
+    assert [it.text(0) for it in win.outline.items()] == ["První", "Druhá", "Třetí"]
 
 
 def test_page_written_twice_in_the_file_is_split_when_opened(work):

@@ -3,7 +3,8 @@
 MuPDF při skládání stran vezme se záložkou na smazanou stranu i všechno, co je v osnově pod ní: po smazání titulní strany tak
 mizely záložky celých kapitol. A `set_toc` z PyMuPDF zapomíná cíle uložené jménem, jak je píše LaTeX. Osnova se proto po složení
 stran staví znovu z původních objektů, mění se jen vazby mezi nimi. Záložka na stranu, která v dokumentu není, zmizí; když pod ní
-něco zbylo, vede na první stranu z toho. Vyměněná strana (sken podepsané) záložky té původní převezme."""
+něco zbylo, vede na první stranu z toho. Vyměněná strana (sken podepsané) záložky té původní převezme. Osnova, kterou uživatel
+upravil (outline_edit.py), je ve `VDoc.marks` a platí místo té ze souborů."""
 from __future__ import annotations
 
 import os
@@ -91,7 +92,8 @@ def read(vdoc, s: int) -> list[Mark]:
         web, page, x, y = _text(item.uri) if item.is_external else None, raw.page.page, raw.x, raw.y
         known = page >= 0 and not web
         at = (x if x == x else 0.0, y if y == y else 0.0) if known and (x == x or y == y) else None        # NaN = neuvedeno
-        out.append(Mark(level, _text(item.title), (s, page) if known else None, at, (s, 0), not raw.is_open, web))
+        shut = not raw.is_open and item.down is not None
+        out.append(Mark(level, _text(item.title), (s, page) if known else None, at, (s, 0), shut, web))
     own = _objects(doc)
     if own and not out:
         return _bare(doc, s, own)
@@ -146,9 +148,12 @@ def compose(vdoc, refs: list, base: int) -> list[Mark]:
     first = places(refs)
     used = {r.src for r in refs if vdoc.sources[r.src].kind != COPY}
     main = base if vdoc.opened else min(used) if len(used) == 1 else None
-    marks = _alive(vdoc, read(vdoc, main), first) if main is not None else []
+    if vdoc.marks is not None:                                     # upravená osnova; soubory vložené až po úpravě se do ní přidají
+        marks, known = _alive(vdoc, list(vdoc.marks[0]), first), vdoc.marks[1]
+    else:
+        marks, known = _alive(vdoc, read(vdoc, main), first) if main is not None else [], {main}
     added = []
-    for s in used - {main}:
+    for s in used - known:
         pages = [n for (src, _i), n in first.items() if src == s]
         if vdoc.opened and len(pages) < 2:
             continue
@@ -240,7 +245,9 @@ def write(vdoc, out: pymupdf.Document, refs: list, base: int) -> None:
         if not same:
             x = out.get_new_xref()
         used.add(x)
-        out.update_object(x, src.xref_object(x, compressed=1, ascii=1) if same else f"<</Title{pymupdf.get_pdf_str(m.title)}>>")
+        out.update_object(x, src.xref_object(x, compressed=1, ascii=1) if same else "<<>>")
+        if not same or vdoc.marks is not None and m.title and _text(out.xref_get_key(x, "Title")[1]) != m.title:
+            out.xref_set_key(x, "Title", pymupdf.get_pdf_str(m.title))
         if m.web and not same:
             out.xref_set_key(x, "A", f"<</S/URI/URI{pymupdf.get_pdf_str(m.web)}>>")
         for key, at in (("Dest", "Dest"), ("A", "A/D")) if same else ():

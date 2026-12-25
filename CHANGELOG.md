@@ -1,6 +1,6 @@
 # Změny
 
-## 0.17.0 – rozpracováno (odkazy, přílohy, vyřízené komentáře, co zůstává po začernění)
+## 0.17.0 – rozpracováno (záložky, odkazy, přílohy, vyřízené komentáře, co zůstává po začernění)
 
 **Začerněný údaj, který je v dokumentu ještě jinde.** Pruh odstraní jen to, co je pod ním, jméno ale bývá i v názvu dokumentu, v záložce,
 v komentáři nebo na další straně, třeba skloňované (Nováka, Novákem). Při ukládání program řekne, kde všude údaj zůstává, a nabídne:
@@ -14,6 +14,10 @@ a ukáže se i to, co odškrtl kolega. Odpovědi jsou v panelu pod svým koment�
 otevřít, uložit po jedné i všechny najednou, přidat (i přetažením) a odebrat. PDF se otevře v nové záložce, soubor připnutý na stranu
 otevře dvojklik na jeho ikonku. Co umí spustit program nebo makro, se neotevře, jen uloží, a program řekne proč. U „portfolia“, kde je na
 straně jen zpráva o Acrobatu, nabídne žlutý pruh soubory uvnitř. Dřív se přílohy některých fakturačních programů při slučování ztratily.
+
+**Záložky (osnova) jdou upravovat.** Panel Osnova má dole Přidat, Upravit a Smazat, přesouvá se myší, název se přepisuje rovnou v řádku.
+Ctrl+B (i v nabídce nad označeným textem) přidá záložku přesně na to místo a pojmenuje ji podle označeného textu. Klik na záložku skočí
+na místo, kam vede, ne jen na začátek strany. Každou úpravu vrátí Ctrl+Z a po pádu programu se obnoví.
 
 **Odkazy jdou přidat, změnit i odebrat** (Úpravy → Odkazy, Ctrl+K, nebo pravé tlačítko na odkazu). Označený text se stane odkazem na web,
 e-mail nebo stranu dokumentu; bez označení natáhneš místo odkazu myší a kliknutím na orámovaný odkaz změníš, kam vede. Webová adresa

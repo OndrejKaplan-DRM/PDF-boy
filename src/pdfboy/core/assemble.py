@@ -65,7 +65,7 @@ def build(vdoc, refs: list, whole: bool, pins: bool = False) -> pymupdf.Document
         catalog.put_back(out, keep, marks)
     elif marks:                                                    # strany přidané jen na konec
         out.set_page_labels(marks)
-    if moved or foreign:
+    if moved or foreign or vdoc.marks is not None:
         outline.write(vdoc, out, refs, base)
     dropped.clean(out, before)
     if foreign and whole:

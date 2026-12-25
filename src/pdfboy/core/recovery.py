@@ -14,7 +14,7 @@ import uuid
 
 import pymupdf
 
-from . import safeio
+from . import outline_edit, safeio
 from .vdoc import PageRef, Source, VDoc
 
 LOCK, NOTE = "zivy", "popis.json"
@@ -84,7 +84,8 @@ class Session:
                             "zmeneno": src.modified})
         note = {"verze": 1, "jmeno": vdoc.name, "cesta": vdoc.path, "cas_souboru": mtime, "ulozeno": time.time(),
                 "otevreny": vdoc.opened, "strany": [list(p) for p in vdoc.pages], "zdroje": sources,
-                "zacerneni": vdoc.redact_pending, "vymeny": [[*old, *new] for old, new in vdoc.instead.items()], "znacka": vdoc.uid}
+                "zacerneni": vdoc.redact_pending, "vymeny": [[*old, *new] for old, new in vdoc.instead.items()], "znacka": vdoc.uid,
+                "osnova": outline_edit.packed(vdoc.marks)}
         rec["state"] = vdoc.state_key()
         keep_names = {name for _v, name in rec["files"].values()} | {NOTE}
 
@@ -189,6 +190,7 @@ def load(folder: str, ask_password=None) -> tuple[VDoc, dict]:
     v.label = "" if v.path or d["jmeno"] == v.name else d["jmeno"]       # příloha otevřená z PDF: jméno, pod kterým se nabídne k uložení
     v.instead = {(a, b): (c, e) for a, b, c, e in d.get("vymeny", [])}
     v.uid = d.get("znacka", v.uid)
+    v.marks = outline_edit.unpacked(d.get("osnova"))
     v._clean = ("obnoveno",)                                       # nic z toho ještě není na disku
     return v, d
 
