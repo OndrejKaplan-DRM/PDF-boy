@@ -188,6 +188,11 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
    nebo skript bez vzhledu, dostanou při uložení vzhled, aby formulář nevypadal prázdný (stížnost P17). Podle vlákna rešerše s ním
    celá sada prošla (1 005, tři selhání `test_convert_ui` jen kvůli chybějícím datům OCR) a 225 náhodných běhů nad `df84719` také.
    Nejdřív projít kód, číslo rozhodnutí dát vlastní, ve Windows neběžel.
+   Druhý je návrh 10 (`navrh10_zmenseni_0170.diff` tamtéž, sedí na `df84719` s devítkou i bez ní): „E-mail“ a „Obrazovka“ převáděly
+   černobílý sken z 300 na 150 DPI a z písmen mizely tahy, je to i ve vydané 0.16.2. Sken teď zůstane na 300 DPI, bezztrátově se
+   přebalí do faxové komprese (53 kB místo 83 kB) a výsledek, který není menší, se neuloží. Podle vlákna rešerše 1 020 testů prošlo.
+0c. **Zkouška 0.17.0 ve Windows bez vydání** běží přes `nahled.yml` (větev `vzhled-0.14`, posunutá na tenhle stav, zpráva commitu
+   s „[cela-sada]“): `git fetch --depth=1 origin ci-nahled && git show FETCH_HEAD:nahled/pytest_vse.txt | tail`, snímky tamtéž.
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
    záložek a odkazů. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.
    **Průzkumník (3d)** – vydaný v 0.12.0; Ondřejův verdikt ke vzhledu dodatečně (snímky `nahled.yml` → `ci-nahled`),
