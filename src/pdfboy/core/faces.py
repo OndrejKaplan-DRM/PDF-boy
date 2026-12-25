@@ -56,23 +56,22 @@ class CodeFace:
 
     def __init__(self, doc, xref: int):
         self.doc, self.xref = doc, xref
-        self.codes: dict[str, int] = {}
+        self.codes: dict[str, int] = {}                            # písmeno → kód pro nový text
         self.uni: dict[int, str] = {}                              # kód → písmeno, jak to tvrdí převodní tabulka
         self.widths: dict[int, float] = {}
+        self.gids: dict[int, int] = {}
         self.shapes: dict[int, tuple | None] = {}
         self.default = 0.0
         self.bytes = 1
         kind = doc.xref_get_key(xref, "Subtype")[1]
         self._to_unicode()
-        if kind == "/Type0":
+        if kind == "/Type0" and doc.xref_get_key(xref, "Encoding")[1] == "/Identity-H":
             self.bytes = 2
-            if doc.xref_get_key(xref, "Encoding")[1] != "/Identity-H":
-                self.codes = {}                                    # jiné kódování by chtělo celou tabulku CMap
             self._cid_widths()
         elif kind in ("/TrueType", "/Type1"):
             self._simple()
-        else:
-            self.codes = {}
+        else:                                                      # jiné kódování by chtělo celou tabulku CMap, Type3 kresbu písmen
+            raise ValueError(f"písmo {kind} neumím použít znovu")
 
     def _value(self, xref: int, key: str) -> str:
         kind, val = self.doc.xref_get_key(xref, key)
@@ -110,11 +109,7 @@ class CodeFace:
                             note(lo + k, first[:-1] + chr(ord(first[-1]) + k))
 
     def _cid_widths(self) -> None:
-        up = re.search(r"(\d+) 0 R", self._value(self.xref, "DescendantFonts"))
-        if not up:
-            self.codes = {}
-            return
-        cid = int(up.group(1))
+        cid = int(re.search(r"(\d+) 0 R", self._value(self.xref, "DescendantFonts")).group(1))
         dw = self._value(cid, "DW")
         self.default = float(dw) if re.fullmatch(NUM, dw) else 1000.0
         toks = re.findall(rf"\[|\]|{NUM}", self._value(cid, "W")[1:-1])
@@ -160,25 +155,29 @@ class CodeFace:
             if self.widths.get(code) and not self.widths.get(self.codes.get(char)):
                 self.codes[char] = code
 
+    def glyph(self, code: int) -> int:
+        """Číslo obrysu, kterým se kód kreslí (0 = žádný)."""
+        if code not in self.gids:
+            with _loaded(self.doc, self.xref) as font:
+                self.gids[code] = max(0, mu.ll_pdf_font_cid_to_gid(font, code)) if font else 0
+        return self.gids[code]
+
     def shape(self, code: int) -> tuple | None:
         """Obrys písmene (x0, y0, x1, y1 při velikosti 1, y nahoru). None = písmo ho nemá: ve výřezu bývají i písmena, která jsou jen
         v tabulkách, a na straně by po nich zbylo prázdné místo (do 0.19.3 zbylo z „však“ jen „v ak“)."""
         if code not in self.shapes:
             self.shapes[code] = None
-            with _loaded(self.doc, self.xref) as font:
-                if font and (gid := mu.ll_pdf_font_cid_to_gid(font, code)) > 0:
+            if gid := self.glyph(code):
+                with _loaded(self.doc, self.xref) as font:
                     r = mu.fz_bound_glyph(mu.FzFont(mu.ll_fz_keep_font(font.font)), gid, mu.FzMatrix(1, 0, 0, 1, 0, 0))
-                    if max(r.x1 - r.x0, r.y1 - r.y0) > 0.005:      # prázdný má 0,0000001
-                        self.shapes[code] = (r.x0, r.y0, r.x1, r.y1)
+                if max(r.x1 - r.x0, r.y1 - r.y0) > 0.005:          # prázdný má 0,0000001
+                    self.shapes[code] = (r.x0, r.y0, r.x1, r.y1)
         return self.shapes[code]
 
-    def bare(self) -> bool:
-        """Je to písmo s dvoubajtovými kódy a bez převodní tabulky?"""
-        return self.bytes == 2 and not self.uni and self.doc.xref_get_key(self.xref, "Encoding")[1] == "/Identity-H"
-
     def in_unicode(self) -> bool:
-        """CorelDRAW v takovém písmu znaky čísluje rovnou podle Unicode, jiné programy pořadím obrysů, a pak by se místo napsaného písmene
-        vytisklo jiné. Musí proto být vidět na tvaru: g, p, q, y sahají pod účaří a malá a, c, e… jsou nižší než b, d, h."""
+        """Dvoubajtové písmo bez převodní tabulky: CorelDRAW v něm znaky čísluje rovnou podle Unicode, jiné programy pořadím obrysů, a pak by
+        se místo napsaného písmene vytisklo jiné. Musí proto být vidět na tvaru: g, p, q, y sahají pod účaří a malá a, c, e… jsou nižší
+        než b, d, h."""
         low, tall, deep = ([b for c in some if self.widths.get(ord(c)) and (b := self.shape(ord(c)))] for some in ("acemnorsuvxz", "bdhkl", "gpqy"))
         return (len(low) > 3 and bool(tall and deep) and max(b[3] for b in low) < min(b[3] for b in tall)
                 and max(b[1] for b in deep) < min(b[1] for b in low + tall) - 0.05)
@@ -187,32 +186,31 @@ class CodeFace:
         """Jednoduché písmo bez převodní tabulky, které má kódování jen uvnitř sebe: který kód je které písmeno, se pozná z toho, co je
         jím na straně napsané (`read`: číslo obrysu → písmeno)."""
         if self.bytes == 1 and not self.uni:
-            with _loaded(self.doc, self.xref) as font:
-                for code, wide in self.widths.items() if font else ():
-                    if wide > 0 and (char := read.get(mu.ll_pdf_font_cid_to_gid(font, code))):
-                        self.codes.setdefault(char, code)
+            for code, wide in self.widths.items():
+                if wide > 0 and (char := read.get(self.glyph(code))):
+                    self.codes.setdefault(char, code)
 
-    def glyphs_are_codes(self) -> bool:
-        """Je číslo obrysu v písmu zároveň kódem znaku? (Identity-H s Identity převodem: Word, LibreOffice, většina tiskáren)"""
-        up = re.search(r"(\d+) 0 R", self._value(self.xref, "DescendantFonts"))
-        if self.bytes != 2 or not up or self.doc.xref_get_key(self.xref, "Encoding")[1] != "/Identity-H":
-            return False
-        cid = int(up.group(1))
-        kind, val = self.doc.xref_get_key(cid, "CIDToGIDMap")
-        return self.doc.xref_get_key(cid, "Subtype")[1] == "/CIDFontType2" and (kind == "null" or val == "/Identity")
+    def drew(self, char: str, shown: str, gid: int) -> int | None:
+        """Kód, kterým je na straně nakreslené písmeno: obrys číslo `gid`, podle písma znak `shown`, podle textu strany `char`. Musí sedět
+        obrys i znak. Tabulka totiž mívá dva kódy pro jeden znak a výřezy téhož písma stejná čísla obrysů, i když je obrys jen v jednom."""
+        ways = [c for c, u in self.uni.items() if u == shown]
+        if self.bytes == 1:
+            ways = [c for c in (self.codes.get(shown), *ways, *self.widths) if c is not None]
+        elif shown == "\ufffd" and ord(char[0]) not in self.uni:
+            ways = [ord(char[0])]                                  # znak, který tabulka nezná, hlásí text strany přímo jeho kódem
+        return next((c for c in ways if self.glyph(c) == gid and (shown.isspace() or self.shape(c))), None)
 
-    def has(self, char: str) -> bool:
-        """Umí písmo znak? Šířka 0 u jednoduchého písma znamená, že ve výřezu není (tak je zapisuje Word)."""
-        code = self.codes.get(char)
-        return code is not None and self.widths.get(code, self.default) > 0 and (char.isspace() or self.shape(code) is not None)
-
-    def ways(self, char: str) -> int:
-        """Kolika kódy jde znak zapsat. Převodní tabulky z TeXu mají některé znaky dvakrát, druhý kód ale ve výřezu není."""
-        return sum(u == char and self.widths.get(code, self.default) > 0 for code, u in self.uni.items())
+    def code(self, char: str) -> int | None:
+        """Kód, kterým jde znak napsat, nebo None. Šířka 0 u jednoduchého písma znamená, že ve výřezu není (tak je zapisuje Word); mezera
+        naopak nesmí nic kreslit (za mezeru se vydává i háček kreslený zvlášť)."""
+        first = self.codes.get(char)
+        ways = [c for c in (first, *(c for c, u in self.uni.items() if u == char and c != first)) if c is not None]
+        return next((c for c in ways if self.widths.get(c, self.default) > 0 and (self.shape(c) is None) == char.isspace()), None)
 
     def blank(self) -> list[int] | None:
         """Mezera, jestli ji písmo má."""
-        return [self.codes[" "]] if self.has(" ") else None
+        code = self.code(" ")
+        return None if code is None else [code]
 
     def length(self, codes, size: float) -> float:
         return sum(self.widths.get(c, self.default) for c in codes) * size / 1000
@@ -400,18 +398,18 @@ class Faces:
     def own(self, font: str) -> list[CodeFace]:
         name = plain_name(font)
         if name not in self.known:
-            faces = []
+            faces = self.known[name] = []
             for x in (x for x, called in self.called.items() if called == name):
                 try:
-                    faces.append(CodeFace(self.page.parent, x))
-                    faces[-1].learn(self.read.get(name, {}))
+                    face = CodeFace(self.page.parent, x)
+                    face.learn(self.read.get(name, {}))
                 except Exception:                                  # nečitelné písmo: píše se podobným
                     continue
-            bare = [f for f in faces if f.bare()]
+                faces.append(face)
+            bare = [f for f in faces if f.bytes == 2 and not f.uni]
             if any(f.in_unicode() for f in bare):                  # výřez jen s pár písmeny to sám neukáže, soused ano
                 for f in bare:
                     f.codes = {chr(c): c for c, wide in f.widths.items() if c >= 32 and wide > 0}
-            self.known[name] = [f for f in faces if f.codes]
         return self.known[name]
 
     @staticmethod
@@ -427,9 +425,10 @@ class Faces:
         faces, model = self.own(near["style"]["font"]), self._same(near)
         if model:                                                  # víc výřezů pod jedním jménem: přednost má ten, kterým je psaný soused
             faces = sorted(faces, key=lambda f: f is not model.parts[0][0])
-        pairs = [(next((f for f in faces if f.has(c)), None), c) for c in self._letters(faces, text, plain_name(near["style"]["font"]))]
-        if faces and all(f for f, _c in pairs):
-            run = _joined([(f, f.codes[c]) for f, c in pairs])
+        letters = self._letters(faces, text, plain_name(near["style"]["font"]))
+        pairs = [next(((f, code) for f in faces if (code := f.code(c)) is not None), None) for c in letters]
+        if all(pairs):
+            run = _joined(pairs)
             if model:
                 run.sx, run.tc = model.sx, model.tc
             return run, ""
@@ -439,7 +438,7 @@ class Faces:
         """Text po znacích písma: kde dokument místo dvou nebo tří písmen kreslí slitek (ﬁ), použije se i v novém slově."""
         out, k, used = [], 0, {c for c in self.read.get(name, {}).values() if len(c) > 1}
         while k < len(text):
-            n = next((n for n in (3, 2) if (t := text[k:k + n]) in used and any(f.has(t) for f in faces)), 1)
+            n = next((n for n in (3, 2) if (t := text[k:k + n]) in used and any(f.code(t) is not None for f in faces)), 1)
             out.append(text[k:k + n])
             k += n
         return out
@@ -460,12 +459,13 @@ class Faces:
         run.sx = 1.0 if abs(ratio - 1) < 0.03 else max(0.6, min(1.4, ratio))
         return run, "" if same else label
 
-    def _glyph(self, char: str, at) -> int:
-        """Číslo obrysu, kterým je písmeno v bodě at na straně nakreslené (0 = nenašlo se)."""
-        cell = [g for dx in (-1, 0, 1) for dy in (-1, 0, 1) for g in self.glyphs.get((int(at.x) + dx, int(at.y) + dy), ())
-                if g[2] == char]
-        best = min(cell, key=lambda g: abs(g[0] - at.x) + abs(g[1] - at.y), default=None)
-        return best[3] if best and abs(best[0] - at.x) + abs(best[1] - at.y) < 0.5 else 0
+    def _glyph(self, char: str, at) -> tuple[int, str]:
+        """(číslo obrysu, kterým je písmeno v bodě at na straně nakreslené, nebo 0; které písmeno to je podle písma). Není-li tam to, co hlásí
+        text strany, bere se nejbližší: rozdělovník na konci řádku nebo nedělitelný spojovník hlásí text strany jinak než písmo."""
+        near = [(abs(g[0] - at.x) + abs(g[1] - at.y), g) for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                for g in self.glyphs.get((int(at.x) + dx, int(at.y) + dy), ())]
+        best = min((x for x in near if x[0] < 0.5), key=lambda x: (x[1][2] != char, x[0]), default=None)
+        return (best[1][3], best[1][2]) if best else (0, char)
 
     def again(self, word: dict) -> tuple[Run, str]:
         """(slovo, které se jen posune, jméno podobného písma nebo ""). Písmem dokumentu jen tehdy, když bude vypadat stejně."""
@@ -473,7 +473,7 @@ class Faces:
         if run:
             run.pin(word)
             return run, ""
-        if any(unicodedata.category(c) in ("Cc", "Co", "Cn") or c == "\ufffd" for c in word["text"]):
+        if any(unicodedata.category(c[:1]) in ("Cc", "Co", "Cn") or "\ufffd" in (c, self._glyph(c, at)[1]) for c, at in word["chars"]):
             raise ValueError("Řádek nejde bezpečně přepsat: text za opravou má v dokumentu poškozenou tabulku písmen a po posunutí by "
                              "vypadal jinak. Nic se nezměnilo. Pomůže Začernit oblast a Psací stroj.")
         return self._similar(word, word["text"])
@@ -489,13 +489,8 @@ class Faces:
 
     def _code(self, faces: list[CodeFace], char: str, at) -> tuple | None:
         """(písmo, kód) znaku nakresleného v bodě at; přednost má první písmo."""
-        gid, whole = self._glyph(char, at), [f for f in faces if f.glyphs_are_codes()]
-        if char.isspace() and gid and len(whole) == 1:             # háček kreslený zvlášť se vydává za mezeru
-            return whole[0], gid
-        for f in faces:
-            if f.glyphs_are_codes():
-                if gid and f.uni.get(gid) == char and f.shape(gid):
-                    return f, gid
-            elif f.has(char) and (not f.uni or f.ways(char) == 1):
-                return f, f.codes[char]
+        gid, shown = self._glyph(char, at)
+        for f in faces if gid else ():
+            if (code := f.drew(char, shown, gid)) is not None:
+                return f, code
         return None
