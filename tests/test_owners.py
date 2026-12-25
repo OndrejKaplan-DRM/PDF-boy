@@ -142,3 +142,24 @@ def test_nothing_shared_nothing_changed(tmp_path):
     annots.note(v, 0, P(400, 400), "Další")
     assert have < ids(v.sources[0].doc, 0)
     assert owners.mark(v.sources[0].doc) == 0
+
+
+def test_broken_and_inline_notes_do_not_stop_saving(shared, tmp_path):
+    """Odkaz na poznámku, která v souboru není (starší verze ji smazala), prázdná položka a poznámka zapsaná přímo v seznamu."""
+    doc = pymupdf.open(shared)
+    ghost = doc.get_new_xref()
+    inline = "<</Type/Annot/Subtype/Square/Rect[400 600 450 650]/C[1 0 0]/F 4>>"
+    for i in range(3):
+        kept = " ".join(f"{x} 0 R" for x in sorted(ids(doc, 0)))
+        doc.xref_set_key(doc.page_xref(i), "Annots", f"[{ghost} 0 R null {kept} 99999 0 R {inline}]")
+    broken = str(tmp_path / "poškozené.pdf")
+    doc.save(broken)
+    v = VDoc.open(broken)
+    annots.note(v, 1, P(400, 400), "Jen sem")
+    v.move([2], 0)
+    out = str(tmp_path / "po.pdf")
+    v.save_as(out)
+    after = pymupdf.open(out)
+    assert [len(look(after, i)) for i in range(3)] == [2, 2, 3]
+    assert not ids(after, 0) & ids(after, 1)
+    assert all("/Square" in after.xref_get_key(after.page_xref(i), "Annots")[1] for i in range(3))

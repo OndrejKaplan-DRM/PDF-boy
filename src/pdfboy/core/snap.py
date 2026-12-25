@@ -48,8 +48,9 @@ def _annot_closure(doc, page_xref: int) -> set[int]:
     if kind == "xref" and items:                                   # pole poznámek je samostatný objekt
         out.add(items[0])
         items = _refs(_obj(doc, items[0]))
+    top = doc.xref_length()
     for x in items:
-        if x in out:
+        if x in out or not 0 < x < top:                            # poškozený soubor: odkaz na poznámku, která v něm není
             continue
         out.add(x)
         out.update(_key_refs(doc, x, "AP"))

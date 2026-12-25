@@ -24,20 +24,22 @@ def _page(doc, pdf, index: int):
 
 
 def _notes(page) -> tuple[list[int], int]:
-    """Čísla poznámek strany (0 = poznámka zapsaná přímo v seznamu) a číslo samotného seznamu (0 = je přímo ve straně)."""
+    """Čísla poznámek strany a číslo samotného seznamu (0 = je přímo ve straně). Poznámka zapsaná přímo v seznamu a odkaz na
+    poznámku, která v souboru chybí, mají 0."""
     items = get(page, "Annots")
     if not mu.ll_pdf_is_array(items):
         return [], 0
-    return [number(mu.ll_pdf_array_get(items, n)) for n in range(mu.ll_pdf_array_len(items))], number(items)
+    each = [mu.ll_pdf_array_get(items, n) for n in range(mu.ll_pdf_array_len(items))]
+    return [number(o) if mu.ll_pdf_is_dict(o) else 0 for o in each], number(items)
 
 
 def _split(pdf, page, shared: set[int]) -> int:
     """Strana dostane vlastní seznam a vlastní kopie poznámek ze `shared`. Vrací, kolik kopií vzniklo."""
-    items = mu.ll_pdf_copy_array(get(page, "Annots"))
+    notes, _own = _notes(page)
+    items = mu.ll_pdf_deep_copy_obj(mu.ll_pdf_resolve_indirect(get(page, "Annots")))
     new: dict = {}
-    for n in range(mu.ll_pdf_array_len(items)):
+    for n, x in enumerate(notes):
         old = mu.ll_pdf_array_get(items, n)
-        x = number(old)
         if x not in shared or mu.ll_pdf_to_name(get(old, "Subtype")) == "Widget":
             continue
         if x not in new:
@@ -69,7 +71,7 @@ def mark(doc) -> int:
             parted += _split(pdf, page, seen)
         items, here = get(page, "Annots"), number(page)
         for n, x in enumerate(notes):
-            if x not in seen and number(get(mu.ll_pdf_array_get(items, n), "P")) != here:
+            if x and x not in seen and number(get(mu.ll_pdf_array_get(items, n), "P")) != here:
                 mu.ll_pdf_dict_puts(mu.ll_pdf_array_get(items, n), "P", page)
         seen.update(x for x in notes if x)
         mu.ll_pdf_drop_obj(page)
