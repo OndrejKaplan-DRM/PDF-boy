@@ -251,6 +251,8 @@ class MainWindow(FindMixin, QMainWindow):
         """Volá DocTab.refresh po každé změně stran."""
         if tab is self.tab():
             self.outline.fill(tab.vdoc)
+            if self.side.currentWidget() is self.annot_panel:      # i po kroku zpět
+                self.annot_panel.refill(tab)
         self.update_ui()
 
     def _page_changed(self, tab: DocTab):

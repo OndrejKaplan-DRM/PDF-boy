@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import pymupdf
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QInputDialog,
-                               QLabel, QListWidget, QListWidgetItem, QPushButton, QTableWidget, QTableWidgetItem,
+                               QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
-from ..core import annots, sigs
+from ..core import annots, comments, sigs
 from . import dialogs, tools_ui
 
 text_hook = None          # testy: funkce (titulek) → text | None
@@ -35,10 +36,10 @@ def _after_edit(win, tab):
     win.update_ui()
 
 
-def _ask_text(win, title: str, label: str) -> str | None:
+def _ask_text(win, title: str, label: str, now: str = "") -> str | None:
     if text_hook is not None:
         return text_hook(title)
-    text, ok = QInputDialog.getMultiLineText(win, title, label)
+    text, ok = QInputDialog.getMultiLineText(win, title, label, now)
     return text if ok and text.strip() else None
 
 
@@ -136,75 +137,225 @@ def pick_image(win, path: str | None = None):
     sign_ui.pick_image(win, path)
 
 
-def delete_at_cursor(win):
+def at_cursor(win) -> dict | None:
+    """Poznámka na místě, kde se otevřela místní nabídka."""
     tab = win.tab()
     pos = getattr(tab.view, "menu_pos", None) if tab else None
-    if pos is None:
-        return False
-    i = tab.view.page_at(pos)
-    hit = annots.annot_at(tab.vdoc, i, tab.view.to_page(i, pos)) if i >= 0 else None
+    i = tab.view.page_at(pos) if pos is not None else -1
+    return annots.annot_at(tab.vdoc, i, tab.view.to_page(i, pos)) if i >= 0 else None
+
+
+def _target(win) -> dict | None:
+    """Poznámka, které se příkaz týká: vybraná na straně, pod kurzorem, nebo vybraná v panelu."""
+    tab = win.tab()
+    picked = tab.view.picked if tab else None
+    listed = win.annot_panel if win.side.currentWidget() is win.annot_panel else None      # skrytý panel může patřit jinému dokumentu
+    hit = annots.annot(tab.vdoc, picked["row"], picked["xref"]) if picked else at_cursor(win) or (listed and listed.current())
+    if not hit:
+        _msg(win, "Nejdřív klikni na poznámku na straně nebo ji vyber v panelu Komentáře.")
+    return hit
+
+
+def delete_at_cursor(win):
+    hit = at_cursor(win)
     if not hit:
         _msg(win, "Pod kurzorem není žádná poznámka.")
         return False
-    annots.delete_annot(tab.vdoc, i, hit["xref"])
+    annots.delete_annot(win.tab().vdoc, hit["row"], hit["xref"])
+    _after_edit(win, win.tab())
+    _msg(win, f"Poznámka smazána ({NAMES.get(hit['type'], hit['type'])}).")
+    return True
+
+
+def edit_note(win, hit: dict | None = None) -> bool:
+    """Přepíše text komentáře, komentáře u zvýraznění nebo textu psaného na stránku."""
+    tab, hit = win.tab(), hit or _target(win)
+    if not hit:
+        return False
+    if hit["type"] in comments.FIXED:
+        _msg(win, "Obrázek, razítko ani značka začernění nemají text, který by šel přepsat.")
+        return False
+    if hit["type"] == "FreeText":
+        text = _ask_text(win, "Upravit text na stránce", "Text (víc řádků = Enter):", hit["text"])
+    else:
+        text = _ask_text(win, "Upravit komentář", f"Komentář napsal/a {hit['who']}:" if hit["who"] else "Text komentáře:", hit["text"])
+    try:
+        if text is None or not comments.rewrite(tab.vdoc, hit["row"], hit["xref"], text):
+            return False
+    except Exception as e:
+        dialogs.error(win, "Poznámku nejde přepsat", str(e))
+        return False
     _after_edit(win, tab)
-    _msg(win, f"Poznámka smazána ({hit['type']}).")
+    _msg(win, "Přepsáno. Vrátit jde přes Ctrl+Z.")
+    return True
+
+
+def tick(win, hit: dict | None = None, on: bool | None = None) -> bool:
+    """Odškrtne komentář jako vyřízený, nebo odškrtnutí zruší."""
+    tab, hit = win.tab(), hit or _target(win)
+    if not hit:
+        return False
+    if on is None:
+        on = not annots.is_done(tab.vdoc, hit["row"], hit["xref"])
+    if not win.guarded("Poznámku nejde odškrtnout", comments.set_done, tab.vdoc, hit["row"], hit["xref"], on):
+        return False
+    win.update_ui()
+    if win.side.currentWidget() is win.annot_panel:
+        win.annot_panel.mark(hit["row"], hit["xref"], on)
+    _msg(win, "Hotovo. V Acrobatu to uvidí jako „Dokončeno“." if on else "Odškrtnutí zrušené.")
     return True
 
 
 # ---------- panel poznámek ----------
+NAMES = {"Highlight": "zvýraznění", "Underline": "podtržení", "StrikeOut": "přeškrtnutí", "Squiggly": "podtržení", "FreeText": "text",
+         "Text": "komentář", "Stamp": "obrázek/razítko", "Redact": "K ZAČERNĚNÍ", "Ink": "kresba", "Square": "obdélník", "Circle": "elipsa",
+         "Line": "čára", "Polygon": "tvar", "PolyLine": "tvar", "Caret": "vložit text", "FileAttachment": "příloha"}
+SHOWN = 200                                                        # delší text je celý v bublině pod myší
+NOTE = Qt.ItemDataRole.UserRole
+
+
 class AnnotPanel(QWidget):
+    """Seznam poznámek: klik ukáže místo, čtvereček odškrtne hotové, dvojklik přepíše text."""
+
     def __init__(self, win):
         super().__init__()
-        self.win = win
+        self.win, self.items, self._busy = win, [], False
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         self.head = QLabel("")
+        self.hide_done = QCheckBox("Skrýt hotové")
+        self.hide_done.setChecked(bool(win.cfg.state.get("notes_hide_done")))
         self.list = QListWidget()
         self.list.setAlternatingRowColors(True)
         self.list.setWordWrap(True)
-        row = QHBoxLayout()
-        b_ref, b_del = QPushButton("Obnovit"), QPushButton("Smazat vybranou")
-        row.addWidget(b_ref)
-        row.addWidget(b_del)
-        lay.addWidget(self.head)
+        self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        top, row = QVBoxLayout(), QHBoxLayout()
+        top.setContentsMargins(8, 6, 8, 4)
+        row.setContentsMargins(6, 6, 6, 6)
+        self.b_edit, self.b_del = QPushButton("Upravit…"), QPushButton("Smazat")
+        for box, *widgets in ((top, self.head, self.hide_done), (row, self.b_edit, self.b_del)):
+            for w in widgets:
+                box.addWidget(w)
+        lay.addLayout(top)
         lay.addWidget(self.list)
         lay.addLayout(row)
-        b_ref.clicked.connect(lambda: self.refill(self.win.tab()))
-        b_del.clicked.connect(self.delete_current)
+        self.hide_done.toggled.connect(self._hide)
+        self.b_edit.clicked.connect(self.edit)
+        self.b_del.clicked.connect(self.delete_current)
         self.list.itemClicked.connect(self.jump)
         self.list.itemActivated.connect(self.jump)
+        self.list.itemDoubleClicked.connect(self.edit)
+        self.list.itemChanged.connect(self._ticked)
+        self.list.customContextMenuRequested.connect(self._menu)
+        QShortcut(QKeySequence(Qt.Key.Key_Delete), self.list, self.delete_current, context=Qt.ShortcutContext.WidgetShortcut)
+        self._sum_up(None)
 
     def refill(self, tab):
+        """Naplní seznam znovu; vybraná poznámka a místo, kam je seznam odrolovaný, zůstanou."""
+        now, at = self.current(), self.list.verticalScrollBar().value()
+        self._busy = True
         self.list.clear()
-        if not tab:
-            self.head.setText("")
-            return
-        items = annots.list_annots(tab.vdoc)
-        self.head.setText(f"Poznámek: {len(items)}" + (f" · k začernění: {tab.vdoc.redact_pending}" if tab.vdoc.redact_pending else ""))
-        names = {"Highlight": "zvýraznění", "Underline": "podtržení", "StrikeOut": "přeškrtnutí", "FreeText": "text",
-                 "Text": "komentář", "Stamp": "obrázek/razítko", "Redact": "K ZAČERNĚNÍ", "Ink": "kresba", "Square": "obdélník"}
-        for a in items:
-            label = f"str. {a['row'] + 1} · {names.get(a['type'], a['type'])}" + (f": {a['text'][:80]}" if a["text"] else "")
-            it = QListWidgetItem(label)
-            it.setData(Qt.ItemDataRole.UserRole, (a["row"], a["xref"], tuple(a["rect"])))
+        self.items = annots.list_annots(tab.vdoc) if tab else []
+        here = {(n["row"], n["xref"]) for n in self.items}
+        for n in self.items:
+            reply = (n["row"], n["to"]) in here
+            what = ("      ↳ " + (n["who"] or "odpověď")) if reply else f"str. {n['row'] + 1} · {NAMES.get(n['type'], n['type'])}" + (f" · {n['who']}" if n["who"] else "")
+            text = n["text"].strip()
+            it = QListWidgetItem(what + (f" ({n['verdict']})" if n["verdict"] else "")
+                                 + (f": {text[:SHOWN]}{'…' if len(text) > SHOWN else ''}" if text else ""))
+            it.setData(NOTE, (n["row"], n["xref"], tuple(n["rect"])))
+            it.setToolTip(text if len(text) > SHOWN else "")
+            if not reply and n["type"] != "Redact":
+                it.setCheckState(Qt.CheckState.Checked if n["done"] else Qt.CheckState.Unchecked)
             self.list.addItem(it)
+            self._look(it, n["done"])
+            if now and (now["row"], now["xref"]) == (n["row"], n["xref"]):
+                self.list.setCurrentItem(it)
+        self._busy = False
+        self._hide()
+        self._sum_up(tab)
+        self.list.doItemsLayout()                                  # rozsah posuvníku se jinak spočítá až později
+        self.list.verticalScrollBar().setValue(at)
+
+    def current(self) -> dict | None:
+        k = self.list.currentRow()
+        return self.items[k] if 0 <= k < len(self.items) else None
+
+    def _look(self, it, done: bool):
+        """Hotová poznámka je šedá a přeškrtnutá."""
+        font = it.font()
+        font.setStrikeOut(done)
+        it.setFont(font)
+        it.setForeground(self.palette().placeholderText() if done else self.palette().text())
+
+    def _hide(self, on=None):
+        if on is not None:
+            self.win.cfg.state["notes_hide_done"] = bool(on)
+        gone = {(n["row"], n["xref"]) for n in self.items if n["done"]} if self.hide_done.isChecked() else set()
+        for k, n in enumerate(self.items):
+            self.list.item(k).setHidden((n["row"], n["xref"]) in gone or (n["row"], n["to"]) in gone)
+
+    def _sum_up(self, tab):
+        notes = [n for n in self.items if not n["to"]]
+        ready = sum(n["done"] for n in notes)
+        marks = tab.vdoc.redact_pending if tab else 0
+        self.head.setText((f"Poznámek: {len(notes)}" + (f" · hotovo {ready}" if ready else "") + (f" · k začernění: {marks}" if marks else "")) if tab else "")
+        self.hide_done.setVisible(bool(ready))
+        self.b_edit.setEnabled(bool(self.items))
+        self.b_del.setEnabled(bool(self.items))
+
+    def _ticked(self, it):
+        if not self._busy:
+            n = self.items[self.list.row(it)]
+            on = it.checkState() == Qt.CheckState.Checked
+            if on != n["done"] and not tick(self.win, n, on):
+                self.mark(n["row"], n["xref"], n["done"])
+
+    def mark(self, row: int, xref: int, done: bool):
+        """Změní jeden řádek na místě; při odškrtávání se seznam pod rukama nepřestavuje."""
+        for k, n in enumerate(self.items):
+            if (n["row"], n["xref"]) == (row, xref):
+                n["done"], self._busy = done, True
+                it = self.list.item(k)
+                it.setCheckState(Qt.CheckState.Checked if done else Qt.CheckState.Unchecked)
+                self._look(it, done)
+                self._busy = False
+        self._hide()
+        self._sum_up(self.win.tab())
 
     def jump(self, it):
         tab = self.win.tab()
-        data = it.data(Qt.ItemDataRole.UserRole)
+        data = it.data(NOTE)
         if tab and data:
             tab.set_organizer(False)
             tab.view.show_rect(data[0], pymupdf.Rect(data[2]))
 
+    def edit(self, *_):
+        n = self.current()
+        if n:
+            edit_note(self.win, n)
+
+    def _menu(self, pos):
+        it = self.list.itemAt(pos)
+        if not it:
+            return
+        self.list.setCurrentItem(it)
+        n, m = self.current(), QMenu(self)
+        m.addAction("Upravit…", self.edit).setEnabled(n["type"] not in comments.FIXED)
+        if it.data(Qt.ItemDataRole.CheckStateRole) is not None:
+            m.addAction("Zrušit odškrtnutí" if n["done"] else "Odškrtnout jako hotové", lambda: tick(self.win, n, not n["done"]))
+        m.addAction("Smazat", self.delete_current)
+        m.popup(self.list.viewport().mapToGlobal(pos))
+
     def delete_current(self):
-        tab = self.win.tab()
-        it = self.list.currentItem()
-        if tab and it:
-            row, xref, _rect = it.data(Qt.ItemDataRole.UserRole)
-            annots.delete_annot(tab.vdoc, row, xref)
+        tab, n, k = self.win.tab(), self.current(), self.list.currentRow()
+        if tab and n:
+            annots.delete_annot(tab.vdoc, n["row"], n["xref"])
             _after_edit(self.win, tab)
             self.refill(tab)
+            left = [j for j in range(self.list.count()) if not self.list.item(j).isHidden()]
+            if left:                                               # vybere se další, ať jde mazat po řadě
+                self.list.setCurrentRow(next((j for j in left if j >= k), left[-1]))
 
 
 # ---------- formulář ----------
@@ -322,6 +473,8 @@ def register(win):
     c("annot.note", "Komentář", lambda: set_tool(win, "note"), "N", group=g)
     c("annot.image", "Vložit obrázek / podpis / razítko…", lambda: pick_image(win), "I", group=g)
     c("file.save_flat", "Uložit kopii s podpisem napevno…", lambda: _save_flat(win), group="Soubor")
+    c("annot.edit", "Upravit poznámku…", lambda: edit_note(win), group=g)
+    c("annot.done", "Odškrtnout poznámku jako hotovou", lambda: tick(win), group=g)
     c("annot.delete", "Smazat poznámku pod kurzorem", lambda: delete_at_cursor(win), group=g)
     c("annot.panel", "Seznam poznámek", lambda: show_panel(win), group=g)
     c("form.fill", "Vyplnit formulář (tabulka polí)…", lambda: fill_form(win), group="Formulář")
@@ -331,7 +484,7 @@ def register(win):
     tools_ui.EXTRA_MENU[:] = [None, ("Poznámky", ["annot.highlight", "annot.highlight_zelená", "annot.highlight_růžová",
                                                   "annot.highlight_modrá", "annot.underline", "annot.strike", None,
                                                   "annot.typewriter", "annot.note", "annot.image", "annot.stamp", ("Kreslení", DRAWING),
-                                                  None, "annot.panel"]),
+                                                  None, "annot.edit", "annot.done", "annot.panel"]),
                               "form.fill", "sig.verify", ("Začernění", ["redact.selection", "redact.area", "redact.hits"])]
     tools_ui.VIEW_MENU[:] = ["annot.highlight", "annot.typewriter", "annot.delete"]
     for name in ("marker", "typewriter", "note", "image", "redact"):

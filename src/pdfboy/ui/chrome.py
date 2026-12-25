@@ -182,7 +182,7 @@ def notes_count(tab) -> int | None:
     done, todo = tab.vdoc.history()
     key = (tab.vdoc.rev, tab.vdoc.page_count, len(done), len(todo))          # změní se i krokem zpět a znovu
     if getattr(tab, "_notes", (None,))[0] != key:
-        tab._notes = (key, len(annots.list_annots(tab.vdoc)) if tab.vdoc.page_count <= 400 else None)
+        tab._notes = (key, sum(not n["to"] for n in annots.list_annots(tab.vdoc)) if tab.vdoc.page_count <= 400 else None)
     return tab._notes[1]
 
 

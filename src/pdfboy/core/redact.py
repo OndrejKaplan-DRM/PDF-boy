@@ -16,7 +16,7 @@ from contextlib import contextmanager
 
 import pymupdf
 
-from . import catalog, cut, leading, paper
+from . import catalog, comments, cut, leading, paper
 
 COVER = 0.15        # písmeno se odstraní, když pruh zakrývá aspoň tuhle část jeho viditelné plochy
 UNKNOWN = "\ufffd"  # znak, ke kterému písmo nemá převod na text
@@ -226,7 +226,7 @@ def losses(vdoc) -> tuple[int, int]:
                 with _bare(page) as copy:
                     gone = [core for core, _ch in _covered(copy, bars)]
             w, a = _goes_too(page, bars, gone)
-            fields, notes = fields + len(w), notes + len(a)
+            fields, notes = fields + len(w), notes + sum(not comments.is_state(n) for n in a)
     return fields, notes
 
 

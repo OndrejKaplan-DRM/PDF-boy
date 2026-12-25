@@ -9,7 +9,7 @@ import random
 
 import pymupdf
 
-from . import catalog, look, snap
+from . import catalog, comments, look, snap
 from .source import known_to_mupdf
 
 COLORS = {"žlutá": (1, 0.92, 0.23), "zelená": (0.55, 0.93, 0.55), "růžová": (1, 0.6, 0.8), "modrá": (0.55, 0.8, 1)}
@@ -196,30 +196,54 @@ def redact_many(vdoc, marks: dict[int, list]) -> snap.PageEdit | None:
 
 
 def list_annots(vdoc, limit_pages: int = 3000) -> list[dict]:
-    """Seznam poznámek dokumentu pro boční panel."""
+    """Seznam poznámek dokumentu pro boční panel; odpovědi hned pod svým komentářem (to = jeho číslo)."""
     out = []
     for row in range(min(vdoc.page_count, limit_pages)):
         try:
             page = vdoc.load(row)
-            for a in page.annots():
-                if a.type[0] in (pymupdf.PDF_ANNOT_LINK, pymupdf.PDF_ANNOT_WIDGET, pymupdf.PDF_ANNOT_POPUP):
-                    continue
-                out.append({"row": row, "xref": a.xref, "type": a.type[1], "text": (a.info or {}).get("content", ""),
-                            "rect": pymupdf.Rect(a.rect)})
+            if not (notes := [_facts(row, a) for a in comments.shown(page)]):
+                continue
+            up, said = comments.replies(page), comments.states(page)
         except Exception:
             continue
+        under: dict[int, list] = {}
+        for n in notes:
+            state = said.get(n["xref"], {})
+            n.update(to=up.get(n["xref"], 0), done=comments.done(state), verdict=comments.verdict(state))
+            under.setdefault(n["to"], []).append(n)
+        here = {n["xref"] for n in notes}
+        for n in notes:
+            if n["to"] not in here:                                # odpověď, jejíž komentář na straně není, stojí sama
+                out += [n, *under.get(n["xref"], ())]
     return out
 
 
-def annot_at(vdoc, row: int, point) -> dict | None:
+def _facts(row: int, a) -> dict:
+    info = a.info or {}
+    return {"row": row, "xref": a.xref, "type": a.type[1], "text": info.get("content", "").replace("\r", "\n"), "who": info.get("title", ""),
+            "rect": pymupdf.Rect(a.rect)}
+
+
+def annot(vdoc, row: int, xref: int) -> dict | None:
+    """Jedna poznámka podle čísla objektu."""
+    page = vdoc.load(row)                                          # drží stranu, bez ní poznámky neplatí
+    return next((_facts(row, a) for a in comments.shown(page) if a.xref == xref), None)
+
+
+def is_done(vdoc, row: int, xref: int) -> bool:
     page = vdoc.load(row)
-    hit = None
-    for a in page.annots():
-        if a.type[0] in (pymupdf.PDF_ANNOT_LINK, pymupdf.PDF_ANNOT_WIDGET, pymupdf.PDF_ANNOT_POPUP):
-            continue
-        if pymupdf.Point(point) in a.rect:
-            hit = {"row": row, "xref": a.xref, "type": a.type[1], "text": (a.info or {}).get("content", "")}
-    return hit
+    return comments.done(comments.states(page).get(xref, {}))
+
+
+def annot_at(vdoc, row: int, point) -> dict | None:
+    """Poznámka pod kurzorem, ta nahoře; odpověď leží na témž místě jako komentář a přednost má on."""
+    page = vdoc.load(row)
+    hits = [_facts(row, a) for a in comments.shown(page) if pymupdf.Point(point) in a.rect]
+    if not hits:
+        return None
+    up, said = comments.replies(page), comments.states(page)
+    hit = next((h for h in reversed(hits) if h["xref"] not in up), hits[-1])
+    return {**hit, "done": comments.done(said.get(hit["xref"], {}))}
 
 
 def delete_annot(vdoc, row: int, xref: int) -> bool:

@@ -97,6 +97,8 @@ WORDS = {
     "annot.note": "poznámka lísteček bublina připomínka comment note",
     "annot.image": "podepsat vložit podpis fajfka logo fotka naskenovaný sign signature stamp",
     "annot.delete": "odstranit komentář zvýraznění",
+    "annot.edit": "přepsat změnit opravit komentář text psaný editovat úprava popisek",
+    "annot.done": "vyřízeno hotovo dokončeno splněno zaškrtnout odškrtnutí komentář fajfka resolve done checkmark",
     "annot.panel": "komentáře přehled poznámka",
     "form.fill": "vyplnění formuláře políčka kolonky zaškrtnout žádost form",
     "sig.verify": "podpis podepsaný certifikát platnost ověření elektronický digitální",

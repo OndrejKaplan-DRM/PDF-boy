@@ -5,8 +5,8 @@ import os
 
 from PySide6.QtWidgets import QMenu
 
-from . import (beside, convert_ui, glyphs, mybar, ocr_ui, ops, ops_misc, ops_pages, ops_tabs, ops_view, printing, read_ui, sendto_ui,
-               suite_ui, tools_ui)
+from . import (annot_ui, beside, convert_ui, glyphs, mybar, ocr_ui, ops, ops_misc, ops_pages, ops_tabs, ops_view, printing, read_ui,
+               sendto_ui, suite_ui, tools_ui)
 
 FKEYS = [("F2", "file.save_copy", "Uložit kopii"), ("F3", "edit.find_next", "Hledat další"),
          ("F4", "view.organizer", "Organizér"), ("F5", "page.insert", "Vložit soubor"),
@@ -46,7 +46,7 @@ TASKS = [
     ("Poznámky a kreslení", ["annot.highlight", "annot.underline", "annot.strike", "annot.comment_sel", None,
                              "annot.note", "annot.typewriter", "annot.image", "annot.stamp", None,
                              "annot.draw_pen", "annot.draw_line", "annot.draw_arrow", "annot.draw_rect", "annot.draw_ellipse", "annot.draw_style",
-                             None, "annot.panel"]),
+                             None, "annot.edit", "annot.done", "annot.panel"]),
     ("Vyplnit a podepsat", ["form.fill", "annot.typewriter", "annot.image", "annot.stamp", None, "file.save_flat", None, "sig.verify"]),
     ("Začernit citlivé údaje", ["redact.selection", "redact.area", "redact.hits"]),
     ("Text ze skenu", ["tool.read", "tool.read_page", "tool.read_full", None, "tool.ocr", "tool.ocr_trial", None, "tool.convert"]),
@@ -244,7 +244,9 @@ def view_menu(win) -> QMenu:
                        ("Zvýraznit jinou barvou", ["annot.highlight_zelená", "annot.highlight_růžová", "annot.highlight_modrá"]),
                        "annot.underline", "annot.strike", "annot.comment_sel", None, "edit.fix_text", "redact.selection", "edit.find"])
     else:
-        _fill(win, m, ["annot.note", "annot.typewriter", "annot.image", "annot.stamp", "annot.delete", None, "edit.fix_here", None,
+        if tab and not tab.organizer() and annot_ui.at_cursor(win):          # na poznámce nejdřív to, co se dělá s ní
+            _fill(win, m, ["annot.edit", "annot.done", "annot.delete", None])
+        _fill(win, m, ["annot.note", "annot.typewriter", "annot.image", "annot.stamp", None, "edit.fix_here", None,
                        "edit.select_all", "edit.find", "edit.copy_page_image"])
     _fill(win, m, [None, ("Strana", ["page.rot_r", "page.rot_l", "page.rot_180", None, "page.delete", "page.extract",
                                      "page.duplicate", "page.insert"]),

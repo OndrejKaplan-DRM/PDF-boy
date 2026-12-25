@@ -1,6 +1,8 @@
 """Vstup do zobrazení dokumentu: myš (výběr textu, posun, odkazy, nástroje, výřez) a klávesy."""
 from __future__ import annotations
 
+from html import escape
+
 import pymupdf
 from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QCursor, QGuiApplication, QImage
@@ -119,6 +121,10 @@ class InputMixin:
         pos = e.position().toPoint()
         i = self.page_at(pos)
         if i >= 0:
+            n = self.note_at(i, pos) if self.tool is None and not self.readonly else None
+            if n:
+                self.toolEvent.emit("edit", i, n["xref"])
+                return
             k = self._word_at(i, self.to_page(i, pos))
             if k >= 0:
                 self.sel = ((i, k), (i, k))
@@ -151,6 +157,8 @@ class InputMixin:
                 cur = Qt.CursorShape.IBeamCursor
         self.viewport().setCursor(QCursor(cur))
         self.statusText.emit(tip)
+        said = self.talk_at(i, pos) if i >= 0 and self.tool is None else ""
+        self.viewport().setToolTip(f"<qt>{escape(said[:2000])}</qt>".replace("\n", "<br>") if said else "")
 
     def wheelEvent(self, e):
         if e.modifiers() & Qt.KeyboardModifier.ControlModifier:

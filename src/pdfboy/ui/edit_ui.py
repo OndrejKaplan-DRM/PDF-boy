@@ -329,6 +329,9 @@ def on_pick(win, tab, kind: str, i: int, data):
     elif kind == "field":
         _field(win, tab, i, data)
         return
+    elif kind == "edit":
+        annot_ui.edit_note(win, annots.annot(tab.vdoc, i, data))
+        return
     _after_edit(win, tab)
 
 

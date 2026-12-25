@@ -9,7 +9,7 @@ import time
 
 import pymupdf
 
-from . import catalog, look, paper, snap
+from . import catalog, comments, look, paper, snap
 
 STAMPS = {"SCHVÁLENO": (0.05, 0.5, 0.15), "ZAPLACENO": (0.05, 0.5, 0.15), "KOPIE": (0.1, 0.3, 0.7), "VZOR": (0.1, 0.3, 0.7),
           "KONCEPT": (0.45, 0.45, 0.45), "DŮVĚRNÉ": (0.8, 0.1, 0.1), "NEPLATNÉ": (0.8, 0.1, 0.1), "OVĚŘENO": (0.05, 0.5, 0.15)}
@@ -205,6 +205,11 @@ def place_annot(vdoc, row: int, xref: int, rect) -> bool:
                 strokes = [move([float(x) for x in re.findall(r"-?\d*\.?\d+", s)]) for s in re.findall(r"\[([^\[\]]*)\]", val)]
                 doc.xref_set_key(xref, "InkList", "[" + "".join("[" + " ".join(f"{v:.3f}" for v in s) + "]" for s in strokes) + "]")
             doc.xref_set_key(xref, "Rect", f"[{to.x0:.3f} {to.y0:.3f} {to.x1:.3f} {to.y1:.3f}]")
+            for x, root in comments.replies(page).items():         # odpovědi leží na témž místě a jdou s komentářem
+                spot = _floats(doc, x, "Rect") if root == xref else []
+                if len(spot) == 4:
+                    dx, dy = to.x0 - box.x0, to.y0 - box.y0
+                    doc.xref_set_key(x, "Rect", f"[{spot[0] + dx:.3f} {spot[1] + dy:.3f} {spot[2] + dx:.3f} {spot[3] + dy:.3f}]")
     return ed.result is not None
 
 
@@ -234,12 +239,14 @@ def flatten(doc) -> tuple[int, int]:
         if not every:
             continue
         kinds = [mu.pdf_to_name(mu.pdf_dict_get(o, name("Subtype"))) for o in every]
+        states = {mu.pdf_to_num(o) for o in every if mu.pdf_dict_gets(o, "StateModel").m_internal}       # „Hotovo“ není lístek
         texts = {mu.pdf_to_num(o) for o, k in zip(every, kinds) if k == "Text"}
-        # bublina patří ke své poznámce: když je poznámka napevno, bublina s ní končí
-        aside[i] = [o for o, k in zip(every, kinds) if k in LOOSE
-                    and (k != "Popup" or mu.pdf_to_num(mu.pdf_dict_get(o, name("Parent"))) in texts)]
+        # bublina a stav patří ke své poznámce: když je poznámka napevno, končí s ní
+        owner = {mu.pdf_to_num(o): mu.pdf_to_num(mu.pdf_dict_get(o, name("Parent" if k == "Popup" else "IRT")))
+                 for o, k in zip(every, kinds) if k == "Popup" or mu.pdf_to_num(o) in states}
+        aside[i] = [o for o, k in zip(every, kinds) if k in LOOSE and (mu.pdf_to_num(o) not in owner or owner[mu.pdf_to_num(o)] in texts)]
         firm = [o for o, k in zip(every, kinds) if k not in LOOSE and not (k == "Widget" and catalog.unsigned(doc, mu.pdf_to_num(o)))]
-        notes += len(texts)
+        notes += len(texts - states)
         done += len(firm)
         put(page, firm)
     if done:

@@ -22,7 +22,7 @@ BAR_ICONS = {"file.open": "open", "file.explorer": "explorer", "file.save_over":
              "page.rot_r": "rotate_r", "page.rot_l": "rotate_l", "page.delete": "trash", "page.extract": "export",
              "page.duplicate": "copy", "page.insert": "page_add",
              "annot.highlight": "marker", "annot.note": "note", "annot.typewriter": "text", "annot.image": "sign",
-             "annot.delete": "trash", "annot.comment_sel": "comments", "annot.underline": "underline", "annot.strike": "strike",
+             "annot.edit": "text", "annot.done": "check", "annot.delete": "trash", "annot.comment_sel": "comments", "annot.underline": "underline", "annot.strike": "strike",
              "annot.panel": "comments", "form.fill": "text", "redact.selection": "redact", "redact.area": "redact",
              "redact.hits": "redact", "edit.fix_text": "text", "edit.fix_here": "text", "annot.stamp": "sign",
              "tool.read": "ocr", "tool.read_page": "ocr", "tool.read_full": "ocr",

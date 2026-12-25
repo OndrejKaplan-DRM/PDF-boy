@@ -8,6 +8,8 @@ from PySide6.QtCore import QEvent, QPoint, QRect, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QLineEdit, QPlainTextEdit
 
+from ..core import comments
+
 MOVABLE = {"FreeText": "text", "Stamp": "razítko nebo obrázek", "Ink": "kresba", "Line": "čára", "Square": "obdélník",
            "Circle": "elipsa", "Polygon": "tvar", "PolyLine": "tvar", "Text": "komentář", "Redact": "značka začernění"}
 SIZABLE = {"Stamp", "Ink", "Square", "Circle", "Redact", "FreeText"}
@@ -15,6 +17,7 @@ KEEP_RATIO = {"Stamp", "Ink"}                                      # podpis, raz
 EDGE_ONLY = {"Square", "Circle", "Polygon"}                        # uvnitř tvaru jde dál označovat text
 TOL = 6                                                            # jak blízko čáry stačí kliknout (obrazové body)
 HANDLE = 9
+HIDDEN = pymupdf.PDF_ANNOT_IS_HIDDEN | pymupdf.PDF_ANNOT_IS_NO_VIEW
 
 
 def _near(a, b, p) -> float:
@@ -30,7 +33,7 @@ class ObjectsMixin:
     def _init_objects(self):
         self.picked: dict | None = None                            # vybraná poznámka {"row", "xref", "type", "rect"}
         self._ghost: QRect | None = None                           # kam se právě táhne
-        self._things: dict = {}                                    # strana → (verze dokumentu, poznámky, pole)
+        self._things: dict = {}                                    # strana → (verze dokumentu, poznámky, pole, texty komentářů)
         self.field_edit = None                                     # otevřené políčko formuláře
         self.readonly = False                                      # pravá polovina okna (ui/beside): jen čtení
         for bar in (self.verticalScrollBar(), self.horizontalScrollBar()):
@@ -44,12 +47,13 @@ class ObjectsMixin:
         got = self._things.get(i)
         if got and got[0] == key:
             return got[1], got[2]
-        notes, fields = [], []
+        notes, fields, talk = [], [], []
         try:
             page = self.vdoc.load(i)
-            for a in page.annots() or ():
+            replies, talk = comments.replies(page), comments.talk(page)
+            for a in comments.shown(page):
                 kind = a.type[1]
-                if kind in MOVABLE:
+                if kind in MOVABLE and a.xref not in replies and not a.flags & HIDDEN:
                     lines = a.vertices if kind in ("Ink", "Line", "PolyLine", "Polygon") else None
                     if lines and kind != "Ink":
                         lines = [lines]
@@ -62,8 +66,14 @@ class ObjectsMixin:
             pass                                                   # vadná poznámka nesmí vzít čtení dokumentu
         if len(self._things) > 60:
             self._things.clear()
-        self._things[i] = (key, notes, fields)
+        self._things[i] = (key, notes, fields, talk)
         return notes, fields
+
+    def talk_at(self, i: int, pos: QPoint) -> str:
+        """Text komentáře pod myší (i u zvýraznění), s odpověďmi."""
+        self.things(i)
+        pt = self.to_page(i, pos)
+        return next((text for rect, text in reversed(self._things[i][3]) if rect.contains(pt)), "")
 
     def note_at(self, i: int, pos: QPoint) -> dict | None:
         pt = self.to_page(i, pos)
@@ -151,7 +161,8 @@ class ObjectsMixin:
         elif self.picked:
             size = ", rožkem vpravo dole změníš velikost" if self.picked["type"] in SIZABLE else ""
             size += " (se Shiftem i poměr stran)" if self.picked["type"] in KEEP_RATIO else ""
-            self.statusText.emit(f"Vybráno: {MOVABLE[self.picked['type']]}. Tažením přesuneš{size}, Delete smaže, Esc zruší výběr.")
+            edit = "" if self.picked["type"] in comments.FIXED else ", dvojklikem přepíšeš text"
+            self.statusText.emit(f"Vybráno: {MOVABLE[self.picked['type']]}. Tažením přesuneš{size}{edit}, Delete smaže, Esc zruší výběr.")
         self.viewport().update()
 
     def drop_pick(self):
