@@ -14,3 +14,5 @@ dist/
 config/
 *.bak
 ocr/
+*.orig
+*.rej
