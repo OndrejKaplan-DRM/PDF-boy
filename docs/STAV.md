@@ -173,13 +173,16 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 14:06 UTC:** vydaná je řada 0.16 (`main`). 0.16.1 opravuje smazané strany, které v souboru zůstávaly skrytě
-   (D-107), a mizející záložky (D-103), 0.16.2 totéž pro smazané komentáře a odkazy (doplněk D-107). Obě jsou ve Windows ověřené.
-   **0.17.0 je na větvi `claude/project-thread-mrz4zj`, hotové a s testy:** odškrtávání a přepis komentářů (D-101), upozornění na
-   začerněný údaj jinde v souboru (D-102), přílohy v PDF (D-105), odkazy (D-106), úprava záložek (D-104) a stejná razítka na dvou
-   stranách, která se po uložení chovala jako jedno (D-108, tichá ztráta práce, je i ve vydané 0.16.2). Snímky nových dialogů i
-   náhodná práce s oknem (8 × 60 s s novými funkcemi, každý uložený soubor porovnaný) jsou v pořádku. **Zbývá před vydáním:** celá sada
-   bez písem i s nimi, `--selftest`, `std.py check . --ratchet`, `unik.py`, pak `git push origin HEAD:main` a ověřit `ci-results`.
+0a. **Stav k 2026-12-25 14:16 UTC:** vydaná je 0.16.2 (`main`, ve Windows ověřená). **0.17.0 je celá na větvi
+   `claude/project-thread-mrz4zj`** a obsahuje `main`: odškrtávání a přepis komentářů (D-101), upozornění na začerněný údaj jinde
+   (D-102), úprava záložek (D-104), přílohy v PDF (D-105), odkazy (D-106) a stejná razítka na dvou stranách, která se po uložení
+   chovala jako jedno (D-108, tichá ztráta práce, je i ve vydané 0.16.2; oprava v druhé, opravené podobě od vlákna rešerše).
+   **Hotové kontroly:** celá sada bez písem 1 047 prošlo, 0 selhalo (před poslední malou změnou `owners.py`/`snap.py`, po ní 75 testů
+   okolo), `--selftest` 21 kroků bez chyby, náhodná práce s oknem 8 × 60 s s novými funkcemi a porovnáním uložených souborů, `unik.py`
+   čisté. Vybrané testy okna s písmy se nedoběhly (časový limit 280 s, výsledek není). `std.py check --ratchet` hlásí J2
+   (neúspěšný pokus v deníku bez podmínky, kdy to zkusit znovu).
+   **Zbývá:** pustit znovu jen `test_owners`, `test_snap` a testy okna s písmy po částech, datum do nadpisu 0.17.0 v `CHANGELOG.md`,
+   `git push origin HEAD:main`, ověřit `ci-results` a dát vědět vláknu rešerše číslo verze (čeká na něj v přehledu).
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
    záložek a odkazů. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.
    **Průzkumník (3d)** – vydaný v 0.12.0; Ondřejův verdikt ke vzhledu dodatečně (snímky `nahled.yml` → `ci-nahled`),
