@@ -8,6 +8,8 @@ Krátké schválně. Podrobnosti v `docs/`.
 2. `pip install --break-system-packages -r requirements.txt -r tests/requirements.txt` (PyMuPDF **1.28.2**, ne 2.x). Pak `python packaging/get_tessdata.py` (bez dat se testy OCR přeskočí).
 3. `python3 <STANDARDS>/scripts/std.py session start "co dnes" --repo .` – jako první příkaz sešny, ne zpětně (jinak je trvání sešny v deníku nesmysl).
    Když STANDARDS nejde připojit, `std.py` je i v uloženém skillu `sw-standardy` (`scripts/std.py`).
+4. `git config core.hooksPath packaging/hooks` – push se pak sám zastaví, když kontrola úniku nevyjde „čisté“ (2026-12-25 odešel
+   commit dřív, než jsem si její výsledek přečetla; šlo naštěstí jen o obecná křestní jména z testu).
 
 Paměť projektu je v repu, ne v předávkách na claude.ai: stav `docs/STAV.md` (oddíl „Kde začít příště“), rozhodnutí `docs/DECISIONS.md`,
 průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověřená pravidla `.std/lessons.md`. Dlouhé předávky číst netřeba.

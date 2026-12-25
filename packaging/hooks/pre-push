@@ -1,0 +1,6 @@
+#!/bin/sh
+# Repo je veřejné: push projde, jen když kontrola úniku vyjde „čisté“. Zapnout: git config core.hooksPath packaging/hooks
+here=$(git rev-parse --show-toplevel)
+check=${UNIK:-$here/../ocr-testdata/nastroje/unik.py}
+[ -f "$check" ] || { echo "Push zastaven: chybí kontrola úniku ($check), připoj repo OCR-testdata."; exit 1; }
+python3 "$check" "$here" || { echo "Push zastaven: kontrola úniku něco našla."; exit 1; }
