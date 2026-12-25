@@ -39,7 +39,7 @@ class OutlinePanel(QWidget):
 
     def __init__(self, win):
         super().__init__()
-        self.win, self.vdoc, self.marks, self._busy = win, None, [], False
+        self.win, self.vdoc, self.marks, self._busy, self.rev = win, None, [], False, 0
         self.tree = Tree()
         self.tree.setHeaderHidden(True)
         self.tree.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -78,7 +78,7 @@ class OutlinePanel(QWidget):
             listed = outline.shown(vdoc) if vdoc is not None else []
         except Exception:                                          # poškozená osnova nesmí zabránit otevření dokumentu
             listed = []
-        self.vdoc, self.marks, self._busy = vdoc, [m for m, _row in listed], True
+        self.vdoc, self.marks, self._busy, self.rev = vdoc, [m for m, _row in listed], True, vdoc.rev if vdoc else 0
         self.tree.clear()
         above: list[QTreeWidgetItem] = []
         for k, (m, row) in enumerate(listed):
@@ -143,6 +143,8 @@ class OutlinePanel(QWidget):
     def _clicked(self, it, _col=0):
         k, row = it.data(0, NUMBER), it.data(0, ROW)
         if k is not None and row >= 0:
+            if self.rev != self.vdoc.rev:                          # ořez a nová velikost strany cíl posunou; strom se kvůli tomu znovu neplní
+                self.marks, self.rev = [m for m, _row in outline.shown(self.vdoc)], self.vdoc.rev
             self.jump.emit(row, outline_edit.height(self.vdoc, self.marks[k], row))
 
     # ---------- úpravy ----------

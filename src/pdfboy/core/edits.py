@@ -9,7 +9,7 @@ import time
 
 import pymupdf
 
-from . import catalog, comments, dropped, look, paper, snap
+from . import catalog, comments, dropped, goals, look, paper, snap
 
 STAMPS = {"SCHVÁLENO": (0.05, 0.5, 0.15), "ZAPLACENO": (0.05, 0.5, 0.15), "KOPIE": (0.1, 0.3, 0.7), "VZOR": (0.1, 0.3, 0.7),
           "KONCEPT": (0.45, 0.45, 0.45), "DŮVĚRNÉ": (0.8, 0.1, 0.1), "NEPLATNÉ": (0.8, 0.1, 0.1), "OVĚŘENO": (0.05, 0.5, 0.15)}
@@ -92,7 +92,7 @@ def crop(vdoc, rows, row: int, rect) -> int:
     if seen.is_empty or seen.width < 20 or seen.height < 20:
         raise ValueError("Obdélník ořezu je moc malý.")
     n = 0
-    with snap.edit(vdoc, "Ořez stran", rows, content=False) as ed:
+    with snap.edit(vdoc, "Ořez stran", rows, content=False) as ed, goals.cropping(vdoc, ed):
         for r, page in ed.rows():
             w, h = vdoc.page_size(r)
             box = pymupdf.Rect(seen.x0 / w0 * w, seen.y0 / h0 * h, seen.x1 / w0 * w, seen.y1 / h0 * h)
@@ -107,7 +107,7 @@ def crop(vdoc, rows, row: int, rect) -> int:
 def uncrop(vdoc, rows) -> int:
     """Vrátí celé strany (zruší ořez, i ten, který v souboru už byl)."""
     n = 0
-    with snap.edit(vdoc, "Zrušení ořezu", rows, content=False) as ed:
+    with snap.edit(vdoc, "Zrušení ořezu", rows, content=False) as ed, goals.cropping(vdoc, ed):
         for page in ed.pages():
             if page.cropbox != page.mediabox:
                 catalog.unset(page.parent, page.xref, "CropBox")

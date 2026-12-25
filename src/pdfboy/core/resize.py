@@ -10,7 +10,7 @@ from collections import Counter
 
 import pymupdf
 
-from . import catalog, docinfo, paper, snap
+from . import catalog, docinfo, goals, snap
 
 SIZES = {"A4": (595.276, 841.89), "A3": (841.89, 1190.551), "A5": (419.528, 595.276), "Letter": (612.0, 792.0)}
 SAME = 0.5          # rozdíl v bodech, který už za jinou velikost nepovažovat
@@ -36,28 +36,28 @@ def unify(vdoc, rows, size, grow: bool = True) -> int:
     if not goal:
         return 0
     with snap.edit(vdoc, "Velikost stran", list(goal)) as ed:
-        n, moved = 0, {}                                                       # čísla objektů platí jen ve svém souboru
+        shift, moved = {}, {}                                                  # čísla objektů platí jen ve svém souboru
         for r, page in ed.rows():
             to, own = goal[r], moved.setdefault(vdoc.pages[r].src, set())
-            _fit(page, to[::-1] if vdoc.pages[r].rot in (90, 270) else to, grow, own)
-            n += 1
-    return n
+            shift[vdoc.pages[r][:2]] = _fit(page, to[::-1] if vdoc.pages[r].rot in (90, 270) else to, grow, own)
+        goals.follow(vdoc, ed, shift)
+    return len(shift)
 
 
-def _fit(page, to, grow: bool, moved: set) -> None:
+def _fit(page, to, grow: bool, moved: set) -> goals.Shift:
     """Posadí stranu na list `to` (rozměr tak, jak ji ukazuje otočení uložené v souboru)."""
     doc, box = page.parent, page.rect
     k = min(to[0] / box.width, to[1] / box.height)
     if not grow:
         k = min(k, 1.0)
-    before = pymupdf.Matrix(page.derotation_matrix) * paper.to_pdf(page)         # viditelná strana → zápis do PDF
+    before = goals.place(page)
     seen = (box * before).normalize()
     page.wrap_contents()                                                       # obsah po sobě nesmí nechat posun
     w, h = to[::-1] if page.rotation % 180 else to
     catalog.unset(doc, page.xref, "BleedBox", "TrimBox", "ArtBox", "UserUnit", "Thumb")
     for key in ("MediaBox", "CropBox"):
         doc.xref_set_key(page.xref, key, f"[0 0 {w:.3f} {h:.3f}]")
-    after = pymupdf.Matrix(page.derotation_matrix) * paper.to_pdf(page)
+    after = goals.place(page)
     m = ~before * pymupdf.Matrix(k, 0, 0, k, (to[0] - k * box.width) / 2, (to[1] - k * box.height) / 2) * after
     put = pymupdf.TOOLS._insert_contents
     put(page, (f"q {m.a:.6f} 0 0 {m.d:.6f} {m.e:.4f} {m.f:.4f} cm "
@@ -65,6 +65,7 @@ def _fit(page, to, grow: bool, moved: set) -> None:
     put(page, b"\nQ\n", 1)
     _patterns(doc, page.xref, m)
     _annots(page, m, moved)
+    return goals.Shift(before, after, m, seen, pymupdf.Rect(0, 0, w, h))
 
 
 # ---------- vzorky ----------

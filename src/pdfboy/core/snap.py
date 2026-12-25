@@ -122,9 +122,10 @@ class Objects(PageState):
 class PageEdit:
     """Jedna vratná úprava (třeba i na stovce stran) v historii kroků dokumentu."""
 
-    def __init__(self, label: str, items: list):
+    def __init__(self, label: str, items: list, marks: tuple | None = None):
         self.label = label
         self.items = items                 # [(zdroj, strana, otisk před, otisk po)]
+        self.marks = marks                 # (upravená osnova před, po); None = nezměnila se
         self.uid = next(_uid)
 
     def _go(self, vdoc, new: bool):
@@ -132,6 +133,8 @@ class PageEdit:
             source = vdoc.sources[src]
             a, b = (after, before) if new else (before, after)
             a.restore(source.doc, b)
+        if self.marks:
+            vdoc.marks = self.marks[new]
         touched(vdoc, self.items)
 
     def apply(self, vdoc):
@@ -156,7 +159,8 @@ class Editing:
     """Rozpracovaná úprava: pages() dává stránky k úpravě, každou právě jednou (strana může být v dokumentu víckrát)."""
 
     def __init__(self, vdoc, rows, content: bool):
-        self.vdoc, self.content = vdoc, content
+        self.vdoc, self.content, self.marks = vdoc, content, vdoc.marks
+        self.more: list[tuple[int, Objects]] = []                  # (zdroj, otisk) objektů mimo upravované strany
         self.refs: list[tuple[int, int, int]] = []                 # (řádek, zdroj, strana)
         seen = set()
         for r in rows:
@@ -181,6 +185,17 @@ class Editing:
         """(řádek dokumentu, stránka) – když úprava potřebuje číslo strany nebo přidané otočení."""
         for r, s, i in self.refs:
             yield r, self.vdoc.sources[s].doc[i]
+
+    def source(self, s: int):
+        """Soubor zdroje `s` připravený ke změně, i když v něm žádná z upravovaných stran není."""
+        _ready(self.vdoc.sources[s])
+        return self.vdoc.sources[s].doc
+
+    def also(self, s: int, xrefs) -> None:
+        """Změní se i tyhle objekty, které žádné z upravovaných stran nepatří. Volá se, dokud jsou, jak byly."""
+        known = {x for (_r, src, _i), was in zip(self.refs, self.before) if src == s for x in was.objects}
+        if more := set(xrefs) - known:
+            self.more.append((s, Objects(self.vdoc.sources[s].doc, more)))
 
 
 def _ready(source) -> None:
@@ -211,7 +226,9 @@ def edit(vdoc, label: str, rows, content: bool = True):
     except BaseException:
         for (_r, s, i), before in zip(ed.refs, ed.before):
             before.restore(vdoc.sources[s].doc)
-        touched(vdoc, [(s, i) for _r, s, i in ed.refs])
+        for s, before in ed.more:
+            before.restore(vdoc.sources[s].doc)
+        touched(vdoc, [(s, i) for _r, s, i in ed.refs] + [(s, 0) for s, _before in ed.more])
         raise
     items = []
     for (_r, s, i), before in zip(ed.refs, ed.before):
@@ -221,11 +238,17 @@ def edit(vdoc, label: str, rows, content: bool = True):
             for x in set(before.objects) - set(after.objects):     # objekt ze stránky vypadl (smazaná poznámka): přidat ho
                 after.objects[x] = (_obj(doc, x), doc.xref_stream(x) if doc.xref_is_stream(x) else None)
             items.append((s, i, before, after))
+    for s, before in ed.more:
+        after = Objects(vdoc.sources[s].doc, before.objects)
+        if after.objects != before.objects:
+            items.append((s, 0, before, after))
     if not items:
         ed.result = None
         return
+    marks = (vdoc.marks, ed.marks) if ed.marks != vdoc.marks else None
+    vdoc.marks = ed.marks
     touched(vdoc, items)
-    ed.result = PageEdit(label, items)
+    ed.result = PageEdit(label, items, marks)
     vdoc.push_edit(ed.result)
 
 
