@@ -4,6 +4,7 @@ Skládání stran v MuPDF (Document.select) si z kořene dokumentu nechá jen st
 skládáním schová a potom vrátí; z formuláře se vynechají pole, jejichž strany v dokumentu už nejsou (D-069)."""
 from __future__ import annotations
 
+import hashlib
 import re
 
 import pymupdf
@@ -294,3 +295,33 @@ def copy_attachments(src, out) -> int:
         except Exception:
             continue
     return n
+
+
+# ---------- stejné obrázky ----------
+def _digest(doc, xref: int, depth: int = 4) -> str:
+    """Otisk objektu i s tím, na co odkazuje (barevný profil, maska); hlouběji než `depth` se bere jen číslo odkazu."""
+    text = doc.xref_object(xref, compressed=1)
+    if depth:
+        text = REF.sub(lambda m: _digest(doc, int(m[1]), depth - 1), text)
+    raw = doc.xref_stream_raw(xref) if doc.xref_is_stream(xref) else b""
+    return hashlib.sha1(text.encode("utf-8", "replace") + b"|" + (raw or b"")).hexdigest()
+
+
+def share_pictures(doc) -> None:
+    """Stejné obrázky (zdvojené strany, hlavičky sloučených souborů) odkážou na tytéž barvy a masky, takže je úklid při uložení
+    pozná jako jeden a soubor nenaroste. MuPDF porovnává odkazy podle čísla, ne podle obsahu."""
+    alike: dict[tuple, list[int]] = {}
+    for x in range(1, doc.xref_length()):
+        try:
+            if doc.xref_is_image(x):
+                alike.setdefault(tuple(doc.xref_get_key(x, k)[1] for k in ("Width", "Height", "Length")), []).append(x)
+        except Exception:                                          # díra v číslování objektů
+            continue
+    for same in alike.values():
+        first: dict[str, int] = {}
+        for x in same if len(same) > 1 else ():
+            at = first.setdefault(_digest(doc, x), x)
+            for key in doc.xref_get_keys(x) if at != x else ():
+                kind, val = doc.xref_get_key(at, key)
+                if kind == "xref":
+                    doc.xref_set_key(x, key, val)

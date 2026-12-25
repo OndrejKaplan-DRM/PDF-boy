@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractItemView, QListView, QStyle, QStyledItemDelegate
 
 from ..core import docinfo
+from ..core.source import COPY
 from . import theme
 
 MIME = "application/x-pdfboy-rows"
@@ -80,7 +81,8 @@ class PageModel(QAbstractListModel):
             w, h = self.vdoc.page_size(row)
             tip = f"Strana {row + 1} · {docinfo.format_name(w, h)}"
             if len(self.vdoc.sources) > 1:
-                tip += f"\n{os.path.basename(self.vdoc.sources[ref.src].path)}, strana {ref.index + 1}"
+                src = self.vdoc.sources[ref.src]
+                tip += "\nzdvojená strana" if src.kind == COPY else f"\n{os.path.basename(src.path)}, strana {ref.index + 1}"
             if ref.rot:
                 tip += f"\notočeno o {ref.rot}°"
             return tip

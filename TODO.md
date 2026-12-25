@@ -12,7 +12,8 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 - [ ] Start pod 1 s i napoprvé po zapnutí počítače (dnes 1,0 s studený, 0,55 s teplý ve Windows na serveru; na T460 neměřeno).
 - [ ] Nepřečtená místa z OCR-boy (`strany[].neprectene`, od 0.9.0) ukázat v kontrole „Přečíst sken“.
 - [ ] Stejná velikost všech stran (A4) při slučování a tisku; záložka vytažená do vlastního okna; odškrtávání komentářů.
-- [ ] Zdvojená strana skenu ukládá obrázek dvakrát (soubor naroste).
+- [x] Zdvojená strana skenu ukládá obrázek dvakrát (0.14.4, D-087).
+- [ ] Tabulky ze skenů: sloučené buňky ve Wordu a Excelu opravdu sloučit (dnes text leží v první z nich).
 - [ ] Porovnání dvou verzí: vedle obrazu i seznam změn v textu.
 - [ ] Mrtvý kód podle kontroly standardů: `convert.body_size`, `sendto.link_path`, `suite.takes`, `tools.office_to_pdf`,
       `convert_ui.outputs_exist`, `glyphs.clone` (ověřit, jestli je opravdu nikdo nevolá).

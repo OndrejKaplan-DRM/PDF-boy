@@ -113,7 +113,7 @@ def test_empty_edit_is_not_a_step(tmp_path):
 
 def test_same_page_twice_in_document_is_edited_once(tmp_path):
     v = VDoc.open(base(tmp_path))
-    v.duplicate([0])
+    v.insert(1, [v.pages[0]])                                      # tatáž strana dvakrát (zdvojení dělá od 0.14.4 vlastní kopii)
     with snap.edit(v, "Razítko", [0, 1, 2]) as ed:
         n = sum(1 for page in ed.pages() if page.insert_text((72, 400), "x"))
     assert n == 2 and look(v, 0) == look(v, 1)

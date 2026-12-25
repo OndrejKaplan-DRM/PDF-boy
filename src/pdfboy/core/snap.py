@@ -149,6 +149,9 @@ class Editing:
                 seen.add((p.src, p.index))
                 self.refs.append((r, p.src, p.index))
         self.before = [PageState(vdoc.sources[s].doc, i, content) for _r, s, i in self.refs]
+        if content:
+            for _r, s, i in self.refs:
+                _own_list(vdoc.sources[s].doc, vdoc.sources[s].doc.page_xref(i))
         self.redact = 0
 
     def pages(self):
@@ -159,6 +162,14 @@ class Editing:
         """(řádek dokumentu, stránka) – když úprava potřebuje číslo strany nebo přidané otočení."""
         for r, s, i in self.refs:
             yield r, self.vdoc.sources[s].doc[i]
+
+
+def _own_list(doc, page_xref: int) -> None:
+    """Seznam částí obsahu mívají stejné strany společný (tentýž objekt) a co se do něj přidá na jedné, přibude na všech.
+    Upravovaná strana dostane vlastní; po kroku zpět platí zase ten původní."""
+    kind, val = doc.xref_get_key(page_xref, "Contents")
+    if kind == "xref" and not doc.xref_is_stream(_refs(val)[0]):
+        doc.xref_set_key(page_xref, "Contents", _obj(doc, _refs(val)[0]))
 
 
 @contextmanager

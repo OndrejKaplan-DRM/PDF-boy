@@ -13,7 +13,23 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
   `a3c908255fdab4791402b4af433b31b1efd123d6474faaf03fdf50ce3c18b121`): 480 testů ve Windows (236 s ve čtyřech procesech),
   start 984 ms první, další 714 / 665 / 686 ms.
 - **0.14.1** (`4760a5b`, běh 51713564927): oprava nálezů nezávislé zkoušky, níže.
-- **0.14.2**: níže; čísla posledního sestavení jsou ve větvi `ci-results` („prubezne“ se přepisuje).
+- **0.14.2** (`9019ae1`, běh 51715084474): 534 testů ve Windows, start 737 ms první, další 476 až 496 ms, zip 111 MB.
+- **0.14.3** (`e043352`, běh 51745826984, 2026-12-25 07:23 UTC, zip 111 MB (116 228 078 B), sha256
+  `2067060bce1e04e7ad2eb186a557138c4cdc2f11b16b2f89d6c8b7a05f61ec4b`): 552 testů ve Windows (236 s), start 1021 ms první, další 662 až 672 ms.
+- **0.14.4**: níže; čísla posledního sestavení jsou ve větvi `ci-results` („prubezne“ se přepisuje).
+
+## Verze 0.14.3 a 0.14.4 – začernění nálezů, samostatné kopie, tabulky ze skenů (2026-12-25)
+
+Proč takhle: D-085 až D-088, co se změnilo: `CHANGELOG.md`. 0.14.3 opravila dva závažné nálezy vlákna rešerše („Začernit všechny
+nálezy“ nechalo krajní písmeno, dva stejné formuláře se vyplnily do jednoho). 0.14.4: zdvojená strana už nesdílí obsah s původní,
+slova tabulek ze skenů sedí v buňkách podle OCR-boy. Nový modul `core/assemble.py` (sestavení souboru, vyňaté z `core/vdoc.py`),
+nové testy `tests/test_copies.py` a `tests/test_conv_boy.py`. Všech 23 zkoušek se skutečným OCR-boyem 0.9.1 prošlo v sandboxu.
+Měření tabulek (veřejné skeny, jen souhrn): 782 řádků na 13 skenech, shoda s tabulkou OCR-boy 332 → 747. Není to shoda s pravdou:
+co OCR-boy přečte nebo složí špatně, je špatně i ve Wordu.
+
+**Soubory z dřívějších verzí, které stojí za kontrolu:** začerněné příkazem „Začernit všechny nálezy“ (0.14.0 až 0.14.2), dva
+exempláře formuláře vyplněné přes tabulku polí (do 0.14.2), dokumenty se zdvojenou stranou, ve kterých se pak na jedné z kopií
+něco měnilo (do 0.14.3), tabulky převedené ze skenů do Wordu nebo Excelu (do 0.14.3).
 
 ## Verze 0.14.1 a 0.14.2 – opravy ztrát dat a vlastní tlačítka (2026-12-25)
 

@@ -110,13 +110,6 @@ def _pages_bytes(tab, rows: list[int]) -> bytes:
         doc.close()
 
 
-def _insert_bytes(vdoc, data: bytes, name: str, at: int, label: str) -> list[int]:
-    from ..core.vdoc import PageRef, Source
-    vdoc.sources.append(Source(name, pymupdf.open("pdf", data), data=data))
-    k = len(vdoc.sources) - 1
-    return vdoc.insert(at, [PageRef(k, i) for i in range(vdoc.sources[k].doc.page_count)], label)
-
-
 def _marked(clip: dict) -> bool:
     """Nese schránka systému ještě naši značku? Jiné kopírování (i v jiném programu) ji přepíše."""
     mime = QGuiApplication.clipboard().mimeData()
@@ -188,7 +181,7 @@ def paste_pages(win) -> list[int]:
     tab = win.tab()
     if tab is None:
         v = VDoc()
-        new = _insert_bytes(v, c["data"], c["name"], 0, "Vložení zkopírovaných stran")
+        new = v.insert_bytes(0, c["data"], c["name"], "Vložení zkopírovaných stran")
         v._undo.clear()
         tab = win.add_tab(v)
         tab.set_organizer(True)
@@ -197,7 +190,7 @@ def paste_pages(win) -> list[int]:
         return new
     rows = tab.target_rows()
     at = (max(rows) + 1) if rows else tab.vdoc.page_count
-    new = _insert_bytes(tab.vdoc, c["data"], c["name"], at, "Vložení zkopírovaných stran")
+    new = tab.vdoc.insert_bytes(at, c["data"], c["name"], "Vložení zkopírovaných stran")
     tab.refresh(new)
     _msg(win, f"Vloženo: {plural(len(new))} (Ctrl+Z vrátí) z dokumentu {c['name']}.", 8000)
     return new
@@ -220,7 +213,7 @@ def drop_pages(win, info: dict, dest: int | None) -> list[int]:
         tab.refresh(new)
         return new
     at = dest if dest is not None else min(tab.view.current + 1, tab.vdoc.page_count)
-    new = _insert_bytes(tab.vdoc, _pages_bytes(src, rows), src.vdoc.name, at, "Vložení stran přetažených z jiného dokumentu")
+    new = tab.vdoc.insert_bytes(at, _pages_bytes(src, rows), src.vdoc.name, "Vložení stran přetažených z jiného dokumentu")
     tab.refresh(new)
     _msg(win, f"Zkopírováno sem: {plural(len(new))} (Ctrl+Z vrátí) z dokumentu {src.vdoc.name}; tam zůstaly.", 9000)
     return new

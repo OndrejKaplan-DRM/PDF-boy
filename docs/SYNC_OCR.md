@@ -135,3 +135,14 @@ profilu (vestavěné OCR 79,70 %), skeny 100 DPI 82,95 % rychle a 85,44 % důkla
    mohla nést semafor a počty.
 6. `MODEL.json` nese vedle oddílu `pdf` celý vnitřní model (9,8 MB na 20 stran); PDF-boy z něj čte jen konec souboru.
 7. `nastroj.json` nemá číslo verze formátu. PDF-boy čte chybějící jako 1 a sám vydává `"sada": 1`; stálo by za to sjednotit.
+
+## 2026-12-25 – podněty z převodu tabulek (PDF-boy 0.14.4, OCR-boy 0.9.1, 13 těžkých veřejných skenů)
+
+PDF-boy teď rozděluje slova do buněk podle textu z `tabulky[].bunky[].text` a s tabulkou OCR-boy souhlasí 747 z 782 řádků (95,5 %).
+Co by pomohlo na straně OCR-boy:
+
+1. **Obal slova sražený k lince tabulky:** `radky[].slova[].box` má u některých čísel výšku asi 2 body a leží na lince pod řádkem,
+   přitom `radky[].box` téhož řádku je správně. Stejně špatně vychází `velikost` (kolem 2,0). PDF-boy to opravuje podle obalu řádku.
+2. **Buňka přes celou tabulku:** u jedné tabulky bez linek má jedna buňka posledního řádku obal celé tabulky, hranice řádků pak nerostou.
+3. **Dvě tabulky přes sebe:** na jedné straně se obaly dvou tabulek překrývají a část slov patří do obou.
+4. U skenu nakřivo by místo obalu rovnoběžného se stranou stačil čtyřúhelník buňky (nebo úhel strany ve smlouvě).

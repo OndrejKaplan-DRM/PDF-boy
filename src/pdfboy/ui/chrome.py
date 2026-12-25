@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QComboBox, QDockWidget, QHBoxLayout, QLabel, QLin
                                QStackedWidget, QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
 from ..core import annots, docinfo, safeio
+from ..core.source import COPY
 from . import annot_ui, chrome_modern, history_ui, menus, ocr_ui, ops, ops_pages, ops_tabs, theme, welcome
 from .doctab import SIDE_THUMB
 from .pagegrid import MIME as PAGES_DRAG
@@ -296,7 +297,7 @@ def update_status(win):
         flags.append("šifrováno")
     if src and src.data is None and src.kind == "pdf":
         flags.append("zamčeno na disku")
-    if len({p.src for p in vd.pages}) > 1:
+    if len({p.src for p in vd.pages if vd.sources[p.src].kind != COPY}) > 1:
         flags.append("sloučeno")
     if vd.redact_pending:
         flags.append(f"k začernění: {vd.redact_pending}")

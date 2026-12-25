@@ -186,14 +186,20 @@ def _split_cells(line: list, xs: list[float]) -> list[Cell]:
     return [_cell(c) for c in cells]
 
 
-def grid_table(words: list, ys: list[float], xs: list[float]) -> Table:
+def grid_table(words: list, ys: list[float], xs: list[float], seats: dict | None = None, home: dict | None = None) -> Table:
+    """Slova do mřížky podle středu. seats: slova, u kterých je buňka známá ({id(slova): (řádek, sloupec)}, čte OCR-boy);
+    home: místo mřížky → začátek sloučené buňky, která ho zabírá."""
     rows = [[[] for _ in range(len(xs) - 1)] for _ in range(len(ys) - 1)]
     for w in words:
-        cx, cy = (w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2
-        r = next((i for i in range(len(ys) - 1) if ys[i] <= cy < ys[i + 1]), None)
-        c = next((i for i in range(len(xs) - 1) if xs[i] <= cx < xs[i + 1]), None)
-        if r is not None and c is not None:
-            rows[r][c].append(w)
+        at = seats.get(id(w)) if seats else None
+        if at is None:
+            cx, cy = (w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2
+            r = next((i for i in range(len(ys) - 1) if ys[i] <= cy < ys[i + 1]), None)
+            c = next((i for i in range(len(xs) - 1) if xs[i] <= cx < xs[i + 1]), None)
+            if r is None or c is None:
+                continue
+            at = home.get((r, c), (r, c)) if home else (r, c)
+        rows[at[0]][at[1]].append(w)
     return Table([[_cell(c) for c in row] for row in rows], True)
 
 
@@ -207,13 +213,13 @@ def loose_table(lines: list[list], bounds: list[float]) -> Table:
     return Table(rows, False)
 
 
-def sane(t: Table) -> str:
-    """Prázdný řetězec = tabulka dává smysl; jinak důvod, proč je to spíš text."""
+def sane(t: Table, blank: float = 0.6) -> str:
+    """Prázdný řetězec = tabulka dává smysl; jinak důvod, proč je to spíš text. blank: kolik buněk smí být prázdných."""
     n = sum(len(r) for r in t.rows)
     if len(t.rows) < 2 or t.ncols < 2:
         return "jeden řádek nebo sloupec"
     empty = sum(1 for r in t.rows for c in r if not c.text) / max(1, n)
-    if empty > 0.6:
+    if empty > blank:
         return f"{empty:.0%} buněk prázdných"
     words = [len(c.text.split()) for r in t.rows for c in r if c.text]
     if t.ncols == 2 and words and median(words) > 8:
@@ -364,11 +370,16 @@ def page_blocks(words: list, grids: list, width: float) -> tuple[list, list[str]
     warnings: list[str] = []
     used: set[int] = set()
     tables: list[tuple[float, Table, list]] = []
+    seated = {k for g in grids for k in g.get("seats") or ()}
+    known_tables: set[int] = set()                                 # tabulky složené už při čtení: prázdná místa v nich nevadí
     for g in grids:
-        ys, xs = g["ys"], g["xs"]
-        inside = [w for w in words if xs[0] <= (w.x0 + w.x1) / 2 <= xs[-1] and ys[0] <= (w.y0 + w.y1) / 2 <= ys[-1]]
-        gt = grid_table(inside, ys, xs)
+        ys, xs, known = g["ys"], g["xs"], g.get("seats") or {}
+        inside = [w for w in words if id(w) in known or (id(w) not in seated and
+                  xs[0] <= (w.x0 + w.x1) / 2 <= xs[-1] and ys[0] <= (w.y0 + w.y1) / 2 <= ys[-1])]
+        gt = grid_table(inside, ys, xs, known, g.get("home"))
         gt.box = (xs[0], ys[0], xs[-1], ys[-1])
+        if known:
+            known_tables.add(id(gt))
         tables.append((ys[0], gt, inside, xs))
         used.update(id(w) for w in inside)
     rest = [w for w in words if id(w) not in used]
@@ -438,7 +449,7 @@ def page_blocks(words: list, grids: list, width: float) -> tuple[list, list[str]
     for y, t, ws, _xs in tables:
         if ws and t.box is None:
             t.box = (min(w.x0 for w in ws), min(w.y0 for w in ws), max(w.x1 for w in ws), max(w.y1 for w in ws))
-        why = sane(t)
+        why = sane(t, 0.95 if id(t) in known_tables else 0.6)
         if why:
             warnings.append(f"tabulka převedena na text ({why})")
             items.extend(((y, 0, y + k * 1e-3), p) for k, p in enumerate(table_as_text(t)))

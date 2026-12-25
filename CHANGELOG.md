@@ -1,5 +1,19 @@
 # Změny
 
+## 0.14.4 – 2026-12-25 (tabulky ze skenů, samostatné kopie stran)
+
+**Tabulky ze skenů ve Wordu a Excelu mají čísla ve správných řádcích** (závažná chyba 0.14.3 a starších). U skenu nakřivo a u čísel
+nalepených na lince padala část hodnot do sousedního řádku, prořídlé tiskopisy se rozpadly na text. Teď se slova usazují do buněk,
+jak tabulku složil OCR-boy. Na 13 těžkých veřejných skenech s ním souhlasí 95 % řádků tabulek místo 42 %. **Tabulky převedené ze
+skenů ve starších verzích zkontroluj**, hlavně ze skenů nakřivo. Platí to pro čtení přes OCR-boy, vestavěné OCR se nemění.
+
+**Zdvojená strana je opravdu samostatná** (závažná chyba 0.14.3 a starších). Poznámka, vyplněné pole i začernění na jedné kopii se dřív
+objevily i na druhé; totéž platilo pro stranu vloženou znovu z téhož souboru. Soubory uložené dřív se zdvojenou stranou se při
+otevření samy rozdělí. Vodoznak a číslo strany nepřejdou na jinou stranu, ani když mají v souboru společný obsah.
+
+**Zdvojené a sloučené strany nezabírají místo dvakrát**: stejný obrázek nebo písmo je v uloženém souboru jednou. Zdvojení všech stran
+u 177 skutečných souborů je zvětšilo dohromady ze 64 na 66 MB.
+
 ## 0.14.3 – 2026-12-25 („Začernit všechny nálezy“ podle skutečných písmen)
 
 **„Začernit všechny nálezy“ už nenechá čitelné písmeno** (opravená závažná chyba 0.14.0 až 0.14.2). Když byl hledaný text jen částí

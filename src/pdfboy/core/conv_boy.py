@@ -21,7 +21,7 @@ from . import ocrboy_page as bpage
 from .conv_model import Page, Picture
 from .ocr_common import strip_text
 
-MAX_SKEW = math.radians(3.0)     # mřížku tabulky z OCR-boy brát jen u stránky, která není nakřivo (obaly buněk by se překrývaly)
+MAX_SKEW = math.radians(8.0)     # víc nakřivo: mřížku tabulky z OCR-boy nebrat, slova zpracuje hledání tabulek bez linek
 MARK_NAMES = {"stamp": "razítko", "signature": "podpis"}
 CROP_DPI = 200
 
@@ -117,17 +117,92 @@ def words_of(bp: bpage.Page, fr: Frame) -> list[BWord]:
     return out
 
 
-def grids_of(bp: bpage.Page, fr: Frame, skew: float) -> list[dict]:
-    """Tabulky OCR-boy jako mřížky pro conv_layout ({"ys": […], "xs": […]} v rámci čtení). Hranice sloupců a řádků jsou
-    mediány okrajů buněk; tabulka, která nedá rostoucí hranice, se vynechá (slova pak zpracuje hledání tabulek bez linek)."""
+def cell_box(fr: Frame, box, skew: float) -> tuple[float, float, float, float]:
+    """Buňka v rámci čtení. OCR-boy dává obal buňky ve stránce; u skenu nakřivo je obal široké buňky vyšší skoro o řádek a slova
+    by spadla do sousedního. Střed obalu je i středem buňky, její šířka a výška se dopočítají z úhlu."""
+    x0, y0, x1, y1 = box
+    u, v = fr.to_frame((x0 + x1) / 2, (y0 + y1) / 2)
+    lying = round((fr.angle - skew) / (math.pi / 2)) % 2 == 0
+    w, h = (x1 - x0, y1 - y0) if lying else (y1 - y0, x1 - x0)
+    c, s = math.cos(skew), abs(math.sin(skew))
+    k = c * c - s * s
+    w, h = (w * c - h * s) / k, (h * c - w * s) / k
+    return u - w / 2, v - h / 2, u + w / 2, v + h / 2
+
+
+def _kept(n: int, across: int, spans: list) -> list[int]:
+    """Řádky nebo sloupce tabulky OCR-boy → jejich pořadí v převodu; spans = [(začátek, délka, šířka napříč, má text)].
+    Vynechá se ten, ve kterém žádný text nezačíná a který aspoň z půlky překrývají sloučené buňky (čára jen v záhlaví):
+    ve Wordu by z něj byl prázdný proužek."""
+    out, at = [], -1
+    for j in range(n):
+        over = sum(wide for start, size, wide, _t in spans if start < j < start + size)
+        if j == 0 or 2 * over < across or any(t and start == j for start, _s, _w, t in spans):
+            at += 1
+        out.append(at)
+    return out
+
+
+def _merged(t: dict) -> tuple[int, int, list, list[str]]:
+    """Tabulka OCR-boy bez prázdných proužků: (řádků, sloupců, buňky, texty)."""
+    rows, cols = t["radku"], t["sloupcu"]
+    cells = [(c, text) for c, text in zip(t["bunky"], t["texty"]) if c[0] < rows and c[1] < cols]
+    down = _kept(rows, cols, [(r, rs, cs, bool(text)) for (r, _c, rs, cs, _b), text in cells])
+    right = _kept(cols, rows, [(c, cs, rs, bool(text)) for (_r, c, rs, cs, _b), text in cells])
+    out, texts = [], []
+    for (r, c, rs, cs, box), text in cells:
+        if (r and down[r] == down[r - 1]) or (c and right[c] == right[c - 1]):
+            continue                                               # prázdná buňka vynechaného řádku nebo sloupce
+        out.append((down[r], right[c], len(set(down[r:r + rs])), len(set(right[c:c + cs])), box))
+        texts.append(text)
+    return down[-1] + 1, right[-1] + 1, out, texts
+
+
+def seats(words: list, cells: list, texts: list) -> dict[int, tuple[int, int]]:
+    """Které slovo patří do které buňky podle textu, jaký k ní dal OCR-boy: {id(slova): (řádek, sloupec)}. Poloha slova rozhoduje
+    jen mezi stejnými čísly; samotná nestačí, u skenu nakřivo a u čísel nalepených na lince vychází do sousedního řádku."""
+    where: dict[str, list[int]] = {}
+    for k, w in enumerate(words):
+        where.setdefault(w.text, []).append(k)
+    free, out = set(range(len(words))), {}
+    for n in sorted(range(len(cells)), key=lambda n: -len(texts[n].split())):       # dlouhý text napřed: krátká čísla se opakují
+        r, c, rs, _cs, (x0, y0, x1, y1) = cells[n]
+        want, at = texts[n].split(), 0
+        far_x, far_y = max(12.0, (x1 - x0) / 2), 1.2 * (y1 - y0) / max(1, rs)
+        while at < len(want):
+            best = None
+            for k in where.get(want[at], ()):
+                if k not in free:
+                    continue
+                w, m = words[k], 1
+                while at + m < len(want) and k + m in free and words[k + m].text == want[at + m]:
+                    m += 1
+                u, v = (w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2
+                dx, dy = max(0.0, x0 - u, u - x1), max(0.0, y0 - v, v - y1)
+                if dx <= far_x and dy <= far_y and (best is None or (-m, dx + dy) < best[0]):
+                    best = ((-m, dx + dy), k, m)
+            if best is None:
+                at += 1
+                continue
+            for k in range(best[1], best[1] + best[2]):
+                out[id(words[k])] = (r, c)
+                free.discard(k)
+            at += best[2]
+    return out
+
+
+def grids_of(bp: bpage.Page, fr: Frame, skew: float, words: list) -> list[dict]:
+    """Tabulky OCR-boy jako mřížky pro conv_layout: {"ys": […], "xs": […]} v rámci čtení, "seats" = slova usazená do buněk
+    a "home" = místo, kam patří text ze sloučené buňky. Hranice sloupců a řádků jsou mediány okrajů buněk; tabulka, která
+    nedá rostoucí hranice, se vynechá (slova pak zpracuje hledání tabulek bez linek)."""
     if abs(skew) > MAX_SKEW:
         return []
     out = []
     for t in bp.cells:
-        rows, cols = t["radku"], t["sloupcu"]
+        rows, cols, cells, texts = _merged(t)
         if rows < 2 or cols < 2:
             continue
-        cells = [(r, c, rs, cs, fr.box_to_frame(_corners(box))) for r, c, rs, cs, box in t["bunky"]]
+        cells = [(r, c, rs, cs, cell_box(fr, box, skew)) for r, c, rs, cs, box in cells]
         xs, ys = [], []
         for j in range(cols):
             starts = [b[0] for r, c, rs, cs, b in cells if c == j]
@@ -144,7 +219,8 @@ def grids_of(bp: bpage.Page, fr: Frame, skew: float) -> list[dict]:
         xs.append(max(b[2] for r, c, rs, cs, b in cells))
         ys.append(max(b[3] for r, c, rs, cs, b in cells))
         if all(b - a > 2.0 for a, b in zip(xs, xs[1:])) and all(b - a > 2.0 for a, b in zip(ys, ys[1:])):
-            out.append({"ys": ys, "xs": xs})
+            home = {(i, j): (r, c) for r, c, rs, cs, _b in cells for i in range(r, r + rs) for j in range(c, c + cs)}
+            out.append({"ys": ys, "xs": xs, "seats": seats(words, cells, texts), "home": home})
     return out
 
 
@@ -167,7 +243,7 @@ def page_from_boy(page: pymupdf.Page, bp: bpage.Page) -> Page:
     fr = Frame(angle, page.rect)
     quarter = round(angle / (math.pi / 2)) * (math.pi / 2)
     words = words_of(bp, fr)
-    items, warnings = conv_layout.page_blocks(words, grids_of(bp, fr, angle - quarter), fr.width)
+    items, warnings = conv_layout.page_blocks(words, grids_of(bp, fr, angle - quarter, words), fr.width)
     r = page.rect
     for _y, b in items:
         if getattr(b, "box", None):                                # obal otočeného bloku nesmí přečnívat přes stránku

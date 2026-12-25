@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineE
 
 from ..core import search as csearch
 from ..core.safeio import human_size
+from ..core.source import COPY
 
 
 class OutlinePanel(QTreeWidget):
@@ -26,7 +27,7 @@ class OutlinePanel(QTreeWidget):
         if vdoc is None:
             return
         where = {(p.src, p.index): row for row, p in reversed(list(enumerate(vdoc.pages)))}
-        used = sorted({p.src for p in vdoc.pages})
+        used = sorted({p.src for p in vdoc.pages if vdoc.sources[p.src].kind != COPY})
         for s in used:
             src = vdoc.sources[s]
             try:

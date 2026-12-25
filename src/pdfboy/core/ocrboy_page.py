@@ -21,6 +21,8 @@ LINE_FLAGS = {"chybi": "v řádku je v obraze víc znaků, než se přečetlo", 
 # čtecí směr a směr „dolů“ na stránce podle toho, o kolik OCR-boy stránku otočil (np.rot90 proti směru hodin)
 BASIS = {0: ((1.0, 0.0), (0.0, 1.0)), 90: ((0.0, 1.0), (-1.0, 0.0)), 180: ((-1.0, 0.0), (0.0, -1.0)), 270: ((0.0, -1.0), (1.0, 0.0))}
 MAX_SLOPE = math.tan(math.radians(20))
+LEAST = 4.0                      # menší písmo než 4 body na skenu nikdo nepřečte: velikost je spočítaná ze sražených obalů
+FLAT = 0.4                       # slovo s písmenem nebo číslicí nižší než tahle část řádku má sražený obal (malá písmena bez dotahů: 0,5)
 CAP = 0.72                       # výška slova s velkým nebo vysokým písmenem / velikost písma (Helvetica, Arial, Times ±0,04)
 
 
@@ -196,6 +198,25 @@ def _slope(boxes: list) -> float | None:
     return max(-MAX_SLOPE, min(MAX_SLOPE, sum((c[0] - mu) * (c[1] - mv) for c in cs) / den))
 
 
+def _mend(words: list, boxes: list, line, slope: float, usual: float) -> tuple[list, bool]:
+    """OCR-boy občas srazí obal slova k lince tabulky: číslo je vysoké dva body a leží o půl řádku vedle, ve Wordu by padlo do
+    sousedního řádku. Obal celého řádku bývá v pořádku, takže se slovo vrátí na jeho střed s výškou podle velikosti písma,
+    která je na straně obvyklá. Vrací (obaly, jestli se něco opravilo)."""
+    a = math.atan(slope)
+    c, s = math.cos(a), abs(math.sin(a))
+    k = c * c - s * s
+    full = ((line[3] - line[1]) * c - (line[2] - line[0]) * s) / k if k > 0.5 else 0.0
+    out, mended = [], False
+    for text, b in zip(words, boxes):
+        if full > 0 and any(ch.isalnum() for ch in text) and \
+                ((b[3] - b[1]) * c - (b[2] - b[0]) * s) / k < FLAT * min(full, usual or full):
+            v = (line[1] + line[3]) / 2 + slope * ((b[0] + b[2]) - (line[0] + line[2])) / 2
+            h = (min(full, CAP * usual or full) + (b[2] - b[0]) * s) / c / 2     # obal šikmého slova je vyšší než slovo
+            b, mended = (b[0], v - h, b[2], v + h), True
+        out.append(b)
+    return out, mended
+
+
 def _fit_line(words: list, boxes: list, slope: float, ex, ey, stated: float) -> tuple[list, tuple, float]:
     """Obaly slov řádku (osy čtení) + sklon → čtyřúhelníky slov, účaří a velikost písma v bodech stránky.
     Obal slova na šikmém řádku je větší než slovo: rozměr se z něj vrací zpět (W = w·cos + h·sin, H = h·cos + w·sin)."""
@@ -251,10 +272,15 @@ def page_from_contract(index: int, s: dict) -> Page:
             raw.append((ln, ws, [_uv(w["box"], ex, ey) for w in ws]))
     slopes = [sl for sl in (_slope(b) for _ln, _ws, b in raw) if sl is not None]
     common = _median(slopes) if slopes else 0.0                    # krátký řádek převezme sklon stránky
+    sizes = [float(ln.get("velikost") or 0) for ln, _ws, _b in raw]
+    usual = _median([v for v in sizes if v >= LEAST]) if max(sizes, default=0) >= LEAST else 0.0
     for ln, ws, boxes in raw:
         sl = _slope(boxes)
-        quads, base, size = _fit_line([str(w["text"]) for w in ws], boxes, common if sl is None else sl, ex, ey,
-                                      float(ln.get("velikost") or 0))
+        sl, stated, texts = common if sl is None else sl, float(ln.get("velikost") or 0), [str(w["text"]) for w in ws]
+        if len(ln.get("box") or ()) == 4:
+            boxes, mended = _mend(texts, boxes, _uv(ln["box"], ex, ey), sl, usual)
+            stated = usual if mended else stated
+        quads, base, size = _fit_line(texts, boxes, sl, ex, ey, stated)
         words = []
         for w, q in zip(ws, quads):
             state, why = str(w.get("stav") or "ok"), [str(x) for x in w.get("proc") or []]
@@ -276,13 +302,14 @@ def _contract_cells(t: dict) -> dict | None:
     """Tabulka ze smlouvy i s polohou buněk (pro převod do Wordu a Excelu: mřížka, do které se rozdělí slova)."""
     try:
         rows, cols = int(t.get("radku") or 0), int(t.get("sloupcu") or 0)
-        cells = [(int(c["r"]), int(c["c"]), int(c.get("rs") or 1), int(c.get("cs") or 1), tuple(float(v) for v in c["box"]))
-                 for c in t.get("bunky") or [] if len(c.get("box") or ()) == 4]
+        own = [c for c in t.get("bunky") or [] if len(c.get("box") or ()) == 4]
+        cells = [(int(c["r"]), int(c["c"]), int(c.get("rs") or 1), int(c.get("cs") or 1), tuple(float(v) for v in c["box"])) for c in own]
     except (KeyError, TypeError, ValueError):
         return None
     if rows < 1 or cols < 1 or not cells:
         return None
-    return {"radku": rows, "sloupcu": cols, "linky": bool(t.get("linky")), "bunky": cells}
+    return {"radku": rows, "sloupcu": cols, "linky": bool(t.get("linky")), "bunky": cells,
+            "texty": [" ".join(str(c.get("text") or "").split()) for c in own]}
 
 
 def _contract_grid(t: dict) -> list[list[str]]:

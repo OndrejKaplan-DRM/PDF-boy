@@ -8,6 +8,7 @@ import pymupdf
 IMAGE_EXT = {"png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp", "jp2", "jpx", "pnm", "pgm", "ppm", "pbm"}
 OTHER_EXT = {"xps", "oxps", "epub", "cbz", "fb2", "mobi", "svg", "txt"}
 A4 = (595.276, 841.89)
+COPY = "kopie"                      # druh zdroje: zdvojené strany téhož dokumentu, ne jiný soubor
 
 
 class NeedsPassword(Exception):
@@ -27,7 +28,7 @@ class Source:
         self.doc = doc
         self.data = data            # původní bajty (None = otevřeno z disku, soubor je zamčený)
         self.password = password
-        self.kind = kind            # "pdf" | "image" | jiný původní formát
+        self.kind = kind            # "pdf" | "image" | COPY | jiný původní formát
         self.encrypted = is_encrypted(doc)
         self.modified = False       # změněn obsah zdroje (poznámky, oprava textu…), ne jen pořadí stránek
         self.hard = 0               # úpravy, které neumí krok zpět (jen starší cesty); roste s každou

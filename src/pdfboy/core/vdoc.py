@@ -10,9 +10,9 @@ from typing import Iterable, NamedTuple
 
 import pymupdf
 
-from . import catalog, safeio
+from . import assemble, catalog, safeio
 from .savecheck import ink, verify_saved
-from .source import IMAGE_EXT, NeedsPassword, Source, WrongPassword, file_ext, image_to_pdf, is_encrypted  # noqa: F401 – berou se odsud
+from .source import COPY, IMAGE_EXT, NeedsPassword, Source, WrongPassword, file_ext, image_to_pdf, is_encrypted  # noqa: F401 – berou se odsud
 
 MANY_OBJECTS = 8000            # od tolika objektů se při uložení nehledají stejné objekty (5000 stran: 10 s místo 0,05 s)
 MEM_LIMIT = 256 * 1024 * 1024  # do této velikosti se soubor čte do paměti a na disku se nezamyká
@@ -30,23 +30,6 @@ def page_matrix(w_pt: float, h_pt: float, rot: int, scale: float) -> pymupdf.Mat
     b = pymupdf.Rect(0, 0, w_pt, h_pt) * m
     m.e, m.f = -b.x0, -b.y0
     return m
-
-
-def _blocks(rows: list[int], slack: int = 4) -> list[tuple[int, int]]:
-    """Strany (vzestupně) → úseky, které se vloží vcelku. Menší mezery se vloží taky (a pak vynechají): odkazy mezi
-    stranami jednoho úseku zůstanou funkční. Z dlouhého souboru, ze kterého je potřeba jen pár stran, se zbytek nevkládá."""
-    if not rows:
-        return []
-    lo, hi = rows[0], rows[-1]
-    if hi - lo + 1 <= slack * len(rows) + 20:
-        return [(lo, hi)]
-    out = [[lo, lo]]
-    for r in rows[1:]:
-        if r == out[-1][1] + 1:
-            out[-1][1] = r
-        else:
-            out.append([r, r])
-    return [(a, b) for a, b in out]
 
 
 def open_source(path: str, password: str | None = None, *, fit_a4: bool = False,
@@ -102,19 +85,37 @@ class VDoc:
     def open(cls, path: str, password: str | None = None) -> "VDoc":
         v = cls()
         s = v.add_source(path, password)
-        v.pages = [PageRef(s, i) for i in range(v.sources[s].doc.page_count)]
+        v.pages = v._all_pages(s)
         v.path = v.sources[s].path
         v.opened = True
         v.mark_clean()
         return v
 
     def add_source(self, path: str, password: str | None = None, fit_a4: bool = False) -> int:
+        """Otevře soubor jako zdroj stran. Soubor, ze kterého už strany v dokumentu jsou, se otevře znovu: druhý exemplář
+        téhož formuláře má mít vlastní políčka a úprava jednoho nesmí změnit druhý (D-087)."""
         path = os.path.abspath(path)
+        used = {p.src for p in self.pages}
         for i, s in enumerate(self.sources):
-            if s.path == path and not (s.kind == "image" and fit_a4) and s.unchanged():
+            if s.path == path and i not in used and not (s.kind == "image" and fit_a4) and s.unchanged():
                 return i
         self.sources.append(open_source(path, password, fit_a4=fit_a4))
         return len(self.sources) - 1
+
+    def _all_pages(self, s: int) -> list[PageRef]:
+        """Všechny strany zdroje. Strana, kterou má soubor zapsanou víckrát jako tentýž objekt (tak zdvojoval PDF-boy do 0.14.3),
+        dostane pro další výskyty vlastní obsah; jinak by se poznámka nebo začernění projevily na všech naráz (D-087)."""
+        doc, first, again = self.sources[s].doc, {}, []
+        refs = [PageRef(s, i) for i in range(doc.page_count)]
+        for ref in refs:
+            at = first.setdefault(doc.page_xref(ref.index), ref.index)
+            if at != ref.index:
+                again.append((ref.index, at))
+        if again:
+            own = self._copies([PageRef(s, at) for _i, at in again], assemble.labels(self, [refs[i] for i, _at in again]))
+            for (i, _at), ref in zip(again, own):
+                refs[i] = ref
+        return refs
 
     def close(self):
         for s in self.sources:
@@ -379,15 +380,34 @@ class VDoc:
         return list(range(at, at + len(refs)))
 
     def insert_file(self, at: int, path: str, password: str | None = None, fit_a4: bool = False) -> list[int]:
-        s = self.add_source(path, password, fit_a4)
-        n = self.sources[s].doc.page_count
-        return self.insert(at, [PageRef(s, i) for i in range(n)], "Vložení souboru")
+        return self.insert(at, self._all_pages(self.add_source(path, password, fit_a4)), "Vložení souboru")
+
+    def insert_bytes(self, at: int, data: bytes, name: str, label: str, kind: str = "pdf") -> list[int]:
+        """Vloží strany hotového PDF z paměti (schránka, tažení mezi záložkami)."""
+        return self.insert(at, self._from_bytes(data, name, kind), label)
+
+    def _from_bytes(self, data: bytes, name: str, kind: str) -> list[PageRef]:
+        self.sources.append(Source(name, pymupdf.open("pdf", data), data=data, kind=kind))
+        k = len(self.sources) - 1
+        return [PageRef(k, i) for i in range(self.sources[k].doc.page_count)]
+
+    def _copies(self, refs: list[PageRef], labels: list[dict]) -> list[PageRef]:
+        """Tytéž strany podruhé, s vlastním obsahem, poznámkami i políčky (nový zdroj druhu COPY)."""
+        doc = assemble.build(self, refs, False)
+        try:
+            doc.set_toc([])
+            if labels:                                             # popisek strany (i, ii, A-1) bývá vytištěný i na ní
+                doc.set_page_labels(labels)
+            data = doc.tobytes(garbage=1)                          # bez komprese: beze změny se stejný obrázek pozná a uloží jednou
+        finally:
+            doc.close()
+        return self._from_bytes(data, os.path.basename(self.sources[refs[0].src].path), COPY)
 
     def duplicate(self, rows: Iterable[int]) -> list[int]:
+        """Zdvojené strany mají vlastní obsah: poznámka, vyplněné pole ani začernění na jedné se na druhé neprojeví (D-087)."""
         rows = self._rows(rows)
-        if not rows:
-            return []
-        return self.insert(rows[-1] + 1, [self.pages[r] for r in rows], "Zdvojení stránek")
+        refs = [self.pages[r] for r in rows]
+        return self.insert(rows[-1] + 1, self._copies(refs, assemble.labels(self, refs)), "Zdvojení stránek") if refs else []
 
     def reverse(self, rows: Iterable[int] | None = None) -> None:
         rows = self._rows(rows) if rows else list(range(len(self.pages)))
@@ -411,147 +431,16 @@ class VDoc:
         self._changed()
 
     # ---------- sestavení nového PDF ----------
-    def _clone(self, src: Source) -> pymupdf.Document:
-        """Samostatná kopie zdroje, do které smíme zasahovat."""
-        if src.modified or (src.data is None and src.synthetic):
-            return pymupdf.open("pdf", src.doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_NONE))
-        doc = pymupdf.open(stream=src.data, filetype="pdf") if src.data is not None else pymupdf.open(src.path)
-        if doc.needs_pass:
-            doc.authenticate(src.password or "")
-        return doc
-
     def build(self, rows: Iterable[int] | None = None) -> pymupdf.Document:
         """Nové PDF ze seznamu stran. Základem je kopie hlavního dokumentu, takže přežije všechno, co k němu patří a na
         stranách to není: přílohy, formulář, vrstvy, popisky stran, záložky (D-069). S `rows` vznikne jen výtah stran
         (vytažení, schránka) a přílohy ani vlastnosti celého dokumentu se do něj neberou."""
-        refs = list(self.pages) if rows is None else [self.pages[r] for r in self._rows(rows)]
-        if not refs:
-            raise ValueError("Dokument by neměl žádnou stránku.")
-        whole = rows is None
-        base = 0 if whole and not self.sources[0].synthetic else refs[0].src
-        out = self._clone(self.sources[base])
-        if not whole:
-            catalog.unsign(out)
-            catalog.drop_xfa(out)
-        order, foreign = self._gather(out, base, refs)
-        catalog.mend_form(out)
-        if order != list(range(out.page_count)):
-            keep = catalog.take(out, whole)
-            labels = self._labels(refs) if whole else []
-            out.select(order)
-            catalog.put_back(out, keep, labels)
-        if foreign:
-            self._merge_toc(out, refs, base)
-            if whole:
-                for s in sorted(foreign):
-                    catalog.copy_attachments(self.sources[s].doc, out)
-        for n, r in enumerate(refs):
-            if r.rot:
-                pg = out[n]
-                pg.set_rotation((pg.rotation + r.rot) % 360)
-        if self.meta_override is not None:
-            out.set_metadata(self.meta_override)
-        if self.strip_xmp:
-            out.del_xml_metadata()
-        if self.redact_pending > 0:
-            from .redact import finalize_redactions
-            finalize_redactions(out)
-        return out
-
-    def _gather(self, out: pymupdf.Document, base: int, refs: list[PageRef]) -> tuple[list[int], set[int]]:
-        """Přidá na konec `out` strany, které v něm nejsou (cizí soubory a zdvojené strany). Vrací čísla stran v `out`
-        v pořadí dokumentu a množinu cizích zdrojů. Souvislý kus cizího souboru se vkládá vcelku, ať v něm zůstanou odkazy."""
-        order: list[int] = [-1] * len(refs)
-        seen: set[tuple[int, int]] = set()
-        extra: dict[int, list[tuple[int, int]]] = {}               # zdroj → [(strana zdroje, místo v pořadí)]
-        for n, r in enumerate(refs):
-            if r.src == base and (r.src, r.index) not in seen:
-                order[n] = r.index
-            else:
-                extra.setdefault(r.src, []).append((r.index, n))
-            seen.add((r.src, r.index))
-        for s, want in extra.items():
-            doc, copy = self.sources[s].doc, None
-            if doc.is_form_pdf or catalog.has_widgets(doc, {i for i, _n in want}):
-                doc = copy = self._clone(self.sources[s])          # insert_pdf zasahuje do polí ve zdroji, proto bere z kopie
-                catalog.unsign(copy)
-                catalog.mend_form(copy)
-            first: dict[int, int] = {}                             # první výskyt každé strany; další jsou zdvojené
-            again: list[tuple[int, int]] = []
-            for index, n in want:
-                if index in first or s == base:
-                    again.append((index, n))
-                else:
-                    first[index] = n
-            blocks = _blocks(sorted(first)) + [(i, i) for i, _n in again]
-            places = [{i: first[i] for i in range(a, b + 1) if i in first} for a, b in _blocks(sorted(first))] + [{i: n} for i, n in again]
-            hidden = catalog.layers(doc)
-            for k, ((a, b), at) in enumerate(zip(blocks, places)):
-                start, top = out.page_count, out.xref_length()
-                # zdvojená strana formuláře potřebuje vlastní políčka, ne odkaz na ta z první kopie (final=1 = nesdílet objekty)
-                alone = k == len(blocks) - 1 or copy is not None and k >= len(blocks) - len(again) - 1
-                catalog.insert_pages(out, doc, a, b, final=1 if alone else 0)
-                if hidden:
-                    catalog.adopt_layers(out, top, hidden)
-                for index, n in at.items():
-                    order[n] = start + index - a
-            if copy is not None:
-                copy.close()
-        return order, set(extra) - {base}
-
-    def _labels(self, refs: list[PageRef]) -> list[dict]:
-        """Popisky stran (i, ii, A-1…): každá strana si nechá svůj, protože bývá vytištěný i na ní."""
-        rules = {s: catalog.labels(self.sources[s].doc) for s in {r.src for r in refs}}
-        if not any(rules.values()):
-            return []
-        return catalog.label_rules([rules[r.src][r.index] if rules[r.src] else None for r in refs])
-
-    def _merge_toc(self, out: pymupdf.Document, refs: list[PageRef], base: int) -> None:
-        """Záložky po vložení cizích stran. Sloučený dokument má na první úrovni jména souborů; do otevřeného dokumentu
-        přibude záložka jen za vložený soubor s víc stranami a jeho vlastní záložky zůstanou, jak byly."""
-        first: dict[tuple[int, int], int] = {}
-        for n, r in enumerate(refs):
-            first.setdefault((r.src, r.index), n)
-        groups = []                                                # (od které strany, položky)
-        for s in sorted({r.src for r in refs}):
-            if s == base and self.opened:
-                continue
-            pages = [n for (src, _i), n in first.items() if src == s]
-            if self.opened and len(pages) < 2:
-                continue
-            src = self.sources[s]
-            items = [[1, os.path.splitext(os.path.basename(src.path))[0], min(pages) + 1]]
-            try:
-                own = src.doc.get_toc()
-            except Exception:
-                own = []
-            items += [[lvl + 1, title, first[(s, page - 1)] + 1] for lvl, title, page in own if (s, page - 1) in first]
-            groups.append((min(pages), items))
-        if not groups:
-            return
-        if self.opened:                                            # vlastní záložky po skupinách první úrovně, vložené mezi ně
-            try:
-                own = out.get_toc(False)                           # i s cílem a vzhledem záložky
-            except Exception:
-                own = []
-            mine: list[tuple[int, list]] = []
-            for item in own:
-                if item[0] == 1 or not mine:
-                    mine.append((max(0, item[2] - 1), []))
-                mine[-1][1].append(item)
-            groups = sorted(mine + groups, key=lambda g: g[0])
-        toc, prev = [], 0
-        for _at, items in groups:
-            for lvl, *rest in items:
-                prev = max(1, min(lvl, prev + 1))                  # úrovně musí růst nejvýš o 1
-                toc.append([prev, *rest])
-        try:
-            out.set_toc(toc)
-        except Exception:
-            pass
+        return assemble.build(self, list(self.pages) if rows is None else [self.pages[r] for r in self._rows(rows)], rows is None)
 
     def save_options(self, out: pymupdf.Document, garbage: int = 3, deflate: bool = True) -> dict:
         """Parametry uložení sestaveného dokumentu: úklid, komprese a zachované nebo nové heslo."""
+        if garbage == 3 and len({p.src for p in self.pages}) > 1:
+            garbage = 4                                            # stejné obrázky a písma zdvojených a sloučených stran jen jednou
         if garbage > 2 and out.xref_length() > MANY_OBJECTS:
             garbage = 2
         kw = dict(garbage=garbage, deflate=deflate, use_objstms=1)
@@ -583,6 +472,8 @@ class VDoc:
             if expect is not None and out.page_count != expect:
                 raise OSError(f"sestavený dokument má {out.page_count} stran místo {expect}")
             kw = self.save_options(out, garbage, deflate)
+            if kw["garbage"] == 4:
+                catalog.share_pictures(out)
             before = ink(out)
             pages, password = out.page_count, self.saved_password()
             safeio.atomic_write(path, lambda tmp: out.save(tmp, **kw), lambda tmp: verify_saved(tmp, pages, password, before))
