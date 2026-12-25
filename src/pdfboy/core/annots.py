@@ -404,3 +404,36 @@ def set_fields(vdoc, values: dict) -> int:
             if changed:
                 catalog.drop_xfa(page.parent)
     return changed
+
+
+def _filled(doc, xref: int) -> bool:
+    """Má pole nebo skupina, do které patří, zapsanou hodnotu?"""
+    for _ in range(8):
+        kind, val = doc.xref_get_key(xref, "V")
+        if kind != "null":
+            return val not in ("", "/Off")
+        kind, up = doc.xref_get_key(xref, "Parent")
+        if kind != "xref":
+            return False
+        xref = int(up.split()[0])
+    return False
+
+
+def draw_blank(doc) -> int:
+    """Pole vyplněná jiným programem bez uloženého vzhledu (webové formuláře, skripty): hodnotu mají, ale jestli ji ukáže i cizí
+    prohlížeč, záleží na něm. Dostanou stejný vzhled, jako kdyby je vyplnil PDF-boy. Vrací, kolik jich bylo."""
+    if not doc.is_form_pdf:
+        return 0
+    drawn = 0
+    for i in range(doc.page_count):
+        blank = [x for x in catalog.refs(doc, doc.page_xref(i), "Annots") if doc.xref_get_key(x, "Subtype")[1] == "/Widget"
+                 and doc.xref_get_key(x, "AP/N")[0] == "null" and _filled(doc, x)]
+        if not blank:
+            continue
+        page = doc[i]
+        for w in page.widgets():
+            text = _shown(w) if w.xref in blank and w.field_type in TEXT_FIELDS else ""
+            if text and isinstance(text, str):
+                look.set_look(doc, w.xref, look.text_field(doc, w, text))
+                drawn += 1
+    return drawn

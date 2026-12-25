@@ -55,6 +55,9 @@ def build(vdoc, refs: list, whole: bool, pins: bool = False) -> pymupdf.Document
     order, foreign = _gather(vdoc, out, base, refs)
     catalog.mend_form(out)
     owners.mark(out)
+    if out.is_form_pdf:
+        from . import annots                                       # až tady: poznámky se při startu nenačítají
+        annots.draw_blank(out)
     moved = order != list(range(out.page_count))
     links.carry(vdoc, out, refs, order, base, moved, pins)
     marks = labels(vdoc, refs) if whole and (moved or foreign) else []

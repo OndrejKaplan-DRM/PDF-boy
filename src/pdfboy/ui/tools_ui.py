@@ -93,7 +93,8 @@ def shrink(win, preset: str | None = None, target_mb: float = 0, path: str | Non
              "choices": [(k, v["label"]) for k, v in tools.SHRINK_PRESETS.items()]},
             {"key": "target", "label": "…nebo cílová velikost", "kind": "int", "default": 0, "min": 0, "max": 2000, "suffix": "MB",
              "tip": "0 = použít zvolený způsob; jinak se zkouší stupně, dokud se soubor nevejde"}],
-            "Zmenšuje se kopie – originál zůstane beze změny. Text a vektory zůstanou ostré, zmenšují se jen obrázky.",
+            "Zmenšuje se kopie – originál zůstane beze změny. Text a vektory zůstanou ostré, zmenšují se jen obrázky. "
+            f"Černobílé skeny neklesnou pod {tools.BITONAL_DPI} DPI, aby se písmena nerozpadla.",
             ok_text="Spočítat")
         if ans is None:
             return None
@@ -123,7 +124,11 @@ def shrink(win, preset: str | None = None, target_mb: float = 0, path: str | Non
         return None
     QGuiApplication.restoreOverrideCursor()
     prog.close()
-    pct = (1 - len(data) / src_size) * 100 if src_size else 0
+    if len(data) >= src_size:
+        dialogs.info(win, "Soubor už menší nebude", f"Má {safeio.human_size(src_size)} a po zmenšení by měl {safeio.human_size(len(data))}. "
+                     "Kopii proto neukládám, originál je beze změny.")
+        return None
+    pct = (1 - len(data) / src_size) * 100
     text = (f"Před: {safeio.human_size(src_size)}   →   po: {safeio.human_size(len(data))}   (úspora {pct:.0f} %)\n"
             f"Obrázky: {'beze změny' if not step[0] else f'{step[0]} DPI, kvalita {step[1]}'}.   "
             f"Text: {'zachován beze změny' if same_text else 'POZOR – liší se, zkontroluj výsledek'}."

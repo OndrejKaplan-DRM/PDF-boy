@@ -1,5 +1,16 @@
 # Změny
 
+## 0.17.1 – rozpracováno (vyplněný formulář není prázdný, zmenšení nerozbije skeny)
+
+**Vyplněný formulář už jinde nevypadá prázdný.** Webové formuláře a skripty často uloží jen hodnotu pole a vykreslení nechají na prohlížeči;
+některé programy a tiskárny pak pole ukážou prázdné. Při uložení teď takové pole dostane stejný vzhled, jako když ho vyplníš tady.
+Hodnoty, prázdná pole, zaškrtávátka ani podpisy se nemění. Částka nebo datum se ukáže tak, jak jsou v poli zapsané.
+
+**Zmenšení souboru nerozbije písmena v černobílých skenech.** „E-mail“ a „Obrazovka“ je převáděly z 300 na 150 DPI a z písmen mizely tahy.
+Teď neklesnou pod 300 DPI a místo toho se beze ztráty přebalí do faxové komprese: strana 300 DPI má 53 kB místo 83 kB a nezmění se ani bod.
+Níž jdou jen tehdy, když zadáš cílovou velikost a jinak se tam soubor nevejde. Kopie, která by nebyla menší než originál, se neuloží
+a program to řekne.
+
 ## 0.17.0 – 2026-12-25 (záložky, odkazy, přílohy, vyřízené komentáře, co zůstává po začernění)
 
 **Začerněný údaj, který je v dokumentu ještě jinde.** Pruh odstraní jen to, co je pod ním, jméno ale bývá i v názvu dokumentu, v záložce,

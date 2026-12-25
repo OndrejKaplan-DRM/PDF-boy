@@ -84,6 +84,9 @@ def _zmensit(a) -> None:
         else:
             pr = tools.SHRINK_PRESETS[a.zpusob]
             data, fit = tools.shrink_bytes(v.build(), pr["dpi"], pr["quality"]), True
+        if len(data) >= before:
+            print(f"{os.path.basename(path)}: {safeio.human_size(before)}, menší už nebude; kopie se neukládá")
+            continue
         out = safeio.copy_name(path, "zmenšeno")
         safeio.atomic_write_bytes(out, data)
         print(f"{os.path.basename(path)}: {safeio.human_size(before)} → {safeio.human_size(len(data))}"
