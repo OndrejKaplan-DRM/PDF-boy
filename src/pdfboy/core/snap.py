@@ -14,7 +14,7 @@ from contextlib import contextmanager
 
 import pymupdf
 
-from . import catalog, owners
+from . import catalog, owners, steady
 from .catalog import existing
 
 mu = pymupdf.mupdf
@@ -164,6 +164,8 @@ class Editing:
             if (p.src, p.index) not in seen:
                 seen.add((p.src, p.index))
                 self.refs.append((r, p.src, p.index))
+        for src in {p[1] for p in self.refs}:
+            _ready(vdoc.sources[src])
         for _r, src, i in self.refs:
             owners.part(vdoc.sources[src], i)
         self.before = [PageState(vdoc.sources[s].doc, i, content) for _r, s, i in self.refs]
@@ -179,6 +181,16 @@ class Editing:
         """(řádek dokumentu, stránka) – když úprava potřebuje číslo strany nebo přidané otočení."""
         for r, s, i in self.refs:
             yield r, self.vdoc.sources[s].doc[i]
+
+
+def _ready(source) -> None:
+    """Před první úpravou zdroje. Když úprava neprojde, okno dál ukazuje soubor, jaký byl."""
+    try:
+        steady.ready(source.doc)
+    except steady.Reverted:
+        source.doc = source.again()
+        owners.settle(source.doc)
+        raise
 
 
 def _own_list(doc, page_xref: int) -> None:
@@ -220,6 +232,7 @@ def edit(vdoc, label: str, rows, content: bool = True):
 @contextmanager
 def edit_objects(vdoc, label: str, src: int, which):
     """Vratná úprava něčeho, co patří celému dokumentu. which() vrací čísla objektů, které se mění; ptá se před úpravou i po ní."""
+    _ready(vdoc.sources[src])
     ed, doc = Editing(vdoc, (), False), vdoc.sources[src].doc
     before = Objects(doc, which())
     try:

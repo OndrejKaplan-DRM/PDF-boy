@@ -84,11 +84,10 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 20:40 UTC:** vydaná a ve Windows ověřená je **0.19.4** (`ff7a827`, běh 51842120771, 1 429 zkoušek).
-   **Nejdřív 0.19.5, má přednost přede vším:** u některých poškozených PDF (2 z 392) MuPDF při ukládání soubor znovu poskládá a zahodí
-   všechny úpravy i začernění, program přitom hlásí uloženo. Pozná se podle `doc.is_repaired`, které se během `tobytes()` změní na True.
-   Oprava: načíst všechny objekty před první změnou a při změně `is_repaired` během zápisu uložení zastavit s chybou a soubor nechat být.
-   Hotový návrh 19 se zkouškami posílá vlákno rešerše (`/mnt/project-files/reserse/zkousky_pdfboy/navrhy/`); začít od `main`, ne od téhle větve.
+0a. **Stav k 2026-12-25 22:25 UTC:** ve Windows ověřená je 0.19.4 (`ff7a827`). **0.19.5** (úpravy v poškozeném PDF D-124, hlášení
+   nečekaných chyb D-125, čekající značky začernění při opravě textu D-126 a při sjednocení velikosti stran ve složeném dokumentu
+   D-127) je hotová a jde do `main`; pak ověřit `ci-results`
+   (`stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`) a doplnit sem řádek vydání.
    Známé a neopravené: soubor otevřený přes symbolický odkaz se bere jako jiný a uložení odkaz nahradí souborem; tmavé čtení přepnuté
    klávesou platí jen pro jedno okno, po příštím spuštění pro všechna; nepojmenovaný dokument z druhého okna se po obnově vrátí do prvního.
 0b. Návrh 12, kopírování poznámky a razítka mezi soubory, dělá vlákno rešerše.

@@ -58,7 +58,7 @@ def _bare(page):
         copy.close()
 
 
-def _covered(page, bars) -> list[tuple]:
+def covered(page, bars) -> list[tuple]:
     """Písmena, která některý pruh zakrývá, jako (ploška uvnitř písmene, písmeno): podle viditelné části, a pro jistotu
     i podle půlky rámečku (písmo s chybnou velikostí). Mezery patří mezi ně, vadné písmo se za ně umí vydávat. Háčky a čárky
     píše Word v písmu Cambria jako znaky bez šířky, které se hlásí jako mezera, a po začernění by nad slovem zůstaly (D-095)."""
@@ -223,7 +223,7 @@ def goes(page) -> tuple[list, list]:
     gone = []
     if any(over(a.rect, bars) for a in page.annots(types=TEXT_MARKS)):                  # jen tam rozhodují písmena
         with _bare(page) as copy:
-            gone = [core for core, _ch in _covered(copy, bars)]
+            gone = [core for core, _ch in covered(copy, bars)]
     return _goes_too(page, bars, gone)
 
 
@@ -368,7 +368,7 @@ def _pattern_pictures(copy, bars) -> int:
 def _left(page, bars) -> str:
     """Co pod pruhy ještě zbylo (prázdné = nic)."""
     with _bare(page) as copy:
-        found = {"písmen": len(_legible(copy, [ch for _core, ch in _covered(copy, bars)])),
+        found = {"písmen": len(_legible(copy, [ch for _core, ch in covered(copy, bars)])),
                  "kreseb": sum(any(_within(p["rect"], r) for r in bars) for p in copy.get_drawings()),
                  "obrázků": _pattern_pictures(copy, bars), "masek": _masks(copy)}
     return ", ".join(f"{name}: {n}" for name, n in found.items() if n)
@@ -394,7 +394,7 @@ def _verify(page, bars) -> bool:
     if not _left(page, bars):
         return False
     with _bare(page) as copy:                                # písmena nakreslená přes sebe se při čtení strany ukazují jen jednou
-        letters = [core for core, _ch in _covered(copy, bars)]
+        letters = [core for core, _ch in covered(copy, bars)]
         shapes = [p["rect"] + (-0.5, -0.5, 0.5, 0.5) for p in copy.get_drawings() if any(_within(p["rect"], r) for r in bars)]
     if letters:
         _sweep(page, letters, images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
@@ -419,7 +419,7 @@ def _finalize_page(page) -> tuple[int, bool]:
         return 0, False
     _drop(page, [], marks)
     with _bare(page) as copy:
-        letters, paths = [core for core, _ch in _covered(copy, bars)], copy.get_drawings()
+        letters, paths = [core for core, _ch in covered(copy, bars)], copy.get_drawings()
     _clear_notes(page, bars, letters)
     leading.mend(page)
     if letters:                                              # jen písmena, která pruh opravdu zakrývá

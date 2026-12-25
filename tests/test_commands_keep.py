@@ -16,7 +16,7 @@ from PySide6.QtPrintSupport import QPrintDialog, QPrintPreviewDialog
 from PySide6.QtWidgets import QColorDialog, QDialog, QFileDialog, QInputDialog, QMessageBox
 
 import uihelp
-from pdfboy.core import annots
+from pdfboy.core import annots, snap, steady
 from pdfboy.ui import annot_ui, dialogs, job, windows
 
 GROUPS = ("file", "edit", "view", "go", "page", "tool", "outline", "annot", "redact", "link", "form", "sig", "help")
@@ -164,3 +164,34 @@ def test_command_changes_only_what_it_is_for(desk, group):
                 bad.append(f"{cid} po zrušení dotazu „{asked[0]}“ změnil: {', '.join(sorted(changed))}")
             desk.fresh()
     assert not bad, "\n".join(bad)
+
+
+def test_refused_edit_is_never_silent(desk, monkeypatch):
+    """Poškozený soubor úpravu odmítne (D-124). Člověk se to musí dozvědět a v dokumentu se nesmí změnit nic, ať na úpravu dojde
+    z kteréhokoli příkazu: nad označeným textem, s vybranou poznámkou i bez ničeho."""
+    tried, seen, bad = [], set(), []
+
+    def refuse(_source):
+        tried.append(1)
+        raise steady.Reverted("Soubor je poškozený a nejde v něm nic změnit.")
+    for chosen in ("text", "poznámka", ""):
+        for cid in [c for c in desk.win.cmd.actions if c.split(".")[0] not in ("file", "view", "go", "help")]:
+            view = desk.win.tab().view
+            view.sel = [(2, 0), (2, 2)] if chosen == "text" else None
+            view.picked = view.things(2)[0][0] if chosen == "poznámka" else None
+            if not desk.win.cmd[cid].isEnabled():
+                continue
+            tried.clear()
+            with monkeypatch.context() as m:
+                m.setattr(snap, "_ready", refuse)
+                changed = desk.run(cid)
+            if tried:
+                seen.add(cid)
+                if not desk.wrong and not desk.asked:
+                    bad.append(f"{cid} ({chosen}): úprava se nepovedla a nikdo to neřekl")
+                if "obsah" in changed:
+                    bad.append(f"{cid} ({chosen}): úprava se nepovedla, a přesto se dokument změnil")
+            if changed or desk.asked or desk.wrong:
+                desk.fresh()
+    assert not bad, "\n".join(bad)
+    assert len(seen) > 5, seen

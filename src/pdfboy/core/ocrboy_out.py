@@ -16,7 +16,7 @@ import time
 
 import pymupdf
 
-from . import docinfo, ocrboy, paper
+from . import docinfo, ocrboy, paper, steady
 from . import ocrboy_geo as geo
 from . import ocrboy_page as bpage
 from .ocr_common import GRADES, RED_UNCERTAIN, csv_body, save_copy, strip_text, write_csv, write_text
@@ -227,6 +227,7 @@ def run(pdf: str, *, pages: list[int] | None = None, out_pdf: str = "", out_txt:
     locked = bool(doc.is_encrypted)                                 # před odemčením: soubor chce heslo
     if locked and not doc.authenticate(password or ""):
         raise RuntimeError("Soubor je chráněný heslem.")
+    steady.load_all(doc)
     scope = list(pages if pages is not None else range(doc.page_count))
     replaced = []
     if replace:                                                     # rozbitou vrstvu skenu nahradit novým čtením (D-039)

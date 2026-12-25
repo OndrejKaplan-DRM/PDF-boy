@@ -6,7 +6,7 @@ import json
 import os
 import tempfile
 
-from ..core import safeio
+from ..core import safeio, steady
 from . import dialogs, job as jobs, ocr_ui, opener
 
 
@@ -92,7 +92,7 @@ def start(win, options: dict | None = None):
         src = tab.path
     else:                                                          # rozdělaný dokument nebo obrázek: převést aktuální stav
         src = os.path.join(tmp, "dokument.pdf")
-        vdoc.build().save(src)
+        steady.save(vdoc.build(), src)
     folder = os.path.dirname(tab.path) if tab.path else win.cfg.state.get("last_dir", os.path.expanduser("~"))
     base = os.path.join(folder, os.path.splitext(os.path.basename(tab.path))[0] if tab.path else "dokument")
     args = ["prevod", src, "--json"]

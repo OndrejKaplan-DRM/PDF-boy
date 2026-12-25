@@ -8,7 +8,7 @@ import os
 
 import pymupdf
 
-from . import docinfo, safeio
+from . import docinfo, owners, safeio, steady
 
 GREEN_UNCERTAIN = 0.04           # nejvýš tolik nejistých slov pro zelenou
 RED_UNCERTAIN = 0.15             # nad tolik nejistých slov je stránka červená
@@ -20,9 +20,10 @@ GRADES = {"zelená": "text je spolehlivý ke čtení a hledání; čísla ověř
 
 def strip_text(page: pymupdf.Page):
     """Odstraní ze stránky textovou vrstvu; obraz skenu, kresby a poznámky zůstanou."""
-    page.add_redact_annot((page.rect * page.derotation_matrix).normalize())      # značka je v souřadnicích neotočené strany
-    page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
-                          text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+    with owners.aside(page):
+        page.add_redact_annot((page.rect * page.derotation_matrix).normalize())      # značka je v souřadnicích neotočené strany
+        page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
+                              text=pymupdf.PDF_REDACT_TEXT_REMOVE)
 
 
 def save_copy(doc: pymupdf.Document, out_pdf: str) -> str:
@@ -37,7 +38,7 @@ def save_copy(doc: pymupdf.Document, out_pdf: str) -> str:
     # a `needs_pass` se po odemčení volat nesmí (MuPDF zahodí klíč)
     locked = bool(doc.is_encrypted or (doc.metadata or {}).get("encryption"))
     enc = pymupdf.PDF_ENCRYPT_KEEP if locked else pymupdf.PDF_ENCRYPT_NONE
-    safeio.atomic_write(out_pdf, lambda tmp: doc.save(tmp, garbage=3, deflate=True, encryption=enc))
+    safeio.atomic_write(out_pdf, lambda tmp: steady.save(doc, tmp, garbage=3, deflate=True, encryption=enc))
     return out_pdf
 
 

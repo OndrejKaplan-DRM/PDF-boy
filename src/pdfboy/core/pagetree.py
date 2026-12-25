@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import pymupdf
 
+from . import steady
+
 mu = pymupdf.mupdf
 get, number, name = mu.ll_pdf_dict_gets, mu.ll_pdf_to_num, mu.ll_pdf_to_name
 
@@ -97,6 +99,8 @@ def mend(doc) -> int | None:
         total, lost, sound = 0, 0, False                           # nejde přečíst ani kořen stromu
     if sound and total:
         return None
+    if steady.load_all(doc):                                       # soubor se právě složil znovu, strom může být jiný
+        return mend(doc)
     if total:
         _walk(doc, True)
     elif not _gather(doc):
@@ -117,4 +121,4 @@ def readable(doc) -> bool:
 
 def rewritten(doc, encryption: int) -> bytes:
     """Srovnaný dokument jako nový soubor. Nečitelné objekty, na které už nic neodkazuje, se nezapíšou (jinak by zápis skončil chybou)."""
-    return doc.tobytes(garbage=1, encryption=encryption)
+    return steady.tobytes(doc, garbage=1, encryption=encryption)

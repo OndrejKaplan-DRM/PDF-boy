@@ -36,10 +36,10 @@ def unify(vdoc, rows, size, grow: bool = True) -> int:
     if not goal:
         return 0
     with snap.edit(vdoc, "Velikost stran", list(goal)) as ed:
-        n, moved = 0, set()
+        n, moved = 0, {}                                                       # čísla objektů platí jen ve svém souboru
         for r, page in ed.rows():
-            to = goal[r]
-            _fit(page, to[::-1] if vdoc.pages[r].rot in (90, 270) else to, grow, moved)
+            to, own = goal[r], moved.setdefault(vdoc.pages[r].src, set())
+            _fit(page, to[::-1] if vdoc.pages[r].rot in (90, 270) else to, grow, own)
             n += 1
     return n
 

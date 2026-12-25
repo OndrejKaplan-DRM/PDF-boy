@@ -10,7 +10,7 @@ import pymupdf
 from PySide6.QtCore import QMimeData
 from PySide6.QtGui import QGuiApplication
 
-from ..core import safeio
+from ..core import safeio, steady
 from ..core.vdoc import VDoc
 from . import dialogs, windows
 from .ops import _msg, plural
@@ -46,7 +46,7 @@ def merge_open(win, tabs: list | None = None):
     v = VDoc()
     refs = []
     for t in tabs:
-        data = t.vdoc.build().tobytes(garbage=1, deflate=True)
+        data = steady.tobytes(t.vdoc.build(), garbage=1, deflate=True)
         v.sources.append(Source(t.vdoc.name, pymupdf.open("pdf", data), data=data))
         refs += [PageRef(len(v.sources) - 1, i) for i in range(v.sources[-1].doc.page_count)]
     v.insert(0, refs, "Sloučení otevřených dokumentů")
@@ -107,7 +107,7 @@ def _pages_bytes(tab, rows: list[int]) -> bytes:
     """Strany ve stavu, v jakém jsou teď (i s neuloženými poznámkami a otočením), jako samostatné PDF v paměti."""
     doc = tab.vdoc.build(rows, pins=True)
     try:
-        return doc.tobytes(garbage=1, deflate=True)
+        return steady.tobytes(doc, garbage=1, deflate=True)
     finally:
         doc.close()
 

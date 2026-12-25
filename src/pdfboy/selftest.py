@@ -431,6 +431,7 @@ def run(app, win, out: str) -> int:
     os.makedirs(out, exist_ok=True)
     res: dict = {"ok": False, "steps": [], "errors": [], "times_ms": {}}
     dialogs.confirm_hook = lambda title, text: True
+    sys.excepthook = lambda kind, e, tb: res["errors"].append("".join(traceback.format_exception(kind, e, tb)))
 
     def settle(limit: float = 8.0):
         t = time.perf_counter()

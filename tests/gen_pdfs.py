@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 
 import pymupdf
 
@@ -172,40 +173,44 @@ def signed_doc(path, source, folder):
     os.remove(cp)
 
 
+FILES = {"text": "text.pdf", "druhy": "druhý dokument.pdf", "velky": "velky.pdf", "ruzne": "ruzne.pdf", "sken": "sken.pdf",
+         "heslo": "heslo.pdf", "formular": "formular.pdf", "priloha": "priloha.pdf", "vadny": "vadny.pdf", "png": "obrazek.png",
+         "jpg": "fotka.jpg", "siroky": "siroky.png", "podepsany": "podepsany.pdf"}
+STAMP = ".hotovo-5"
+
+
 def make_all(folder: str) -> dict:
+    """Zkušební soubory, vyrobí se jednou. Běhy zkoušek pouštěné vedle sebe mají složku společnou: soubory proto vznikají stranou
+    a na místo jdou celé, jinak by jeden běh četl, co druhý právě přepisuje."""
     os.makedirs(folder, exist_ok=True)
     f = lambda name: os.path.join(folder, name)
-    files = {"text": f("text.pdf"), "druhy": f("druhý dokument.pdf"), "velky": f("velky.pdf"), "ruzne": f("ruzne.pdf"),
-             "sken": f("sken.pdf"), "heslo": f("heslo.pdf"), "formular": f("formular.pdf"),
-             "priloha": f("priloha.pdf"), "vadny": f("vadny.pdf"), "png": f("obrazek.png"),
-             "jpg": f("fotka.jpg"), "siroky": f("siroky.png")}
-    stamp = f(".hotovo-5")
-    if os.path.exists(f("podepsany.pdf")) or os.path.exists(stamp):
-        files["podepsany"] = f("podepsany.pdf")
-    if os.path.exists(stamp) and all(os.path.exists(p) for k, p in files.items() if k != "podepsany"):
-        if not os.path.exists(f("podepsany.pdf")):
-            files.pop("podepsany", None)
-        return files
-    text_doc(files["text"], 12)
-    text_doc(files["druhy"], 5, toc=False)
-    big_doc(files["velky"], 1200)
-    mixed_doc(files["ruzne"])
-    scan_doc(files["sken"])
-    encrypted_doc(files["heslo"])
-    form_doc(files["formular"])
-    attach_doc(files["priloha"])
-    corrupt_doc(files["vadny"], files["text"])
+    ready = lambda: os.path.exists(f(STAMP)) and all(os.path.exists(f(name)) for key, name in FILES.items() if key != "podepsany")
+    if not ready():
+        with tempfile.TemporaryDirectory(dir=folder) as aside:
+            _make(aside)
+            made = sorted(os.listdir(aside), key=lambda name: name == STAMP)               # značka hotového až nakonec
+            for name in made if not ready() else ():
+                os.replace(os.path.join(aside, name), f(name))
+    return {key: f(name) for key, name in FILES.items() if key != "podepsany" or os.path.exists(f(name))}
+
+
+def _make(folder: str):
+    f = {key: os.path.join(folder, name) for key, name in FILES.items()}
+    text_doc(f["text"], 12)
+    text_doc(f["druhy"], 5, toc=False)
+    big_doc(f["velky"], 1200)
+    mixed_doc(f["ruzne"])
+    scan_doc(f["sken"])
+    encrypted_doc(f["heslo"])
+    form_doc(f["formular"])
+    attach_doc(f["priloha"])
+    corrupt_doc(f["vadny"], f["text"])
     images(folder)
     try:
-        signed_doc(f("podepsany.pdf"), files["druhy"], folder)
+        signed_doc(f["podepsany"], f["druhy"], folder)
     except ImportError:
         pass                                   # bez pyhanko se test podpisů přeskočí
-    open(stamp, "w").close()
-    if os.path.exists(f("podepsany.pdf")):
-        files["podepsany"] = f("podepsany.pdf")
-    else:
-        files.pop("podepsany", None)
-    return files
+    open(os.path.join(folder, STAMP), "w").close()
 
 
 if __name__ == "__main__":

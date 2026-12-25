@@ -82,6 +82,27 @@ def test_locked_documents_are_never_saved_without_saying_so():
     assert not bad, bad
 
 
+def test_documents_are_written_only_through_steady():
+    """Document.save a tobytes v lehce poškozeném souboru mlčky zapíšou původní stav bez úprav a bez začernění (D-124). core/steady.py
+    to pozná a skončí chybou."""
+    def document(call) -> bool:
+        of = call.func.value
+        return bool((PDF_SAVE | {"encryption"}) & {k.arg for k in call.keywords}) or isinstance(of, ast.Call) and getattr(of.func, "attr", "") == "build"
+    found = [(m, c) for m, tree in MODULES for attr, c in _calls(tree) if attr in ("save", "tobytes", "ez_save") and m != "core/steady.py" and document(c)]
+    bad = [f"{m}:{c.lineno}" for m, c in found if not (isinstance(c.func.value, ast.Name) and c.func.value.id == "steady")]
+    assert len(found) > 5 and not bad, bad
+
+
+def test_waiting_marks_are_put_aside_before_text_is_removed():
+    """apply_redactions provede i značky, které na straně čekají na uložení, a to s volbami své úpravy, tedy bez mazání obrázků (D-126)."""
+    bad = []
+    for m, tree in MODULES:
+        safe = {id(c) for w in ast.walk(tree) if isinstance(w, ast.With) and any(getattr(getattr(i.context_expr, "func", None), "attr", "") == "aside"
+                                                                                  for i in w.items) for c in ast.walk(w)}
+        bad += [f"{m}:{c.lineno}" for attr, c in _calls(tree) if attr == "apply_redactions" and m != "core/redact.py" and id(c) not in safe]
+    assert not bad, bad
+
+
 def test_password_is_not_asked_again_after_unlocking():
     """Po authenticate() zkusí doc.needs_pass prázdné heslo a zahodí klíč: uložený soubor by pak nikdo nepřečetl."""
     bad = []

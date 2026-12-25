@@ -1,5 +1,30 @@
 # Změny
 
+## 0.19.5 – 2026-12-25 (úpravy v poškozeném PDF, začernění a oprava textu na jedné straně, chyby se hlásí)
+
+**Úpravy a začernění se v poškozeném PDF už neztratí.** Některá PDF mají uvnitř drobnou vadu, kterou při čtení není poznat. Knihovna na ni
+narazila až při ukládání, soubor si poskládala znovu z původní podoby a všechny úpravy zahodila: poznámky, opravy textu i začernění.
+Program přitom ohlásil, že je uloženo. Teď se takový soubor srovná dřív, než se v něm cokoli změní, a každý zápis se hlídá: kdyby úpravy
+přesto nešly zapsat, uložení skončí chybou a soubor zůstane, jak byl. **Koho se to týká:** všech starších verzí a jen některých souborů
+(z 392 veřejných PDF dva). Pozná se to snadno: začerněný soubor znovu otevři a zkus v něm vyhledat, co jsi začernil.
+
+**Oprava textu už neprovede čekající začernění napůl.** Když jsi na straně označil místo k začernění a ještě před uložením na téže straně
+opravil text, oprava značku spotřebovala: nakreslila se černá plocha, ale obrázek pod ní (podpis, razítko, sken) zůstal v souboru celý
+a uložení se na začernění už neptalo. Když opravované slovo stálo na řádku před označeným jménem, jméno se posunulo vedle a zůstalo
+čitelné. Teď značky počkají na uložení a slovo označené k začernění oprava neposune, řekne, že máš nejdřív uložit. **Koho se to týká:**
+verzí 0.14.0 až 0.19.4 a stran, na kterých jsi před jedním uložením označil začernění a potom opravil text. Začerni je znovu z originálu.
+
+**„Sjednotit velikost stran“ posune značky a pole i v dokumentu složeném z víc souborů.** Ve druhém a dalším vloženém souboru program
+občas vynechal poznámku, pole, podpis nebo značku začernění: obsah strany se zmenšil, ona zůstala na starém místě. U značky to znamenalo,
+že se začernilo vedle a údaj zůstal čitelný. **Koho se to týká:** verzí 0.16.0 až 0.19.4, a jen když jsi do dokumentu vložil jiný soubor,
+označil v něm začernění a před uložením sjednotil velikost stran. Podívej se, jestli černá plocha sedí.
+
+**Když se příkaz nepovede, dozvíš se to.** Nečekaná chyba dřív zmizela beze slova a vypadalo to, že tlačítko nic nedělá. Teď se ukáže
+i s tlačítkem „Zkopírovat podrobnosti“.
+
+**Zkoušky.** 25 druhů úprav nad poškozeným souborem a tytéž úpravy mezi označením k začernění a uložením, v jednom souboru i ve dvou
+složených; každý příkaz, jehož úpravu soubor odmítne, to musí říct (vlákno rešerše a rozbor deníku).
+
 ## 0.19.4 – 2026-12-25 (čitelné kopie po stornu, prázdné písmeno po opravě textu, pravý klik na poznámku)
 
 **Po zrušeném začernění nezůstane vedle další čitelná kopie.** Kopie původní verze („smlouva (1).pdf“) vznikala ještě před dotazem na

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pymupdf
 
-from . import docinfo, ocr, ocr_layout
+from . import docinfo, ocr, ocr_layout, steady
 from .ocr_common import (GRADES, GREEN_UNCERTAIN, MARK, RED_UNCERTAIN, csv_body, save_copy, strip_text,  # noqa: F401
                          write_csv, write_text)
 
@@ -179,6 +179,7 @@ def run(pdf: str, *, pages: list[int] | None = None, out_pdf: str = "", out_txt:
     doc = pymupdf.open(pdf)
     if doc.is_encrypted and not doc.authenticate(password or ""):
         raise RuntimeError("Soubor je chráněný heslem.")
+    steady.load_all(doc)
     engs = tuple(engs or ocr.engines())
     scope = list(pages if pages is not None else range(doc.page_count))
     replaced = []
