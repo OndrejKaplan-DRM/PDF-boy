@@ -190,13 +190,26 @@ def _plural(n: int, one: str, few: str, many: str) -> str:
     return one if n == 1 else few if 2 <= n <= 4 else many
 
 
+def _state(tab) -> tuple:
+    """Podle čeho se pozná, že se dokument od minula změnil, i krokem zpět a znovu."""
+    done, todo = tab.vdoc.history()
+    return tab.vdoc.rev, tab.vdoc.page_count, len(done), len(todo)
+
+
 def notes_count(tab) -> int | None:
     """Počet komentářů a zvýraznění; počítá se jednou na verzi dokumentu, u velkých dokumentů (nad 400 stran) ne."""
-    done, todo = tab.vdoc.history()
-    key = (tab.vdoc.rev, tab.vdoc.page_count, len(done), len(todo))          # změní se i krokem zpět a znovu
+    key = _state(tab)
     if getattr(tab, "_notes", (None,))[0] != key:
         tab._notes = (key, sum(not n["to"] for n in annots.list_annots(tab.vdoc)) if tab.vdoc.page_count <= 400 else None)
     return tab._notes[1]
+
+
+def marks_count(tab) -> int:
+    """Kolik míst je označených k začernění, i těch, která označil jiný program; počítá se jednou na verzi dokumentu."""
+    key = _state(tab)
+    if getattr(tab, "_marks", (None,))[0] != key:
+        tab._marks = (key, sum(tab.vdoc.marked()))
+    return tab._marks[1]
 
 
 def files_count(tab) -> int:
@@ -352,8 +365,8 @@ def update_status(win):
         flags.append("zamčeno na disku")
     if len({p.src for p in vd.pages if vd.sources[p.src].kind != COPY}) > 1:
         flags.append("sloučeno")
-    if vd.redact_pending:
-        flags.append(f"k začernění: {vd.redact_pending}")
+    if marks := marks_count(tab):
+        flags.append(f"k začernění: {marks}")
     win.lbl["flags"].setText(" · ".join(flags))
     n_notes = notes_count(tab)
     word = _plural(n_notes or 0, "komentář", "komentáře", "komentářů")

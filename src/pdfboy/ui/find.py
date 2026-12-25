@@ -36,6 +36,7 @@ class FindMixin:
         if not tab or not self.findbar.isVisible():
             return
         needle = self.findbar.edit.text()
+        self.findbar.searched()
         listed = not (turned and isinstance(self.results.source, str) and self.results.list.count())
         tab.search.set(needle, **self.findbar.opts())
         if listed:
@@ -151,7 +152,7 @@ class FindMixin:
             if tab is None:
                 return
             if self.findbar.isVisible() and self.findbar.edit.text() != needle:
-                self.findbar.edit.setText(needle)       # v liště je to, co se v dokumentu zvýrazní
+                self.findbar.searched(needle)           # v liště je to, co se v dokumentu zvýrazní
         else:
             doc, path, needle, opts = source            # po uložení se začerněním je z téhož souboru nový dokument, pozná se podle cesty
             every = windows.tabs(self)

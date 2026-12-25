@@ -1,6 +1,20 @@
 # Změny
 
-## 0.19.2 – 2026-12-25 (poškozené PDF, záchrana práce, hledání)
+## 0.19.2 – 2026-12-25 (začernění na každé cestě ven, poškozené PDF, záchrana práce, hledání)
+
+**Co je označené k začernění, nejde ven čitelné žádnou cestou.** Začernění se provádělo jen při uložení, převodu a kopírování stran. Strany
+vytažené v jiném pořadí („3, 1“) nebo dvakrát, tisk, strany jako obrázky, text do souboru a strana zkopírovaná jako obrázek proto obsahovaly
+označený údaj čitelný. Teď je i v nich začerněný. **Koho se to týká:** tisků, obrázků, textů a takto vytažených stran z dokumentu, ve kterém
+bylo začernění označené, ale ještě neuložené, ve všech starších verzích.
+
+**Značky z jiného programu.** Když kolega místa k začernění jen označil a neprovedl to, text pod nimi v souboru je. Program to teď ukáže
+dole („k začernění: 3“) a při uložení se zeptá, jestli je začernit natrvalo, nebo nechat být. Dřív o nich mlčel, a když jsi takovou značku
+smazal, uložilo se bez dotazu čitelné i místo, které jsi označil sám.
+
+**Komentář s odpovědí pod pruhem.** Dokument, ve kterém pruh zakryl komentář s odpovědí nebo odškrtnutý komentář, nešel uložit.
+
+**Převod do Wordu a „Přečíst sken“ tě vrátí, kde jsi četl.** Okno za čtením dál listuje, po konci se ale vrátí, a když se mezitím pohneš
+sám, už tě nikam netahá. Když dokument během čtení zavřeš, výsledek se neztratí.
 
 **Soubor s poškozeným seznamem stran se otevře, jde upravit i uložit.** Vzniká přerušeným kopírováním a někdy při slučování jiným
 programem. Dřív se takový soubor neotevřel („bad page number“), nebo se otevřel a skončil při ukládání chybou „cycle in page tree“. Když
@@ -12,7 +26,8 @@ souboru do jiného dokumentu a okno Info. Když v souboru nic čitelného nezbyl
 **Celá začerněná strana.** Když pod pruhy leží víc než 80 údajů (tabulka jmen), hledalo se jinde v dokumentu jen prvních 80 a okno to
 neřeklo. Teď se hledají všechny. **Koho se to týká:** dokumentů, ve kterých jsi začernil celé strany se seznamem a nechal hledat i jinde.
 
-**Vytažené strany nenesou přílohy.** Když se vytáhly všechny strany jednoho souboru, zůstaly v novém souboru i jeho přílohy.
+**Vytažené strany nenesou přílohy.** Když se vytáhly všechny strany jednoho souboru nebo strany v jiném pořadí, zůstaly v novém souboru
+i jeho přílohy; na příkazové řádce pokaždé.
 
 **Soubor vložený podruhé je čistý.** Vložil jsi formulář, vyplnil ho, smazal a vložil znovu: přišel vyplněný. Teď je takový, jaký je na disku.
 
@@ -23,8 +38,8 @@ zmenšení se „text zachován beze změny“ ověřovalo na 300. Teď vždycky
 antivirus), program ji považoval za hotovou a znovu ji nezapsal. Teď zápis opakuje celý.
 
 **Hledání.** Klik na nález v panelu funguje i po zavření lišty hledání a vrátí se k dokumentu, ve kterém se hledalo. Přepnutí záložky
-s otevřenou lištou už neodskočí od čteného místa. Seznam z hledání ve složce po kliknutí zůstane a otevře přesně tu stranu, na kterou jsi
-klikl. Nálezy jsou po řadě stran a Esc v dokumentu zhasne zvýraznění.
+s otevřenou lištou už neodskočí od čteného místa. Seznam z hledání ve složce po kliknutí zůstane, i když je v liště jiný text, a otevře
+přesně tu stranu, na kterou jsi klikl. Nálezy jsou po řadě stran a Esc v dokumentu zhasne zvýraznění.
 
 **Drobnosti.** Minimalizované okno už nevypne boční panel pro příští spuštění. Tentýž soubor se ve Windows neotevře dvakrát kvůli jiné
 velikosti písmen v cestě. Počty jsou česky („1 nález“, „3 soubory“) a program na žádném místě nevyká.

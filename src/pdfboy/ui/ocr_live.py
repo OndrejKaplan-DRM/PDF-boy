@@ -9,7 +9,8 @@ slov na zobrazené stránce a jejich nejistota). Podle toho se kreslí:
   slova      vestavěné OCR pošle slova až najednou: červený čtecí rámeček po nich přeskakuje v pořadí čtení;
              přečtená slova zůstanou podbarvená: jistá zeleně, nejistá žlutě,
   dozvuk     po stránce zůstanou žlutá místa ke kontrole ještě chvíli vidět.
-Je to jen ukázka postupu: vadná událost nic neshodí a na výsledek nemá vliv."""
+Je to jen ukázka postupu: vadná událost nic neshodí a na výsledek nemá vliv. Dokument za čtením sám listuje, dokud se člověk nepohne;
+po konci se vrátí tam, kde byl, a do míst pro „Zpět v prohlížení“ se nic z toho nepíše."""
 from __future__ import annotations
 
 import time
@@ -24,6 +25,7 @@ BEAM_PERIOD = 2.4                  # s na jeden průchod paprsku
 WORDS_PER_S = 40.0                 # rychlost čtecího rámečku
 SWEEP_MAX = 4.0                    # nejdéle s na stránku (dlouhá strana jede rychleji)
 AFTERGLOW = 4.0                    # s, po které zůstanou vidět žlutá místa
+STILL = 0.01                       # o kolik výšky strany se místo smí lišit, aby šlo jen o zaokrouhlení, ne o pohyb člověka
 
 
 def reading_order(boxes: list) -> list:
@@ -51,6 +53,7 @@ class LiveRead(QObject):
         self.mode = "čtení"
         self.t0 = time.monotonic()
         self.ending = False
+        self.home = self.put = view.location()                     # kde člověk čte a kam okno naposledy postavilo čtení
         self.timer = QTimer(self)
         self.timer.setInterval(40)
         self.timer.timeout.connect(self._tick)
@@ -61,10 +64,24 @@ class LiveRead(QObject):
     def start_page(self, index: int) -> None:
         self.page, self.boxes, self.mode, self.t0 = index, [], "čtení", time.monotonic()
         try:
-            if index not in self.view.visible_pages():
-                self.view.goto(index)
+            if self._led() and index not in self.view.visible_pages():
+                self.view.goto(index, record=False)
+                self.put = self.view.location()
         except Exception:
             pass
+
+    def _led(self) -> bool:
+        """Okno je pořád tam, kam ho postavilo čtení. Jakmile se člověk jednou pohne sám, čtení už ho nikam netahá ani nevrací."""
+        if self.put is not None:
+            (page, high), (was, there) = self.view.location(), self.put
+            if page != was or abs(high - there) > STILL:
+                self.put = None
+        return self.put is not None
+
+    def _back(self) -> None:
+        if self._led() and self.put != self.home:
+            self.view.goto(*self.home, record=False)
+        self.put = None
 
     def add_line(self, boxes: list) -> None:
         """Právě dočtený řádek (OCR-boy): slova přibudou hned, rámeček skočí na ně."""
@@ -83,12 +100,14 @@ class LiveRead(QObject):
         self.mode, self.t0 = ("dozvuk" if swept else "slova"), time.monotonic()
 
     def finish(self) -> None:
-        """Konec práce: dojet čtecím rámečkem a dozvukem, pak zmizet."""
+        """Konec práce: vrátit se, kde člověk četl, dojet čtecím rámečkem a dozvukem, pak zmizet."""
         self.ending = True
+        self._back()
         if self.mode in ("čtení", "proud"):
             self.stop()
 
     def stop(self) -> None:
+        self._back()
         self.timer.stop()
         if getattr(self.view, "live", None) is self:
             self.view.live = None

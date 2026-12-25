@@ -279,16 +279,28 @@ def _sweep(page, rects, **what) -> None:
     page.apply_redactions(**what)
 
 
-def _clear_notes(page, bars, gone) -> None:
-    """Psaný text, pole formuláře, poznámky a odkazy pod pruhem. Vyprázdní se i jejich objekty: vede na ně také strom značek
-    (přístupné PDF) a pořadí výpočtů, takže by hodnota pole nebo text poznámky v souboru zůstaly."""
+def _drop(page, fields: list, notes: list) -> None:
+    """Smaže pole a poznámky i s odpověďmi. Vyprázdní se i jejich objekty: vede na ně také strom značek (přístupné PDF) a pořadí
+    výpočtů, takže by hodnota pole nebo text poznámky v souboru zůstaly."""
     doc = page.parent
-    before = {x for x, _kind, _name in doc.page_annot_xrefs(page.number)}
-    for kind in _goes_too(page, bars, gone):
-        for a in kind:
-            page.delete_widget(a) if isinstance(a, pymupdf.Widget) else page.delete_annot(a)
-    for x in before - {x for x, _kind, _name in doc.page_annot_xrefs(page.number)}:          # i odpovědi smazané s poznámkou
+    before, up = {x for x, _kind, _name in doc.page_annot_xrefs(page.number)}, comments.answers(page)
+    tied = {*up, *up.values()}
+    alone, rest = [a for a in notes if a.xref not in tied], [a.xref for a in notes if a.xref in tied]
+    for w in fields:
+        page.delete_widget(w)
+    for a in alone:
+        page.delete_annot(a)
+    for x in comments.thread(up, rest):
+        a = next((a for a in page.annots() if a.xref == x), None)
+        if a is not None:                                    # přímou odpověď mohl MuPDF smazat už s poznámkou
+            page.delete_annot(a)
+    for x in before - {x for x, _kind, _name in doc.page_annot_xrefs(page.number)}:
         doc.update_object(x, "<<>>")
+
+
+def _clear_notes(page, bars, gone) -> None:
+    """Psaný text, pole formuláře, poznámky a odkazy pod pruhem."""
+    _drop(page, *_goes_too(page, bars, gone))
     for ln in page.get_links():
         if over((pymupdf.Rect(ln["from"]) * page.derotation_matrix).normalize(), bars):       # odkazy jsou v otočené straně
             page.delete_link(ln)
@@ -405,8 +417,7 @@ def _finalize_page(page) -> tuple[int, bool]:
     bars = [pymupdf.Rect(a.rect) for a in marks]
     if not bars:
         return 0, False
-    for a in marks:
-        page.delete_annot(a)
+    _drop(page, [], marks)
     with _bare(page) as copy:
         letters, paths = [core for core, _ch in _covered(copy, bars)], copy.get_drawings()
     _clear_notes(page, bars, letters)

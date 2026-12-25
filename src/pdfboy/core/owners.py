@@ -15,6 +15,14 @@ from . import catalog
 mu = pymupdf.mupdf
 get, number = mu.ll_pdf_dict_gets, mu.ll_pdf_to_num
 LINKED = ("Popup", "Parent", "IRT")                                # okénko komentáře a odpověď patří ke kopii, ne k originálu
+BLACK = "pdfboy-cerna"                                             # jméno vlastní značky začernění; podle něj se pozná od značky z jiného programu
+
+
+def blacked(doc, pages) -> tuple[int, int]:
+    """Kolik míst na stranách `pages` je označených k začernění: (tady, v jiném programu)."""
+    names = [name or "" for i in pages for _x, kind, name in doc.page_annot_xrefs(i) if kind == pymupdf.PDF_ANNOT_REDACT]
+    own = sum(name.startswith(BLACK) for name in names)
+    return own, len(names) - own
 
 
 def _pdf(doc):

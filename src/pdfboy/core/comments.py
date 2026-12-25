@@ -51,6 +51,21 @@ def replies(page) -> dict[int, int]:
     return out
 
 
+def answers(page) -> dict[int, int]:
+    """{odpověď, stav nebo člen skupiny: poznámka, na kterou vede} přesně tak, jak je to v souboru."""
+    up = {a.xref: _num(_key(page.parent, a.xref, "IRT")) for a in page.annots()}
+    return {x: to for x, to in up.items() if to}
+
+
+def thread(up: dict[int, int], roots: list[int]) -> list[int]:
+    """Poznámky a všechno, co na ně odpovídá, i odpovědi na odpovědi, poslední první. Kdyby jediná zbyla, držela by v souboru
+    i smazaný text. Mazat se musí podle čísla: MuPDF smaže s poznámkou i přímé odpovědi a na smazané by další mazání spadlo."""
+    out = list(roots)
+    for x in out:                                                  # seznam přitom roste
+        out += [y for y, to in up.items() if to == x and y not in out]
+    return out[::-1]
+
+
 def states(page) -> dict[int, dict[str, tuple[str, int]]]:
     """{poznámka: {druh stavu: (poslední stav, objekt, který ho nese)}}"""
     doc, roots, out = page.parent, replies(page), {}

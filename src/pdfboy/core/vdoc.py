@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import uuid
+from contextlib import contextmanager
 from typing import Iterable, NamedTuple
 
 import pymupdf
@@ -84,7 +85,7 @@ class VDoc:
         self.strip_xmp = False
         self.encrypt: dict | None = None          # None = ponechat; {"mode": "none"} | {"mode": "aes", "user":…, "owner":…, "perm":…}
         self.rev = 0                              # roste s každou změnou seznamu stránek
-        self.redact_pending = 0                   # počet oblastí označených k začernění (odstraní se při uložení)
+        self.redact_theirs = False                # provést i značky začernění z jiného programu (člověk to potvrdil)
         self.redact_pictures: list[int] = []      # strany, které se při začernění musely převést na obraz (poslední sestavení)
         self.redact_clean: list[str] = []         # začerněné údaje, které se mají smazat i z vlastností, záložek a komentářů
         self._undo: list[tuple] = []              # (popis, seznam stran | None, úprava poznámek | None)
@@ -315,6 +316,35 @@ class VDoc:
         """Obsah některé strany se změnil (core/snap.py): všechno počítané na verzi dokumentu se spočítá znovu."""
         self.rev += 1
 
+    # ---------- označeno k začernění ----------
+    def marked(self) -> tuple[int, int]:
+        """Kolik míst je označených k začernění: (tady, v jiném programu). Počítá se vždy ze stran, jak právě jsou. Počítadlo, které
+        se vedlo zvlášť, se s nimi rozešlo a označené místo se uložilo čitelné (do 0.19.1, D-119)."""
+        each = [owners.blacked(self.sources[p.src].doc, (p.index,)) for p in self.pages]
+        return sum(own for own, _theirs in each), sum(theirs for _own, theirs in each)
+
+    @property
+    def redact_pending(self) -> int:
+        """Kolik míst se začerní, až dokument půjde z programu ven: jakmile je v něm vlastní značka, všechna označená; samotné
+        značky z jiného programu jen se souhlasem."""
+        own, theirs = self.marked()
+        return own + theirs if own or self.redact_theirs else 0
+
+    @contextmanager
+    def outgoing(self):
+        """Dokument, jak smí z programu ven i bez uložení (tisk, obrázky, text): označená místa jsou v něm začerněná. Když není
+        co začernit, je to on sám. Čísla stran sedí."""
+        if not self.redact_pending:
+            yield self
+            return
+        out = VDoc()
+        out.sources.append(Source(self.path or "", self.build(), kind=COPY))
+        out.pages = [PageRef(0, i) for i in range(self.page_count)]
+        try:
+            yield out
+        finally:
+            out.close()
+
     def forget_size(self, src: int, index: int):
         self._sizes.pop((src, index), None)
         self._turns.pop((src, index), None)
@@ -346,7 +376,10 @@ class VDoc:
 
     # ---------- stránkové operace ----------
     def _rows(self, rows: Iterable[int]) -> list[int]:
-        out = sorted({int(r) for r in rows})
+        return sorted(set(self._listed(rows)))
+
+    def _listed(self, rows: Iterable[int]) -> list[int]:
+        out = [int(r) for r in rows]
         if any(r < 0 or r >= len(self.pages) for r in out):
             raise IndexError("stránka mimo rozsah")
         return out
@@ -478,9 +511,9 @@ class VDoc:
     def build(self, rows: Iterable[int] | None = None, pins: bool = False) -> pymupdf.Document:
         """Nové PDF ze seznamu stran. Základem je kopie hlavního dokumentu, takže přežije všechno, co k němu patří a na
         stranách to není: přílohy, formulář, vrstvy, popisky stran, záložky (D-069). S `rows` vznikne jen výtah stran
-        (vytažení, schránka) a přílohy ani vlastnosti celého dokumentu se do něj neberou. pins=True jen pro strany, které se
-        mohou vrátit do tohoto dokumentu: jejich odkazy si pamatují i cíle mimo výtah (core/links.py)."""
-        refs = list(self.pages) if rows is None else [self.pages[r] for r in self._rows(rows)]
+        (vytažení, schránka) v zadaném pořadí, i s opakováním; přílohy ani vlastnosti celého dokumentu se do něj neberou. pins=True
+        jen pro strany, které se mohou vrátit do tohoto dokumentu: jejich odkazy si pamatují i cíle mimo výtah (core/links.py)."""
+        refs = list(self.pages) if rows is None else [self.pages[r] for r in self._listed(rows)]
         return assemble.build(self, refs, rows is None, pins)
 
     def save_options(self, out: pymupdf.Document, garbage: int = 3, deflate: bool = True) -> dict:

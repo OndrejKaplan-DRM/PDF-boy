@@ -108,10 +108,9 @@ class Objects(PageState):
 class PageEdit:
     """Jedna vratná úprava (třeba i na stovce stran) v historii kroků dokumentu."""
 
-    def __init__(self, label: str, items: list, redact: int = 0):
+    def __init__(self, label: str, items: list):
         self.label = label
         self.items = items                 # [(zdroj, strana, otisk před, otisk po)]
-        self.redact = redact               # o kolik přibylo značek začernění
         self.uid = next(_uid)
 
     def _go(self, vdoc, new: bool):
@@ -120,7 +119,6 @@ class PageEdit:
             a, b = (after, before) if new else (before, after)
             a.restore(source.doc, b)
         touched(vdoc, self.items)
-        vdoc.redact_pending = max(0, vdoc.redact_pending + (self.redact if new else -self.redact))
 
     def apply(self, vdoc):
         self._go(vdoc, True)
@@ -158,7 +156,6 @@ class Editing:
         if content:
             for _r, s, i in self.refs:
                 _own_list(vdoc.sources[s].doc, vdoc.sources[s].doc.page_xref(i))
-        self.redact = 0
 
     def pages(self):
         for _r, s, i in self.refs:
@@ -201,9 +198,8 @@ def edit(vdoc, label: str, rows, content: bool = True):
     if not items:
         ed.result = None
         return
-    vdoc.redact_pending += ed.redact
     touched(vdoc, items)
-    ed.result = PageEdit(label, items, ed.redact)
+    ed.result = PageEdit(label, items)
     vdoc.push_edit(ed.result)
 
 

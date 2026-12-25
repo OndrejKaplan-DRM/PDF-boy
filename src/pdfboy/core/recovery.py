@@ -193,7 +193,8 @@ def load(folder: str, ask_password=None) -> tuple[VDoc, dict]:
         if src is None:
             v.sources[k] = Source("", pymupdf.open(), kind="prázdný")
     v.pages = [PageRef(*p) for p in d["strany"]]
-    v.path, v.opened, v.redact_pending = d["cesta"], bool(d["otevreny"]), int(d["zacerneni"])
+    v.path, v.opened = d["cesta"], bool(d["otevreny"])
+    v.redact_theirs = bool(d["zacerneni"]) and not v.redact_pending        # i otisk z 0.19.1 a starší, kde vlastní značky ještě neměly jméno
     v.label = "" if v.path or d["jmeno"] == v.name else d["jmeno"]       # příloha otevřená z PDF: jméno, pod kterým se nabídne k uložení
     v.instead = {(a, b): (c, e) for a, b, c, e in d.get("vymeny", [])}
     v.uid = d.get("znacka", v.uid)

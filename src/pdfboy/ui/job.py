@@ -198,6 +198,10 @@ def live_event(job: dict, msg: dict) -> None:
 
 
 def live_end(job: dict, cancelled: bool = False) -> None:
-    live = job.get("live")
-    if live is not None:
-        live.stop() if cancelled else live.finish()
+    """Konec ukázky. Dokument mohl člověk mezitím zavřít a zobrazení už není: výsledek práce kvůli tomu nesmí zapadnout."""
+    live = job.pop("live", None)
+    try:
+        if live is not None:
+            live.stop() if cancelled else live.finish()
+    except RuntimeError:
+        pass

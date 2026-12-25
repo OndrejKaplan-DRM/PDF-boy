@@ -68,7 +68,7 @@ def everything(path: str, password: str | None = None) -> str:
 
 
 def pages(path: str, password: str | None = None) -> list[dict]:
-    """Co druhý čtenář vidí na každé straně: text, komentáře, adresy odkazů a hodnoty polí."""
+    """Co druhý čtenář vidí na každé straně: text, komentáře, adresy odkazů, hodnoty polí a kolik míst čeká na začernění."""
     out = []
     for page in reader(path, password).pages:
         notes = [a.get_object() for a in page.get("/Annots", [])]
@@ -76,5 +76,7 @@ def pages(path: str, password: str | None = None) -> list[dict]:
         out.append({"text": page.extract_text() or "", "otočení": page.rotation % 360,
                     "odkazy": sorted(str(a["/A"].get("/URI", "")) for a in kinds["/Link"] if "/A" in a),
                     "pole": sorted(str(a.get("/V", "")) for a in kinds["/Widget"] if a.get("/FT") != "/Sig"),
-                    "komentáře": sorted(str(a.get("/Contents", "")) for a in notes if a.get("/Subtype") not in ("/Link", "/Widget", "/Popup"))})
+                    "značky": sum(a.get("/Subtype") == "/Redact" for a in notes),
+                    "komentáře": sorted(str(a.get("/Contents", "")) for a in notes
+                                        if a.get("/Subtype") not in ("/Link", "/Widget", "/Popup", "/Redact"))})
     return out

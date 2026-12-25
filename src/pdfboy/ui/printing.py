@@ -14,7 +14,13 @@ MAX_PIXELS = 40_000_000        # strop na jednu vykreslenou stranu (A0 ve 300 DP
 
 
 def paint_pages(printer: QPrinter, vdoc, rows: list[int], dpi: int = 300, fit: bool = True, progress=None) -> int:
-    """Vykreslí strany na tiskárnu. fit=True zmenší/zvětší na tiskovou plochu, jinak skutečná velikost."""
+    """Vykreslí strany na tiskárnu. fit=True zmenší/zvětší na tiskovou plochu, jinak skutečná velikost. Místa označená k začernění
+    se vytisknou začerněná, i když dokument ještě není uložený."""
+    with vdoc.outgoing() as shown:
+        return _paint(printer, shown, rows, dpi, fit, progress)
+
+
+def _paint(printer: QPrinter, vdoc, rows: list[int], dpi: int, fit: bool, progress) -> int:
     painter = QPainter()
     if not painter.begin(printer):
         raise RuntimeError("Tiskárna neodpovídá.")
@@ -117,9 +123,10 @@ def preview(win):
     dlg = QPrintPreviewDialog(printer, win)
     dlg.setWindowTitle(f"Náhled tisku – {tab.vdoc.name}")
     rows = list(range(min(tab.vdoc.page_count, 200)))
-    dlg.paintRequested.connect(lambda p: paint_pages(p, tab.vdoc, rows, 110, True))
-    dlg.resize(900, 700)
-    dlg.exec()
+    with tab.vdoc.outgoing() as shown:
+        dlg.paintRequested.connect(lambda p: paint_pages(p, shown, rows, 110, True))
+        dlg.resize(900, 700)
+        dlg.exec()
 
 
 def print_to_pdf(vdoc, path: str, rows: list[int] | None = None, dpi: int = 150) -> int:

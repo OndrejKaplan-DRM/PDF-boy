@@ -7,7 +7,6 @@ import pymupdf
 from PySide6.QtWidgets import QFileDialog, QInputDialog
 
 from ..core import ranges, safeio, tools
-from ..core.vdoc import VDoc
 from . import dialogs
 from .ops import INSERT_FILTER, _base, _msg, plural, target_ok
 
@@ -81,7 +80,7 @@ def extract(win):
         return
     try:
         idx = ranges.parse(ans["rows"], tab.vdoc.page_count)
-        tab.vdoc.save_as(ans["path"], idx) if idx == sorted(set(idx)) else _save_ordered(tab.vdoc, ans["path"], idx)
+        tab.vdoc.save_as(ans["path"], idx)
     except Exception as e:
         dialogs.error(win, "Vytažení se nepodařilo", str(e))
         return
@@ -94,14 +93,6 @@ def extract(win):
     _msg(win, f"Vytaženo: {plural(len(idx))} → {ans['path']}", 8000)
     if ans["open"]:
         win.open_path(ans["path"])
-
-
-def _save_ordered(vdoc, path: str, idx: list[int]):
-    """Uloží strany v zadaném (i přeházeném nebo opakovaném) pořadí."""
-    tmp = VDoc()
-    tmp.sources = vdoc.sources
-    tmp.pages = [vdoc.pages[i] for i in idx]
-    tmp.save_as(path)
 
 
 def replace_page(win):

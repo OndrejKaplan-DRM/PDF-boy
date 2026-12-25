@@ -302,7 +302,7 @@ class AnnotPanel(QWidget):
     def _sum_up(self, tab):
         notes = [n for n in self.items if not n["to"]]
         ready = sum(n["done"] for n in notes)
-        marks = tab.vdoc.redact_pending if tab else 0
+        marks = sum(tab.vdoc.marked()) if tab else 0
         self.head.setText((f"Poznámek: {len(notes)}" + (f" · hotovo {ready}" if ready else "") + (f" · k začernění: {marks}" if marks else "")) if tab else "")
         self.hide_done.setVisible(bool(ready))
         self.b_edit.setEnabled(bool(self.items))

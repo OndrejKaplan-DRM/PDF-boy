@@ -163,6 +163,7 @@ def find_in_folder(win, needle: str | None = None, folder: str | None = None, re
             return
         needle, folder, recursive = ans["needle"], ans["folder"], ans["rec"]
     files = csearch.list_pdfs(folder, recursive)
+    win.findbar.searched()
     win.results.clear(f"Hledám „{needle}“ ve složce…", needle)
     win.side.setCurrentWidget(win.results)
     win.dock.show()

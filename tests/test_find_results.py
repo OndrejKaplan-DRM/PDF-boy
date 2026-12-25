@@ -7,7 +7,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QApplication
-from uihelp import pump, settle
+from uihelp import pump, settle, wait
 
 from pdfboy.ui import dialogs, ops_view, windows
 from pdfboy.ui.ops import plural
@@ -130,6 +130,7 @@ def test_folder_results_stay_and_open_the_page_clicked(win, app, shelf, bar):
         tab = win.tab()
         assert (tab.vdoc.name, tab.view.current, tab.search.current) == (name, page, (page, 0)) and in_sight(tab)
         assert tab.search.needle == "faktura" and (not bar or win.findbar.edit.text() == "faktura")
+        wait(app, lambda: False, seconds=0.25)                     # hledání odložené po změně textu v liště (0,18 s)
         assert win.results.list.count() == 9 and win.results.head.text() == head, "ze seznamu se otevírá jeden soubor za druhým"
     if bar:
         look_for(win, app, "strana 1")                             # nové hledání v dokumentu seznam nahradí

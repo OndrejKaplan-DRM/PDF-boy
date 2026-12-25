@@ -126,6 +126,13 @@ class FindBar(QWidget):
         self.wide_field = 220                                      # nejmenší šířka hledaného textu, když je místa dost
         self._fit(False)
 
+    def searched(self, text: str | None = None):
+        """Text v liště (případně nový `text`) už je vyhledaný. Hledání odložené po dopsání se zruší, jinak by za chvíli nahradilo
+        seznam nálezů ze složky, ze kterého člověk otevírá jeden soubor za druhým."""
+        if text is not None:
+            self.edit.setText(text)
+        self._timer.stop()
+
     def _changed(self, _on: bool):
         self.b_opts.setText("Volby •" if any(c.isChecked() for c in self.checks) else "Volby")
         self.changed.emit()

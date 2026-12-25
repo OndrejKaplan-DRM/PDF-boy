@@ -61,9 +61,7 @@ def _rozdelit(a) -> None:
 def _vytahnout(a) -> None:
     v = VDoc.open(a.pdf)
     idx = ranges.parse(a.strany, v.page_count)
-    t = VDoc()
-    t.sources, t.pages = v.sources, [v.pages[i] for i in idx]
-    t.save_as(_keep(a.vystup))
+    v.save_as(_keep(a.vystup), idx)
     print(f"{a.vystup}: {len(idx)} stran")
 
 

@@ -557,6 +557,9 @@ class MainWindow(FindMixin, QMainWindow):
         for i in range(self.tabs.count()):
             if not isinstance(self.tabs.widget(i), DocTab):
                 self.tabs.widget(i).shutdown()                     # Průzkumník: ukončit proces náhledů
+        self._reload_timer.stop()                                  # zavřené okno ještě chvíli žije: změny souborů na disku už nehlídá
+        if watched := self.watcher.files():
+            self.watcher.removePaths(watched)
         for t in self.all_tabs():
             self._forget_recovery(t)
             t.dispose()

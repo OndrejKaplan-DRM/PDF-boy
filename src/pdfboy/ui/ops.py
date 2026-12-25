@@ -129,13 +129,42 @@ def _elsewhere(win, tab, path: str, said: str) -> bool:
     return True
 
 
+def _theirs(win, tab, n: int) -> bool | None:
+    """Místa, která k začernění jen označil jiný program: provést, nechat být, nebo storno (None). Nechat být platí i pro další
+    uložení dokumentu."""
+    if n <= getattr(tab, "theirs_kept", 0):
+        return False
+    pick, _ = dialogs.choose(win, "Označeno, ale nezačerněno",
+                             f"V dokumentu {'jsou' if 2 <= n <= 4 else 'je'} {plural(n, 'místo', 'místa', 'míst')}, "
+                             f"{'které' if n == 1 else 'která'} k začernění jen označil jiný program. Text pod {'ním' if n == 1 else 'nimi'} "
+                             "v souboru pořád je a dá se přečíst.", ["Začernit natrvalo", "Nechat jen označené"])
+    if pick == 1:
+        tab.theirs_kept = n
+    return None if pick is None else pick == 0
+
+
 def _redact_ok(win, tab, path: str = "") -> bool:
-    n = tab.vdoc.redact_pending
-    if n <= 0:
+    """Zeptá se na začernění, které se při uložení provede. Vrací, jestli se má ukládat."""
+    vdoc = tab.vdoc
+    own, theirs = vdoc.marked()
+    if theirs and not own and not vdoc.redact_theirs:
+        go = _theirs(win, tab, theirs)
+        if not go:
+            return go is False
+        vdoc.redact_theirs = True
+    if not vdoc.redact_pending or _black_out(win, tab, path, own, theirs):
         return True
+    vdoc.redact_theirs = False
+    return False
+
+
+def _black_out(win, tab, path: str, own: int, theirs: int) -> bool:
     from ..core import attach, redact
     fields, notes = redact.losses(tab.vdoc)
-    text = f"V ukládaném souboru bude nevratně začerněno oblastí: {n}.\nObsah pod nimi (text i obraz) se odstraní a ověřím, že tam nic nezbylo."
+    text = f"V ukládaném souboru bude nevratně začerněno oblastí: {own + theirs}."
+    if own and theirs:
+        text += f" Z toho označených dřív v jiném programu: {theirs}."
+    text += "\nObsah pod nimi (text i obraz) se odstraní a ověřím, že tam nic nezbylo."
     gone = [f"{what}: {k}" for what, k in (("poznámky", notes), ("pole formuláře", fields)) if k]
     if gone:
         text += f"\n\nS obsahem zmizí i to, co na něm leží ({', '.join(gone)})."

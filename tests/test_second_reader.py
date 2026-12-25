@@ -19,16 +19,20 @@ from pdfboy.core.vdoc import VDoc
 
 FIRST, LAST = (int(x) for x in os.environ.get("NAHODA", "0:12").split(":"))
 STEPS = 40
-MARK = re.compile(r"\b(TEXT|NOTA|ODKAZ|POLE|HODNOTA|KAPITOLA|PRILOHA)-([a-z]\d*(?:x\d+)?)\b")
-OPS = ("delete", "delete", "move", "rotate", "duplicate", "reverse", "insert", "insert", "replace", "drop_note", "drop_note", "drop_link",
-       "drop_link", "fill", "fill", "redact", "undo", "undo", "redo", "save", "save", "extract")
+MARK = re.compile(r"\b(TEXT|CIZI|NOTA|ODKAZ|POLE|HODNOTA|KAPITOLA|PRILOHA)-([a-z]\d*(?:x\d+)?)\b")
+OPS = ("delete", "delete", "move", "rotate", "duplicate", "duplicate", "reverse", "insert", "insert", "replace", "drop_note", "drop_note", "drop_link",
+       "drop_link", "fill", "fill", "redact", "redact", "unmark", "unmark", "undo", "undo", "redo", "save", "save", "extract", "extract")
+BLACK = [pymupdf.PDF_ANNOT_REDACT]
 
 
 class Sheet(NamedTuple):
-    """Co má být na jedné straně; `value` je text za HODNOTA- v jejím poli, `copy` říká, že jde o zdvojenou stranu."""
+    """Co má být na jedné straně; `value` je text za HODNOTA- v jejím poli, `copy` říká, že jde o zdvojenou stranu. `own` = text je
+    označený k začernění, `alien` = text, který tak označil jiný program (2), ještě neoznačil nebo je značka smazaná (1), nebo už je pryč (0)."""
     tag: str
     value: str
+    alien: int
     text: bool = True
+    own: bool = False
     note: bool = True
     link: bool = True
     turn: int = 0
@@ -41,6 +45,9 @@ def paper(path: str, name: str, count: int) -> list[Sheet]:
     for i in range(count):
         p, tag = d.new_page(), f"{name}{i}"
         p.insert_text((72, 100), f"TEXT-{tag}")
+        p.insert_text((72, 400), f"CIZI-{tag}")
+        if i % 3 == 1:
+            p.add_redact_annot(pymupdf.Rect(60, 380, 300, 410))
         p.add_text_annot((400, 100), f"NOTA-{tag}")
         p.insert_link({"kind": pymupdf.LINK_URI, "from": pymupdf.Rect(72, 200, 200, 220), "uri": f"https://example.cz/ODKAZ-{tag}"})
         w = pymupdf.Widget()
@@ -51,7 +58,14 @@ def paper(path: str, name: str, count: int) -> list[Sheet]:
     d.embfile_add(f"PRILOHA-{name}.txt", b"obsah")
     d.save(path)
     d.close()
-    return [Sheet(f"{name}{i}", f"{name}{i}") for i in range(count)]
+    return [Sheet(f"{name}{i}", f"{name}{i}", 2 if i % 3 == 1 else 1) for i in range(count)]
+
+
+def blackened(sheets: list[Sheet], agreed: bool = False) -> list[Sheet]:
+    """Strany, jak vyjdou z programu ven: s vlastní značkou se provedou všechny, samotné cizí jen se souhlasem."""
+    if not agreed and not any(s.own for s in sheets):
+        return sheets
+    return [s._replace(text=s.text and not s.own, own=False, alien=s.alien % 2) for s in sheets]
 
 
 def expected(sheets: list[Sheet], whole: bool, stood: dict[str, set]) -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
@@ -60,7 +74,8 @@ def expected(sheets: list[Sheet], whole: bool, stood: dict[str, set]) -> tuple[s
     (`stood`), a ke stranám otevřeného souboru být musí."""
     must = set()
     for s in sheets:
-        must |= {("POLE", s.tag), ("HODNOTA", s.value)} | {(k, s.tag) for k, on in (("TEXT", s.text), ("NOTA", s.note), ("ODKAZ", s.link)) if on}
+        must |= {("POLE", s.tag), ("HODNOTA", s.value)}
+        must |= {(k, s.tag) for k, on in (("TEXT", s.text), ("CIZI", s.alien), ("NOTA", s.note), ("ODKAZ", s.link)) if on}
     if whole:
         must |= {("PRILOHA", f) for f in {s.tag[0] for s in sheets if not s.copy} | {"a"}}
         must |= {("KAPITOLA", s.tag) for s in sheets if s.tag[0] == "a" and not s.copy}
@@ -104,8 +119,8 @@ class Walk:
             after, got = list(now), []
             fn = lambda: got.extend(v.duplicate(rows))                                                          # noqa: E731
             self.did(f"zdvojit {rows}", fn, after)
-            for new, old in zip(sorted(got), rows):
-                after.insert(new, now[old]._replace(copy=True))
+            for new, sheet in zip(sorted(got), blackened([now[r] for r in rows])):         # kopie má začernění hned provedené
+                after.insert(new, sheet._replace(copy=True))
         elif op == "reverse" and count > 1:
             self.did("obrátit pořadí", lambda: v.reverse(None), now[::-1])
         elif op == "insert" and count < 16:
@@ -127,9 +142,15 @@ class Walk:
             value = f"{now[row].tag}x{n}"
             now[row] = now[row]._replace(value=value)
             self.did(f"vyplnit pole na {row}", lambda: annots.set_fields(v, {(row, fields[0]["xref"]): f"HODNOTA-{value}"}), now)
-        elif op == "redact" and now[row].text:
-            now[row] = now[row]._replace(text=False)
+        elif op == "redact" and now[row].text and not now[row].own:
+            now[row] = now[row]._replace(own=True)
             self.did(f"začernit na {row}", lambda: annots.redact_many(v, {row: [pymupdf.Rect(60, 80, 300, 110)]}), now)
+        elif op == "unmark" and (now[row].own or now[row].alien == 2):
+            page, own = v.load(row), now[row].own
+            x = next(a.xref for a in page.annots(types=BLACK) if (a.rect.y0 < 200) == own)
+            del page
+            now[row] = now[row]._replace(own=False) if own else now[row]._replace(alien=1)
+            self.did(f"smazat {'vlastní' if own else 'cizí'} značku na {row}", lambda: annots.delete_annot(v, row, x), now)
         elif op == "undo" and self.past:
             v.undo()
             self.future.append(self.now)
@@ -141,14 +162,16 @@ class Walk:
             self.now = self.future.pop()
             self.log.append("znovu")
         elif op == "save":
-            self.save(None)
+            self.save(None, agreed=rnd.random() < 0.2)
         elif op == "extract":
-            self.save(rows)
+            self.save(rnd.choices(range(count), k=len(rows)))                        # v jakémkoli pořadí, i tatáž strana dvakrát
 
-    def save(self, rows: list[int] | None) -> None:
-        path, want = str(self.folder / "ven.pdf"), self.now if rows is None else [self.now[r] for r in rows]
-        self.log.append("uložit" if rows is None else f"vytáhnout {rows}")
+    def save(self, rows: list[int] | None, agreed: bool = False) -> None:
+        path, want = str(self.folder / "ven.pdf"), blackened(self.now if rows is None else [self.now[r] for r in rows], agreed)
+        self.log.append(("uložit" if rows is None else f"vytáhnout {rows}") + " i s cizími značkami" * agreed)
+        self.v.redact_theirs = agreed
         self.v.save_as(path, rows)
+        self.v.redact_theirs = False
         found, (must, may) = set(MARK.findall(second_reader.everything(path))), expected(want, rows is None, self.stood)
         assert must <= found <= may, f"navíc {sorted(found - may)}, chybí {sorted(must - found)}"
         got = second_reader.pages(path)
@@ -156,7 +179,7 @@ class Walk:
         for i, (g, s) in enumerate(zip(got, want)):
             assert (f"TEXT-{s.tag}" in g["text"]) == s.text and g["otočení"] == s.turn, f"strana {i + 1}: {g}"
             assert g["komentáře"] == [f"NOTA-{s.tag}"] * s.note and g["odkazy"] == [f"https://example.cz/ODKAZ-{s.tag}"] * s.link, f"strana {i + 1}: {g}"
-            assert g["pole"] == [f"HODNOTA-{s.value}"], f"strana {i + 1}: {g}"
+            assert g["pole"] == [f"HODNOTA-{s.value}"] and g["značky"] == (s.alien == 2), f"strana {i + 1}: {g}"
         os.remove(path)
 
 

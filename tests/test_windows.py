@@ -432,3 +432,11 @@ def test_closed_window_is_freed(win, pair, app, monkeypatch):
     assert not shiboken6.isValid(other)
     settle(win, app)
     assert names(win) == ["a.pdf", "b.pdf"]
+
+
+def test_closed_window_stops_watching_its_files(win, pair):
+    """Zavřené okno ještě chvíli žije, než doběhnou jeho časovače. Soubor změněný na disku v něm nesmí nic načítat ani hlásit."""
+    second = windows.move_out(win, pair[1]).win
+    assert second.watcher.files()
+    second.close()
+    assert not second.watcher.files() and not second._reload_timer.isActive()

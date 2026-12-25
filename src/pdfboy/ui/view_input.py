@@ -232,15 +232,12 @@ class InputMixin:
     def render_clip(self, i: int, clip: pymupdf.Rect | None = None, dpi: int | None = None) -> QImage | None:
         """Stránka (nebo její část) jako obrázek; bez dpi se použije dvojnásobek zobrazení (nejvýš 300 DPI).
         clip je v souřadnicích strany bez otočení (jako vrací to_page)."""
-        ref = self.vdoc.pages[i]
-        page = self.vdoc.load(i)
-        if clip is not None:                                       # get_pixmap chce výřez v souřadnicích otočené strany
-            clip = (pymupdf.Rect(clip) * page.rotation_matrix).normalize()
         scale = (dpi / 72) if dpi else min(max(self.scale() * 2, 150 / 72), 300 / 72)
-        m = pymupdf.Matrix(scale, scale).prerotate(ref.rot)
         try:
-            with look.plain(page):
-                pix = page.get_pixmap(matrix=m, clip=clip, alpha=False)
+            with self.vdoc.outgoing() as shown, look.plain(shown.load(i)) as page:
+                if clip is not None:                               # get_pixmap chce výřez v souřadnicích otočené strany
+                    clip = (pymupdf.Rect(clip) * page.rotation_matrix).normalize()
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale).prerotate(shown.pages[i].rot), clip=clip, alpha=False)
         except Exception:
             return None
         return QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888).copy()

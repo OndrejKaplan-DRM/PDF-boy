@@ -39,6 +39,7 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 | Příkazová řádka | `cli.py` → `VERBS` (OCR a převod `ocr_cli.py`) |
 | Pomocníci testů okna a přípravky `app`, `win`, `owin`, `work` | `tests/uihelp.py`, `tests/conftest.py` (mezi testy se nic neimportuje) |
 | Starší verze a hotové úkoly | `docs/archiv/` (číst jen při dohledávání) |
+| Co je označené k začernění a že to nejde ven čitelné (tisk, obrázky, text, výtah) | `core/vdoc.py` → `marked`, `outgoing`; `tests/test_marked_stays_in.py` (D-119) |
 | Začerněný údaj jinde v dokumentu: jména a čísla / skrytá místa (ořez, vrstvy, pole, podpis) / dialog | `core/leftover.py` / `core/unseen.py` (D-102, D-114, D-116) / `ui/ops.py` → `_elsewhere` |
 | Poškozený soubor: seznam stran (D-117) / poznámky bez vlastního objektu (D-115) | `core/pagetree.py` / `core/owners.py` → `settle`; obojí volá `vdoc.open_source` |
 | OCR: jak funguje, meze, jak číst semafor | `docs/OCR.md`; měření na 120 případech `docs/OCR_MERENI.md` (generuje `tests/ocr_bench.py`, `--poskozeni foto` jen fotky) |

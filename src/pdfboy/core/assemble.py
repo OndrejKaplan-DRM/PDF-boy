@@ -77,7 +77,9 @@ def build(vdoc, refs: list, whole: bool, pins: bool = False) -> pymupdf.Document
         for s in sorted(foreign):
             attach.copy(vdoc.sources[s].doc, out)
     vdoc.redact_pictures = []
-    if vdoc.redact_pending > 0:                                    # před otočením: ikonka komentáře na otočené straně mění místo
+    own, theirs = owners.blacked(out, range(out.page_count))
+    black = own or (theirs and vdoc.redact_theirs)
+    if black:                                                      # před otočením: ikonka komentáře na otočené straně mění místo
         from .redact import finalize_redactions
         finalize_redactions(out, vdoc.redact_pictures)
     for n, r in enumerate(refs):
@@ -88,7 +90,7 @@ def build(vdoc, refs: list, whole: bool, pins: bool = False) -> pymupdf.Document
         out.set_metadata(vdoc.meta_override)
     if vdoc.strip_xmp:
         out.del_xml_metadata()
-    if vdoc.redact_pending > 0 and vdoc.redact_clean:
+    if black and vdoc.redact_clean:
         from . import leftover
         leftover.clean(out, vdoc.redact_clean)
     return out

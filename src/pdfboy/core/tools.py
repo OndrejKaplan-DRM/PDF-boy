@@ -160,28 +160,26 @@ def export_images(vdoc: VDoc, rows, folder: str, base: str, fmt: str = "png", dp
     out = []
     rows = list(rows)
     width = max(3, len(str(vdoc.page_count)))
-    for k, r in enumerate(rows):
-        if progress and progress(k, len(rows)) is False:
-            break
-        ref = vdoc.pages[r]
-        m = pymupdf.Matrix(dpi / 72, dpi / 72).prerotate(ref.rot)
-        with look.plain(vdoc.load(r)) as page:
-            pix = page.get_pixmap(matrix=m, alpha=False, colorspace=pymupdf.csGRAY if gray else pymupdf.csRGB)
-        pix.set_dpi(dpi, dpi)
-        path = safeio.unique_path(os.path.join(folder, f"{base}_{r + 1:0{width}d}.{fmt}"))
-        if fmt == "jpg":
-            pix.save(path, jpg_quality=jpg_quality)
-        else:
-            pix.save(path)
-        out.append(path)
+    with vdoc.outgoing() as shown:
+        for k, r in enumerate(rows):
+            if progress and progress(k, len(rows)) is False:
+                break
+            m = pymupdf.Matrix(dpi / 72, dpi / 72).prerotate(shown.pages[r].rot)
+            with look.plain(shown.load(r)) as page:
+                pix = page.get_pixmap(matrix=m, alpha=False, colorspace=pymupdf.csGRAY if gray else pymupdf.csRGB)
+            pix.set_dpi(dpi, dpi)
+            path = safeio.unique_path(os.path.join(folder, f"{base}_{r + 1:0{width}d}.{fmt}"))
+            if fmt == "jpg":
+                pix.save(path, jpg_quality=jpg_quality)
+            else:
+                pix.save(path)
+            out.append(path)
     return out
 
 
 def export_text(vdoc: VDoc, rows, path: str, page_marks: bool = True) -> int:
-    parts = []
-    for r in rows:
-        txt = textfix.text(vdoc.load(r))
-        parts.append((f"===== strana {r + 1} =====\n" if page_marks else "") + txt)
+    with vdoc.outgoing() as shown:
+        parts = [(f"===== strana {r + 1} =====\n" if page_marks else "") + textfix.text(shown.load(r)) for r in rows]
     data = "\n".join(parts)
     safeio.atomic_write_bytes(path, data.encode("utf-8"))
     return len(data)
