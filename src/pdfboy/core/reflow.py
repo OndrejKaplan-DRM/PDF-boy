@@ -36,6 +36,10 @@ class Row:
     def wide(self) -> float:
         return self.x1 - self.x0
 
+    def foot(self) -> float:
+        """Kam sahají nejnižší písmena řádku (g, p, y)."""
+        return self.y + 0.25 * self.size
+
 
 def rows_of(lines: list[dict], level) -> list[Row]:
     """Řádky strany (`retype.lines`) jednoho směru shora dolů. Řádek do bloku s velkými mezerami bývá rozseknutý na kusy: patří k sobě."""
@@ -188,17 +192,19 @@ def share(texts: list[str], fresh: list[str]) -> list[list[str]]:
 
 
 def floor(page, par: Paragraph, rows: list[dict]) -> float:
-    """Jak hluboko pod odstavcem je první jiná věc: řádek textu, čára, obrázek nebo spodek rámečku, ve kterém odstavec stojí."""
+    """Jak hluboko pod odstavcem je první jiná věc: řádek textu, čára, obrázek nebo spodek rámečku, ve kterém odstavec stojí. Text se
+    měří od účaří: rámečky řádků se u písem s velkými přesahy překrývají i tam, kde na papíře nic nesplývá."""
     level, last = par.rows[0].level, par.rows[-1]
-    out, top = ((page.rect * page.derotation_matrix).normalize() * level).normalize().y1 - 8, last.y1 - 0.02 * last.size
-    things = [(pymupdf.Rect(ln["words"][0]["x0"], min(w["y0"] for w in ln["words"]), ln["words"][-1]["x1"], ln["words"][0]["y1"]), False)
-              for ln in rows if ln["dir"] == last.dir]
-    things += [(box, True) for box in drawn(page, level)]
-    for box, solid in things:
+    out, top = ((page.rect * page.derotation_matrix).normalize() * level).normalize().y1 - 8, last.foot() - 0.02 * last.size
+    for ln in rows:
+        row = Row(ln["words"], ln["dir"], level)
+        if ln["dir"] == last.dir and row.y > last.y + 0.3 * last.size and row.x0 < par.right - 1 and row.x1 > par.left + 1:
+            out = min(out, row.y - 0.95 * max(w["style"]["size"] for w in row.words))
+    for box in drawn(page, level):
         if box.x0 < par.right - 1 and box.x1 > par.left + 1:
             if box.y0 >= top:
                 out = min(out, box.y0)
-            elif solid and box.y1 >= top:
+            elif box.y1 >= top:
                 out = min(out, box.y1)
     return out
 
@@ -274,7 +280,7 @@ class Paragraph:
         tail = 0
         while tail < min(len(items), len(self.units)) and items[-1 - tail].unit is self.units[-1 - tail] and (not tail or not items[-1 - tail].end):
             tail += 1
-        free = max(0, int((floor - self.rows[-1].y1) / self.step + 0.15))
+        free = max(0, int((floor - self.rows[-1].foot()) / self.step + 0.15))
         plans = []
         for tight, k in SQUEEZE:
             first = 0 if k != 1 else self._first_row(same)
@@ -285,10 +291,10 @@ class Paragraph:
         else:
             first, lines, k = plans[0]
             over = first + len(lines) - len(self.rows) - free
-            notes.append(f"Odstavec je o {over} {'řádek' if over == 1 else 'řádky' if over < 5 else 'řádků'} delší, než kolik je pod ním místa, a zasahuje do toho, co je pod ním.")
+            notes.append(f"Odstavec je o {over} {'řádek' if over == 1 else 'řádky' if over < 5 else 'řádků'} delší, než kolik je pod ním místa, a zasahuje do toho, co je pod ním.")      # čára nebo obrázek; přes text nesmí (retype._fits)
         if k != 1:
             notes.append(f"Pod odstavcem není volné místo, písmo odstavce je proto o {round(100 - 100 * k)} % menší.")
-        if self.rows[-1].y1 + (first + len(lines) - len(self.rows)) * self.step > sheet.y1:
+        if self.rows[-1].foot() + (first + len(lines) - len(self.rows)) * self.step > sheet.y1:
             raise ValueError("Takhle dlouhý text se na stranu nevejde, přesahoval by její spodní okraj. Nic se nezměnilo.")
         return self._place(first, lines, k, faces, notes)
 

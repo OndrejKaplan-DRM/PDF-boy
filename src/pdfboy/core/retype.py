@@ -246,9 +246,8 @@ def replace_text(vdoc, found: dict, new: str) -> dict:
             faces = Faces(page)
             others = [pymupdf.Rect(w[:4]) for w in page.get_text("words")]
             sheet = (page.rect * page.derotation_matrix).normalize()
-            jobs = []
+            jobs, every = [], lines(page)
             if any(isinstance(b, reflow.Paragraph) for b in old):
-                every = lines(page)
                 for b, texts in zip(old, reflow.share([b["text"] if isinstance(b, dict) else b.text for b in old], fresh)):
                     if isinstance(b, dict):
                         jobs += _line_jobs([b], texts or [""], faces, others, sheet, notes)
@@ -259,6 +258,7 @@ def replace_text(vdoc, found: dict, new: str) -> dict:
                 jobs = _line_jobs(old, fresh, faces, others, sheet, notes)
             if onscan.unprinted(page, [(d, w) for d, gone, _put, _track in jobs for w in gone]):
                 raise onscan.InPicture()
+            _fits(jobs, every, sheet)
             leading.mend(page)
             _remove(page, [(d, w) for d, gone, _put, _track in jobs for w in gone])
             for d, _gone, put, _track in jobs:
@@ -266,6 +266,33 @@ def replace_text(vdoc, found: dict, new: str) -> dict:
                     run.put(page, at, size, color, d)
             atop.follow(page, [track for _d, _gone, _put, track in jobs if track], notes)
     return {"pozn": " ".join(dict.fromkeys(notes)), "zmena": ed.result is not None}
+
+
+def _fits(jobs: list[tuple], every: list[dict], sheet) -> None:
+    """Nové znění se nesmí vytisknout přes text, který na straně zůstává, ani za její okraj: dva texty přes sebe nejde přečíst. `every` =
+    řádky strany před opravou. Co se překrývalo už předtím, nevadí."""
+    for d, _gone, put, _track in jobs:
+        level = _level(d)
+
+        def core(at, wide: float, size: float) -> tuple:           # pruh malých písmen; přesahy a mezery kolem slova se nepočítají
+            p = pymupdf.Point(at) * level
+            return p.x + 0.1 * size, p.y - 0.45 * size, p.x + max(wide - 0.1 * size, 0.15 * size), p.y - 0.05 * size
+
+        def of(w: dict) -> tuple:
+            return core(w["origin"], w["x1"] - w["x0"], w["style"]["size"])
+
+        def hit(a: tuple, b: tuple) -> bool:
+            return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+        leaving = [of(w) for way, gone, _put, _track in jobs if way == d for w in gone]
+        stay = [(of(w), w["text"]) for ln in every if ln["dir"] == d for w in ln["words"]]
+        stay = [(box, text) for box, text in stay if not any(hit(box, was) for was in leaving)]
+        edge = max([(sheet * level).normalize().x1, *(box[2] for box in leaving)])
+        for run, at, size, _color in put:
+            box = core(at, run.length(size), size)
+            over = next((text for other, text in stay if hit(box, other)), None)
+            if over or box[2] > edge + 1:
+                raise ValueError(f"Nové znění je delší než volné místo a {f'překrylo by text „{over}“' if over else 'přesáhlo by okraj strany'}. "
+                                 "Nic se nezměnilo. Zkrať ho, nebo jeho část připiš jinam psacím strojem (T).")
 
 
 def _line_jobs(old: list[dict], fresh: list[str], faces: Faces, others: list, sheet, notes: list) -> list[tuple]:
@@ -414,12 +441,12 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
     space = [gap(k) for k in range(same + 1, len(parts))]
     width = sum(p[3] for p in parts[same:])
     end, height = old[-1]["x1"], old[0]["y1"] - old[0]["y0"]
-    right = (sheet * level).normalize().x1 - 8
+    right = max((sheet * level).normalize().x1 - 8, end)
     mid = (old[-1]["y0"] + old[-1]["y1"]) / 2
     for w in others:
         w = (w * level).normalize()
         if w.x0 >= end - 0.5 and w.y0 < mid < w.y1:
-            right = min(right, w.x0 - 0.2 * height)
+            right = max(min(right, w.x0 - 0.2 * height), end)
     total = width + sum(space)
     k = 1.0
     if space and sum(space) > 0:
@@ -432,8 +459,6 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
     total = width + sum(space)
     if start + total > right:
         k = max(0.85, (right - start) / total) if right > start else 0.85
-        if start + total * k > right + 1:
-            notes.append("Nový text je delší než volné místo na řádku, zasahuje do dalšího textu nebo za okraj.")
     put, gone, x = [], [w for w in old[same:] if not any(p[0] is w for p in parts)], start
     for n, (word, near, run, wide, of) in enumerate(parts[same:]):
         if n:

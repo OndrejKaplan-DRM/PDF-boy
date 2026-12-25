@@ -67,6 +67,13 @@ def to_pdf(page) -> pymupdf.Matrix:
     return page.rotation_matrix * ~pymupdf.Matrix(pymupdf.JM_py_from_matrix(seen))
 
 
+def text_at(page, at, d, sx: float = 1) -> str:
+    """Operátor Tm: text od bodu `at` neotočené strany směrem `d` (y dolů), `sx` = zúžení. Velikost písma se pak píše v bodech strany, i když
+    má strana vlastní jednotku."""
+    m = pymupdf.Matrix(d[0] * sx, d[1] * sx, d[1], -d[0], at[0], at[1]) * to_pdf(page)
+    return " ".join(f"{v:.5f}" for v in (m.a, m.b, m.c, m.d)) + f" {m.e:.3f} {m.f:.3f} Tm"
+
+
 def slip(page) -> pymupdf.Point:
     """O kolik jinam podat text TextWriteru, aby seděl i na straně, která je nahoře a dole oříznutá různě (jinak nula)."""
     if unit(page) != 1:                                            # tam sedí sám (viz _mend)

@@ -220,12 +220,11 @@ class CodeFace:
         pins = kde má který znak začínat (při velikosti 1, vůči prvnímu), když to neplyne ze šířek písma."""
         key = f"Pb{self.xref}"
         _font_resource(page, key, self.xref)
-        p = pymupdf.Point(at) * paper.to_pdf(page)
         said = [f"{c:0{2 * self.bytes}X}" for c in codes]
         for k, (a, b) in enumerate(zip(pins, pins[1:])):
             said[k] += f"> {1000 * (self.length(codes[k:k + 1], 1) - (b - a) / sx):.1f} <"
         ops = ["q", " ".join(f"{v:.4g}" for v in color) + " rg BT", f"/{key} {size:.4f} Tf {tc / sx:.4f} Tc",
-               f"{d[0] * sx:.5f} {-d[1] * sx:.5f} {d[1]:.5f} {d[0]:.5f} {p.x:.3f} {p.y:.3f} Tm [<{''.join(said)}>] TJ", "ET", "Q"]
+               f"{paper.text_at(page, at, d, sx)} [<{''.join(said)}>] TJ", "ET", "Q"]
         paper.add_content(page, "\n".join(ops))
 
 
@@ -326,12 +325,12 @@ def _joined(pairs: list) -> Run:
 def _gap(page, at, size: float, d) -> None:
     """Mezera za slovem, jehož písmo mezeru nemá: běžným písmem, které se do souboru nevkládá. Je úzká, aby se vešla i do zúženého textu.
     Bez ní by se dvě slova blízko sebe zkopírovala a hledala jako jedno (D-132)."""
-    key, p = "PbGap", pymupdf.Point(at) * paper.to_pdf(page)
+    key = "PbGap"
     if not any(f[4] == key for f in page.parent.get_page_fonts(page.number)):
         x = page.parent.get_new_xref()
         page.parent.update_object(x, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>")
         _font_resource(page, key, x)
-    paper.add_content(page, f"q BT /{key} {size:.4f} Tf {0.3 * d[0]:.5f} {-0.3 * d[1]:.5f} {d[1]:.5f} {d[0]:.5f} {p.x:.3f} {p.y:.3f} Tm ( ) Tj ET Q")
+    paper.add_content(page, f"q BT /{key} {size:.4f} Tf {paper.text_at(page, at, d, 0.3)} ( ) Tj ET Q")
 
 
 def _font_resource(page, key: str, font: int) -> None:
