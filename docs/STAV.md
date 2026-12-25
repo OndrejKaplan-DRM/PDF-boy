@@ -35,6 +35,9 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
   `f62130ae6c8adb2946912fe783aa1901b945bf24b9f4493749df15fdc5aa0546`): odpovědi na komentáře se neztratí, tmavé čtení, půl obrazovky, stejná
   velikost stran. 829 testů ve Windows (300 s), start 1080 ms první, další 657 až 663 ms, zkouška sestavené aplikace 21 kroků (snímky
   `12_pul_obrazovky_*.png` prohlédnuté, hledání v nich ale nebylo otevřené: krok běžel bez dokumentu).
+- **0.16.1** (`b0a0a6c`, běh 51792290038, 2026-12-25 13:34 UTC, zip 111 MB (116 536 545 B), sha256
+  `a33f0ae438567d49bcd2b06f555cad9d31a0990b4fec01e24ab4a9cf2e844a05`): smazané strany nezůstanou v souboru skrytě, záložky nezmizí. 868 testů
+  ve Windows (237 s), start 847 ms první, další 529 až 553 ms, zkouška sestavené aplikace 21 kroků.
 
 ## Verze 0.15.0 – dva dokumenty vedle sebe (2026-12-25)
 
@@ -167,11 +170,12 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 13:35 UTC:** 0.16.0 je vydaná a ověřená ve Windows (829 testů, start 0,66 s, úplně první 1,08 s). 0.16.1
-   opravuje smazané strany, které v souboru zůstávaly skrytě (D-107), a mizející záložky (D-103); 0.16.2 totéž pro smazané komentáře
-   a odkazy (doplněk D-107). Před tvrzením o nich ověřit `ci-results`. 0.17.0 vzniká na větvi
-   `claude/project-thread-mrz4zj`: odškrtávání a přepis komentářů (D-101), upozornění na začerněný údaj jinde v souboru (D-102),
-   přílohy v PDF (D-105), odkazy (D-106).
+0a. **Stav k 2026-12-25 13:45 UTC:** vydaná je řada 0.16 (`main`). 0.16.1 opravuje smazané strany, které v souboru zůstávaly skrytě
+   (D-107), a mizející záložky (D-103), ve Windows je ověřená. 0.16.2 dělá totéž pro smazané komentáře a odkazy (doplněk D-107);
+   před tvrzením o ní ověřit `ci-results`.
+   **0.17.0 je na větvi `claude/project-thread-mrz4zj`, hotové a s testy:** odškrtávání a přepis komentářů (D-101), upozornění na
+   začerněný údaj jinde v souboru (D-102), přílohy v PDF (D-105), odkazy (D-106). **Zbývá před vydáním:** celá sada s písmy i bez nich,
+   `--selftest`, náhodná práce s oknem, snímky nových dialogů, rychlost skládání u dokumentu s tisíci odkazů, `std.py check`.
    Úpravu záložek chystá vlákno rešerše (návrh 8, D-104; `/mnt/project-files/reserse/zkousky_pdfboy/navrhy/`).
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
    záložek a odkazů. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.

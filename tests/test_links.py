@@ -217,7 +217,8 @@ def test_window_makes_a_link_from_selected_text(app, lwin):
         lwin.answer = answer
         lwin.cmd["link.add"].trigger()
         assert len(links.on_page(tab.vdoc, 0)) == (1, 1, 2)[n]
-    assert "Přidat odkaz…" in _menu(lwin, 100, 96) or True
+    tab.view.sel = ((0, 0), (0, 2))
+    assert "Přidat odkaz…" in _menu(lwin, 100, 96)
 
 
 def test_window_links_from_text_and_remove_all(app, lwin):

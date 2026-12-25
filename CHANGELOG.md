@@ -1,6 +1,6 @@
 # Změny
 
-## 0.17.0 – rozpracováno (co zůstává po začernění, vyřízené komentáře, přílohy)
+## 0.17.0 – rozpracováno (odkazy, přílohy, vyřízené komentáře, co zůstává po začernění)
 
 **Začerněný údaj, který je v dokumentu ještě jinde.** Pruh odstraní jen to, co je pod ním, jméno ale bývá i v názvu dokumentu, v záložce,
 v komentáři nebo na další straně, třeba skloňované (Nováka, Novákem). Při ukládání program řekne, kde všude údaj zůstává, a nabídne:
@@ -14,6 +14,17 @@ a ukáže se i to, co odškrtl kolega. Odpovědi jsou v panelu pod svým koment�
 otevřít, uložit po jedné i všechny najednou, přidat (i přetažením) a odebrat. PDF se otevře v nové záložce, soubor připnutý na stranu
 otevře dvojklik na jeho ikonku. Co umí spustit program nebo makro, se neotevře, jen uloží, a program řekne proč. U „portfolia“, kde je na
 straně jen zpráva o Acrobatu, nabídne žlutý pruh soubory uvnitř. Dřív se přílohy některých fakturačních programů při slučování ztratily.
+
+**Odkazy jdou přidat, změnit i odebrat** (Úpravy → Odkazy, Ctrl+K, nebo pravé tlačítko na odkazu). Označený text se stane odkazem na web,
+e-mail nebo stranu dokumentu; bez označení natáhneš místo odkazu myší a kliknutím na orámovaný odkaz změníš, kam vede. Webová adresa
+a e-mail, které jsou v PDF jen napsané, fungují jako odkaz hned (jde vypnout v Nastavení) a jedním příkazem z nich uděláš skutečné
+odkazy i pro ostatní programy. Tažením přes odkaz se dá označit jeho text.
+
+**Odkazy vydrží práci se stranami** (opravená ztráta údajů). Po sloučení, vložení, zdvojení nebo výměně stran mizely odkazy z obsahu,
+hlavně v dokumentech z LaTeXu a InDesignu. Teď vedou dál na tutéž stranu, i když se přesunula; odkaz na smazanou stranu zmizí.
+
+**Odkaz v cizím PDF nic nespustí.** Otevře se jen web, e-mail a jiné PDF na tomhle počítači, programy, příkazy a síťové cesty ne.
+
 ## 0.16.2 – 2026-12-25 (smazané komentáře nezůstanou v souboru skrytě)
 
 **Smazaný komentář, zvýraznění ani odkaz už v uloženém souboru nezůstane skrytě** (opravený únik údajů, měly ho všechny starší verze).

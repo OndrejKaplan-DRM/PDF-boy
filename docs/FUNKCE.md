@@ -31,7 +31,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Výběr textu tažením, dvojklik = slovo, Ctrl+C, Ctrl+A | ✔ |
 | Tažení mimo text posouvá stránku | ✔ |
 | Ctrl+tažení = výřez oblasti do schránky jako obrázek | ✔ |
-| Odkazy v dokumentu (skok), webové odkazy až po potvrzení | ✔ |
+| Odkazy: skok v dokumentu, web po potvrzení, adresy napsané v textu; přidat, změnit, odebrat, udělat z adres v textu (Ctrl+K, Úpravy → Odkazy) | ✔ (0.17.0, D-106; `tests/test_links.py`) |
 | Historie skoků Alt+← / Alt+→ | ✔ |
 | Osnova (záložky) dokumentu, i u sloučených | ✔ |
 | Pamatuje stranu, zoom a rozložení každého souboru; obnoví poslední relaci | ✔ |
