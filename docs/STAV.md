@@ -41,6 +41,10 @@ předávka: `docs/archiv/STAV_do_0.10.md`; hotové položky TODO: `docs/archiv/T
 - **0.16.2** (`a819343`, běh 51793351481, 2026-12-25 13:43 UTC, zip 111 MB (116 539 498 B), sha256
   `2375a779f189648f54d39c8eaeb10fc33ef9e54f7b6fe50bf874f604e27f9bef`): smazané komentáře a odkazy nezůstanou v souboru skrytě. 872 testů ve
   Windows (251 s), start 949 ms první, další 630 až 648 ms, zkouška sestavené aplikace 21 kroků.
+- **0.17.0** (`cb1bce2`, běh 51802109267, 2026-12-25 14:58 UTC, zip 111 MB (116 760 147 B), sha256
+  `a90bf62807a9b0ab5c59a14356830c7fb78caf5619849e5ac64664c234ccf1bc`): záložky, odkazy, přílohy, vyřízené komentáře, začerněný údaj jinde,
+  stejná razítka zvlášť. 1 049 testů ve Windows (325 s), start 1448 ms první, další 760 až 931 ms (pomalejší stroj: testy trvaly o třetinu
+  déle než u 0.16.2), zkouška sestavené aplikace 21 kroků. První pokus (`e8368a0`) se zastavil na výpadku serveru s jazykovými daty.
 
 ## Verze 0.15.0 – dva dokumenty vedle sebe (2026-12-25)
 
@@ -173,21 +177,11 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 14:16 UTC:** vydaná je 0.16.2 (`main`, ve Windows ověřená). **0.17.0 je celá na větvi
-   `claude/project-thread-mrz4zj`** a obsahuje `main`: odškrtávání a přepis komentářů (D-101), upozornění na začerněný údaj jinde
-   (D-102), úprava záložek (D-104), přílohy v PDF (D-105), odkazy (D-106) a stejná razítka na dvou stranách, která se po uložení
-   chovala jako jedno (D-108, tichá ztráta práce, je i ve vydané 0.16.2; oprava v druhé, opravené podobě od vlákna rešerše).
-   **Hotové kontroly:** celá sada bez písem 1 047 prošlo, 0 selhalo (před poslední malou změnou `owners.py`/`snap.py`, po ní 75 testů
-   okolo), `--selftest` 21 kroků bez chyby, náhodná práce s oknem 8 × 60 s s novými funkcemi a porovnáním uložených souborů, `unik.py`
-   čisté. Testy okna a jádra, kterých se změny týkají, prošly i s písmy (14 souborů, 261 testů); vlákno rešerše ověřilo
-   `df84719` nezávisle (396 začerněných stran, 153 náhodných běhů, 168 cizích souborů) a nic nebrání vydání.
-   **Zbývá:** datum do nadpisu 0.17.0 v `CHANGELOG.md`,
-   `git push origin HEAD:main`, ověřit `ci-results` a dát vědět vláknu rešerše číslo verze (čeká na něj v přehledu).
-0b. **0.17.0 se vydává** (`main` = `cb1bce2`, běh 51802109267 od 14:47 UTC). První pokus (`e8368a0`) se zastavil jen na výpadku serveru
-   s jazykovými daty (HTTP 503), sestavení teď výpadek přečká. Ověřit `ci-results`: `stav.txt`, `velikost.txt`, `start.txt`, `selftest.json`.
-0c. **0.18.0 je rozpracovaná na větvi `claude/project-thread-mrz4zj`**: skrytí výchozích tlačítek (D-111), vzhled polí vyplněných webem
-   (D-109), šetrné zmenšení černobílých skenů (D-110), smazané klíče místo prázdných (`catalog.unset`). Dotčené testy zelené, celá sada
-   ještě ne. Vlákno rešerše připravuje návrh 12: kopírování poznámky a razítka mezi soubory (zde nedělat souběžně).
+0a. **Stav k 2026-12-25 17:10 UTC:** vydaná a ve Windows ověřená je 0.17.0 (`main` = `cb1bce2`). Ondřej, přehled i vlákno rešerše to vědí.
+0b. **0.18.0 je rozpracovaná na větvi `claude/project-thread-mrz4zj`**: skrytí výchozích tlačítek (D-111), vzhled polí vyplněných webem
+   (D-109), šetrné zmenšení černobílých skenů (D-110), smazané klíče místo prázdných (`catalog.unset`), začerněné jméno v adresách odkazů
+   (D-112). Bez D-112 prošla celá sada ve Windows (1 084). Potom je na řadě záložka ve vlastním okně (P23) a oprava odstavce (P6),
+   poslední dvě věci z rešerše, které proti placeným programům citelně chybí. Vlákno rešerše připravuje návrh 12: kopírování poznámky a razítka mezi soubory (zde nedělat souběžně).
    Zkouška ve Windows bez vydání: posunout větev `vzhled-0.14` na nový stav a do zprávy commitu dát „[cela-sada]“, výsledek je ve větvi
    `ci-nahled` (`nahled/pytest_vse.txt`, snímky `nahled/moderni_125/`).
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
