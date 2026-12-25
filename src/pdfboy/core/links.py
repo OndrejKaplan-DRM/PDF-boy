@@ -158,6 +158,27 @@ def on_page(vdoc, row: int) -> list[Link]:
     return out
 
 
+def hidden(doc, n: int) -> list[tuple[int, str, str]]:
+    """[(pořadí v seznamu poznámek, adresa nebo soubor, popis pro čtečky)] odkazů strany `n`: co v odkazu je a na straně vidět není."""
+    pdf, out = _pdf(doc), []
+    for k, o in _items(pdf, n):
+        act = _action(o)
+        out.append((k, _address(pdf, act) or _file(act), mu.pdf_to_text_string(mu.pdf_dict_gets(o, "Contents"))))
+    return out
+
+
+def wipe(doc, picks: dict[int, list[int]]) -> None:
+    """Z hotového dokumentu odebere odkazy {strana: [pořadí]} i s jejich objekty; vede na ně také strom značek (přístupné PDF)."""
+    pdf, gone = _pdf(doc), set()
+    for n, order in picks.items():
+        notes = mu.pdf_dict_gets(mu.pdf_lookup_page_obj(pdf, n), "Annots")
+        for k in sorted(order, reverse=True):
+            gone.add(mu.pdf_to_num(mu.pdf_array_get(notes, k)))    # 0 = odkaz zapsaný přímo v seznamu, bez vlastního objektu
+            mu.pdf_array_delete(notes, k)
+    for x in gone - {0}:                                           # až nakonec: tentýž objekt může mít víc stran
+        doc.update_object(x, "<<>>")
+
+
 def landing(vdoc, link: Link) -> tuple[int, float] | None:
     """(řádek dokumentu, výška na straně, jak je vidět), kam odkaz vede; None = strana v dokumentu není."""
     first = outline.places(vdoc.pages)

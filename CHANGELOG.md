@@ -18,6 +18,10 @@ a program to řekne.
 **Uložené soubory snesou i přísnější programy.** Po zrušení ořezu, sjednocení velikosti stran, začernění nebo kroku zpět zůstávaly v souboru
 zapsané prázdné údaje (třeba prázdný rozměr strany) a některé jiné programy na nich při další úpravě spadly. Teď se mažou celé.
 
+**Začerněné jméno se hledá i v e-mailech a pod odkazy.** Text „Napište nám“ může vést na adresu se jménem člověka, kterého jsi začernil,
+a na straně to vidět není. Upozornění teď takové odkazy najde (i jnovak@…, /lide/novak-jan nebo tel:+420…) a na přání je smaže, text zůstane.
+E-mail se jménem, který je na straně vidět, nabídne začernit jako každé jiné místo.
+
 ## 0.17.0 – 2026-12-25 (záložky, odkazy, přílohy, vyřízené komentáře, co zůstává po začernění)
 
 **Začerněný údaj, který je v dokumentu ještě jinde.** Pruh odstraní jen to, co je pod ním, jméno ale bývá i v názvu dokumentu, v záložce,

@@ -1,18 +1,20 @@
-"""Začerněný údaj, který v souboru zůstává jinde: v názvu dokumentu, v záložce, v komentáři nebo na další straně (D-102).
+"""Začerněný údaj, který v souboru zůstává jinde: v názvu dokumentu, v záložce, v komentáři, v odkazu nebo na další straně (D-102).
 
 Pruh odstraní jen to, co je pod ním. Jméno ale bývá i ve vlastnostech dokumentu nebo v záložce, kde ho člověk nevidí. Z textu pod
 pruhy se proto vyberou údaje, podle kterých jde někoho poznat (jména, čísla, e-maily), a hledají se jinde, jména i skloňovaná
-(Nováka, Novákem). Slova psaná s malým písmenem se nehledají, jinak by se našla skoro každá věta."""
+(Nováka, Novákem). Slova psaná s malým písmenem se nehledají, jinak by se našla skoro každá věta; jen v e-mailech a webových
+adresách se jméno píše malými a bez háčků (jan.novak@…, /lide/novak-jan), tam se hledá i tak (D-112)."""
 from __future__ import annotations
 
 import re
 import time
 from dataclasses import dataclass, field
 from functools import lru_cache
+from urllib.parse import unquote
 
 import pymupdf
 
-from . import catalog, comments, outline, search, textfix, tools
+from . import catalog, comments, links, outline, search, textfix, tools
 
 DIGITS = 5                                                         # od tolika číslic je číslo údaj, ne letopočet nebo číslo strany
 ALONE = 3                                                          # jedno slovo se hledá, jen když je pruh krátký (nejvýš tolik slov)
@@ -40,12 +42,13 @@ class Found:
     title: list[str] = field(default_factory=list)                 # vlastnosti dokumentu, ve kterých je (název, autor…)
     outline: list[str] = field(default_factory=list)               # názvy záložek
     notes: list[int] = field(default_factory=list)                 # strany, na kterých je v komentáři nebo v jeho autorovi
+    links: list[int] = field(default_factory=list)                 # strany, na kterých je v adrese odkazu (není vidět)
     marks: dict[int, list] = field(default_factory=dict)           # strana → obdélníky nezačerněných výskytů
     places: int = 0                                                # kolik jich je
     searched: int = 0                                              # kolik stran se stihlo prohledat
 
     def __bool__(self) -> bool:
-        return bool(self.title or self.outline or self.notes or self.marks)
+        return bool(self.title or self.outline or self.notes or self.links or self.marks)
 
 
 def _bare(word: str) -> str:
@@ -54,6 +57,10 @@ def _bare(word: str) -> str:
 
 def _number(text: str) -> bool:
     return sum(c.isdigit() for c in text) >= DIGITS
+
+
+def _address(word: str) -> bool:
+    return "@" in word or word.lower().lstrip(EDGE).startswith(("www.", "http:", "https:"))
 
 
 @lru_cache(maxsize=20000)
@@ -90,6 +97,22 @@ class Secret:
                 if a[start].isupper():
                     out.append((k, start, k + n - 1, len(b.rstrip(EDGE)) - 1))
         return out
+
+    def inside(self, address: str) -> bool:
+        """Je údaj v e-mailu, webové adrese nebo cestě k souboru? jan.novak@…, jnovak@…, /lide/novak-jan, tel:+420777123456"""
+        said = search.fold(unquote(address))
+        if "@" in self.text:
+            return search.fold(self.text) in said
+        if self.exact:
+            digits = re.sub(r"\D", "", self.text)
+            digits = digits[-9:] if re.match(r"(\+|00)420", self.text) else digits
+            runs = re.findall(r"\d+", said) + re.findall(r"\d+", re.sub(r"(?<=\d)[\s/().-]+(?=\d)", "", said))
+            return any(run == digits or len(digits) >= 9 and run.endswith(digits) for run in runs)
+        parts = [p.strip("0123456789") for p in re.split(r"[^a-z0-9]+", said)]
+        if all(any(self._same(stems, p) for p in parts if p) for stems in self.words):
+            return True
+        name = max(self.words[-1], key=len)                        # jnovak@…, novakj@…: iniciála přilepená k příjmení
+        return len(self.words) == 1 and len(name) >= 5 and "@" in said and name in said.split("@")[0]
 
     def _same(self, stems: frozenset[str], word: str) -> bool:
         return word[:2] == min(stems, key=len)[:2] and any(len(s) >= self.short for s in stems & _stems(word))
@@ -177,13 +200,20 @@ def _as_words(text: str) -> list[tuple]:
 def _hits(known: list[Secret], words: list) -> list[tuple[Secret, tuple]]:
     """Výskyty všech údajů; každé slovo se počítá jednou („Jan Novák“ není ještě jednou „Novák“)."""
     folded, taken, out = [search.fold(_bare(w[4])) for w in words], set(), []
+    addresses = [k for k, w in enumerate(words) if _address(w[4])]
     for s in sorted(known, key=lambda s: -len(s.text)):
-        for h in s.hits(words, folded):
+        for h in s.hits(words, folded) + [_whole(words, k) for k in addresses if s.inside(words[k][4])]:
             span = set(range(h[0], h[2] + 1))
             if not span <= taken:
                 taken |= span
                 out.append((s, h))
     return out
+
+
+def _whole(words: list, k: int) -> tuple[int, int, int, int]:
+    """Celé slovo `k` bez okrajových znamének ve tvaru `search.matches`."""
+    text = words[k][4]
+    return k, len(text) - len(text.lstrip(EDGE)), k, len(text.rstrip(EDGE)) - 1
 
 
 def mentions(texts: list[str], text: str) -> bool:
@@ -215,6 +245,7 @@ def find(vdoc, texts: list[str] | None = None, limit: float = 2.0) -> Found:
     end = time.perf_counter() + limit
     for row in range(vdoc.page_count):
         _search_page(vdoc.load(row), row, known, found)
+        _search_links(vdoc, row, known, found)
         found.searched = row + 1
         if time.perf_counter() > end:
             break
@@ -235,6 +266,25 @@ def _search_page(page, row: int, known: list[Secret], found: Found) -> None:
             break
 
 
+def _in_link(known: list[Secret], address: str, note: str) -> list[str]:
+    """Údaje v adrese a v popisu odkazu; na straně vidět nejsou, bývají pod textem jako „napište nám“."""
+    what = [s.text for s in known if address and s.inside(address)]
+    if note:
+        _mentions(known, note, what)
+    return what
+
+
+def _search_links(vdoc, row: int, known: list[Secret], found: Found) -> None:
+    ref = vdoc.pages[row]
+    said = {k: what for k, address, note in links.hidden(vdoc.sources[ref.src].doc, ref.index) if (what := _in_link(known, address, note))}
+    if said:                                                       # odkaz pod pruhem zmizí s ním
+        bars = _bars(vdoc.load(row))
+        under = {ln.n for ln in links.on_page(vdoc, row) if any(ln.rect.intersects(bar) for bar in bars)}
+        if left := [t for k, what in said.items() if k not in under for t in what]:
+            found.links.append(row)
+            found.what += [t for t in dict.fromkeys(left) if t not in found.what]
+
+
 def _said(a) -> dict[str, str]:
     """Texty poznámky, které nejsou vidět na straně: komentář, jeho autor a předmět. Text psaný na stránku je mezi slovy strany."""
     if a.type[0] == pymupdf.PDF_ANNOT_REDACT or comments.is_state(a):
@@ -245,8 +295,8 @@ def _said(a) -> dict[str, str]:
 
 # ---------- vyčištění při ukládání ----------
 def clean(doc: pymupdf.Document, texts: list[str]) -> None:
-    """V sestaveném dokumentu dá místo údajů v záložkách a komentářích černé čtverečky a smaže vlastnosti, ve kterých jsou.
-    Skryté vlastnosti (XMP) nesou tytéž údaje podruhé, zahodí se proto celé."""
+    """V sestaveném dokumentu dá místo údajů v záložkách a komentářích černé čtverečky a smaže vlastnosti, ve kterých jsou,
+    a odkazy na adresy s nimi. Skryté vlastnosti (XMP) nesou tytéž údaje podruhé, zahodí se proto celé."""
     known, meta = [Secret(t) for t in texts], dict(doc.metadata or {})
     bad = [k for k, _name in tools.META_KEYS[:4] if _mentions(known, meta.get(k) or "")]
     if bad:
@@ -256,6 +306,8 @@ def clean(doc: pymupdf.Document, texts: list[str]) -> None:
     for item in doc.get_toc(False):
         if (new := _blocked(known, item[1])) != item[1]:
             doc.xref_set_key(item[3]["xref"], "Title", pymupdf.get_pdf_str(new))
+    bad = {n: [k for k, address, note in links.hidden(doc, n) if _in_link(known, address, note)] for n in range(doc.page_count)}
+    links.wipe(doc, {n: which for n, which in bad.items() if which})
     for page in doc:
         for a in page.annots():
             said = _said(a)
