@@ -23,7 +23,7 @@ def _key(doc, xref: int, name: str) -> str:
         return ""
 
 
-def find(doc: pymupdf.Document, limit_pages: int = 5000) -> list[dict]:
+def find(doc: pymupdf.Document) -> list[dict]:
     """Podpisová pole dokumentu se základními údaji ze slovníku podpisu."""
     out = []
     try:
@@ -31,7 +31,7 @@ def find(doc: pymupdf.Document, limit_pages: int = 5000) -> list[dict]:
             return out
     except Exception:
         return out
-    for i in range(min(doc.page_count, limit_pages)):
+    for i in range(doc.page_count):
         try:
             widgets = list(doc[i].widgets(types=[pymupdf.PDF_WIDGET_TYPE_SIGNATURE]))
         except Exception:

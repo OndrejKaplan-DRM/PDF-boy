@@ -195,10 +195,10 @@ def redact_many(vdoc, marks: dict[int, list]) -> snap.PageEdit | None:
     return ed.result
 
 
-def list_annots(vdoc, limit_pages: int = 3000) -> list[dict]:
+def list_annots(vdoc) -> list[dict]:
     """Seznam poznámek dokumentu pro boční panel; odpovědi hned pod svým komentářem (to = jeho číslo)."""
     out = []
-    for row in range(min(vdoc.page_count, limit_pages)):
+    for row in range(vdoc.page_count):
         try:
             page = vdoc.load(row)
             if not (notes := [_facts(row, a) for a in comments.shown(page)]):

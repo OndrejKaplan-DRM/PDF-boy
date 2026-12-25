@@ -42,6 +42,11 @@ def plural(n: int, one: str = "strana", few: str = "strany", many: str = "stran"
     return f"{n} {one if n == 1 else few if 2 <= n <= 4 else many}"
 
 
+def shortened(lines: list[str], most: int = 12) -> list[str]:
+    """Řádky do dialogu, aby se vešel na obrazovku; kolik se jich nevešlo, se vždycky řekne."""
+    return lines if len(lines) <= most else [*lines[:most], f"… a {plural(len(lines) - most, 'další', 'další', 'dalších')}"]
+
+
 def _pages(rows: list[int], most: int = 8) -> str:
     """Čísla stran do věty: strana 3; strany 2, 5 a 9."""
     names = [str(r + 1) for r in rows]
@@ -362,8 +367,7 @@ def merge_new(win, files: list[str] | None = None):
 def _report(win, trouble: list[str], done: int, total: int) -> None:
     """Soubory, které se nevložily nebo se vložily z poškozeného originálu: vypsat jmenovitě (nic se nevynechá potichu)."""
     if trouble:
-        dialogs.error(win, "Zkontroluj vložené soubory", f"Vloženo {done} z {total}.\n\n" + "\n".join(trouble[:12]) +
-                      (f"\n… a dalších {len(trouble) - 12}" if len(trouble) > 12 else ""))
+        dialogs.error(win, "Zkontroluj vložené soubory", f"Vloženo {done} z {total}.\n\n" + "\n".join(shortened(trouble)))
 
 
 def _insert_one(win, vdoc, at: int, path: str, fit_a4: bool, trouble: list[str]) -> list[int]:

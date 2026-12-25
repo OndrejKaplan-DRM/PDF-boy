@@ -22,10 +22,10 @@ BITONAL_DPI = 300                  # černobílý sken (1 bit na bod): při 150 
 SHRINK_LADDER = [(None, None), (200, 80), (150, 72), (130, 65), (110, 58), (96, 50), (80, 42), (64, 35), (50, 28)]
 
 
-def text_fingerprint(doc: pymupdf.Document, limit: int = 300) -> str:
-    """Otisk textu dokumentu (bez mezer) – pro kontrolu, že operace text nepoškodila."""
+def text_fingerprint(doc: pymupdf.Document) -> str:
+    """Otisk textu celého dokumentu (bez mezer) – pro kontrolu, že operace text nepoškodila."""
     h = hashlib.sha256()
-    for i in range(min(doc.page_count, limit)):
+    for i in range(doc.page_count):
         h.update("".join(doc[i].get_text("text").split()).encode("utf-8", "ignore"))
     return h.hexdigest()
 

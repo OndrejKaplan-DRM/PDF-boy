@@ -240,30 +240,30 @@ def pdfa_flag(doc: pymupdf.Document) -> str:
     return f"PDF/A-{part}{conf} (podle metadat, shoda se neověřuje)"
 
 
-def page_sizes(doc: pymupdf.Document, limit: int = 20000) -> list[tuple[str, int]]:
+def page_sizes(doc: pymupdf.Document) -> list[tuple[str, int]]:
     """Seskupené rozměry stran: [(popis, počet)], nejčastější první."""
     groups: dict[tuple[int, int], int] = {}
-    for i in range(min(doc.page_count, limit)):
+    for i in range(doc.page_count):
         r = doc[i].rect
         key = (round(r.width), round(r.height))
         groups[key] = groups.get(key, 0) + 1
     return [(format_name(w, h), n) for (w, h), n in sorted(groups.items(), key=lambda kv: -kv[1])]
 
 
-def fonts(doc: pymupdf.Document, limit: int = 400) -> list[tuple[str, str, bool]]:
-    """[(jméno, typ, vložený)] z prvních stran."""
+def fonts(doc: pymupdf.Document) -> list[tuple[str, str, bool]]:
+    """[(jméno, typ, vložený)] ze všech stran."""
     seen: dict[str, tuple[str, str, bool]] = {}
-    for i in range(min(doc.page_count, limit)):
+    for i in range(doc.page_count):
         for xref, ext, ftype, base, _name, _enc in doc.get_page_fonts(i):
             seen.setdefault(base, (base, ftype, ext != "n/a"))
     return sorted(seen.values())
 
 
-def images(doc: pymupdf.Document, limit: int = 400) -> dict:
+def images(doc: pymupdf.Document) -> dict:
     """Souhrn obrázků: počet, komprese, odhad DPI z prvních umístění."""
     seen: dict[int, tuple] = {}
     dpis: list[float] = []
-    for i in range(min(doc.page_count, limit)):
+    for i in range(doc.page_count):
         page = None
         for img in doc.get_page_images(i, full=True):
             xref, _smask, w, h, bpc, cs, _alt, _name, flt = img[:9]
@@ -287,7 +287,7 @@ def images(doc: pymupdf.Document, limit: int = 400) -> dict:
             "dpi": (min(dpis), sorted(dpis)[len(dpis) // 2], max(dpis)) if dpis else None}
 
 
-def signatures(doc: pymupdf.Document, limit: int = 2000) -> list[dict]:
+def signatures(doc: pymupdf.Document) -> list[dict]:
     """Podpisová pole: jméno, strana, podepsáno ano/ne."""
     out = []
     try:
@@ -295,7 +295,7 @@ def signatures(doc: pymupdf.Document, limit: int = 2000) -> list[dict]:
             return out
     except Exception:
         return out
-    for i in range(min(doc.page_count, limit)):
+    for i in range(doc.page_count):
         try:
             for w in doc[i].widgets(types=[pymupdf.PDF_WIDGET_TYPE_SIGNATURE]):
                 out.append({"name": w.field_name, "page": i, "signed": bool(w.is_signed), "xref": w.xref})

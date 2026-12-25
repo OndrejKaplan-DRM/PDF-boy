@@ -21,7 +21,6 @@ from . import catalog, comments, links, outline, redact, search, textfix, tools,
 
 DIGITS = 5                                                         # od tolika číslic je číslo údaj, ne letopočet nebo číslo strany
 ALONE = 3                                                          # jedno slovo se hledá, jen když je pruh krátký (nejvýš tolik slov)
-MOST = 80                                                          # kolik údajů se hledá, když je začerněná celá strana
 EDGE = " .,;:!?()[]{}<>„“”\"'‚‘’«»…*–-|/\\"
 TITLES = set("""ing mgr bc mudr judr phdr rndr mvdr pharmdr thdr paeddr doc prof phd ph.d ph th.d th csc drsc mba dis dr ll.m ll arch
 pan pani pana panu panem""".split())
@@ -247,14 +246,14 @@ def _covered(page, bars) -> dict[tuple, list[str]]:
 
 
 def secrets(vdoc) -> list[str]:
-    """Údaje pod všemi značkami začernění v dokumentu."""
+    """Údaje pod všemi značkami začernění v dokumentu, bez stropu: do 0.19.1 se jich hledalo jen prvních 80 a nikde to nestálo."""
     out: dict[str, None] = {}
     for row in range(vdoc.page_count):
         page = vdoc.load(row)
         if bars := _bars(page):
             for line in _covered(page, bars).values():
                 out.update(dict.fromkeys(_numbers(line) + _names(line)))
-    return list(out)[:MOST]
+    return list(out)
 
 
 # ---------- kde je ještě ----------

@@ -14,6 +14,7 @@ from PySide6.QtGui import QColor, QDesktopServices, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QTreeWidget, QTreeWidgetItem, QVBoxLayout
 
 from .ocr_ui import COLORS, MAX_ROWS, MEANING
+from .ops import plural
 
 OUT_NAMES = {"pdf": "kopie s textem (jde v ní hledat, označovat a kopírovat)", "txt": "text", "csv": "tabulky pro Excel (CSV)"}
 
@@ -70,6 +71,10 @@ class ResultDialog(QDialog):
                 it.setIcon(1, QIcon(self._crop(p["strana"] - 1, c["rect"])))
                 top.addChild(it)
                 rows += 1
+            if hidden := len(p["kontrola"]) - top.childCount():
+                more = QTreeWidgetItem([f"… a {plural(hidden, 'další', 'další', 'dalších')} ke kontrole", "", "", "projdeš je v kontrole"])
+                more.setData(0, Qt.ItemDataRole.UserRole, (p["strana"] - 1, None))
+                top.addChild(more)
             top.setExpanded(p["semafor"] != "zelená")
         for col, width in enumerate((230, 230, 110)):
             self.tree.setColumnWidth(col, width)

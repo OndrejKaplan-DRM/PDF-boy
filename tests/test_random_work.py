@@ -7,7 +7,7 @@
 - Vložené soubory na disku se nezmění.
 
 Nalezená chyba vypíše semínko a poslední kroky; stejné semínko dá vždycky stejný průběh.
-Delší běh: NAHODA=0:300 python -m pytest tests/test_nahodna_prace.py (průchod trvá asi 1,5 s)."""
+Delší běh: NAHODA=0:300 python -m pytest tests/test_random_work.py (průchod trvá asi 1,5 s)."""
 import hashlib
 import os
 import random

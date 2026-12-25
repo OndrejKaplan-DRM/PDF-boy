@@ -134,16 +134,17 @@ def _page_text(_job: dict, msg: dict) -> str:
 
 
 def summary(rep: dict) -> str:
+    from .ops import shortened
     out = [f"Stran: {rep['stran']}, odstavců: {rep['odstavcu']}, tabulek: {rep['tabulek']}, obrázků (razítka): {rep['obrazku']}."]
     if rep["nejistych_slov"] or rep["nejistych_bunek"]:
         out.append(f"Ke kontrole (žlutě): slov {rep['nejistych_slov']}, buněk tabulek {rep['nejistych_bunek']}.")
     if rep["kontroly"]:
         out.append("\nPřepočet tabulek nesedí – zkontroluj čísla podle originálu:")
-        out += [f"• {k}" for k in rep["kontroly"][:12]]
+        out += shortened([f"• {k}" for k in rep["kontroly"]])
     other = [w for w in rep["varovani"] if "tabulka: řádek" not in w]
     if other:
         out.append("\nUpozornění:")
-        out += [f"• {w}" for w in other[:12]]
+        out += shortened([f"• {w}" for w in other])
     out.append("\nUloženo:")
     out += [f"• {v}" for v in rep["vystupy"].values()] or ["• nic (v dokumentu nebyla tabulka pro Excel)"]
     return "\n".join(out)
