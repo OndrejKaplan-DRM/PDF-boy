@@ -2,12 +2,11 @@
 na konec a jedním `select` se srovná pořadí (D-069, D-077, D-087)."""
 from __future__ import annotations
 
-import os
 
 import pymupdf
 
-from . import attach, catalog
-from .source import COPY, Source
+from . import attach, catalog, outline
+from .source import Source
 
 
 def _blocks(rows: list[int], slack: int = 4) -> list[tuple[int, int]]:
@@ -48,7 +47,7 @@ def build(vdoc, refs: list, whole: bool) -> pymupdf.Document:
     """refs: [PageRef]; whole = celý dokument, jinak jen výtah stran (bez příloh a vlastností dokumentu)."""
     if not refs:
         raise ValueError("Dokument by neměl žádnou stránku.")
-    base = 0 if whole and not vdoc.sources[0].synthetic else refs[0].src
+    base = outline.base_of(vdoc, refs, whole)
     out = clone(vdoc.sources[base], base == 0)
     if not whole:
         catalog.unsign(out)
@@ -59,15 +58,16 @@ def build(vdoc, refs: list, whole: bool) -> pymupdf.Document:
     marks = labels(vdoc, refs) if whole and (moved or foreign) else []
     if moved:
         keep = catalog.take(out, whole)
+        outline.take_off(out)
         out.select(order)
         catalog.put_back(out, keep, marks)
     elif marks:                                                    # strany přidané jen na konec
         out.set_page_labels(marks)
-    if foreign:
-        _merge_toc(vdoc, out, refs, base)
-        if whole:
-            for s in sorted(foreign):
-                attach.copy(vdoc.sources[s].doc, out)
+    if moved or foreign:
+        outline.write(vdoc, out, refs, base)
+    if foreign and whole:
+        for s in sorted(foreign):
+            attach.copy(vdoc.sources[s].doc, out)
     vdoc.redact_pictures = []
     if vdoc.redact_pending > 0:                                    # před otočením: ikonka komentáře na otočené straně mění místo
         from .redact import finalize_redactions
@@ -134,48 +134,3 @@ def labels(vdoc, refs: list) -> list[dict]:
     if not any(rules.values()):
         return []
     return catalog.label_rules([rules[r.src][r.index] if rules[r.src] else None for r in refs])
-
-
-def _merge_toc(vdoc, out: pymupdf.Document, refs: list, base: int) -> None:
-    """Záložky po vložení cizích stran. Sloučený dokument má na první úrovni jména souborů; do otevřeného dokumentu
-    přibude záložka jen za vložený soubor s víc stranami a jeho vlastní záložky zůstanou, jak byly."""
-    first: dict[tuple[int, int], int] = {}
-    for n, r in enumerate(refs):
-        first.setdefault((r.src, r.index), n)
-    groups = []                                                    # (od které strany, položky)
-    for s in sorted({r.src for r in refs}):
-        if (s == base and vdoc.opened) or vdoc.sources[s].kind == COPY:
-            continue
-        pages = [n for (src, _i), n in first.items() if src == s]
-        if vdoc.opened and len(pages) < 2:
-            continue
-        src = vdoc.sources[s]
-        items = [[1, os.path.splitext(os.path.basename(src.path))[0], min(pages) + 1]]
-        try:
-            own = src.doc.get_toc()
-        except Exception:
-            own = []
-        items += [[lvl + 1, title, first[(s, page - 1)] + 1] for lvl, title, page in own if (s, page - 1) in first]
-        groups.append((min(pages), items))
-    if not groups:
-        return
-    if vdoc.opened:                                                # vlastní záložky po skupinách první úrovně, vložené mezi ně
-        try:
-            own = out.get_toc(False)                               # i s cílem a vzhledem záložky
-        except Exception:
-            own = []
-        mine: list[tuple[int, list]] = []
-        for item in own:
-            if item[0] == 1 or not mine:
-                mine.append((max(0, item[2] - 1), []))
-            mine[-1][1].append(item)
-        groups = sorted(mine + groups, key=lambda g: g[0])
-    toc, prev = [], 0
-    for _at, items in groups:
-        for lvl, *rest in items:
-            prev = max(1, min(lvl, prev + 1))                      # úrovně musí růst nejvýš o 1
-            toc.append([prev, *rest])
-    try:
-        out.set_toc(toc)
-    except Exception:
-        pass

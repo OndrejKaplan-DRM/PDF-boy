@@ -91,6 +91,20 @@ def test_finds_every_other_place(tmp_path, turn):
     v.close()
 
 
+def test_bookmark_that_will_not_be_in_the_file_is_not_reported(tmp_path):
+    path = _contract(str(tmp_path / "a.pdf"))
+    d = pymupdf.open(path)
+    d.set_toc([[1, "Smlouva", 1], [1, "Podpis: Marek Dvorek", 3]])
+    d.saveIncr()
+    d.close()
+    v = VDoc.open(path)
+    _mark(v, 0, "Marek Dvorek")
+    assert leftover.find(v).outline == ["Podpis: Marek Dvorek"]
+    v.delete([2])                                                  # se stranou zmizí i její záložka
+    assert leftover.find(v).outline == []
+    v.close()
+
+
 def test_long_document_says_how_far_it_got(tmp_path):
     v = VDoc.open(_contract(str(tmp_path / "a.pdf")))
     _mark(v, 0, "Marek Dvorek")

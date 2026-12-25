@@ -84,7 +84,7 @@ class Session:
                             "zmeneno": src.modified})
         note = {"verze": 1, "jmeno": vdoc.name, "cesta": vdoc.path, "cas_souboru": mtime, "ulozeno": time.time(),
                 "otevreny": vdoc.opened, "strany": [list(p) for p in vdoc.pages], "zdroje": sources,
-                "zacerneni": vdoc.redact_pending}
+                "zacerneni": vdoc.redact_pending, "vymeny": [[*old, *new] for old, new in vdoc.instead.items()]}
         rec["state"] = vdoc.state_key()
         keep_names = {name for _v, name in rec["files"].values()} | {NOTE}
 
@@ -185,6 +185,8 @@ def load(folder: str, ask_password=None) -> tuple[VDoc, dict]:
             v.sources[k] = Source("", pymupdf.open(), kind="prázdný")
     v.pages = [PageRef(*p) for p in d["strany"]]
     v.path, v.opened, v.redact_pending = d["cesta"], bool(d["otevreny"]), int(d["zacerneni"])
+    v.label = "" if v.path or d["jmeno"] == v.name else d["jmeno"]       # příloha otevřená z PDF: jméno, pod kterým se nabídne k uložení
+    v.instead = {(a, b): (c, e) for a, b, c, e in d.get("vymeny", [])}
     v._clean = ("obnoveno",)                                       # nic z toho ještě není na disku
     return v, d
 

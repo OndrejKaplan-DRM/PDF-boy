@@ -4,7 +4,7 @@ import os
 import pymupdf
 import pytest
 
-from pdfboy.core import attach
+from pdfboy.core import attach, recovery
 from pdfboy.core.vdoc import VDoc
 from pdfboy.ui import attach_ui, convert_ui, dialogs
 
@@ -165,6 +165,10 @@ def test_open_and_save_again_and_again(win, app, work, opened, monkeypatch):
     assert not dlg.isVisible(), "okno Příloh nezakrývá, co se otevřelo"
     assert new is not tab and new.path is None and "UVNITR" in new.vdoc.sources[0].doc[0].get_text()
     assert win.tabs.tabText(win.tabs.indexOf(new)).strip().startswith("vložené.pdf") and not new.vdoc.dirty
+    s = recovery.Session(str(work / "cfg"))                        # po pádu programu má zachráněná příloha pořád své jméno
+    s.snapshot("a", new.vdoc, 0.0)()
+    assert recovery.load(os.path.join(s.folder, "a"))[0].name == "vložené.pdf"
+    s.close()
     asked = []
     monkeypatch.setattr(dialogs, "path_hook", lambda title, default: asked.append(default) or str(work / "ven.pdf"))
     win.cmd.run("file.save_copy")

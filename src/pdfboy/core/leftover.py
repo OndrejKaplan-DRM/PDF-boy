@@ -12,7 +12,7 @@ from functools import lru_cache
 
 import pymupdf
 
-from . import comments, search, textfix, tools
+from . import comments, outline, search, textfix, tools
 
 DIGITS = 5                                                         # od tolika číslic je číslo údaj, ne letopočet nebo číslo strany
 ALONE = 3                                                          # jedno slovo se hledá, jen když je pruh krátký (nejvýš tolik slov)
@@ -211,8 +211,7 @@ def find(vdoc, texts: list[str] | None = None, limit: float = 2.0) -> Found:
     found.title = [names[k].lower() for k in names if _mentions(known, meta[k], found.what)]
     if not found.title and not vdoc.strip_xmp and vdoc.main and _mentions(known, _plain(vdoc.main.doc.get_xml_metadata()), found.what):
         found.title = ["skryté vlastnosti"]
-    for src in dict.fromkeys(p.src for p in vdoc.pages):
-        found.outline += [t[1] for t in vdoc.sources[src].doc.get_toc() if _mentions(known, t[1], found.what)]
+    found.outline = [m.title for m, _row in outline.shown(vdoc) if _mentions(known, m.title, found.what)]
     end = time.perf_counter() + limit
     for row in range(vdoc.page_count):
         _search_page(vdoc.load(row), row, known, found)

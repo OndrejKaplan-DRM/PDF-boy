@@ -80,6 +80,7 @@ class VDoc:
         self._sizes: dict[tuple[int, int], tuple[float, float]] = {}
         self._turns: dict[tuple[int, int], tuple[int, pymupdf.Matrix]] = {}
         self.opened = False                       # dokument otevřený ze souboru (False = vznikl sloučením)
+        self.instead: dict[tuple, tuple] = {}     # strana (zdroj, strana) → výměna nebo kopie, která bez ní převezme její záložky
         self._dropped: tuple = ()                 # úpravy, které už z historie vypadly (strop 200 kroků)
         self._clean: tuple = ()                   # stav při otevření nebo posledním uložení (state_key)
 
@@ -410,7 +411,21 @@ class VDoc:
         """Zdvojené strany mají vlastní obsah: poznámka, vyplněné pole ani začernění na jedné se na druhé neprojeví (D-087)."""
         rows = self._rows(rows)
         refs = [self.pages[r] for r in rows]
-        return self.insert(rows[-1] + 1, self._copies(refs, assemble.labels(self, refs)), "Zdvojení stránek") if refs else []
+        if not refs:
+            return []
+        return self._stand_in(refs, self.insert(rows[-1] + 1, self._copies(refs, assemble.labels(self, refs)), "Zdvojení stránek"))
+
+    def _stand_in(self, refs: list[PageRef], rows: list[int]) -> list[int]:
+        """Strany na řádcích `rows` jsou kopie stran `refs`: když originál z dokumentu zmizí, vedou jeho záložky na kopii."""
+        self.instead.update({r[:2]: self.pages[n][:2] for r, n in zip(refs, rows)})
+        return rows
+
+    def paste(self, at: int, refs: list[PageRef], vers: list[int], data: bytes, name: str) -> list[int]:
+        """Vloží strany zkopírované nebo vyjmuté z tohoto dokumentu (`vers` = ver jejich zdrojů, `data` = jejich PDF z té chvíle).
+        Vyjmuté se vrátí samy, je to přesun: zůstanou jim záložky, odkazy i pole. Které v dokumentu pořád jsou, přibudou jako kopie."""
+        if not {r[:2] for r in refs} & {p[:2] for p in self.pages} and [self.sources[r.src].ver for r in refs] == vers:
+            return self.insert(at, refs, "Vložení vyjmutých stran")
+        return self._stand_in(refs, self.insert_bytes(at, data, name, "Vložení zkopírovaných stran", COPY))
 
     def reverse(self, rows: Iterable[int] | None = None) -> None:
         rows = self._rows(rows) if rows else list(range(len(self.pages)))
@@ -430,6 +445,7 @@ class VDoc:
         if not 0 <= src_page < self.sources[s].doc.page_count:
             raise IndexError("stránka ve vkládaném souboru neexistuje")
         self._push("Výměna stránky")
+        self.instead[self.pages[row][:2]] = (s, src_page)
         self.pages[row] = PageRef(s, src_page)
         self._changed()
 

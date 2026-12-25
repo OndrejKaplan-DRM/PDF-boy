@@ -167,12 +167,10 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 12:25 UTC:** 0.15.1 je vydaná a ověřená ve Windows. 0.16.0 (návrhy rešerše 1–6 a oprava mizejících odpovědí na
-   komentáře) napoprvé ve Windows neprošla (běh 51782183746, 3 testy úzkého okna ze 824): testy tam běží bez písem a okno se opravdu
-   nedalo zúžit s otevřeným hledáním ani panelem. Opraveno, hlídá to `tests/test_narrow.py`, `--bez-pisem` a krok zkoušky sestavené
-   aplikace. Zbývá: ověřit vydání (`ci-results`), čísla do „Vydané verze“ a do dokumentu pro Ondřeje. Potom upozornění na začerněný údaj
-   jinde v souboru (`core/leftover.py`), přílohy v PDF, úprava odkazů (já) a návrhy 7 (odškrtávání a přepis komentáře) a 8 (záložky)
-   od vlákna rešerše (`/mnt/project-files/reserse/zkousky_pdfboy/navrhy/`).
+0a. **Stav k 2026-12-25 12:55 UTC:** 0.16.0 je vydaná a ověřená ve Windows (829 testů, start 0,66 s, úplně první 1,08 s). 0.16.1
+   opravuje mizející záložky (D-103), před tvrzením o ní ověřit `ci-results`. 0.17.0 vzniká na větvi `claude/project-thread-mrz4zj`:
+   odškrtávání a přepis komentářů (D-101), upozornění na začerněný údaj jinde v souboru (D-102), přílohy v PDF, úprava odkazů.
+   Úpravu záložek chystá vlákno rešerše (návrh 8, D-104; `/mnt/project-files/reserse/zkousky_pdfboy/navrhy/`).
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava
    záložek a odkazů. Zeptat se Ondřeje na vzhled Průzkumníka, vlastních tlačítek a nabídky podpisu.
    **Průzkumník (3d)** – vydaný v 0.12.0; Ondřejův verdikt ke vzhledu dodatečně (snímky `nahled.yml` → `ci-nahled`),
