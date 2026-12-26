@@ -345,9 +345,10 @@ def test_page_stays_text_when_the_bar_starts_behind_a_ligature(tmp_path, both, w
         assert text.startswith(("Nasefi", "Nase\ufb01")) and word[1:] not in text and not out[0].get_images()
 
 
-def _borrowing(doc) -> int:
-    """Písmo Type3 bez vlastních prostředků, jak ho píše Chrome, pdfTeX a Ghostscript: písmena jsou kresba."""
-    draws = [b"600 0 0 0 500 500 d1 0 0 500 500 re f", b"600 0 0 0 500 500 d1 0 0 m 500 0 l 250 500 l f"]
+def _borrowing(doc, up: int = 0) -> int:
+    """Písmo Type3 bez vlastních prostředků, jak ho píše Chrome, pdfTeX a Ghostscript: písmena jsou kresba (`up` = o kolik výš než rámeček)."""
+    box = f"600 0 0 {up} 500 {up + 500} d1 1 0 0 1 0 {up} cm ".encode()
+    draws = [box + b"0 0 500 500 re f", box + b"0 0 m 500 0 l 250 500 l f"]
     procs = " ".join(f"/{c} {_stream(doc, data)} 0 R" for c, data in zip("AB", draws))
     return _stream(doc, b"", "<</Type/Font/Subtype/Type3/FontBBox[0 0 600 500]/FontMatrix[.001 0 0 .001 0 0]/FirstChar 65/LastChar 66"
                              f"/Widths[600 600]/Encoding<</Type/Encoding/Differences[65/A/B]>>/CharProcs<<{procs}>>>>")
@@ -420,3 +421,18 @@ def test_drawn_font_of_the_same_name_does_not_teach_letters(tmp_path):
     page = _open(d, tmp_path).load(0)
     known = faces.Faces(page)
     assert list(known.called.values()).count("Vzorove") == 2 and known.own("Vzorove") == []
+
+
+def test_bar_stays_on_the_word_when_the_font_draws_beside_its_box(tmp_path):
+    """Některá písma kreslí jinde, než kde má písmeno rámeček. Zúžený pruh pak skočil na vedlejší řádek a označené slovo zůstalo v souboru."""
+    d = pymupdf.open()
+    _sheet(d, {"F0": _borrowing(d, up=900)}, "BT /F0 12 Tf 40 120 Td (AAAA) Tj 0 -11 Td (ABAB) Tj 0 -11 Td (BBBB) Tj ET")
+    v = _open(d, tmp_path)
+    hit = v.load(0).search_for("ABAB")[0]
+    annots.redact_text(v, {0: [hit]})
+    page = v.load(0)                                               # drží stranu, bez ní značka neplatí
+    mark = next(iter(page.annots(types=[pymupdf.PDF_ANNOT_REDACT]))).rect
+    assert abs(mark.y0 - hit.y0) < 0.1 and abs(mark.y1 - hit.y1) < 0.1
+    v.save_as(str(tmp_path / "cerne.pdf"))
+    with pymupdf.open(tmp_path / "cerne.pdf") as out:
+        assert "ABAB" not in out[0].get_text()

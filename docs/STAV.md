@@ -24,6 +24,10 @@ předávka: `docs/archiv/STAV_do_0.10.md`; verze 0.11 až 0.17: `docs/archiv/STA
   `29814a16b7862dcfa5f9d67fdd7caf34227c94a553a6aef5053987ae7f2fbef4`): označené k začernění nejde ven čitelné žádnou cestou (D-119),
   poškozené PDF, záchrana práce, hledání. 1 377 testů ve Windows (314 s), start 885 ms první, další 576 až 590 ms, zkouška sestavené
   aplikace 22 kroků. Vlákno rešerše ji prošlo nezávisle: 132 příkazů nad dokumentem s neprovedenými značkami, jméno nikde čitelné nebylo.
+- **0.21.2** (`b232907`, běh 51891812973): sestavení ve Windows běží od 03:41 UTC, výsledek je v `ci-results`.
+  Opravuje čtyři chyby z 0.21.0 (`3dd7f4c`, 2026-12-26 03:34 UTC, venku asi 20 minut): pád při ukládání začerněného PDF s kresleným písmem,
+  pruh z hledání přes kus slova o řádek níž, jiná písmena po opravě textu a „i“ ze spojeného „fi“ ve zkopírovaném textu. 0.21.1 (`eb762be`)
+  se nesestavila, nahradila ji hned 0.21.2.
 - **0.20.0** (`0ddd5f4`, běh 51861313750, 2026-12-25 23:13 UTC, zip 112 MB (116 990 785 B), sha256
   `9cfb4d0157298b5cbd86b99d497c1f565bac71eac988de84c0e0d941a2878dea`): kopírování poznámek a podpisu (D-128), začerněná schránka (D-129),
   strany s vlastní jednotkou (D-130). 1 654 prošlo, 25 přeskočeno (425 s), zkouška okna 23 kroků, první start 1,03 s, další 0,68 až 0,69 s.
@@ -91,16 +95,25 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-26 01:00 UTC:** ve Windows ověřená je 0.20.0 (`0ddd5f4`). Hotová je **0.21.0**: oprava celého odstavce (D-121, D-131 až
-   D-138), cíle odkazů a záložek (D-135), začernění na skenech a v těsném řádkování (D-139 až D-142). Jestli už je v `main`, řekne
-   `git log origin/main -1` a `out/stav.txt`.
+0a. **Stav k 2026-12-26 04:00 UTC:** vydaná je **0.21.2** (`b232907`, čísla nahoře; 0.21.0 uměla spadnout při ukládání začerněného PDF). **`main` je zmrazený**, dokud Ondřej neprojde ruční zkoušku
+   (rozhodnutí v deníku, `docs/ROZBOR_DENIKU.md`): do `main` jen oprava toho, co ta zkouška najde. Co má zkusit a co je neověřené, je
+   v `/mnt/project-files/k-testu-2026-12-26/pdf-boy.md`. Začni tím, co k ní napsal.
    Známé a neopravené: soubor otevřený přes symbolický odkaz se bere jako jiný a uložení odkaz nahradí souborem; tmavé čtení přepnuté
    klávesou platí jen pro jedno okno, po příštím spuštění pro všechna; nepojmenovaný dokument z druhého okna se po obnově vrátí do prvního;
-   soubor s kruhem v prostředcích strany nejde uložit (hláška je anglicky); začerněná čárka nebo tečka těsně u slova zmizí s ním.
-0b. **Další krok (0.22.0):** nový `core/shift.py`: když odstavec naroste, posunout celé řádky pod ním do nejbližšího volného místa.
-   Zastavit se o rámeček, obrázek, tabulku, pole formuláře, razítko, vedlejší sloupec a spodní okraj; patičkou nehýbat; slova přes
-   `faces.again`, poznámky přes `atop.follow`; po posunu porovnat obraz a při rozdílu vrátit. Potom oprava textu ve skenu (návrh 24
-   vlákna rešerše, rozpoznání je v `core/onscan.py`).
+   soubor s kruhem v prostředcích strany nejde uložit (hláška je anglicky); začerněná čárka nebo tečka těsně u slova zmizí s ním;
+   delší řádek v rámečku může přejet přes svislou čáru; vestavěné čtení nefunguje ze složky s háčkem v cestě (TODO).
+0b. **Rozdělaná 0.22.0** (jen větev `claude/project-thread-mrz4zj`, `core/shift.py`, D-143): když odstavec opravou naroste, posunou se
+   celé řádky pod ním do nejbližšího volného místa. Funguje pro text zapsaný přímo na straně: na 67 narostlých odstavcích z veřejných PDF si
+   místo udělalo 33, ostatní odmítne a stranu nechá beze změny (13 patička nebo pevná věc, 10 plná strana, 8 vedlejší buňka, 1 dělený
+   sloupec, 2 obrázek na skenu). Zbývá:
+   - **hotové na větvi:** pruh z hledání nezúžit u písma, které kreslí mimo svůj rámeček (`ink.slim` → `elsewhere`); v 0.21.2 pruh u takového
+     souboru sedne o řádek vedle a slovo zůstane;
+   - text zabalený ve vloženém formuláři (`Do`) se neposouvá; odkaz přes obrázek v posouvané části brát jako pevný a odmítnout;
+   - zkoušky navíc: tabulka s čarami, odkazy a zvýraznění pod odstavcem, patička, dva sloupce, rámečky, otočená strana, `UserUnit`, ořez,
+     výřez po řádcích, zúžené písmo (`Tz`) a posunuté účaří (`Ts`); dnes jsou v `tests/test_shift.py` dvě;
+   - delší řádek zastavit o svislou čáru (`_layout` v `core/retype.py`: úzký vysoký tvar vpravo od řádku je mez);
+   - celá sada, náhodná práce, hromadná zkouška s novým semínkem (`mass6.sh`, `massr.sh`), verze, CHANGELOG, FUNKCE.
+   Potom oprava textu ve skenu (návrh 24 vlákna rešerše, rozpoznání je v `core/onscan.py`).
 0c. Skripty hromadné zkoušky (opravy a začernění na veřejných PDF, porovnání každého písmene): `/mnt/project-files/reserse/zkousky_pdfboy/odstavce/`.
    Zkouška ve Windows bez vydání: posunout větev `vzhled-0.14` na nový stav a do zprávy commitu dát „[cela-sada]“, výsledek je ve větvi
    `ci-nahled` (`nahled/pytest_vse.txt`, snímky `nahled/moderni_125/`).

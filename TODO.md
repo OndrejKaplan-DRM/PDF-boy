@@ -15,6 +15,11 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
       není volný řádek: při hromadné zkoušce na veřejných PDF u 33 až 43 % oprav odstavce.
 - [ ] Kreslené písmo (Type3), jehož písmena jsou obrázek půjčený ze strany: po začernění ta písmena ze strany zmizí, protože MuPDF obrázek
       zahodí jako nepoužitý (platí i v 0.20.0, na veřejných PDF jsem ho nepotkala).
+- [ ] **Vestavěné čtení nefunguje, když je v cestě k programu háček nebo čárka** (`C:\Ondřej\…`, ověřeno ve Windows na 0.21.0). Tesseract uvnitř
+      MuPDF otevírá data v kódové stránce systému. Oprava v 0.22.0: na dobu `pix.pdfocr_tobytes` přejít do složky `tessdata` a předat `./`
+      (vzor `open_api` v repu OCR, commit bcd99bd), a zkouška hotového programu ze složky s háčky ve Windows; v Linuxu to projde vždycky.
+- [ ] Jedno společné čtení písmen strany (`ink`, `faces`, `redact`, `leftover`, `retype`): slitek „ﬁ“ má druhé písmeno bez šířky a každý modul si
+      s ním radí sám. Za jednu noc z toho byly tři chyby (0.20.0 až 0.21.2), další přijde s prvním novým modulem.
 - [ ] Oprava textu ve skenu (z přečteného textu; rozpoznání je hotové v `core/onscan.py`, návrh 24 vlákna rešerše).
 - [ ] Soubor s kruhem v prostředcích strany nejde uložit a hláška je anglicky („cycle in resources“).
 - [ ] Start pod 1 s i napoprvé po zapnutí počítače (dnes 1,0 s studený, 0,55 s teplý ve Windows na serveru; na T460 neměřeno).

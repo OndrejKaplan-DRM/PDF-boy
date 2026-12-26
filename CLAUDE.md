@@ -39,6 +39,7 @@ průběh a slepé uličky `.std/journal.jsonl` (výtah `.std/digest.md`), ověř
 | Průzkumník: záložka, strom, dlaždice / obsah složky a fronta náhledů / pracovní proces | `ui/explorer.py` / `ui/explorer_model.py` / `core/thumbs.py` (D-067) |
 | Příkazová řádka | `cli.py` → `VERBS` (OCR a převod `ocr_cli.py`) |
 | Pomocníci testů okna a přípravky `app`, `win`, `owin`, `work` | `tests/uihelp.py`, `tests/conftest.py` (mezi testy se nic neimportuje) |
+| Co se v chybách opakuje a co s tím (rozbor deníku) | `docs/ROZBOR_DENIKU.md` |
 | Starší verze a hotové úkoly | `docs/archiv/` (číst jen při dohledávání) |
 | Co je označené k začernění a že to nejde ven čitelné (tisk, obrázky, text, výtah) | `core/vdoc.py` → `marked`, `outgoing`; `tests/test_marked_stays_in.py` (D-119); čekající značky při jiné úpravě `core/owners.py` → `aside` (D-126), náhodné sledy úprav `tests/test_random_marks.py` (D-127) |
 | Začerněný údaj jinde v dokumentu: jména a čísla / skrytá místa (ořez, vrstvy, pole, podpis) / dialog | `core/leftover.py` / `core/unseen.py` (D-102, D-114, D-116) / `ui/ops.py` → `_elsewhere` |

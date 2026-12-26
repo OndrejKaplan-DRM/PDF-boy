@@ -56,20 +56,35 @@ def slim(page, rects: list) -> list[pymupdf.Rect]:
     taky: neviditelný text nemusí na obrázku přesně sedět a z užšího pruhu by koukal kus slova."""
     rects = [pymupdf.Rect(r) for r in rects]
     pictures = [pymupdf.Rect(box) for kind, box, *_ in page.get_bboxlog() if kind in ON_SCAN]
-    shelves = defaultdict(list)                                    # písmena po vodorovných pásech, ať se s každým pruhem nezkouší všechna
+    shelves, homes = defaultdict(list), defaultdict(list)          # písmena po vodorovných pásech, ať se s každým pruhem nezkouší všechna
+    drawn: dict[tuple, tuple] = {}                                 # písmeno → kde je nakreslené
     for ln in lines(page, True):
         for s in ln["spans"]:
             for c in s["chars"]:
                 if not c["c"].isspace():
-                    box = c["bbox"]
+                    box = drawn[_key(c)] = c["bbox"]
                     for shelf in range(int(box[1] // SHELF), int(box[3] // SHELF) + 1):
                         shelves[shelf].append((ln["dir"], c["origin"], s["size"], box))
+
+    for c in (c for ln in lines(page) for s in ln["spans"] for c in s["chars"] if not c["c"].isspace()):
+        x, y = (c["bbox"][0] + c["bbox"][2]) / 2, (c["bbox"][1] + c["bbox"][3]) / 2
+        homes[int(y // SHELF)].append((x, y, _key(c)))
+
+    def elsewhere(r) -> bool:
+        """Kreslí písmo některé z označených písmen mimo jeho rámeček? Zúžený pruh by minul to, co má zmizet, a zakryl by vedlejší řádek."""
+        for shelf in range(int(r.y0 // SHELF), int(r.y1 // SHELF) + 1):
+            for x, y, key in homes[shelf]:
+                if r.x0 < x < r.x1 and r.y0 < y < r.y1 and key in drawn:
+                    seen = pymupdf.Rect(drawn[key])
+                    if abs(seen) and abs(seen & r) < 0.5 * abs(seen):
+                        return True
+        return False
 
     def near(r) -> list[tuple]:
         got = {n[1] + n[3]: n for shelf in range(int(r.y0 // SHELF), int(r.y1 // SHELF) + 1) for n in shelves[shelf]
                if n[3][0] < r.x1 and n[3][2] > r.x0 and n[3][1] < r.y1 and n[3][3] > r.y0}
         return [(d, at, size, pymupdf.Rect(box)) for d, at, size, box in got.values()]
-    return [r if any(r.intersects(p) for p in pictures) else _slim(r, near(r + (-EDGE, -EDGE, EDGE, EDGE))) for r in rects]
+    return [r if any(r.intersects(p) for p in pictures) or elsewhere(r) else _slim(r, near(r + (-EDGE, -EDGE, EDGE, EDGE))) for r in rects]
 
 
 def _slim(r: pymupdf.Rect, near: list[tuple]) -> pymupdf.Rect:
