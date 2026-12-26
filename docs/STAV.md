@@ -110,7 +110,7 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
    sloupec, 2 obrázek na skenu). Zbývá:
    - **hotové na větvi:** pruh z hledání nezúžit u písma, které kreslí mimo svůj rámeček (`ink.slim` → `elsewhere`); v 0.21.2 pruh u takového
      souboru sedne o řádek vedle a slovo zůstane;
-   - **hotové na větvi, ve Windows neověřené:** vestavěné čtení ze složky s háčkem v cestě (`core/ocr.py` → `_tess`);
+   - **hotové na větvi, ve Windows ověřené** (celá sada z `f6cc03f`, 2 009 prošlo)**:** vestavěné čtení ze složky s háčkem v cestě (`core/ocr.py` → `_tess`);
    - text zabalený ve vloženém formuláři (`Do`) se neposouvá; odkaz přes obrázek v posouvané části brát jako pevný a odmítnout;
    - zkoušky navíc: tabulka s čarami, odkazy a zvýraznění pod odstavcem, patička, dva sloupce, rámečky, otočená strana, `UserUnit`, ořez,
      výřez po řádcích, zúžené písmo (`Tz`) a posunuté účaří (`Ts`); dnes jsou v `tests/test_shift.py` dvě;

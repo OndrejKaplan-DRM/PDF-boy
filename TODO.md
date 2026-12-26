@@ -16,7 +16,7 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 - [ ] Kreslené písmo (Type3), jehož písmena jsou obrázek půjčený ze strany: po začernění ta písmena ze strany zmizí, protože MuPDF obrázek
       zahodí jako nepoužitý (platí i v 0.20.0, na veřejných PDF jsem ho nepotkala).
 - [ ] **Vestavěné čtení ze složky s háčkem nebo čárkou v cestě** (`C:\Ondřej\…`): opravené na větvi pro 0.22.0 (`ocr._tess`), zkouška
-      `test_reads_from_a_folder_with_czech_letters`. Zbývá ji nechat projít ve Windows; v Linuxu projde vždycky.
+      `test_reads_from_a_folder_with_czech_letters`. Ve Windows prošla 2026-12-26 (větev, bez vydání); zbývá vydat s 0.22.0.
 - [ ] Obrázek 1×1 bod roztažený přes stranu (závoj, stín) po začernění zčerná nebo zmizí, i v 0.20.0; nic neuniká. Nevyzkoušený nápad vlákna
       rešerše: `repack` vrátí původní obrázek, když má všechny body stejné. Soubory `pymupdf_060`, `062`, `133`, `162` v jeho sbírce.
 - [ ] Strana, která se sama dlouho kreslí (`pymupdf_139_test_4435`), se po začernění ukládá 20 s až přes minutu.
