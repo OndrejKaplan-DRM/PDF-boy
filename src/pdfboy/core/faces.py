@@ -51,6 +51,24 @@ def loaded(doc, xref: int):
         mu.ll_pdf_drop_font(font)
 
 
+def _outline(font, gid: int) -> tuple | None:
+    """Obrys číslo gid načteného písma (x0, y0, x1, y1 při velikosti 1, y nahoru); None = nic nekreslí."""
+    r = mu.fz_bound_glyph(mu.FzFont(mu.ll_fz_keep_font(font.font)), gid, mu.FzMatrix(1, 0, 0, 1, 0, 0))
+    return (r.x0, r.y0, r.x1, r.y1) if max(r.x1 - r.x0, r.y1 - r.y0) > 0.005 else None      # prázdný má 0,0000001
+
+
+def draws_nothing(page, name: str, gid: int) -> bool:
+    """Je obrys číslo gid prázdný ve všech písmech strany, která se takhle jmenují?"""
+    seen = False
+    for x in dict.fromkeys(f[0] for f in page.parent.get_page_fonts(page.number, full=True)):
+        with loaded(page.parent, x) as font:
+            if font and plain_name(mu.ll_fz_font_name(font.font)) == plain_name(name):
+                if _outline(font, gid):
+                    return False
+                seen = True
+    return seen
+
+
 class CodeFace:
     """Písmo dokumentu, do kterého se píše přímo jeho kódy znaků."""
 
@@ -169,9 +187,7 @@ class CodeFace:
             self.shapes[code] = None
             if gid := self.glyph(code):
                 with loaded(self.doc, self.xref) as font:
-                    r = mu.fz_bound_glyph(mu.FzFont(mu.ll_fz_keep_font(font.font)), gid, mu.FzMatrix(1, 0, 0, 1, 0, 0))
-                if max(r.x1 - r.x0, r.y1 - r.y0) > 0.005:          # prázdný má 0,0000001
-                    self.shapes[code] = (r.x0, r.y0, r.x1, r.y1)
+                    self.shapes[code] = _outline(font, gid)
         return self.shapes[code]
 
     def in_unicode(self) -> bool:

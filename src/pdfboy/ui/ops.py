@@ -117,7 +117,7 @@ def _elsewhere(win, tab, path: str, said: str) -> bool:
         if not found.done:
             return False
     if found.marks:
-        annots.redact_many(vdoc, found.marks)
+        annots.redact_text(vdoc, found.marks)
         _after_edit(win, tab)
     if pick == 1:
         row = min(found.marks)

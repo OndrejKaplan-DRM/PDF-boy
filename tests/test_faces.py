@@ -5,7 +5,7 @@ import struct
 import pymupdf
 import pytest
 
-from pdfboy.core import faces, retype
+from pdfboy.core import annots, faces, retype
 from pdfboy.core.vdoc import VDoc
 
 FONT = pymupdf.Font("cjk")                                         # TrueType z PyMuPDF, má i českou abecedu
@@ -23,12 +23,14 @@ def _stream(doc, data: bytes, head: str = "<<>>") -> int:
     return x
 
 
-def _file(doc, blank: str = "") -> int:
-    """Soubor písma; písmenům z `blank` chybí obrys, i když je tabulky slibují."""
+def _file(doc, blank: str = "", thin: str = "") -> int:
+    """Soubor písma; písmenům z `blank` chybí obrys, i když je tabulky slibují, písmena z `thin` mají nulovou šířku."""
     data = bytearray(FONT.buffer)
-    loca = next(struct.unpack(">L", data[k + 8:k + 12])[0] for k in range(12, 12 + 16 * data[5], 16) if data[k:k + 4] == b"loca")
-    for at in (loca + 4 * _gid(c) for c in blank):
+    table = {bytes(data[k:k + 4]): struct.unpack(">L", data[k + 8:k + 12])[0] for k in range(12, 12 + 16 * data[5], 16)}
+    for at in (table[b"loca"] + 4 * _gid(c) for c in blank):
         data[at:at + 4] = data[at + 4:at + 8]
+    for at in (table[b"hmtx"] + 4 * _gid(c) for c in thin):
+        data[at:at + 2] = bytes(2)
     return _stream(doc, bytes(data))
 
 
@@ -39,12 +41,13 @@ def _descriptor(doc, name: str, file: int, flags: int = 32) -> int:
     return x
 
 
-def _composite(doc, codes: dict, said: dict | None = None, name: str = "Vzorove", blank: str = "") -> int:
-    """Dvoubajtové písmo. codes: písmeno → kód, said: kód → co o něm tvrdí převodní tabulka (None = písmo tabulku nemá)."""
+def _composite(doc, codes: dict, said: dict | None = None, name: str = "Vzorove", blank: str = "", thin: str = "") -> int:
+    """Dvoubajtové písmo. codes: písmeno → kód, said: kód → co o něm tvrdí převodní tabulka (None = písmo tabulku nemá), thin: písmena,
+    která mají v souboru písma nulovou šířku (dokument je přesto uvádí s běžnou)."""
     glyphs = bytearray(2 * (max(codes.values()) + 1))
     for c, code in codes.items():
         glyphs[2 * code:2 * code + 2] = struct.pack(">H", _gid(c))
-    fd, cmap = _descriptor(doc, name, _file(doc, blank)), _stream(doc, bytes(glyphs))
+    fd, cmap = _descriptor(doc, name, _file(doc, blank, thin)), _stream(doc, bytes(glyphs))
     below, x = doc.get_new_xref(), doc.get_new_xref()
     doc.update_object(below, f"<</Type/Font/Subtype/CIDFontType2/BaseFont/{name}/CIDSystemInfo<</Registry(Adobe)/Ordering(Identity)/Supplement 0>>"
                              f"/FontDescriptor {fd} 0 R/CIDToGIDMap {cmap} 0 R/DW 0/W["
@@ -295,3 +298,25 @@ def test_similar_font_goes_by_the_name_first(name, flags, want):
     """Příznak patkového písma dává CorelDRAW i Arialu: rozhoduje jméno, příznak až u neznámých."""
     base, label = faces.similar(name, flags)
     assert label == want and pymupdf.Font(base).has_glyph(ord("ř"))
+
+
+# ---------- začernění vedle znaku, který písmo nemá čím nakreslit ----------
+@pytest.mark.parametrize("empty", [True, False])
+def test_page_stays_text_when_the_bar_meets_a_blank(tmp_path, empty):
+    """Mezera ořezaná z vloženého písma se hlásí jako neznámý znak bez šířky a MuPDF ji smazat neumí. Do 0.20.0 se kvůli ní celá strana
+    převedla na obrázek a přišla o text. Neznámý znak, který něco kreslí, se ale za prázdný považovat nesmí."""
+    line = "Smlouva Pihovata trva"
+    codes = {c: k + 1 for k, c in enumerate(_abc(line) + ["x", "p"])}
+    said = {code: c for c, code in codes.items() if c != "x"}
+    d = pymupdf.open()
+    content = _typed("Smlouva Pihovata", codes).replace(f"{codes['a']:04X}> Tj ET", f"{codes['a']:04X}{codes['x']:04X}> Tj ET")
+    content += "\n" + _typed("trva", codes, at=(200, 120)) + "\n" + _typed(20 * "p", codes, at=(80, 131.5))     # nožky horního řádku
+    _sheet(d, {"F0": _composite(d, codes, said, blank="x" if empty else "", thin="x")}, content)
+    v = _open(d, tmp_path)
+    word = next(pymupdf.Rect(w[:4]) for w in v.load(0).get_text("words") if w[4].startswith("Pihovata"))
+    annots.redact_mark(v, 0, [word + (0, 3.5, 4, 0)])              # pruh nakreslený myší končí uprostřed neznámého znaku
+    v.save_as(str(tmp_path / "cerne.pdf"))
+    with pymupdf.open(tmp_path / "cerne.pdf") as out:
+        text = out[0].get_text()
+        assert "Pihovata" not in text
+        assert ("Smlouva" in text and "trva" in text and 20 * "p" in text and not out[0].get_images()) == empty

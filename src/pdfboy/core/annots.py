@@ -9,7 +9,7 @@ import random
 
 import pymupdf
 
-from . import catalog, comments, look, owners, paper, snap
+from . import catalog, comments, ink, look, owners, paper, snap
 from .source import known_to_mupdf
 
 COLORS = {"žlutá": (1, 0.92, 0.23), "zelená": (0.55, 0.93, 0.55), "růžová": (1, 0.6, 0.8), "modrá": (0.55, 0.8, 1)}
@@ -199,6 +199,11 @@ def redact_many(vdoc, marks: dict[int, list]) -> snap.PageEdit | None:
                 a.update()
                 page.parent.xref_set_key(a.xref, "NM", f"({owners.BLACK}-{a.xref})")
     return ed.result
+
+
+def redact_text(vdoc, marks: dict[int, list]) -> snap.PageEdit | None:
+    """Označí k začernění text (nálezy, výběr). Od oblasti nakreslené myší se liší tím, že pruh nesahá přes písmena vedlejších řádků."""
+    return redact_many(vdoc, {row: ink.slim(vdoc.load(row), rects) for row, rects in marks.items()})
 
 
 def list_annots(vdoc) -> list[dict]:

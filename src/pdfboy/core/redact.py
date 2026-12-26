@@ -17,7 +17,7 @@ from contextlib import contextmanager
 
 import pymupdf
 
-from . import catalog, comments, cut, leading, paper, repack, unseen
+from . import catalog, comments, cut, drawn, faces, ink, leading, paper, repack, unseen
 from .dropped import SPOKEN
 
 COVER = 0.15        # písmeno se odstraní, když pruh zakrývá aspoň tuhle část jeho viditelné plochy
@@ -27,7 +27,8 @@ CORNERS = 4         # kolik konců čar a rohů obdélníků smí pod pruhem bý
 
 
 def _glyph(ch, size, d):
-    """(viditelná část písmene, malá ploška uvnitř něj). U šikmého textu je rámeček mnohem větší než písmeno, bere se střed."""
+    """(viditelná část písmene odhadnutá podle velikosti písma, malá ploška uvnitř něj). U šikmého textu je rámeček mnohem větší než
+    písmeno, bere se střed."""
     b = pymupdf.Rect(ch["bbox"])
     ox, oy = ch["origin"]
     ux, uy = d[1], -d[0]                                     # směr „nahoru“ od účaří
@@ -64,33 +65,35 @@ def covered(page, bars) -> list[tuple]:
     """Písmena, která některý pruh zakrývá, jako (ploška uvnitř písmene, písmeno): podle viditelné části, a pro jistotu
     i podle půlky rámečku (písmo s chybnou velikostí). Mezery patří mezi ně, vadné písmo se za ně umí vydávat. Háčky a čárky
     píše Word v písmu Cambria jako znaky bez šířky, které se hlásí jako mezera, a po začernění by nad slovem zůstaly (D-095)."""
-    out = []
-    for block in page.get_text("rawdict", flags=pymupdf.TEXT_PRESERVE_WHITESPACE)["blocks"]:
-        for line in block.get("lines", ()):
-            x0, y0, x1, y1 = line["bbox"]
-            edge = max((s["size"] for s in line["spans"]), default=0)          # viditelná část písmene smí přesahovat řádek
-            near = [r for r in bars if r.x0 < x1 + edge and r.x1 > x0 - edge and r.y0 < y1 + edge and r.y1 > y0 - edge]
-            if not near:
-                continue
-            taken = False
-            for span in line["spans"]:
-                for ch in span["chars"]:
-                    (x0, y0, x1, y1), (ox, oy), h = ch["bbox"], ch["origin"], span["size"]
-                    if not any(r.x0 < max(x1, ox) + h and r.x1 > min(x0, ox) - h and r.y0 < max(y1, oy) + h
-                               and r.y1 > min(y0, oy) - h for r in near):      # písmena daleko od pruhu jen rychle přeskočit
-                        continue
-                    box = pymupdf.Rect(x0, y0, x1, y1)
-                    if box.is_empty:                         # rozhoduje bod na účaří, u háčku i písmeno, ke kterému patří
-                        p = pymupdf.Point(ch["origin"])
-                        if any(p in r for r in near) or (taken and not ch["c"].strip()):
-                            out.append((pymupdf.Rect(p.x - 0.2, p.y - 0.2, p.x + 0.2, p.y + 0.2), ch))
-                        continue
-                    ink, core = _glyph(ch, span["size"], line["dir"])
-                    taken = any((not ink.is_empty and abs(ink & r) > COVER * abs(ink)) or abs(box & r) > 0.5 * abs(box)
-                                for r in near if box.intersects(r) or ink.intersects(r))
-                    if taken:
-                        mid = pymupdf.Rect(box.x0 + 0.4 * box.width, box.y0 + 0.4 * box.height, box.x1 - 0.4 * box.width, box.y1 - 0.4 * box.height)
-                        out.append((_spot(core if box.contains(core) else mid, box, near), ch))
+    out, inks = [], ink.Ink(page)
+    for line in ink.lines(page):
+        x0, y0, x1, y1 = line["bbox"]
+        edge = max((s["size"] for s in line["spans"]), default=0)              # viditelná část písmene smí přesahovat řádek
+        near = [r for r in bars if r.x0 < x1 + edge and r.x1 > x0 - edge and r.y0 < y1 + edge and r.y1 > y0 - edge]
+        if not near:
+            continue
+        level = min(map(abs, line["dir"])) < 0.01
+        taken = False
+        for span in line["spans"]:
+            for ch in span["chars"]:
+                (x0, y0, x1, y1), (ox, oy), h = ch["bbox"], ch["origin"], span["size"]
+                if not any(r.x0 < max(x1, ox) + h and r.x1 > min(x0, ox) - h and r.y0 < max(y1, oy) + h
+                           and r.y1 > min(y0, oy) - h for r in near):          # písmena daleko od pruhu jen rychle přeskočit
+                    continue
+                box = pymupdf.Rect(x0, y0, x1, y1)
+                if box.is_empty:                             # rozhoduje bod na účaří, u háčku i písmeno, ke kterému patří
+                    p = pymupdf.Point(ch["origin"])
+                    if any(p in r for r in near) or (taken and not ch["c"].strip()):
+                        out.append((pymupdf.Rect(p.x - 0.2, p.y - 0.2, p.x + 0.2, p.y + 0.2), ch))
+                    continue
+                seen, core = _glyph(ch, span["size"], line["dir"])
+                real = inks.of(ch) if level else None        # odhad počítá i místo pod účařím, kde většina písmen nic nemá
+                seen = seen if real is None or min(real.width, real.height) < 0.2 else real
+                taken = any((not seen.is_empty and abs(seen & r) > COVER * abs(seen)) or abs(box & r) > 0.5 * abs(box)
+                            for r in near if box.intersects(r) or seen.intersects(r))
+                if taken:
+                    mid = pymupdf.Rect(box.x0 + 0.4 * box.width, box.y0 + 0.4 * box.height, box.x1 - 0.4 * box.width, box.y1 - 0.4 * box.height)
+                    out.append((_spot(core if box.contains(core) else mid, box, near), ch))
     return out
 
 
@@ -111,17 +114,17 @@ def _spot(core, box, bars):
 
 def _legible(copy, letters) -> list:
     """Písmena, ze kterých jde něco vyčíst: bez mezer (MuPDF si je i domýšlí; ta bez šířky ale bývá háček) a bez neznámých znaků,
-    které v písmu nemají šířku ani tvar. To bývá mezera ořezaná z vloženého písma; MuPDF ji smazat neumí, ale nic neukazuje."""
+    které v písmu nemají šířku ani obrys. To bývá mezera ořezaná z vloženého písma; MuPDF ji smazat neumí, ale nic neukazuje."""
     letters = [ch for ch in letters if ch["c"] not in " \u00a0" or pymupdf.Rect(ch["bbox"]).is_empty]
     if not any(ch["c"] == UNKNOWN for ch in letters):
         return letters
-    flat = [at for span in copy.get_texttrace() if span["type"] != 3          # 3 = neviditelné písmo, tvar ověřit nejde
-            for code, _gid, at, box in span["chars"] if code == ord(UNKNOWN) and pymupdf.Rect(box).is_empty]
+    flat = {(span["font"], gid, at) for span in copy.get_texttrace() if span["type"] != 3      # 3 = neviditelné písmo, to nekreslí nikdy
+            for code, gid, at, box in span["chars"] if code == ord(UNKNOWN) and pymupdf.Rect(box).is_empty}
+    blank = {(font, gid): faces.draws_nothing(copy, font, gid) for font, gid in {f[:2] for f in flat}}
 
     def nothing(ch):
-        (x, y), box = ch["origin"], pymupdf.Rect(ch["bbox"])
-        return ch["c"] == UNKNOWN and any(abs(x - a) < 0.1 and abs(y - b) < 0.1 for a, b in flat) \
-            and copy.get_pixmap(clip=box + (-0.5, -0.5, 0.5, 0.5) if box.is_empty else box, dpi=200).is_unicolor
+        x, y = ch["origin"]
+        return ch["c"] == UNKNOWN and any(blank[font, gid] and abs(x - a) < 0.1 and abs(y - b) < 0.1 for font, gid, (a, b) in flat)
     return [ch for ch in letters if not nothing(ch)]
 
 
@@ -448,9 +451,10 @@ def _finalize_page(page) -> tuple[int, bool]:
         _sweep(page, letters, images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
                text=pymupdf.PDF_REDACT_TEXT_REMOVE)
         leading.mend(page)
-    whole = repack.pictures(page)
+    whole, extras = repack.pictures(page), drawn.Extras(page)
     _clear_drawings(page, bars, paths)
     _tidy(page)
+    extras.put_back(page)                                    # napřed vrstva: bez ní by se skrytý obrázek objevil na straně
     repack.pack(page, whole, bars)
     # kopie obsahu mimo stranu: uložený náhled a soukromá data programu, který PDF vyrobil (Illustrator tam má celý originál)
     catalog.unset(page.parent, page.xref, "Thumb", "PieceInfo", "Metadata")

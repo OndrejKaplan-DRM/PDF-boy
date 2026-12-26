@@ -258,7 +258,7 @@ def redact_hits(win):
     if not dialogs.confirm(win, "Začernit všechny nálezy", f"Označit k začernění „{tab.search.needle}“ na {len(marks)} str. (míst: {n})?{warn}\n\n"
                            "Obsah se odstraní až při uložení, do té doby jde značky vrátit přes Ctrl+Z."):
         return 0
-    annots.redact_many(tab.vdoc, marks)
+    annots.redact_text(tab.vdoc, marks)
     _after_edit(win, tab)
     _msg(win, f"K začernění označeno míst: {n}. Obsah se odstraní při uložení (F2).", 0)
     return n

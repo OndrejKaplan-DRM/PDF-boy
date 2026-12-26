@@ -6,7 +6,7 @@ import os
 
 import pymupdf
 
-from . import look, outline, ranges, repack, safeio, steady, textfix
+from . import drawn, look, outline, ranges, repack, safeio, steady, textfix
 from .vdoc import VDoc, is_encrypted
 
 # ---------- zmenšení ----------
@@ -31,9 +31,12 @@ def text_fingerprint(doc: pymupdf.Document) -> str:
 def shrink_bytes(doc: pymupdf.Document, dpi: int | None, quality: int | None) -> bytes:
     """Zmenší dokument (doc se při tom mění – předávej soukromou kopii) a vrátí bajty PDF."""
     if dpi:
+        extras = [drawn.Extras(page) for page in doc]
         doc.rewrite_images(dpi_threshold=int(dpi * 1.25) + 1, dpi_target=int(dpi), quality=int(quality or 60), bitonal=False)
         fine = BITONAL_DPI if dpi >= 96 else BITONAL_DPI // 2                        # pod 96 DPI jen při hledání cílové velikosti
         doc.rewrite_images(dpi_threshold=int(fine * 1.5) + 1, dpi_target=fine - 1, color=False, gray=False)      # o bod míň: 600 → přesně 300
+        for page, extra in zip(doc, extras):
+            extra.put_back(page)
     for x in filter(doc.xref_is_image, range(1, doc.xref_length())):
         repack.as_fax(doc, x)
     try:

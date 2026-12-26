@@ -112,7 +112,7 @@ def markup_selection(win, kind: str = "highlight", color: str = "žlutá", conte
         if not rects:
             continue
         if kind == "redact":
-            annots.redact_mark(tab.vdoc, i, rects)
+            annots.redact_text(tab.vdoc, {i: rects})
         else:
             annots.markup(tab.vdoc, i, rects, kind, annots.COLORS[color], content if n == 0 else "", win.cfg.get("annot.highlight"))
         n += 1

@@ -42,7 +42,7 @@ def _minus(number: bytes) -> bytes:
     return number[1:] if number.startswith(b"-") else b"-" + number.lstrip(b"+")
 
 
-def _operators(data: bytes):
+def operators(data: bytes):
     """Obsah strany po operátorech: (operátor, začátek, konec, operandy jako [(začátek, konec)])."""
     args: list[tuple[int, int]] = []
     at = 0
@@ -221,7 +221,7 @@ def explicit(data: bytes, widths: Widths | None = None) -> bytes:
     if not _SHOWS.search(data):
         return data
     pen, out, done = _Pen(widths), [], 0                           # hotové kusy, kam až je původní obsah opsaný
-    for token, start, at, args in _operators(data):
+    for token, start, at, args in operators(data):
         new = pen.step(token, [data[a:b] for a, b in args])
         if new is None:
             continue
@@ -290,7 +290,7 @@ _CODE = re.compile(rb"1\.(0\d{1,3})")
 def _blunt(data: bytes, table: list) -> bytes:
     """Mez špičky rohu (operátor M) všude těsně nad jedničkou; za desetinnou čárkou je číslo původní hodnoty v tabulce."""
     out, done = [INHERIT + b" M\n"], 0
-    for token, _start, _at, args in _operators(data):
+    for token, _start, _at, args in operators(data):
         if token == b"M" and args:
             a, b = args[-1]
             if data[a:b] not in table and len(table) < 98:
@@ -304,7 +304,7 @@ def _blunt(data: bytes, table: list) -> bytes:
 def _sharp(data: bytes, table: list) -> bytes:
     """Zpět na původní hodnoty."""
     out, done = [], 0
-    for token, _start, at, args in _operators(data):
+    for token, _start, at, args in operators(data):
         if token == b"M" and args and (code := _CODE.fullmatch(data, *args[-1])):
             a, b = args[-1]
             k = int(code[1].ljust(4, b"0"))                        # MuPDF píše 1.001 místo 1.0010
