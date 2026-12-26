@@ -1,5 +1,10 @@
 # Změny
 
+## 0.21.1 – 2026-12-26 (pád při ukládání začerněného PDF)
+
+- Program už nespadne při ukládání začerněného PDF, ve kterém je kreslené písmo bez vlastních zdrojů. Taková písma píše Chrome, pdfTeX
+  a Ghostscript. Chyba byla jen v 0.21.0; originál se při ní nepoškodil, protože se ukládá přes dočasný soubor.
+
 ## 0.21.0 – 2026-12-26 (oprava celého odstavce, začernění na skenech a v těsném řádkování)
 
 **Oprava textu zvládne celý odstavec.** Klávesa E nebo pravé tlačítko otevře odstavec, na který klikneš, a po změně délky se řádky

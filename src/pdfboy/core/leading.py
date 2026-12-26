@@ -92,8 +92,8 @@ def _said(v: float) -> bytes:
 class Widths:
     """Šířky textu psaného písmy jednoho obsahu (strana nebo její vnořená část)."""
 
-    def __init__(self, doc, fonts: dict[bytes, int]):
-        self.doc, self.fonts = doc, fonts                          # jméno písma v obsahu → číslo objektu
+    def __init__(self, doc, fonts: dict[bytes, int], page=None):
+        self.doc, self.fonts, self.page = doc, fonts, page         # jméno písma v obsahu → číslo objektu
         self.bytes: dict[int, int] = {}                            # kolik bajtů má znak; 0 = neumím, písmo má vlastní tabulku kódů
         self.known: dict[tuple[int, int], float] = {}
 
@@ -110,7 +110,7 @@ class Widths:
             return None
         codes = [int.from_bytes(text[k:k + n], "big") for k in range(0, len(text), n)]
         if new := [c for c in dict.fromkeys(codes) if (x, c) not in self.known]:
-            with loaded(self.doc, x) as f:
+            with loaded(self.doc, x, self.page) as f:
                 if f is None:
                     return None
                 self.known.update({(x, c): pymupdf.mupdf.ll_pdf_lookup_hmtx(f, c).w / 1000 for c in new})
@@ -254,11 +254,11 @@ def mend(page: pymupdf.Page) -> bool:
     todo = []                                                      # (objekt, starý obsah, nový obsah); 0 = obsah strany
     for x in sorted(_forms(page)):                                 # vzhled se nemění, tak nevadí, že je mají i jiné strany
         old = doc.xref_stream(x) or b""
-        new = explicit(old, Widths(doc, fonts.get(x) or fonts.get(0, {})))
+        new = explicit(old, Widths(doc, fonts.get(x) or fonts.get(0, {}), page))
         if new is not old:
             todo.append((x, old, new))
     old = page.read_contents()
-    new = explicit(old, Widths(doc, fonts.get(0, {})))
+    new = explicit(old, Widths(doc, fonts.get(0, {}), page))
     if new is not old:
         todo.append((0, old, new))
     if not todo:

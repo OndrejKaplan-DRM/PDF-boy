@@ -13,6 +13,8 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
       tabulce nebo ve formuláři přejede přes čáru (nic se neztratí, je to vidět a jde to vrátit; 0.22.0 spolu s `core/shift.py`).
 - [ ] Odstavec, který po opravě naroste, ať posune text pod sebou (`core/shift.py`, 0.22.0). Dnes se oprava odmítne, když pod odstavcem
       není volný řádek: při hromadné zkoušce na veřejných PDF u 33 až 43 % oprav odstavce.
+- [ ] Kreslené písmo (Type3), jehož písmena jsou obrázek půjčený ze strany: po začernění ta písmena ze strany zmizí, protože MuPDF obrázek
+      zahodí jako nepoužitý (platí i v 0.20.0, na veřejných PDF jsem ho nepotkala).
 - [ ] Oprava textu ve skenu (z přečteného textu; rozpoznání je hotové v `core/onscan.py`, návrh 24 vlákna rešerše).
 - [ ] Soubor s kruhem v prostředcích strany nejde uložit a hláška je anglicky („cycle in resources“).
 - [ ] Start pod 1 s i napoprvé po zapnutí počítače (dnes 1,0 s studený, 0,55 s teplý ve Windows na serveru; na T460 neměřeno).

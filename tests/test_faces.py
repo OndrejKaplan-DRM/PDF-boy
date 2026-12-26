@@ -343,3 +343,34 @@ def test_page_stays_text_when_the_bar_starts_behind_a_ligature(tmp_path, both, w
     with pymupdf.open(tmp_path / "cerne.pdf") as out:
         text = "".join(out[0].get_text().split())
         assert text.startswith(("Nasefi", "Nase\ufb01")) and word[1:] not in text and not out[0].get_images()
+
+
+def _borrowing(doc) -> int:
+    """Písmo Type3 bez vlastních prostředků, jak ho píše Chrome, pdfTeX a Ghostscript: písmena jsou kresba."""
+    draws = [b"600 0 0 0 500 500 d1 0 0 500 500 re f", b"600 0 0 0 500 500 d1 0 0 m 500 0 l 250 500 l f"]
+    procs = " ".join(f"/{c} {_stream(doc, data)} 0 R" for c, data in zip("AB", draws))
+    return _stream(doc, b"", "<</Type/Font/Subtype/Type3/FontBBox[0 0 600 500]/FontMatrix[.001 0 0 .001 0 0]/FirstChar 65/LastChar 66"
+                             f"/Widths[600 600]/Encoding<</Type/Encoding/Differences[65/A/B]>>/CharProcs<<{procs}>>>>")
+
+
+@pytest.mark.parametrize("edit", ["cerne", "oprava"])
+def test_font_that_borrows_from_the_page_does_not_kill_the_program(tmp_path, edit):
+    """MuPDF takovému písmu půjčuje prostředky strany. Dotaz bez nich shodil v 0.21.0 celý program při uložení začerněného PDF."""
+    d = pymupdf.open()
+    body = _stream(d, b"", "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>")
+    _sheet(d, {"F0": _borrowing(d), "F1": body}, "BT /F0 20 Tf 40 120 Td (ABAB) Tj /F1 12 Tf 5 Tw ( prvni slovo) Tj 0 Tw ( druhe slovo) Tj ET")
+    v = _open(d, tmp_path)
+    signs = pymupdf.Rect(38, 60, 88, 84)                           # kreslená písmena vlevo se nesmějí změnit
+    before = v.load(0).get_pixmap(dpi=144, clip=signs).samples
+    assert before.count(b"\0" * 30) > 20
+    word = v.load(0).search_for("druhe")[0]
+    if edit == "cerne":
+        annots.redact_mark(v, 0, [word])
+    else:
+        found = retype.text_at(v, 0, [word], whole=False)
+        retype.replace_text(v, found, found["text"].replace("druhe", "treti"))
+    v.save_as(str(tmp_path / "po.pdf"))
+    with pymupdf.open(tmp_path / "po.pdf") as out:
+        text = out[0].get_text()
+        assert "druhe" not in text and "prvni slovo" in text and ("treti" in text) == (edit == "oprava")
+        assert out[0].get_pixmap(dpi=144, clip=signs).samples == before
