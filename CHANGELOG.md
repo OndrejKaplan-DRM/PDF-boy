@@ -1,5 +1,46 @@
 # Změny
 
+## 0.21.0 – 2026-12-26 (oprava celého odstavce, začernění na skenech a v těsném řádkování)
+
+**Oprava textu zvládne celý odstavec.** Klávesa E nebo pravé tlačítko otevře odstavec, na který klikneš, a po změně délky se řádky
+zalomí znovu. Slova, kterých se oprava netýká, zůstanou ve svém písmu a posunou se jen tam, kde musí. V tabulce, v adrese a v nadpisu
+opravuje program dál jen řádek a u odstavce si můžeš vybrat obojí. Odkazy, zvýraznění, podtržení a přeškrtnutí jdou se slovy, ke kterým
+patří; dřív odkaz nad opraveným řádkem zmizel a zvýraznění zůstalo nad cizím slovem. **Koho se to týká:** řádků opravených ve verzích
+0.14.0 až 0.20.0, na kterých ležel odkaz nebo zvýraznění.
+
+**Oprava textu se nikdy nevytiskne přes jiný text.** Delší znění se dřív vytisklo přes sousední sloupec nebo přes text pod sebou, bílý
+nápis na barevné ploše pokračoval bíle na bílém papíru a na přečteném skenu se nové slovo vytisklo přes původní. Teď se delší řádek
+nejdřív o něco stáhne. Když se ani tak nevejde, program to řekne, stranu nechá, jak byla, a napsaný text ti zůstane v okně. Text, který
+je jen v obrázku (sken), zatím opravit nejde a program řekne proč.
+
+**Opravený řádek vypadá jako předtím.** Posunutá slova si drží vlastní písmo, šířku i mezery; dřív dostala v souborech z CorelDRAW a
+z některých tiskáren jen podobné písmo, slova se spojeným „fi“ se rozpadla („dif f erence“) a zúžený text byl po každé další opravě
+o kus nižší. Opravený řádek se dá otevřít znovu celý, i s kusem, který oprava posunula. První oprava projde i na straně s prázdným polem
+pro podpis a v odstavci, který má vedle sebe znění pro čtečky.
+
+**Druhé začernění téhož skenu najde slovo tam, kde je.** Sken přečtený jiným programem (typicky Acrobatem) má pod obrázkem neviditelný
+text, ve kterém se hledá. Začernění ho na zbytku řádku posunulo, někdy až za okraj strany. Když jsi pak v témž souboru začerňoval
+podruhé, slovo na tom řádku se nenašlo, nebo černá plocha padla vedle něj a v obrázku zůstalo čitelné. Stejně se u některých
+dokumentů po začernění nebo opravě posunul i viditelný konec řádku. **Koho se to týká:** všech starších verzí a hlavně skenů, které jsi
+uložil začerněné a potom v nich začerňoval znovu. Otevři je a podívej se na ně očima, hledání v nich nestačí.
+
+**Začernění na narovnaném skenu nesmaže kus sousedních řádků a soubor po něm nenaroste.** Když jiný program sken narovnal, obrázek v PDF
+leží šikmo a s dlouhým pruhem mizel i proužek textu nad ním a pod ním. Barevný sken navíc po začernění narostl třeba z 1 na 5 MB. Teď
+mizí jen to, co pruh zakrývá, a velikost zůstane. Papír těsně kolem pruhu se vyhladí, aby na něm nezůstal slabý otisk začerněných písmen.
+
+**Začernění v těsném řádkování nebere písmena sousedního řádku.** Co pruh zakrývá, poznává program podle skutečného tvaru písmen. Pruh
+z hledání a z výběru textu se navíc zúží, když by sahal přes vedlejší řádek; na skenu zůstává vysoký jako řádek. Strana s neviditelným
+prázdným znakem se už kvůli němu nepřevede celá na obrázek.
+
+**Skrytý obrázek zůstane skrytý.** Obrázek z vypnuté vrstvy se po začernění přes něj a po „Zmenšit velikost“ objevil na straně.
+**Koho se to týká:** všech starších verzí a jen dokumentů s vrstvami (výkresy, mapy). Pozná se to na první pohled.
+
+**Odkazy a záložky vedou i po změně velikosti strany na totéž místo.** Po „Sjednotit velikost stran“ skočil odkaz do jiné výšky strany
+a po ořezu totéž udělala záložka. **Koho se to týká:** verzí 0.16.0 až 0.20.0; stačí stránky sjednotit znovu z originálu.
+
+**Zkoušky.** Na 115 stranách veřejných PDF začernění jednoho slova čtyřmi způsoby a 297 oprav textu; po každé úpravě se porovnalo
+každé písmeno i obraz celé strany. Návrhy a zkoušky pro skeny a cíle odkazů připravilo vlákno rešerše.
+
 ## 0.20.0 – 2026-12-26 (začernění na velkých výkresech, kopírování podpisu a razítka, začerněná schránka)
 
 **Začernění sedí i na stranách s vlastní jednotkou.** PDF může mít strany zapsané v jiné jednotce než ostatní soubory, typicky velké

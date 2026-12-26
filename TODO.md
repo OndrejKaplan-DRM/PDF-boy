@@ -8,7 +8,11 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 - [x] Vlastní tlačítka (0.14.2, levý pruh, D-082); výchozí tlačítka jdou po jednom skrýt (0.18.0, D-111).
 - [x] Paměť podpisů a razítek s průhledným papírem (0.14.1, D-080), i vyfocené mobilem (0.14.2). Zbývá: parafa na všechny strany naráz.
 - [ ] Přidat záložky z nadpisů dokumentu najednou. Úprava záložek (D-104) a odkazů (D-106) je hotová na větvi (0.17.0).
-- [ ] Oprava textu přes celý odstavec s novým zalomením; oprava textu ve skenu (z přečteného textu).
+- [x] Oprava textu přes celý odstavec s novým zalomením (0.21.0, D-121).
+- [ ] Odstavec, který po opravě naroste, ať posune text pod sebou (`core/shift.py`, 0.22.0). Dnes se oprava odmítne, když pod odstavcem
+      není volný řádek: při hromadné zkoušce na veřejných PDF u 33 až 43 % oprav odstavce.
+- [ ] Oprava textu ve skenu (z přečteného textu; rozpoznání je hotové v `core/onscan.py`, návrh 24 vlákna rešerše).
+- [ ] Soubor s kruhem v prostředcích strany nejde uložit a hláška je anglicky („cycle in resources“).
 - [ ] Start pod 1 s i napoprvé po zapnutí počítače (dnes 1,0 s studený, 0,55 s teplý ve Windows na serveru; na T460 neměřeno).
 - [ ] Nepřečtená místa z OCR-boy (`strany[].neprectene`, od 0.9.0) ukázat v kontrole „Přečíst sken“.
 - [x] Stejná velikost všech stran (0.16.0, D-099). Zbývá nabídnout ji rovnou při slučování a tisku.

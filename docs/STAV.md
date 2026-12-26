@@ -24,6 +24,9 @@ předávka: `docs/archiv/STAV_do_0.10.md`; verze 0.11 až 0.17: `docs/archiv/STA
   `29814a16b7862dcfa5f9d67fdd7caf34227c94a553a6aef5053987ae7f2fbef4`): označené k začernění nejde ven čitelné žádnou cestou (D-119),
   poškozené PDF, záchrana práce, hledání. 1 377 testů ve Windows (314 s), start 885 ms první, další 576 až 590 ms, zkouška sestavené
   aplikace 22 kroků. Vlákno rešerše ji prošlo nezávisle: 132 příkazů nad dokumentem s neprovedenými značkami, jméno nikde čitelné nebylo.
+- **0.20.0** (`0ddd5f4`, běh 51861313750, 2026-12-25 23:13 UTC, zip 112 MB (116 990 785 B), sha256
+  `9cfb4d0157298b5cbd86b99d497c1f565bac71eac988de84c0e0d941a2878dea`): kopírování poznámek a podpisu (D-128), začerněná schránka (D-129),
+  strany s vlastní jednotkou (D-130). 1 654 prošlo, 25 přeskočeno (425 s), zkouška okna 23 kroků, první start 1,03 s, další 0,68 až 0,69 s.
 - **0.19.5** (`9a5292c`, běh 51856992613, 2026-12-25 22:34 UTC, zip 112 MB (116 952 094 B), sha256
   `1f19902e4cd66883ce07ab4e6f0cd138d890a475d212d043b4d6826feebd0d88`): úpravy v poškozeném PDF (D-124), hlášení nečekaných chyb (D-125),
   čekající značky začernění (D-126, D-127). 1 573 prošlo, 25 přeskočeno (434 s), zkouška okna 23 kroků, první start 1,05 s, další 0,70 až
@@ -88,19 +91,17 @@ místní nabídka fungují. Co mu vadilo, je v `TODO.md` → Podněty; sedm drob
 ## Kde začít příště
 
 0. `git fetch`, poslední běh CI, `git show origin/ci-results:out/stav.txt` (po `git fetch --depth=1 origin ci-results`).
-0a. **Stav k 2026-12-25 22:40 UTC:** ve Windows ověřená je 0.19.5 (`9a5292c`). Hotová a zkoušená **0.20.0**: kopírování poznámek
-   (D-128), text z míst k začernění jde do schránky jako █ (D-129) a strany s jinou jednotkou (`UserUnit`, D-130; do 0.19.5 se na
-   takové straně otočené v souboru začernilo vedle a údaj zůstal čitelný). Jiný únik začernění už znám není.
+0a. **Stav k 2026-12-26 01:00 UTC:** ve Windows ověřená je 0.20.0 (`0ddd5f4`). Hotová je **0.21.0**: oprava celého odstavce (D-121, D-131 až
+   D-138), cíle odkazů a záložek (D-135), začernění na skenech a v těsném řádkování (D-139 až D-142). Jestli už je v `main`, řekne
+   `git log origin/main -1` a `out/stav.txt`.
    Známé a neopravené: soubor otevřený přes symbolický odkaz se bere jako jiný a uložení odkaz nahradí souborem; tmavé čtení přepnuté
-   klávesou platí jen pro jedno okno, po příštím spuštění pro všechna; nepojmenovaný dokument z druhého okna se po obnově vrátí do prvního.
-0b. Návrh 12 vlákna rešerše (kopírování poznámky a razítka mezi soubory) je převzatý do 0.20.0.
-0c. **Rozdělané (0.21.0, tahle větev `claude/project-thread-mrz4zj`):** oprava celého odstavce se zalomením řádků (P6, D-121).
-   Hotové: `core/reflow.py`, okno `ui/fix_ui.py` (odstavec / jen řádek), rámeček na straně, `snap._spoken` (Zpět vrací text pro čtečky),
-   hromadná zkouška na veřejných PDF (406 oprav, žádné ztracené písmeno). **Další krok:** nový `core/shift.py`: (1) když odstavec naroste,
-   posunout řádky pod ním do nejbližšího volného místa (bez tabulek, obrázků, polí a vedlejších sloupců; patičkou nehýbat; po posunu
-   porovnat obraz, při rozdílu zkusit bez posunu); (2) s přesunutými slovy přenést odkazy, zvýraznění, značky začernění a čárová podtržení,
-   i u opravy jen řádku: **značka začernění dnes zůstane na starém místě a slovo pod ní ujede**. Pak `tests/test_reflow.py`, zkouška
-   `snap._spoken`, D-121 do rozhodnutí, CHANGELOG, FUNKCE řádek 117, verze 0.21.0, celá sada, vydání.
+   klávesou platí jen pro jedno okno, po příštím spuštění pro všechna; nepojmenovaný dokument z druhého okna se po obnově vrátí do prvního;
+   soubor s kruhem v prostředcích strany nejde uložit (hláška je anglicky); začerněná čárka nebo tečka těsně u slova zmizí s ním.
+0b. **Další krok (0.22.0):** nový `core/shift.py`: když odstavec naroste, posunout celé řádky pod ním do nejbližšího volného místa.
+   Zastavit se o rámeček, obrázek, tabulku, pole formuláře, razítko, vedlejší sloupec a spodní okraj; patičkou nehýbat; slova přes
+   `faces.again`, poznámky přes `atop.follow`; po posunu porovnat obraz a při rozdílu vrátit. Potom oprava textu ve skenu (návrh 24
+   vlákna rešerše, rozpoznání je v `core/onscan.py`).
+0c. Skripty hromadné zkoušky (opravy a začernění na veřejných PDF, porovnání každého písmene): `/mnt/project-files/reserse/zkousky_pdfboy/odstavce/`.
    Zkouška ve Windows bez vydání: posunout větev `vzhled-0.14` na nový stav a do zprávy commitu dát „[cela-sada]“, výsledek je ve větvi
    `ci-nahled` (`nahled/pytest_vse.txt`, snímky `nahled/moderni_125/`).
 1. **Noční zadání 2026-12-24** (úroveň placeného Acrobatu): co zbývá, je v `TODO.md` → „Po noci 2026-12-25“, první je úprava

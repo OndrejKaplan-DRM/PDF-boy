@@ -56,7 +56,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Smazat (Del, F8), otočit (R, Shift+R, 180°), zdvojit, obrátit pořadí | ✔ |
 | Vložit PDF a obrázky (F5 nebo přetažením z Průzkumníka), obrázek i na A4 | ✔ |
 | Vyměnit stranu za stranu z jiného souboru | ✔ |
-| Sjednotit velikost stran (A4, A3, A5, Letter, jako otevřená strana) bez ořezu, i s poznámkami, odkazy a poli | ✔ (0.16.0, D-099; `tests/test_resize_pages.py`) |
+| Sjednotit velikost stran (A4, A3, A5, Letter, jako otevřená strana) bez ořezu, i s poznámkami, odkazy a poli; odkazy a záložky vedou dál na totéž místo | ✔ (0.16.0, D-099; cíle 0.21.0, D-135; `tests/test_resize_pages.py`, `test_goals.py`) |
 | Vytáhnout strany (F7), i v přeházeném pořadí „3, 1“ | ✔ |
 | Rozdělit (F6): po N, podle rozsahů, podle záložek | ✔ |
 | Sloučit soubory do nového dokumentu; osnova se zachová a doplní jmény souborů | ✔ |
@@ -99,7 +99,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Atomický zápis | dočasný soubor vedle cíle → přejmenování; nezdařený zápis originál nepoškodí | ✔ |
 | Kontrola po uložení | uložený soubor se otevře a spočítají se strany | ✔ |
 | Podepsané PDF | příznak „podepsáno“; před uložením úprav varování, že podpis přestane platit | ✔ |
-| Začernění | značka → při uložení se obsah odstraní a ověří se, že pod značkou nezbyl text; barvy, čáry a rámečky vedle pruhu zůstanou (0.15.1); při uložení upozorní, kde všude údaj v dokumentu ještě je (0.17.0, D-102, D-114), i když není vidět: za ořezem, ve vypnuté vrstvě, ve skrytých hodnotách formuláře, v údajích podpisu (0.19.1, D-116). Označené místo je začerněné i v tisku, v obrázcích, v textu do souboru, ve vytažených stranách a v textu zkopírovaném do schránky (0.20.0, D-129), i když dokument ještě není uložený; značky z jiného programu ukáže a při uložení se na ně zeptá (0.19.2, D-119) | ✔ |
+| Začernění | značka → při uložení se obsah odstraní a ověří se, že pod značkou nezbyl text; barvy, čáry a rámečky vedle pruhu zůstanou (0.15.1); při uložení upozorní, kde všude údaj v dokumentu ještě je (0.17.0, D-102, D-114), i když není vidět: za ořezem, ve vypnuté vrstvě, ve skrytých hodnotách formuláře, v údajích podpisu (0.19.1, D-116). Označené místo je začerněné i v tisku, v obrázcích, v textu do souboru, ve vytažených stranách a v textu zkopírovaném do schránky (0.20.0, D-129), i když dokument ještě není uložený; značky z jiného programu ukáže a při uložení se na ně zeptá (0.19.2, D-119). Co pruh zakrývá, rozhoduje skutečný tvar písmen; zbytek řádku, sousední řádky, vrstvy obrázků ani velikost skenu se nezmění (0.21.0, D-139 až D-142) | ✔ |
 | Zaheslované PDF | heslo se zachová i po úpravách; odstranit ho jde jen výslovně | ✔ |
 | Žádná síť | aplikace nemá síťový kód; ze sestavení jsou vyhozeny knihovny TLS | ✔ (kód), ◐ (měření provozu na Windows neproběhlo) |
 
@@ -114,7 +114,7 @@ Stav k 2026-12-12 (verze 0.8.0; tabulky níže vznikly pro 0.1.0 a doplňují se
 | Poznámky a razítka myší na straně: posunout, zvětšit (podpis, razítko a kresba drží poměr stran, Shift = volně), Delete smaže | ✔ (0.14.0, poměr 0.16.0) |
 | Poznámka, podpis, razítko, kresba nebo značka začernění přes schránku (Ctrl+C, Ctrl+X, Ctrl+V): na jinou stranu, do jiného dokumentu i okna, v organizéru na všechny označené strany jedním krokem | ✔ (0.20.0, D-128; `tests/test_note_clip.py`; zvýraznění textu ne, patří k textu pod sebou) |
 | Formulář: vyplnění kliknutím přímo na straně (Tab na další pole), nebo tabulka polí; přepínače jako jedna otázka s popisky ze strany; krok zpět | ✔ (0.14.0; návrhář formulářů ne) |
-| Opravit text na straně (klávesa E, pravé tlačítko): celý řádek písmem dokumentu, nedotčená slova beze změny | ✔ (0.14.0, D-073; po řádcích, odstavec se znovu nezalomí) |
+| Opravit text na straně (klávesa E, pravé tlačítko): celý odstavec se zalomí znovu, nebo jen řádek; písmem dokumentu, nedotčená slova beze změny, odkazy a zvýraznění jdou se slovy | ✔ (0.14.0, D-073; celý odstavec 0.21.0, D-121, D-131 až D-138; `tests/test_reflow.py`, `test_atop.py`, `test_faces.py`; text ve skenu ne, a když se nové znění nevejde, oprava se odmítne) |
 | Razítka (schváleno, zaplaceno, kopie, vlastní, s datem), kreslení (pero, čára, šipka, obdélník, elipsa) | ✔ (0.14.0) |
 | Vodoznak, čísla stran, záhlaví a pata, ořez a zrušení ořezu | ✔ (0.14.0) |
 | Hledání bez háčků a čárek, přes konec řádku, proložený text, částky s mezerami; kopírování po odstavcích, Ctrl+Shift+C po řádcích | ✔ (0.14.0, D-075) |
