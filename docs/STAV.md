@@ -24,7 +24,9 @@ předávka: `docs/archiv/STAV_do_0.10.md`; verze 0.11 až 0.17: `docs/archiv/STA
   `29814a16b7862dcfa5f9d67fdd7caf34227c94a553a6aef5053987ae7f2fbef4`): označené k začernění nejde ven čitelné žádnou cestou (D-119),
   poškozené PDF, záchrana práce, hledání. 1 377 testů ve Windows (314 s), start 885 ms první, další 576 až 590 ms, zkouška sestavené
   aplikace 22 kroků. Vlákno rešerše ji prošlo nezávisle: 132 příkazů nad dokumentem s neprovedenými značkami, jméno nikde čitelné nebylo.
-- **0.21.2** (`b232907`, běh 51891812973): sestavení ve Windows běží od 03:41 UTC, výsledek je v `ci-results`.
+- **0.21.2** (`b232907`, běh 51891812973): 2026-12-26 03:57 UTC, zip 117 212 630 B, sha256
+  `55fbc64a05030f0add93ba7d6d1b16fee59d97021e059750da6b6b10a53f183e`. Ve Windows 2 005 prošlo, 25 přeskočeno (693 s), zkouška okna 23 kroků,
+  první start 1,12 s, další 0,73 až 0,77 s. Vlákno rešerše ji zkusilo na 378 skutečných PDF bez vážné chyby.
   Opravuje čtyři chyby z 0.21.0 (`3dd7f4c`, 2026-12-26 03:34 UTC, venku asi 20 minut): pád při ukládání začerněného PDF s kresleným písmem,
   pruh z hledání přes kus slova o řádek níž, jiná písmena po opravě textu a „i“ ze spojeného „fi“ ve zkopírovaném textu. 0.21.1 (`eb762be`)
   se nesestavila, nahradila ji hned 0.21.2.

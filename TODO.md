@@ -17,6 +17,11 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
       zahodí jako nepoužitý (platí i v 0.20.0, na veřejných PDF jsem ho nepotkala).
 - [ ] **Vestavěné čtení ze složky s háčkem nebo čárkou v cestě** (`C:\Ondřej\…`): opravené na větvi pro 0.22.0 (`ocr._tess`), zkouška
       `test_reads_from_a_folder_with_czech_letters`. Zbývá ji nechat projít ve Windows; v Linuxu projde vždycky.
+- [ ] Obrázek 1×1 bod roztažený přes stranu (závoj, stín) po začernění zčerná nebo zmizí, i v 0.20.0; nic neuniká. Nevyzkoušený nápad vlákna
+      rešerše: `repack` vrátí původní obrázek, když má všechny body stejné. Soubory `pymupdf_060`, `062`, `133`, `162` v jeho sbírce.
+- [ ] Strana, která se sama dlouho kreslí (`pymupdf_139_test_4435`), se po začernění ukládá 20 s až přes minutu.
+- [ ] Dlouhý text vložený do svislé buňky tabulky přeteče přes její okraj; text delší než řádek pod polem formuláře vede přes hodnotu pole
+      (upozornění program ukáže, `SF424_page2` ze sady pypdf).
 - [ ] Jedno společné čtení písmen strany (`ink`, `faces`, `redact`, `leftover`, `retype`): slitek „ﬁ“ má druhé písmeno bez šířky a každý modul si
       s ním radí sám. Za jednu noc z toho byly tři chyby (0.20.0 až 0.21.2), další přijde s prvním novým modulem.
 - [ ] Oprava textu ve skenu (z přečteného textu; rozpoznání je hotové v `core/onscan.py`, návrh 24 vlákna rešerše).
