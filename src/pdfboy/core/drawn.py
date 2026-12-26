@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pymupdf
 
-from .leading import operators
+from .leading import number, operators
 
 EXTRA = ("OC", "Interpolate", "Intent")
 DEEP = 12                                                          # vnořené obsahy, které se kreslí navzájem, by nikdy neskončily
@@ -14,6 +14,11 @@ DEEP = 12                                                          # vnořené o
 
 def _extra(doc, x: int) -> dict[str, str]:
     return {key: value for key in EXTRA for kind, value in [doc.xref_get_key(x, key)] if kind != "null"}
+
+
+def _matrix(tokens: list[bytes]) -> pymupdf.Matrix:
+    """Matice z šesti čísel; poškozený zápis nechá obrázek, kde je, a začernění nezastaví."""
+    return pymupdf.Matrix(*map(number, tokens)) if len(tokens) == 6 else pymupdf.Matrix(1, 1)
 
 
 def placed(page) -> list[tuple[int, pymupdf.Matrix]]:
@@ -29,15 +34,15 @@ def placed(page) -> list[tuple[int, pymupdf.Matrix]]:
                 saved.append(at)
             elif op == b"Q":
                 at = saved.pop() if saved else at
-            elif op == b"cm" and len(args) == 6:
-                at = pymupdf.Matrix(*(float(data[a:b]) for a, b in args)) * at
+            elif op == b"cm":
+                at = _matrix([data[a:b] for a, b in args]) * at
             elif op == b"Do" and args:
                 name = (owner, data[args[-1][0] + 1:args[-1][1]])
                 if name in pictures:
                     out.append((pictures[name], at))
                 elif name in forms and deep < DEEP:
                     kind, own = doc.xref_get_key(forms[name], "Matrix")
-                    turn = pymupdf.Matrix(*map(float, own.strip("[]").split())) if kind == "array" else pymupdf.Identity
+                    turn = _matrix(own.strip("[]").encode().split() if kind == "array" else [])
                     walk(doc.xref_stream(forms[name]) or b"", forms[name], turn * at, deep + 1)
     walk(page.read_contents(), 0, pymupdf.Matrix(1, 1), 0)
     return out

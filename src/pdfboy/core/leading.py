@@ -78,7 +78,7 @@ def _string(token: bytes) -> bytes:
                        token[1:-1])
 
 
-def _number(token: bytes) -> float:
+def number(token: bytes) -> float:
     try:
         return float(token)
     except ValueError:
@@ -140,8 +140,8 @@ class _Pen:
     def _go(self, x: bytes, y: bytes) -> bytes:
         """Posun z původního začátku řádku."""
         if self.shift:
-            x = _said(_number(x) - self.shift)
-        self._jump(_number(x), _number(y))
+            x = _said(number(x) - self.shift)
+        self._jump(number(x), number(y))
         self.shift, self.pen, self.moved = 0.0, 0.0, True
         return x + b" " + y + b" Td "
 
@@ -167,7 +167,7 @@ class _Pen:
         before, now = self._aim(), self.now
         for p in parts:
             if p[:1] not in b"(<":
-                wide = -_number(p) / 1000 * now["size"]
+                wide = -number(p) / 1000 * now["size"]
             else:
                 got = self.widths(now["font"], _string(p)) if self.widths else None
                 wide = None if got is None else got[0] * now["size"] + got[1] * now["char"] + got[2] * now["word"]
@@ -190,13 +190,13 @@ class _Pen:
             return None
         elif token in self.SETS:
             key, unit = self.SETS[token]
-            now[key] = _number(args[-1]) * unit
+            now[key] = number(args[-1]) * unit
         elif token == b"TL":
             now["leading"] = args[-1]
         elif token == b"Tf" and len(args) > 1:
-            now["font"], now["size"] = args[-2][1:], _number(args[-1])
+            now["font"], now["size"] = args[-2][1:], number(args[-1])
         elif token == b"Tm" and len(args) > 5:
-            self.line = tuple(_number(a) for a in args[-6:])
+            self.line = tuple(number(a) for a in args[-6:])
             self.shift, self.pen, self.moved = 0.0, 0.0, True
         elif token in (b"Td", b"TD") and len(args) > 1:
             leads = now["leading"] = _minus(args[-1]) if token == b"TD" else now["leading"]
@@ -211,7 +211,7 @@ class _Pen:
             return 1, b"", self._go(b"0", _minus(now["leading"])) + self._write(args[-1:]) + args[-1] + b" Tj"
         elif token == b'"' and len(args) > 2:
             word, char, text = args[-3:]
-            now["word"], now["char"] = _number(word), _number(char)
+            now["word"], now["char"] = number(word), number(char)
             return 3, b"", word + b" Tw " + char + b" Tc " + self._go(b"0", _minus(now["leading"])) + self._write([text]) + text + b" Tj"
         return None
 

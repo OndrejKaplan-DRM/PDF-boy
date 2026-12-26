@@ -93,3 +93,17 @@ def test_covered_picture_vanishes_and_the_rest_keep_their_own(tmp_path):
     v.save_as(str(tmp_path / "b.pdf"))
     with pymupdf.open(tmp_path / "b.pdf") as d:
         assert _found(d) == [(box, EXTRA.get(name, {})) for name, box in SPOTS.items() if name != "skrytý"]
+
+
+@pytest.mark.parametrize("broken", [b"1 0 0 1 --5 0 cm", b"1 0 0 1 cm", b"1 0 0 1 0 1.2.3 cm"])
+def test_malformed_numbers_do_not_stop_the_redaction(tmp_path, broken):
+    src, dst = tmp_path / "vadný.pdf", tmp_path / "začerněný.pdf"
+    _sheet(src, nested=True)
+    d = pymupdf.open(src)
+    x = d[0].get_contents()[0]
+    d.update_stream(x, b"q " + broken + b" Q " + d.xref_stream(x))
+    d.save(tmp_path / "vadný2.pdf")
+    d.close()
+    _redacted(tmp_path / "vadný2.pdf", dst)
+    with pymupdf.open(dst) as out:
+        assert len(_found(out)) == len(SPOTS)
