@@ -36,7 +36,7 @@ def model(words: list[dict], k: int) -> dict:
 
 
 @contextmanager
-def _loaded(doc, xref: int):
+def loaded(doc, xref: int):
     """Písmo dokumentu načtené tak, jak ho MuPDF kreslí. None = je poškozené, takže ani na straně nic neukáže."""
     pdf = pymupdf._as_pdf_document(doc)
     o = mu.pdf_new_indirect(pdf, xref, 0)
@@ -149,7 +149,7 @@ class CodeFace:
             for k, t in enumerate(re.findall(NUM, self._value(self.xref, "Widths"))):
                 self.widths[int(first) + k] = float(t)
         if not self.widths:                                        # standardní písma (Helvetica, Times, Courier) je mít nemusí
-            with _loaded(self.doc, self.xref) as font:
+            with loaded(self.doc, self.xref) as font:
                 self.widths = {code: mu.ll_pdf_lookup_hmtx(font, code).w for code in self.codes.values()} if font else {}
         for code, char in self.uni.items():
             if self.widths.get(code) and not self.widths.get(self.codes.get(char)):
@@ -158,7 +158,7 @@ class CodeFace:
     def glyph(self, code: int) -> int:
         """Číslo obrysu, kterým se kód kreslí (0 = žádný)."""
         if code not in self.gids:
-            with _loaded(self.doc, self.xref) as font:
+            with loaded(self.doc, self.xref) as font:
                 self.gids[code] = max(0, mu.ll_pdf_font_cid_to_gid(font, code)) if font else 0
         return self.gids[code]
 
@@ -168,7 +168,7 @@ class CodeFace:
         if code not in self.shapes:
             self.shapes[code] = None
             if gid := self.glyph(code):
-                with _loaded(self.doc, self.xref) as font:
+                with loaded(self.doc, self.xref) as font:
                     r = mu.fz_bound_glyph(mu.FzFont(mu.ll_fz_keep_font(font.font)), gid, mu.FzMatrix(1, 0, 0, 1, 0, 0))
                 if max(r.x1 - r.x0, r.y1 - r.y0) > 0.005:          # prázdný má 0,0000001
                     self.shapes[code] = (r.x0, r.y0, r.x1, r.y1)
@@ -391,7 +391,7 @@ class Faces:
                 self.glyphs.setdefault((int(x), int(y)), []).append((x, y, char, gid))
         self.called: dict[int, str] = {}                           # číslo písma v souboru → jméno, kterým ho hlásí text strany
         for x in dict.fromkeys(f[0] for f in page.parent.get_page_fonts(page.number, full=True)):
-            with _loaded(page.parent, x) as font:                  # bývá zkrácené a u nevloženého písma patří náhradnímu
+            with loaded(page.parent, x) as font:                  # bývá zkrácené a u nevloženého písma patří náhradnímu
                 self.called[x] = plain_name(mu.ll_fz_font_name(font.font)) if font else ""
 
     def own(self, font: str) -> list[CodeFace]:
