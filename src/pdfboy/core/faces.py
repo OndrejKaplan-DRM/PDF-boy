@@ -36,12 +36,16 @@ def model(words: list[dict], k: int) -> dict:
 
 
 @contextmanager
-def loaded(doc, xref: int):
-    """Písmo dokumentu načtené tak, jak ho MuPDF kreslí. None = je poškozené, takže ani na straně nic neukáže."""
+def loaded(doc, xref: int, page=None):
+    """Písmo dokumentu načtené tak, jak ho MuPDF kreslí. None = je poškozené, takže ani na straně nic neukáže. Písmo Type3 bez vlastních
+    prostředků si je půjčuje ze strany (`page`); kdyby je nedostalo od nikoho, MuPDF spadne i s celým programem."""
     pdf = pymupdf._as_pdf_document(doc)
     o = mu.pdf_new_indirect(pdf, xref, 0)
+    around = mu.pdf_resource_stack()
+    around.next = None
+    around.resources = mu.ll_pdf_page_resources(pymupdf._as_pdf_page(page).m_internal) if page is not None else None
     try:
-        font = mu.ll_pdf_load_font(pdf.m_internal, None, o.m_internal)
+        font = mu.ll_pdf_load_font(pdf.m_internal, around, o.m_internal)
     except Exception:
         yield None
         return
@@ -61,7 +65,7 @@ def draws_nothing(page, name: str, gid: int) -> bool:
     """Je obrys číslo gid prázdný ve všech písmech strany, která se takhle jmenují?"""
     seen = False
     for x in dict.fromkeys(f[0] for f in page.parent.get_page_fonts(page.number, full=True)):
-        with loaded(page.parent, x) as font:
+        with loaded(page.parent, x, page) as font:
             if font and plain_name(mu.ll_fz_font_name(font.font)) == plain_name(name):
                 if _outline(font, gid):
                     return False
@@ -407,14 +411,17 @@ class Faces:
                 self.glyphs.setdefault((int(x), int(y)), []).append((x, y, char, gid))
         self.called: dict[int, str] = {}                           # číslo písma v souboru → jméno, kterým ho hlásí text strany
         for x in dict.fromkeys(f[0] for f in page.parent.get_page_fonts(page.number, full=True)):
-            with loaded(page.parent, x) as font:                  # bývá zkrácené a u nevloženého písma patří náhradnímu
+            with loaded(page.parent, x, page) as font:            # bývá zkrácené a u nevloženého písma patří náhradnímu
                 self.called[x] = plain_name(mu.ll_fz_font_name(font.font)) if font else ""
 
     def own(self, font: str) -> list[CodeFace]:
         name = plain_name(font)
         if name not in self.known:
             faces = self.known[name] = []
-            for x in (x for x, called in self.called.items() if called == name):
+            same = [x for x, called in self.called.items() if called == name]
+            if any(self.page.parent.xref_get_key(x, "Subtype")[1] == "/Type3" for x in same):
+                same = []                                          # kreslené písmo čísluje obrysy po svém a vložené by podle něj psalo jiná písmena
+            for x in same:
                 try:
                     face = CodeFace(self.page.parent, x)
                     face.learn(self.read.get(name, {}))
