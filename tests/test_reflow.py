@@ -212,6 +212,72 @@ def test_new_text_is_never_printed_over_another(tmp_path, whole, new, over):
     assert v.load(0).get_pixmap().samples == before and not v.dirty
 
 
+def _banner(path, color):
+    """Nápis na tmavé ploše, která končí uprostřed strany."""
+    d = pymupdf.open()
+    p = d.new_page(width=400, height=200)
+    p.draw_rect(pymupdf.Rect(40, 60, 240, 110), color=None, fill=(0.2, 0.25, 0.3))
+    p.insert_text((50, 90), "Priloha k ucetni zaverce", fontsize=11, color=color)
+    d.save(path)
+    return VDoc.open(str(path))
+
+
+def _shade(v, x0, x1) -> set:
+    pix = v.load(0).get_pixmap(clip=pymupdf.Rect(x0, 75, x1, 95))
+    return {pix.pixel(x, y) for x in range(pix.width) for y in range(pix.height)}
+
+
+@pytest.mark.parametrize("turn", [0, 90, 180, 270])
+def test_white_text_never_leaves_the_dark_box(tmp_path, turn):
+    """Bílý nápis na tmavé ploše: delší znění pokračovalo za plochou bíle na bílém papíru a kus textu nebyl vidět (do 0.20.0)."""
+    v = _banner(tmp_path / "a.pdf", (1, 1, 1))
+    v.rotate([0], turn)
+    before = v.load(0).get_pixmap().samples
+    found = _found(v, "zaverce", whole=False)
+    with pytest.raises(ValueError, match="nebylo celé vidět.*Nic se nezměnilo"):
+        retype.replace_text(v, found, found["text"] + " za rok 2025 a za rok 2026")
+    assert v.load(0).get_pixmap().samples == before
+    found = _found(v, "zaverce", whole=False)
+    res = retype.replace_text(v, found, found["text"] + " za obdobi")
+    assert res["zmena"] and _words(v)[-1][3] == "obdobi" and _words(v)[-1][2] < 242
+
+
+def test_last_letter_out_of_the_box_is_noticed(tmp_path):
+    """Nestačí, že je slovo vidět zčásti: za plochu smí přečnívat nejvýš prázdný okraj posledního písmene."""
+    seen, refused = [], 0
+    for extra in ("m", "mm", "mmm", "mmmm", "mmmmm", "mmmmmm", "mmmmmmm", "mmmmmmmm", "mmmmmmmmm", "mmmmmmmmmm", "mmmmmmmmmmm", "mmmmmmmmmmmm"):
+        v = _banner(tmp_path / f"{extra}.pdf", (1, 1, 1))
+        found = _found(v, "zaverce", whole=False)
+        try:
+            retype.replace_text(v, found, found["text"] + " " + extra)
+            seen.append(_words(v)[-1][2])
+        except ValueError:
+            refused += 1
+    assert len(seen) >= 6 and max(seen) < 243 and refused >= 3
+
+
+def test_dark_text_may_leave_the_box(tmp_path):
+    """Co je vidět, to se neodmítá: tmavé písmo na světlém papíru pokračuje za plochou."""
+    v = _banner(tmp_path / "a.pdf", (1, 0.4, 0))
+    found = _found(v, "zaverce", whole=False)
+    res = retype.replace_text(v, found, found["text"] + " za rok 2025 a za rok 2026")
+    assert "menší" in res["pozn"] and _words(v)[-1][3] == "2026" and _words(v)[-1][2] > 250
+
+
+@pytest.mark.parametrize("extra, says", [("na dva dny", ""), ("spotrebitele", "o 6 % menší")])
+def test_longer_line_stays_in_its_frame(tmp_path, extra, says):
+    """Text v rámečku (buňka tabulky, tiskopis) se napřed stáhne a zmenší, než by přešel přes jeho okraj. Zmenšení se řekne."""
+    d = pymupdf.open()
+    p = d.new_page(width=400, height=200)
+    p.draw_rect(pymupdf.Rect(40, 70, 205, 100))
+    p.insert_text((50, 90), "Smlouva se uzavira na dobu", fontsize=11)
+    d.save(tmp_path / "a.pdf")
+    v = VDoc.open(str(tmp_path / "a.pdf"))
+    found = _found(v, "dobu", whole=False)
+    res = retype.replace_text(v, found, found["text"].replace("na dobu", extra))
+    assert _words(v)[-1][2] <= 205.5 and (says in res["pozn"] if says else not res["pozn"])
+
+
 def test_line_reaching_the_edge_of_the_sheet_can_be_shortened(tmp_path):
     """Text, který sahá až k okraji strany, už tam byl: kratší znění se nesmí odmítnout ani zmenšit."""
     d = pymupdf.open()

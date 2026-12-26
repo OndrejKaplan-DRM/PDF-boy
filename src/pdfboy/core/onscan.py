@@ -90,17 +90,58 @@ def _shown(page, boxes: list) -> list[float]:
     """Jak velká část každého slova zmizí z obrazu, když se ze strany odstraní text. Zkouší se na kopii."""
     from .ocr_common import strip_text
     from .redact import _bare
-    area = _around(boxes)
-    small = min(max(1.0, min(box.width, box.height)) for box in boxes)
-    zoom = min(max(2.0, SHARP / small), (MOST / max(1.0, area.get_area())) ** 0.5)
     with _bare(page) as copy:
-        def look():
-            return copy.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), clip=area, alpha=False)
-        before = look()
+        view = View(copy, boxes, SHARP / min(max(1.0, min(box.width, box.height)) for box in boxes))
         strip_text(copy)
-        after = look()
-    old, new = before.samples, after.samples
-    return [_changed(old, new, before, (box * zoom).irect) for box in boxes]
+        return view.changed(copy)
+
+
+class View:
+    """Obraz strany (bez poznámek) kolem `boxes`, se kterým se strana porovná po změně."""
+
+    def __init__(self, page, boxes: list, zoom: float = 2.0):
+        self.boxes = [(box * page.rotation_matrix).normalize() for box in boxes]
+        self.area = _around(self.boxes)
+        self.zoom = min(max(2.0, zoom), (MOST / max(1.0, self.area.get_area())) ** 0.5)
+        self.old = self._look(page)
+
+    def _look(self, page) -> pymupdf.Pixmap:
+        return page.get_pixmap(matrix=pymupdf.Matrix(self.zoom, self.zoom), clip=self.area, alpha=False, annots=False)
+
+    def changed(self, page) -> list[float]:
+        """Jak velká část každého místa teď vypadá jinak."""
+        old, new = self.old.samples, self._look(page).samples
+        return [_changed(old, new, self.old, (box * self.zoom).irect) for box in self.boxes]
+
+
+class Backdrop:
+    """Hlídá, že je nově napsaný text celý vidět. `put` = [(směr, bod na účaří, šířka, velikost, barva)]. Založí se před zápisem."""
+
+    def __init__(self, page, put: list[tuple]):
+        self.view, self.words = None, []
+        slices = []
+        for d, at, wide, size, _color in put:                      # po čtvrtinách výšky písma, ať se pozná i jediné neviditelné písmeno
+            n = max(1, round(4 * wide / size))
+            self.words.append(n)
+            for k in range(n):
+                ends = [(at[0] + d[0] * x - d[1] * y, at[1] + d[1] * x + d[0] * y)
+                        for x in (k * wide / n, (k + 1) * wide / n) for y in (-0.8 * size, 0.25 * size)]
+                xs, ys = zip(*ends)
+                slices.append(pymupdf.Rect(min(xs), min(ys), max(xs), max(ys)))
+        light = any(0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] > 0.55 for *_place, c in put)
+        if slices and (light or max(_painted_over(page, slices)) >= 0):
+            self.view = View(page, slices)                         # tmavé písmo na holém papíru vidět je, obyčejná strana se kreslit nemusí
+
+    def shows(self, page) -> bool:
+        """Je po zápisu vidět všechno? Dva neviditelné kousky vedle sebe jsou písmeno; jeden bývá mezera u úzkého znaku."""
+        if self.view is None:
+            return True
+        seen, k = [part > 0 for part in self.view.changed(page)], 0
+        for n in self.words:
+            mine, k = seen[k:k + n], k + n
+            if not any(mine) or any(not a and not b for a, b in zip(mine, mine[1:])):
+                return False
+        return True
 
 
 def _changed(old: bytes, new: bytes, pix, spot) -> float:

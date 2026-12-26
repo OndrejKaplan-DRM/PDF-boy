@@ -261,9 +261,13 @@ def replace_text(vdoc, found: dict, new: str) -> dict:
             _fits(jobs, every, sheet)
             leading.mend(page)
             _remove(page, [(d, w) for d, gone, _put, _track in jobs for w in gone])
+            behind = onscan.Backdrop(page, [(d, at, run.length(size), size, color) for d, _gone, put, _track in jobs for run, at, size, color in put])
             for d, _gone, put, _track in jobs:
                 for run, at, size, color in put:
                     run.put(page, at, size, color, d)
+            if not behind.shows(page):
+                raise ValueError("Nové znění by nebylo celé vidět: sahá za barevnou plochu, na které text stojí, a splynulo by s pozadím. "
+                                 "Nic se nezměnilo. Zkrať ho, nebo jeho část připiš jinam psacím strojem (T).")
             atop.follow(page, [track for _d, _gone, _put, track in jobs if track], notes)
     return {"pozn": " ".join(dict.fromkeys(notes)), "zmena": ed.result is not None}
 
@@ -448,6 +452,11 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
         if w.x0 >= end - 0.5 and w.y0 < mid < w.y1:
             right = max(min(right, w.x0 - 0.2 * height), end)
     total = width + sum(space)
+    if start + total > end:                                        # řádek roste: nejdřív se zkusí vejít do rámečku nebo plochy, kde stojí
+        whole = (sheet * level).normalize().width
+        frames = [b.x1 for b in reflow.drawn(faces.page, level) if b.x0 <= old[0]["x0"] and end <= b.x1 and b.y0 < mid < b.y1
+                  and b.height > 0.7 * height and b.width < 0.95 * whole]
+        right = max(min([right, *(x - 0.2 * height for x in frames)]), end)
     k = 1.0
     if space and sum(space) > 0:
         if abs(start + total - end) < 0.04 * (end - old[0]["x0"]):  # skoro stejně dlouhý: pravý okraj nechat, kde byl
@@ -459,6 +468,8 @@ def _layout(ln: dict, fresh: list[str], faces: Faces, others: list, sheet, notes
     total = width + sum(space)
     if start + total > right:
         k = max(0.85, (right - start) / total) if right > start else 0.85
+        if k < 0.985:                                              # méně než procento a půl nikdo nepozná
+            notes.append(f"Aby se řádek vešel, je písmo od opraveného místa dál o {round(100 - 100 * k)} % menší.")
     put, gone, x = [], [w for w in old[same:] if not any(p[0] is w for p in parts)], start
     for n, (word, near, run, wide, of) in enumerate(parts[same:]):
         if n:
