@@ -5,7 +5,7 @@ import struct
 import pymupdf
 import pytest
 
-from pdfboy.core import annots, faces, retype
+from pdfboy.core import annots, faces, redact, retype
 from pdfboy.core.vdoc import VDoc
 
 FONT = pymupdf.Font("cjk")                                         # TrueType z PyMuPDF, má i českou abecedu
@@ -320,3 +320,26 @@ def test_page_stays_text_when_the_bar_meets_a_blank(tmp_path, empty):
         text = out[0].get_text()
         assert "Pihovata" not in text
         assert ("Smlouva" in text and "trva" in text and 20 * "p" in text and not out[0].get_images()) == empty
+
+
+@pytest.mark.parametrize("both", ["fi", "\ufb01"])
+@pytest.mark.parametrize("word", ["ﬁnance", "ﬁialka"])
+def test_page_stays_text_when_the_bar_starts_behind_a_ligature(tmp_path, both, word):
+    """„ﬁ“ je v souboru jeden znak. Čtení strany z něj udělá dvě písmena a druhé postaví až na začátek dalšího, tedy pod pruh. Do 0.20.0 se
+    kvůli tomu celá strana převedla na obrázek. Skutečné i hned za slitkem se ale přehlédnout nesmí."""
+    codes = {c: 40 + k for k, c in enumerate([*_abc("Nase finance fialka stoji"), "ﬁ"])}
+    said = {code: both if c == "ﬁ" else c for c, code in codes.items()}
+    d = pymupdf.open()
+    _sheet(d, {"F0": _composite(d, codes, said)}, _typed(f"Nase {word} stoji", codes))
+    v = _open(d, tmp_path)
+    page = v.load(0)
+    behind = next(at[0] for sp in page.get_texttrace() for code, gid, at, _box in sp["chars"] if chr(code) == word[1] and gid > 0 and at[0] > 60)
+    bar = pymupdf.Rect(behind - 0.5, 68, behind + 60, 84)
+    with redact._bare(page) as copy:
+        found = "".join(ch["c"] for ch in redact._legible(copy, [ch for _core, ch in redact.covered(copy, [bar])]))
+    assert found.startswith(word[1:]) or word[1] == "i" and found.startswith("i" + word[1:])
+    annots.redact_mark(v, 0, [bar])
+    v.save_as(str(tmp_path / "cerne.pdf"))
+    with pymupdf.open(tmp_path / "cerne.pdf") as out:
+        text = "".join(out[0].get_text().split())
+        assert text.startswith(("Nasefi", "Nase\ufb01")) and word[1:] not in text and not out[0].get_images()

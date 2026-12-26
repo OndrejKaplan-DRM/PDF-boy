@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections import defaultdict
 from contextlib import contextmanager
 
 import pymupdf
@@ -112,13 +113,45 @@ def _spot(core, box, bars):
     return pymupdf.Rect(x - a, y - b, x + a, y + b)
 
 
+def _spelled(copy, trace) -> set[tuple]:
+    """Písmena, která na straně nejsou, jen je při čtení dopsal rozpis slitku: ﬁ je v souboru jeden znak, čtení z něj udělá f se
+    šířkou celého slitku a i postaví až za něj, na začátek dalšího písmene. O slitku rozhoduje jeho první písmeno."""
+    real, more = set(), defaultdict(str)                     # skutečná písmena; místo slitku → písmena, která za ním přibudou
+    for span in trace:
+        for code, gid, (x, y), _box in span["chars"]:
+            at = round(x, 1), round(y, 1)
+            if gid < 0:                                      # písmo samo říká, že znak znamená víc písmen
+                more[at] += chr(code)
+            else:
+                real.add((chr(code), *at))
+                more[at] += faces.LIGATURES.get(chr(code), "")[1:]
+    out = set()
+    for line in ink.lines(copy):
+        rest = ""
+        for ch in (c for span in line["spans"] for c in span["chars"]):
+            at = round(ch["origin"][0], 1), round(ch["origin"][1], 1)
+            if rest.startswith(ch["c"]):
+                rest = rest[1:]
+                if (ch["c"], *at) not in real:
+                    out.add((ch["c"], ch["origin"]))
+            else:
+                rest = more.get(at, "")
+    return out
+
+
 def _legible(copy, letters) -> list:
-    """Písmena, ze kterých jde něco vyčíst: bez mezer (MuPDF si je i domýšlí; ta bez šířky ale bývá háček) a bez neznámých znaků,
-    které v písmu nemají šířku ani obrys. To bývá mezera ořezaná z vloženého písma; MuPDF ji smazat neumí, ale nic neukazuje."""
+    """Písmena, ze kterých jde něco vyčíst: bez mezer (MuPDF si je i domýšlí; ta bez šířky ale bývá háček), bez písmen dopsaných
+    rozpisem slitku a bez neznámých znaků, které v písmu nemají šířku ani obrys. To bývá mezera ořezaná z vloženého písma; MuPDF
+    ji smazat neumí, ale nic neukazuje."""
     letters = [ch for ch in letters if ch["c"] not in " \u00a0" or pymupdf.Rect(ch["bbox"]).is_empty]
+    if not letters:
+        return letters
+    trace = copy.get_texttrace()
+    spelled = _spelled(copy, trace)
+    letters = [ch for ch in letters if (ch["c"], ch["origin"]) not in spelled]
     if not any(ch["c"] == UNKNOWN for ch in letters):
         return letters
-    flat = {(span["font"], gid, at) for span in copy.get_texttrace() if span["type"] != 3      # 3 = neviditelné písmo, to nekreslí nikdy
+    flat = {(span["font"], gid, at) for span in trace if span["type"] != 3                     # 3 = neviditelné písmo, to nekreslí nikdy
             for code, gid, at, box in span["chars"] if code == ord(UNKNOWN) and pymupdf.Rect(box).is_empty}
     blank = {(font, gid): faces.draws_nothing(copy, font, gid) for font, gid in {f[:2] for f in flat}}
 

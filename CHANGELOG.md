@@ -29,8 +29,8 @@ leží šikmo a s dlouhým pruhem mizel i proužek textu nad ním a pod ním. Ba
 mizí jen to, co pruh zakrývá, a velikost zůstane. Papír těsně kolem pruhu se vyhladí, aby na něm nezůstal slabý otisk začerněných písmen.
 
 **Začernění v těsném řádkování nebere písmena sousedního řádku.** Co pruh zakrývá, poznává program podle skutečného tvaru písmen. Pruh
-z hledání a z výběru textu se navíc zúží, když by sahal přes vedlejší řádek; na skenu zůstává vysoký jako řádek. Strana s neviditelným
-prázdným znakem se už kvůli němu nepřevede celá na obrázek.
+z hledání a z výběru textu se navíc zúží, když by sahal přes vedlejší řádek; na skenu zůstává vysoký jako řádek. Strana se už celá
+nepřevede na obrázek jen proto, že u pruhu stojí neviditelný prázdný znak nebo spojené „fi“.
 
 **Skrytý obrázek zůstane skrytý.** Obrázek z vypnuté vrstvy se po začernění přes něj a po „Zmenšit velikost“ objevil na straně.
 **Koho se to týká:** všech starších verzí a jen dokumentů s vrstvami (výkresy, mapy). Pozná se to na první pohled.
@@ -38,7 +38,7 @@ prázdným znakem se už kvůli němu nepřevede celá na obrázek.
 **Odkazy a záložky vedou i po změně velikosti strany na totéž místo.** Po „Sjednotit velikost stran“ skočil odkaz do jiné výšky strany
 a po ořezu totéž udělala záložka. **Koho se to týká:** verzí 0.16.0 až 0.20.0; stačí stránky sjednotit znovu z originálu.
 
-**Zkoušky.** Na 115 stranách veřejných PDF začernění jednoho slova čtyřmi způsoby a 297 oprav textu; po každé úpravě se porovnalo
+**Zkoušky.** Na 115 stranách veřejných PDF začernění jednoho slova čtyřmi způsoby a 394 oprav textu; po každé úpravě se porovnalo
 každé písmeno i obraz celé strany. Návrhy a zkoušky pro skeny a cíle odkazů připravilo vlákno rešerše.
 
 ## 0.20.0 – 2026-12-26 (začernění na velkých výkresech, kopírování podpisu a razítka, začerněná schránka)

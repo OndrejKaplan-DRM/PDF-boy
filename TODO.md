@@ -9,6 +9,8 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
 - [x] Paměť podpisů a razítek s průhledným papírem (0.14.1, D-080), i vyfocené mobilem (0.14.2). Zbývá: parafa na všechny strany naráz.
 - [ ] Přidat záložky z nadpisů dokumentu najednou. Úprava záložek (D-104) a odkazů (D-106) je hotová na větvi (0.17.0).
 - [x] Oprava textu přes celý odstavec s novým zalomením (0.21.0, D-121).
+- [ ] Prodloužený řádek ať se zastaví u svislé linky a u okraje rámečku. Dnes ho hlídá jen jiný text a barevná plocha, takže v orámované
+      tabulce nebo ve formuláři přejede přes čáru (nic se neztratí, je to vidět a jde to vrátit; 0.22.0 spolu s `core/shift.py`).
 - [ ] Odstavec, který po opravě naroste, ať posune text pod sebou (`core/shift.py`, 0.22.0). Dnes se oprava odmítne, když pod odstavcem
       není volný řádek: při hromadné zkoušce na veřejných PDF u 33 až 43 % oprav odstavce.
 - [ ] Oprava textu ve skenu (z přečteného textu; rozpoznání je hotové v `core/onscan.py`, návrh 24 vlákna rešerše).
