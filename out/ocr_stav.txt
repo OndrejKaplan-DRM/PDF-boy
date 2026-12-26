@@ -1,0 +1,1 @@
+{"ocrboy": {"nalezen": false}, "jazyky": ["ces", "eng"], "motory": ["tess"], "vychozi": "ces+eng", "windows": ["en-US"]}

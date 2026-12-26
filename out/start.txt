@@ -1,0 +1,6 @@
+start 1 (proces → první strana → konec): 1123 ms
+start 2 (proces → první strana → konec): 742 ms
+start 3 (proces → první strana → konec): 728 ms
+start 4 (proces → první strana → konec): 772 ms
+první start po sestavení 1123 ms: v rozpočtu 2000 ms
+teplý start (nejdelší z dalších) 772 ms: v rozpočtu 1000 ms

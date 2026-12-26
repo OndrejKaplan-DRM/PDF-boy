@@ -1,0 +1,138 @@
+{
+ "ok": true,
+ "steps": [
+  {
+   "name": "otevření a vykreslení",
+   "ok": true,
+   "note": "dlaždic: 2"
+  },
+  {
+   "name": "hledání",
+   "ok": true,
+   "note": "(5, 0)"
+  },
+  {
+   "name": "organizér",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "uložení kopie",
+   "ok": true,
+   "note": "['003', '005', '006', '007', '008', '001', '002']"
+  },
+  {
+   "name": "originál beze změny",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "zmenšení",
+   "ok": true,
+   "note": "(709850, 22597)"
+  },
+  {
+   "name": "tisková cesta (do PDF)",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "info okno",
+   "ok": true,
+   "note": "[('Formát', 'PDF 1.7'), ('Počet stran', '7')]"
+  },
+  {
+   "name": "sada Boy: nastroj.json vedle programu",
+   "ok": true,
+   "note": "D:\\a\\PDF-boy\\PDF-boy\\dist\\PDFboy\\nastroj.json"
+  },
+  {
+   "name": "sada Boy: nabídka „Otevřít v…“",
+   "ok": true,
+   "note": "sourozenci: []; položky: ['(vedle PDF-boy není žádný další nástroj sady Boy)', 'Kde se nástroje hledají…']"
+  },
+  {
+   "name": "„Odeslat do“: zástupci vzniknou, vedou sem a jdou odebrat",
+   "ok": true,
+   "note": "['PDF-boy – sloučit do jednoho PDF.lnk', 'PDF-boy – otevřít.lnk']; cíl D:\\a\\PDF-boy\\PDF-boy\\dist\\PDFboy\\PDFboy.exe; skutečná složka: nejsou"
+  },
+  {
+   "name": "cizí program se spustí bez knihoven PDF-boye",
+   "ok": true,
+   "note": "proměnných 153, s naší složkou []; složka knihoven 'D:\\\\a\\\\PDF-boy\\\\PDF-boy\\\\dist\\\\PDFboy\\\\_internal', pro cizí program ''"
+  },
+  {
+   "name": "OCR na pozadí (sken → prohledávatelná kopie)",
+   "ok": true,
+   "note": "10.8 s; motory ['tess']; semafor ['zelená']; 'Zkouška čtení\\nPříliš žluťoučký kůň úpěl ďábelské ódy. Příliš'"
+  },
+  {
+   "name": "převod do Wordu třikrát po sobě (okno se otevře pokaždé, kontrola, Word se značkami)",
+   "ok": true,
+   "note": "1: oken 1, 1.4 s; 2: oken 1, 6.6 s, značky {'nejiste': 1, 'potvrzeno': 0, 'opraveno': 0} → {'nejiste': 0, 'potvrzeno': 1, 'opraveno': 0}, Word sken (převod).docx; 3: oken 1, 0.8 s"
+  },
+  {
+   "name": "Přečíst sken jedním příkazem dvakrát po sobě (pracovní kopie se otevře, samo se nic neuloží)",
+   "ok": true,
+   "note": "1: 5.9 s, kopie bez PDF, ke kontrole 1; 2: 6.3 s, kopie bez PDF, ke kontrole 1"
+  },
+  {
+   "name": "strany do jiného dokumentu přes schránku (Ctrl+C a Ctrl+V, dvakrát)",
+   "ok": true,
+   "note": "['001', '004', '002', '003', '002', '003']; schránka systému nese značku"
+  },
+  {
+   "name": "soubory přetažené do okna → Sloučit do jednoho (pořadí podle jména)",
+   "ok": true,
+   "note": "['001', '002', '003', '004', '001', '002', '003']"
+  },
+  {
+   "name": "Průzkumník: náhledy PDF ze složky, po zavření znovu",
+   "ok": true,
+   "note": "[[('ok', 2), ('ok', 3), 0.38], [('ok', 2), ('ok', 3), 0.37]]"
+  },
+  {
+   "name": "Průzkumník: sloučit označené",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "dva dokumenty vedle sebe: chybějící strana se najde a posun jde podle textu, dvakrát po sobě",
+   "ok": true,
+   "note": "[(1, ['vypuštěno'], 6, 5), (1, ['vypuštěno'], 6, 5)]"
+  },
+  {
+   "name": "okno na půl obrazovky: jde zúžit na 768 bodů i s hledáním a panelem, hledání zůstane na liště",
+   "ok": true,
+   "note": "[('čtení', 768, True), ('hledání', 768, True), ('boční panel', 768, True)]"
+  },
+  {
+   "name": "dokument do vlastního okna a zpátky, dvakrát po sobě, i s neuloženou úpravou",
+   "ok": true,
+   "note": "[(True, True, True, 3), (True, True, True, 3), (True, True, True, 2), (True, True, True, 2), (True, True, True, 1)]; okno vidět za [188, 138, 137] ms"
+  },
+  {
+   "name": "nastavení ve vlastní složce",
+   "ok": true,
+   "note": "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\config"
+  }
+ ],
+ "errors": [],
+ "times_ms": {
+  "okno": 983,
+  "prvni_strana": 121,
+  "tri_skoky": 48
+ },
+ "env": {
+  "python": "3.12.10",
+  "platform": "Windows-2025Server-10.0.26100-SP0",
+  "frozen": true,
+  "pymupdf": "1.28.2",
+  "mupdf": "1.28.2",
+  "dpr": 1.0,
+  "style": "",
+  "font": "Segoe UI 9",
+  "platform_plugin": "windows",
+  "config": "D:\\a\\PDF-boy\\PDF-boy\\out\\selftest\\config"
+ }
+}
