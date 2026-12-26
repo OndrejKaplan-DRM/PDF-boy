@@ -146,3 +146,10 @@ Co by pomohlo na straně OCR-boy:
 2. **Buňka přes celou tabulku:** u jedné tabulky bez linek má jedna buňka posledního řádku obal celé tabulky, hranice řádků pak nerostou.
 3. **Dvě tabulky přes sebe:** na jedné straně se obaly dvou tabulek překrývají a část slov patří do obou.
 4. U skenu nakřivo by místo obalu rovnoběžného se stranou stačil čtyřúhelník buňky (nebo úhel strany ve smlouvě).
+
+## 2026-12-26 – OCR-boy 0.13.0 (`026086a`)
+
+Smlouva zůstává 1. Pole `jistota` je nově skutečný odhad, že je slovo přečtené správně (ke kontrole jde slovo pod 0,90). PDF-boy ho nečte:
+řídí se jen polem `stav` a semafor strany bere hotový, proto se u nás nic neměnilo. PDF-boy 0.21.2 s OCR-boyem 0.13.0 ze zdrojáků prošel
+všemi 23 zkouškami `tests/test_ocrboy_real.py` (Linux; sestavený zip ve Windows s ním ještě nikdo nezkusil).
+Nevyužité zůstává pole `navrhy` (od 0.12.0), viz `TODO.md`.

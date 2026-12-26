@@ -13,6 +13,7 @@ Seřazeno podle přínosu pro Ondřeje. Stav funkcí: `docs/FUNKCE.md`.
       tabulce nebo ve formuláři přejede přes čáru (nic se neztratí, je to vidět a jde to vrátit; 0.22.0 spolu s `core/shift.py`).
 - [ ] Odstavec, který po opravě naroste, ať posune text pod sebou (`core/shift.py`, 0.22.0). Dnes se oprava odmítne, když pod odstavcem
       není volný řádek: při hromadné zkoušce na veřejných PDF u 33 až 43 % oprav odstavce.
+- [ ] Návrhy ze smlouvy OCR-boye (`radky[].slova[].navrhy`, od 0.12.0) nabídnout v pruhu kontroly pracovní kopie; dnes je zahazujeme.
 - [ ] Kreslené písmo (Type3), jehož písmena jsou obrázek půjčený ze strany: po začernění ta písmena ze strany zmizí, protože MuPDF obrázek
       zahodí jako nepoužitý (platí i v 0.20.0, na veřejných PDF jsem ho nepotkala).
 - [ ] **Vestavěné čtení ze složky s háčkem nebo čárkou v cestě** (`C:\Ondřej\…`): opravené na větvi pro 0.22.0 (`ocr._tess`), zkouška
