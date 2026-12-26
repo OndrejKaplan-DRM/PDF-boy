@@ -209,6 +209,10 @@ def floor(page, par: Paragraph, rows: list[dict]) -> float:
     return out
 
 
+def count(n: int) -> str:
+    return f"{n} {'řádek' if n == 1 else 'řádky' if n < 5 else 'řádků'}"
+
+
 def heirs(a0: int, a1: int, count: int, k: int) -> tuple[int, int]:
     """Kterých původních slov (od, do) je k-té z `count` nových, když nahrazují slova a0 až a1. Slovo přidané navíc nemá žádné."""
     have = a1 - a0
@@ -270,16 +274,29 @@ class Paragraph:
         return "".join(c.text[:-1] for c in unit[:-1]) + unit[-1].text
 
     # ---------- nové zalomení ----------
-    def repair(self, segments: list[str], faces, sheet: pymupdf.Rect, floor: float, notes: list) -> tuple[list[dict], list[tuple], Track | None]:
-        """Rozvrhne odstavec s novým textem (`segments`: víc než jeden = uživatel přidal konec řádku). `floor` je nejbližší věc pod
-        odstavcem. Vrací (slova ke smazání, [(slovo k zápisu, bod, velikost, barva)], kde slova stála a kde budou)."""
+    def _changed(self, segments: list[str]) -> tuple[list[Item], int, int]:
+        """(nový text po slovech, kolik slov na začátku a kolik na konci se nezměnilo)."""
         items = self._items(segments)
         same = next((k for k, (i, u) in enumerate(zip(items, self.units)) if i.unit is not u or i.end and i is not items[-1]), min(len(items), len(self.units)))
-        if same == len(items) == len(self.units):
-            return [], [], None
         tail = 0
         while tail < min(len(items), len(self.units)) and items[-1 - tail].unit is self.units[-1 - tail] and (not tail or not items[-1 - tail].end):
             tail += 1
+        return items, same, tail
+
+    def grows(self, segments: list[str], faces) -> int:
+        """O kolik řádků bude odstavec delší, když se nestáhnou mezery ani nezmenší písmo."""
+        items, same, tail = self._changed(segments)
+        if same == len(items) == len(self.units):
+            return 0
+        first = self._first_row(same)
+        return first + len(self._wrap(items, first, len(items) - tail, 1.0, 1.0, faces)) - len(self.rows)
+
+    def repair(self, segments: list[str], faces, sheet: pymupdf.Rect, floor: float, notes: list) -> tuple[list[dict], list[tuple], Track | None]:
+        """Rozvrhne odstavec s novým textem (`segments`: víc než jeden = uživatel přidal konec řádku). `floor` je nejbližší věc pod
+        odstavcem. Vrací (slova ke smazání, [(slovo k zápisu, bod, velikost, barva)], kde slova stála a kde budou)."""
+        items, same, tail = self._changed(segments)
+        if same == len(items) == len(self.units):
+            return [], [], None
         free = max(0, int((floor - self.rows[-1].foot()) / self.step + 0.15))
         plans = []
         for tight, k in SQUEEZE:
@@ -291,7 +308,7 @@ class Paragraph:
         else:
             first, lines, k = plans[0]
             over = first + len(lines) - len(self.rows) - free
-            notes.append(f"Odstavec je o {over} {'řádek' if over == 1 else 'řádky' if over < 5 else 'řádků'} delší, než kolik je pod ním místa, a zasahuje do toho, co je pod ním.")      # čára nebo obrázek; přes text nesmí (retype._fits)
+            notes.append(f"Odstavec je o {count(over)} delší, než kolik je pod ním místa, a zasahuje do toho, co je pod ním.")      # čára nebo obrázek; přes text nesmí (retype._fits)
         if k != 1:
             notes.append(f"Pod odstavcem není volné místo, písmo odstavce je proto o {round(100 - 100 * k)} % menší.")
         if self.rows[-1].foot() + (first + len(lines) - len(self.rows)) * self.step > sheet.y1:

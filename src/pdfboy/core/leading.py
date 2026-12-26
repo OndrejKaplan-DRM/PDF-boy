@@ -85,7 +85,7 @@ def number(token: bytes) -> float:
         return 0.0
 
 
-def _said(v: float) -> bytes:
+def said(v: float) -> bytes:
     return f"{v:.7f}".rstrip("0").rstrip(".").encode()
 
 
@@ -140,7 +140,7 @@ class _Pen:
     def _go(self, x: bytes, y: bytes) -> bytes:
         """Posun z původního začátku řádku."""
         if self.shift:
-            x = _said(number(x) - self.shift)
+            x = said(number(x) - self.shift)
         self._jump(number(x), number(y))
         self.shift, self.pen, self.moved = 0.0, 0.0, True
         return x + b" " + y + b" Td "
@@ -160,7 +160,7 @@ class _Pen:
             return b""
         self._jump(step, 0)
         self.shift, self.pen = self.shift + step, 0.0
-        return _said(step) + b" 0 Td "
+        return said(step) + b" 0 Td "
 
     def _write(self, parts: list[bytes]) -> bytes:
         """Text (kousky textu a čísla mezi nimi) posune pero. Vrací, co napsat před něj."""

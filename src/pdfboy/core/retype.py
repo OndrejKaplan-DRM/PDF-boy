@@ -10,7 +10,7 @@ from statistics import median
 
 import pymupdf
 
-from . import atop, catalog, leading, onscan, owners, reflow, snap
+from . import atop, catalog, leading, onscan, owners, reflow, shift, snap
 from .dropped import SPOKEN
 from .faces import Faces, model
 
@@ -134,7 +134,7 @@ def text_at(vdoc, row: int, rects: list, whole: bool = False) -> dict | None:
         for word in words:
             for box, back in word:
                 area |= (box * back).normalize()
-    return {"row": row, "blocks": parts, "text": "\n".join(p["text"] if isinstance(p, dict) else p.text for p in parts),
+    return {"row": row, "blocks": parts, "text": "\n".join(map(_said, parts)),
             "at": _where(letters, rects), "area": area, "whole": any(not isinstance(p, dict) for p in parts)}
 
 
@@ -247,9 +247,12 @@ def replace_text(vdoc, found: dict, new: str) -> dict:
             faces = Faces(page)
             others = [pymupdf.Rect(w[:4]) for w in page.get_text("words")]
             sheet = (page.rect * page.derotation_matrix).normalize()
-            jobs, every = [], lines(page)
+            jobs, every, lower = [], lines(page), None
             if any(isinstance(b, reflow.Paragraph) for b in old):
-                for b, texts in zip(old, reflow.share([b["text"] if isinstance(b, dict) else b.text for b in old], fresh)):
+                parts = list(zip(old, reflow.share([_said(b) for b in old], fresh)))
+                if lower := _room(page, [p for p in parts if p[1] != [_said(p[0])]], faces, every, notes):
+                    every = lines(page)
+                for b, texts in parts:
                     if isinstance(b, dict):
                         jobs += _line_jobs([b], texts or [""], faces, others, sheet, notes)
                     else:
@@ -269,8 +272,29 @@ def replace_text(vdoc, found: dict, new: str) -> dict:
             if not behind.shows(page):
                 raise ValueError("Nové znění by nebylo celé vidět: sahá za barevnou plochu, na které text stojí, a splynulo by s pozadím. "
                                  "Nic se nezměnilo. Zkrať ho, nebo jeho část připiš jinam psacím strojem (T).")
-            atop.follow(page, [track for _d, _gone, _put, track in jobs if track], notes)
+            atop.follow(page, [track for *_job, track in [*jobs, (lower,)] if track], notes)
     return {"pozn": " ".join(dict.fromkeys(notes)), "zmena": ed.result is not None}
+
+
+def _said(block) -> str:
+    return block["text"] if isinstance(block, dict) else block.text
+
+
+def _room(page, changed: list[tuple], faces: Faces, every: list[dict], notes: list) -> atop.Track | None:
+    """Odstavec, který opravou naroste, si udělá místo: co leží pod ním, se posune níž, jako to dělá Word. Volné místo pod odstavcem se
+    využije až na poslední řádek, ať se nepřilepí k dalšímu. None = nic se neposunulo."""
+    if len(changed) != 1 or isinstance(changed[0][0], dict):
+        return None
+    par, texts = changed[0]
+    more = par.grows(texts, faces)
+    need = more * par.step - max(0.0, reflow.floor(page, par, every) - par.rows[-1].foot() - par.step)
+    if more <= 0 or need < 1:
+        return None
+    leading.mend(page)
+    lower = shift.make_room(page, par, need, every)
+    if lower:
+        notes.append("Text pod odstavcem se posunul níž.")
+    return lower
 
 
 def _fits(jobs: list[tuple], every: list[dict], sheet) -> None:
