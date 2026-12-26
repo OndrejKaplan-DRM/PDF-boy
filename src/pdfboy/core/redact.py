@@ -11,16 +11,18 @@ písmeno, žádná celá kresba, pole ani poznámka. Co po částech odstranit n
 jejím obrazem; když nepomůže ani to, soubor se neuloží (D-091)."""
 from __future__ import annotations
 
+import math
 import re
 from contextlib import contextmanager
 
 import pymupdf
 
-from . import catalog, comments, cut, leading, paper, unseen
+from . import catalog, comments, cut, leading, paper, repack, unseen
 from .dropped import SPOKEN
 
 COVER = 0.15        # písmeno se odstraní, když pruh zakrývá aspoň tuhle část jeho viditelné plochy
 UNKNOWN = "\ufffd"  # znak, ke kterému písmo nemá převod na text
+SPARE = 0.5         # o kolik bodů smí začernění pootočeného obrázku přesáhnout pruh
 CORNERS = 4         # kolik konců čar a rohů obdélníků smí pod pruhem být, aby šlo jen o rámeček nebo linku
 
 
@@ -314,19 +316,39 @@ def _tidy(page) -> None:
     page.clean_contents()
 
 
+def _slices(page, bars) -> list:
+    """Pruhy rozřezané na kousky, když vedou přes pootočený obrázek (sken, který Acrobat narovnal); [] = žádný takový není. MuPDF maže
+    z obrázku celý obdélník opsaný kolem plošky, pod dlouhým pruhem by tak zmizel i kus sousedních řádků (D-139)."""
+    out = []
+    turned = [(pymupdf.Rect(im["bbox"]), pymupdf.Matrix(im["transform"])) for im in page.get_image_info()]
+    leans = [(box, max(min(abs(x), abs(y)) / (math.hypot(x, y) or 1) for x, y in ((m.a, m.b), (m.c, m.d)))) for box, m in turned]
+    for r in map(pymupdf.Rect, bars):
+        lean = max((k for box, k in leans if box.intersects(r)), default=0)
+        n = [max(1.0, side * lean / SPARE) for side in (r.width, r.height)]
+        less = max(1.0, math.sqrt(n[0] * n[1] / 900))            # hodně pootočené fotce stačí hrubší kousky
+        nx, ny = (math.ceil(k / less) for k in n)
+        w, h = r.width / nx, r.height / ny
+        out += [pymupdf.Rect(r.x0 + i * w, r.y0 + j * h, r.x0 + (i + 1) * w, r.y0 + (j + 1) * h) for i in range(nx) for j in range(ny)]
+    return out if len(out) > len(bars) else []
+
+
 def _clear_drawings(page, bars, paths) -> None:
     """Obraz a kresba pod celým pruhem. Kde pruh protíná tvar, ze kterého by šlo něco vyčíst, mizí každá kresba, které se dotkne."""
     secret = [r for r in bars if _hides(paths, r)]
     plain = [r for r in bars if r not in secret]
     strokes = _strokes(paths, plain)
+    pixels = pymupdf.PDF_REDACT_IMAGE_PIXELS
+    if slices := _slices(page, bars):
+        _sweep(page, slices, images=pixels, text=pymupdf.PDF_REDACT_TEXT_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE)
+        pixels = pymupdf.PDF_REDACT_IMAGE_NONE
     if plain:
-        _sweep(page, plain, images=pymupdf.PDF_REDACT_IMAGE_PIXELS, text=pymupdf.PDF_REDACT_TEXT_NONE,
+        _sweep(page, plain, images=pixels, text=pymupdf.PDF_REDACT_TEXT_NONE,
                graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED)
     if secret:
         shapes, look, touch = cut.drawings(page), cut.look(page, bars), secret
         for _turn in range(2):                               # podruhé jen kvůli vnitřkům rámečků, ze kterých zmizel obrys
             with leading.blunt_corners(page):                # jinak by zmizelo i to, co je od pruhu na deset tlouštěk čáry
-                _sweep(page, touch, images=pymupdf.PDF_REDACT_IMAGE_PIXELS if touch is secret else pymupdf.PDF_REDACT_IMAGE_NONE,
+                _sweep(page, touch, images=pixels if touch is secret else pymupdf.PDF_REDACT_IMAGE_NONE,
                        text=pymupdf.PDF_REDACT_TEXT_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED)
             gone, touch = cut.lost(shapes, cut.drawings(page))
             if not touch:
@@ -426,8 +448,10 @@ def _finalize_page(page) -> tuple[int, bool]:
         _sweep(page, letters, images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
                text=pymupdf.PDF_REDACT_TEXT_REMOVE)
         leading.mend(page)
+    whole = repack.pictures(page)
     _clear_drawings(page, bars, paths)
     _tidy(page)
+    repack.pack(page, whole, bars)
     # kopie obsahu mimo stranu: uložený náhled a soukromá data programu, který PDF vyrobil (Illustrator tam má celý originál)
     catalog.unset(page.parent, page.xref, "Thumb", "PieceInfo", "Metadata")
     picture = _verify(page, bars)

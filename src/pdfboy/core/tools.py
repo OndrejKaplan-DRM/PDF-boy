@@ -6,7 +6,7 @@ import os
 
 import pymupdf
 
-from . import look, outline, ranges, safeio, steady, textfix
+from . import look, outline, ranges, repack, safeio, steady, textfix
 from .vdoc import VDoc, is_encrypted
 
 # ---------- zmenšení ----------
@@ -28,53 +28,14 @@ def text_fingerprint(doc: pymupdf.Document) -> str:
     return h.hexdigest()
 
 
-def _pack_bitonal(doc: pymupdf.Document) -> int:
-    """Černobílé skeny uložené obecnou kompresí přebalí do faxové (CCITT G4), když vyjdou menší. Body zůstanou stejné."""
-    mu, packed = pymupdf.mupdf, 0
-    for x in range(1, doc.xref_length()):
-        if not doc.xref_is_image(x):
-            continue
-        have = {key: doc.xref_get_key(x, key) for key in ("BitsPerComponent", "ImageMask", "Filter", "DecodeParms", "Width", "Height")}
-        if have["BitsPerComponent"][1] != "1" and have["ImageMask"][1] != "true":
-            continue
-        if have["Filter"][1] not in ("/FlateDecode", "[/FlateDecode]") or have["Width"][0] != "int" or have["Height"][0] != "int":
-            continue
-        w, h = int(have["Width"][1]), int(have["Height"][1])
-        row, raw = (w + 7) // 8, doc.xref_stream_raw(x)
-        bits = doc.xref_stream(x) or b""
-        if w < 64 or h < 1 or len(bits) != row * h:                                 # víc barev na bod nebo poškozená data
-            continue
-        fax = mu.fz_compress_ccitt_fax_g4(mu.python_buffer_data(bits), w, h, row).fz_buffer_extract_copy()
-        if len(fax) >= len(raw):
-            continue
-        doc.update_stream(x, fax, compress=False)
-        doc.xref_set_key(x, "Filter", "/CCITTFaxDecode")
-        doc.xref_set_key(x, "DecodeParms", f"<</K -1/Columns {w}/Rows {h}>>")
-        if _same_bits(doc.xref_stream(x), bits, w):
-            packed += 1
-            continue
-        doc.update_stream(x, raw, compress=False)                                    # raději větší soubor než jiný obrázek
-        doc.xref_set_key(x, "Filter", "/FlateDecode")
-        if have["DecodeParms"][0] != "null":                                        # zapsané „null“ jiné programy neunesou
-            doc.xref_set_key(x, "DecodeParms", have["DecodeParms"][1])
-    return packed
-
-
-def _same_bits(a: bytes | None, b: bytes, w: int) -> bool:
-    """Stejné body? Výplň za koncem řádku se nepočítá."""
-    if a == b or not a or len(a) != len(b) or w % 8 == 0:
-        return a == b
-    row, mask = (w + 7) // 8, 0xFF << (8 - w % 8) & 0xFF
-    return all(a[k:k + row - 1] == b[k:k + row - 1] and (a[k + row - 1] ^ b[k + row - 1]) & mask == 0 for k in range(0, len(b), row))
-
-
 def shrink_bytes(doc: pymupdf.Document, dpi: int | None, quality: int | None) -> bytes:
     """Zmenší dokument (doc se při tom mění – předávej soukromou kopii) a vrátí bajty PDF."""
     if dpi:
         doc.rewrite_images(dpi_threshold=int(dpi * 1.25) + 1, dpi_target=int(dpi), quality=int(quality or 60), bitonal=False)
         fine = BITONAL_DPI if dpi >= 96 else BITONAL_DPI // 2                        # pod 96 DPI jen při hledání cílové velikosti
         doc.rewrite_images(dpi_threshold=int(fine * 1.5) + 1, dpi_target=fine - 1, color=False, gray=False)      # o bod míň: 600 → přesně 300
-    _pack_bitonal(doc)
+    for x in filter(doc.xref_is_image, range(1, doc.xref_length())):
+        repack.as_fax(doc, x)
     try:
         doc.subset_fonts()
     except Exception:
