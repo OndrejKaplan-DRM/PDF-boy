@@ -1,0 +1,15 @@
+okno: 1536 x 780 měřítko 1.25 písmo Segoe UI
+snímek: 1_cteni
+snímek: 2_prace
+snímek: 3_organizer
+snímek: 4_hledani
+snímek: 11_zalozky_oznacene
+snímek: 10_o_aplikaci
+snímek: 0_uvod
+snímek: 16_pruzkumnik, náhledů 8
+snímek: 12_ocr_cteni
+snímek: 8_prevod
+snímek: 9_prevod_tabulka
+snímek: 13_sken_nabidka
+snímek: 14_precist_sken_sipka
+snímek: 15_precist_sken_kopie
