@@ -2,11 +2,13 @@
 zkoušky se skutečným čtením jen tam, kde jsou jazyková data (python packaging/get_tessdata.py)."""
 import math
 import os
+import shutil
 import subprocess
 import sys
 
 import pymupdf
 import pytest
+from PIL import Image
 
 from pdfboy.core import docinfo, ocr, ocr_layout, ocr_out
 from uihelp import wait
@@ -332,3 +334,20 @@ def test_window_offers_ocr_only_when_it_helps_and_runs_it_in_background(owin, tm
     job.cancel(win)
     assert wait(app, lambda: win.ocr_job is None, 20)
     assert len([f for f in os.listdir(tmp_path) if f.endswith(".pdf")]) == 2      # zrušení nic neuložilo
+
+
+@needs_data
+def test_reads_from_a_folder_with_czech_letters(tmp_path, monkeypatch):
+    """Program rozbalený třeba do „Stažené soubory“. V Linuxu projde vždycky, ve Windows do 0.21 čtení skončilo chybou."""
+    folder = tmp_path / "Příkladné složky – ěščřž"
+    folder.mkdir()
+    for name in ("ces.traineddata", "eng.traineddata"):
+        source = os.path.join(ocr.tessdata_dir(), name)
+        if os.path.isfile(source):
+            shutil.copy(source, folder / name)
+    monkeypatch.setenv("PDFBOY_TESSDATA", str(folder))
+    d = pymupdf.open()
+    d.new_page(width=300, height=80).insert_text((20, 45), "Smlouva 2026", fontsize=24)
+    pix, here = d[0].get_pixmap(dpi=300, colorspace=pymupdf.csGRAY), os.getcwd()
+    words = [w[0] for w in ocr.read(Image.frombytes("L", (pix.width, pix.height), pix.samples), "ces")]
+    assert "Smlouva" in words and "2026" in words and os.getcwd() == here

@@ -5,6 +5,7 @@ se označí. Originál se nemění: výsledkem je seznam slov s polohou a příz
 text a tabulky z něj dělá core/ocr_out.py. Modul (a Pillow) se při startu aplikace nenačítá."""
 from __future__ import annotations
 
+import contextlib
 import math
 import os
 import re
@@ -134,7 +135,9 @@ def _tess(gray: Image.Image, lang: str) -> list[tuple]:
         return []
     pix = pymupdf.Pixmap(pymupdf.csRGB, w, h, gray.convert("RGB").tobytes(), False)   # šedý Pixmap MuPDF nepřečte (vrátí prázdno)
     pix.set_dpi(DPI, DPI)
-    data = pix.pdfocr_tobytes(compress=False, language=lang, tessdata=tessdata_dir())
+    # Tesseract otevírá data v kódové stránce Windows, cestu ale dostane v UTF-8: složku s háčkem („C:\\Ondřej“) by nenašel
+    with contextlib.chdir(tessdata_dir()):
+        data = pix.pdfocr_tobytes(compress=False, language=lang, tessdata="./")
     doc = pymupdf.open("pdf", data)
     k = w / doc[0].rect.width
     out = [(wd[4], wd[0] * k, wd[1] * k, wd[2] * k, wd[3] * k) for wd in doc[0].get_text("words") if wd[4].strip()]
