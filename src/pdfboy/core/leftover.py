@@ -232,6 +232,12 @@ def _under(w, bars) -> bool:
     return any(mid in bar for bar in bars)
 
 
+def _on(letter: pymupdf.Rect, bar: pymupdf.Rect, share: float) -> bool:
+    """Leží písmeno pod pruhem aspoň z části `share`? Druhé písmeno slitku nemá šířku, u něj rozhoduje, kde stojí."""
+    whole = abs(letter)
+    return abs(letter & bar) > share * whole if whole else bar.x0 < letter.x0 < bar.x1 + 0.5 and bar.y0 < (letter.y0 + letter.y1) / 2 < bar.y1
+
+
 def _covered(page, bars) -> dict[tuple, list[str]]:
     """Slova pod pruhy po řádcích. Ze slova, přes které vede pruh jen zčásti (Dvořák/Novák), jen písmena pod ním."""
     out: dict[tuple, list[str]] = {}
@@ -239,7 +245,7 @@ def _covered(page, bars) -> dict[tuple, list[str]]:
     for w, own in zip(words, search.letters(page, words, bars)):
         text = w[4] if _under(w, bars) else ""
         if own:
-            text = "".join(c if any(abs(b & bar) > 0.3 * abs(b) for bar in bars) else " " for c, b in zip(w[4], map(pymupdf.Rect, own)))
+            text = "".join(c if any(_on(b, bar, 0.3) for bar in bars) else " " for c, b in zip(w[4], map(pymupdf.Rect, own)))
         if text.strip():
             out.setdefault((w[5], w[6]), []).extend(text.split())
     return out
@@ -262,7 +268,7 @@ def veiled(vdoc, row: int, words: list) -> list:
         box, text = pymupdf.Rect(w[:4]), w[4]
         if own:
             mine = [g for g in gone if g.intersects(box)]
-            text = "".join("█" if any(abs(g & b) > 0.5 * abs(b) for g in mine) else c for c, b in zip(text, map(pymupdf.Rect, own)))
+            text = "".join("█" if any(_on(b, g, 0.5) for g in mine) else c for c, b in zip(text, map(pymupdf.Rect, own)))
         elif any(abs(box & r) > 0 for r in bars):                  # písmena ke slovu přiřadit nejde (slitek, opravený text): celé
             text = "█" * len(text)
         out.append((*w[:4], text, *w[5:]))

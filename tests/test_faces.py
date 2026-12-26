@@ -5,7 +5,7 @@ import struct
 import pymupdf
 import pytest
 
-from pdfboy.core import annots, faces, redact, retype
+from pdfboy.core import annots, faces, leftover, redact, retype
 from pdfboy.core.vdoc import VDoc
 
 FONT = pymupdf.Font("cjk")                                         # TrueType z PyMuPDF, má i českou abecedu
@@ -374,3 +374,49 @@ def test_font_that_borrows_from_the_page_does_not_kill_the_program(tmp_path, edi
         text = out[0].get_text()
         assert "druhe" not in text and "prvni slovo" in text and ("treti" in text) == (edit == "oprava")
         assert out[0].get_pixmap(dpi=144, clip=signs).samples == before
+
+
+def _two_rows(tmp_path, upper: str, lower: str, pair="fi") -> VDoc:
+    """Dva řádky těsně pod sebou; slitek „ﬁ“ převodní tabulka popisuje dvěma písmeny, jak to dělá Word."""
+    codes = {c: 40 + k for k, c in enumerate([*_abc(f"{upper}{lower}".replace("ﬁ", "")), "ﬁ"])}
+    d = pymupdf.open()
+    fonts = {"F0": _composite(d, codes, {code: pair if c == "ﬁ" else c for c, code in codes.items()})}
+    _sheet(d, fonts, _typed(upper, codes, at=(40, 120), size=11) + "\n" + _typed(lower, codes, at=(40, 110), size=11))
+    return _open(d, tmp_path)
+
+
+@pytest.mark.parametrize("upper, lower", [("Tajne klinicke", "saﬁrovy rozdil"), ("saﬁrovy rozdil", "Tajne klinicke")])
+def test_bar_over_a_found_word_leaves_a_ligature_in_the_next_row(tmp_path, upper, lower):
+    """Druhé písmeno slitku nemá v textu strany šířku. V 0.21.0 ho pruh vzal za svoje a zakryl i kus slova ve vedlejším řádku."""
+    v = _two_rows(tmp_path, upper, lower)
+    hit = v.load(0).search_for("Tajne")[0]
+    annots.redact_text(v, {0: [hit]})
+    page = v.load(0)
+    mark = next(iter(page.annots(types=[pymupdf.PDF_ANNOT_REDACT]))).rect
+    assert mark.y0 > hit.y0 - 1 and mark.y1 < hit.y1 + 1
+    v.save_as(str(tmp_path / "cerne.pdf"))
+    with pymupdf.open(tmp_path / "cerne.pdf") as out:
+        text = out[0].get_text()
+        assert "safirovy rozdil" in text and "klinicke" in text and "Tajne" not in text
+
+
+def test_veiled_word_hides_the_ligature_whole(tmp_path):
+    """Kopírování textu, který čeká na začernění: z „ﬁ“ nesmí zůstat čitelné „i“."""
+    v = _two_rows(tmp_path, "Pani Saﬁra podepsala", "jiny radek")
+    word = next(w for w in v.load(0).get_text("words") if w[4] == "Safira")
+    annots.redact_text(v, {0: [pymupdf.Rect(word[:4])]})
+    words = [w[4] for w in leftover.veiled(v, 0, v.load(0).get_text("words"))]
+    assert words[1] == "█" * 6 and words[0] == "Pani" and words[2] == "podepsala"
+    assert "Safira" in leftover.secrets(v)
+
+
+def test_drawn_font_of_the_same_name_does_not_teach_letters(tmp_path):
+    """Kreslené písmo (Type3) čísluje obrysy po svém. Vložené písmo téhož jména by podle něj psalo místo „a“ třeba „~“."""
+    codes = {c: 40 + k for k, c in enumerate(_abc(LINE))}
+    d = pymupdf.open()
+    drawn = _borrowing(d)
+    d.xref_set_key(drawn, "Name", "/Vzorove")
+    _sheet(d, {"F0": _composite(d, codes, codes and {k: c for c, k in codes.items()}), "F1": drawn}, _typed(LINE, codes) + "\nBT /F1 12 Tf 40 60 Td (AB) Tj ET")
+    page = _open(d, tmp_path).load(0)
+    known = faces.Faces(page)
+    assert list(known.called.values()).count("Vzorove") == 2 and known.own("Vzorove") == []

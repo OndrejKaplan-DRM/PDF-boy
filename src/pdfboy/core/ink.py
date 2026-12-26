@@ -73,7 +73,7 @@ def slim(page, rects: list) -> list[pymupdf.Rect]:
 
 
 def _slim(r: pymupdf.Rect, near: list[tuple]) -> pymupdf.Rect:
-    own = [n for n in near if abs(n[3] & r) >= 0.5 * abs(n[3])]
+    own = [n for n in near if abs(n[3]) and abs(n[3] & r) >= 0.5 * abs(n[3])]      # druhé písmeno slitku nemá šířku; i z řádku níž
     if not own:
         return r
     across = 1 if abs(own[0][0][0]) > 0.99 else 0 if abs(own[0][0][1]) > 0.99 else None      # osa napříč řádkem: 1 = svislá

@@ -1,5 +1,11 @@
 # Změny
 
+## 0.21.2 – 2026-12-26 (pruh z hledání, posunutá písmena)
+
+- „Začernit všechny nálezy“ už nezakryje kus slova o řádek výš nebo níž. Stávalo se to v 0.21.0, když tam bylo spojené „fi“ nebo „fl“.
+- Když má dokument kreslené a vložené písmo stejného jména, slova posunutá opravou textu si nechají svoje písmena.
+- Zkopírovaný text, který čeká na začernění, schová i druhou polovinu spojeného „fi“.
+
 ## 0.21.1 – 2026-12-26 (pád při ukládání začerněného PDF)
 
 - Program už nespadne při ukládání začerněného PDF, ve kterém je kreslené písmo bez vlastních zdrojů. Taková písma píše Chrome, pdfTeX

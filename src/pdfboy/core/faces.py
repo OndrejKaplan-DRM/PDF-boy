@@ -418,7 +418,10 @@ class Faces:
         name = plain_name(font)
         if name not in self.known:
             faces = self.known[name] = []
-            for x in (x for x, called in self.called.items() if called == name):
+            same = [x for x, called in self.called.items() if called == name]
+            if any(self.page.parent.xref_get_key(x, "Subtype")[1] == "/Type3" for x in same):
+                same = []                                          # kreslené písmo čísluje obrysy po svém a vložené by podle něj psalo jiná písmena
+            for x in same:
                 try:
                     face = CodeFace(self.page.parent, x)
                     face.learn(self.read.get(name, {}))
