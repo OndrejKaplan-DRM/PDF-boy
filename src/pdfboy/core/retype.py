@@ -10,7 +10,8 @@ from statistics import median
 
 import pymupdf
 
-from . import atop, leading, onscan, owners, reflow, snap
+from . import atop, catalog, leading, onscan, owners, reflow, snap
+from .dropped import SPOKEN
 from .faces import Faces, model
 
 
@@ -316,7 +317,8 @@ def _line_jobs(old: list[dict], fresh: list[str], faces: Faces, others: list, sh
 def _remove(page, words: list[tuple]) -> None:
     """Odstraní ze strany slova [(směr, slovo)] a ověří, že zmizela právě ona. Maže se co nejužším pruhem v půli výšky písma:
     MuPDF bere každé písmeno, jehož obdélníku se pruh dotkne, i když patří jinému řádku. Širší pruh jen na to, co zbylo."""
-    before, ours = _glyphs(page), [c for _d, w in words for c in w["raw"]]
+    doc, before, ours = page.parent, _glyphs(page), [c for _d, w in words for c in w["raw"]]
+    said = {x: doc.xref_object(x) for x in snap.spoken(doc, page.xref)}
     with owners.aside(page) as bars:
         if bars:
             _not_marked(page, bars, ours)
@@ -332,6 +334,8 @@ def _remove(page, words: list[tuple]) -> None:
                     page.add_redact_annot((strip * ~_level(d)).normalize(), fill=False, cross_out=False)
             page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
                                   text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+            for x in [x for x, was in said.items() if doc.xref_object(x) != was]:
+                catalog.unset(doc, x, *SPOKEN)                     # znění pro čtečky už neplatí a místo textu strany by se četlo dál
     _only_ours_gone(before, _glyphs(page), ours)
 
 

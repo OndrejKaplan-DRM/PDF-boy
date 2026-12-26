@@ -43,7 +43,7 @@ def test_neighbour_cell_is_not_taken_in(tmp_path, divided):
 
 def _ink(page, box) -> tuple[float, float]:
     """(výška, šířka) toho, co je v rámečku opravdu nakreslené."""
-    pix = page.get_pixmap(clip=pymupdf.Rect(box) + (-3, -3, 3, 3), dpi=288, colorspace=pymupdf.csGRAY)
+    pix = page.get_pixmap(clip=pymupdf.Rect(box) + (-0.5, -3, 0.5, 3), dpi=288, colorspace=pymupdf.csGRAY)
     dark = [(x, y) for y in range(pix.height) for x in range(pix.width) if pix.pixel(x, y)[0] < 128]
     xs, ys = zip(*dark)
     return (max(ys) - min(ys)) / 4, (max(xs) - min(xs)) / 4

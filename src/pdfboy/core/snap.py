@@ -63,7 +63,7 @@ def _annot_closure(doc, page_xref: int) -> set[int]:
     return out
 
 
-def _spoken(doc, page_xref: int) -> set[int]:
+def spoken(doc, page_xref: int) -> set[int]:
     """Prvky struktury dokumentu, které k textu strany drží náhradní znění pro čtečky a kopírování. Když se z textu maže, MuPDF je mění."""
     kind, n = doc.xref_get_key(page_xref, "StructParents")
     if kind != "int":
@@ -85,7 +85,7 @@ class PageState:
         streams = set(want)
         if content:
             body = set(_key_refs(doc, xref, "Contents"))
-            want |= body | _spoken(doc, xref)
+            want |= body | spoken(doc, xref)
             streams |= body
             res = _key_refs(doc, xref, "Resources")
             if doc.xref_get_key(xref, "Resources")[0] == "xref" and res:
